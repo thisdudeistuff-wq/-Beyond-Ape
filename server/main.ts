@@ -11,7 +11,7 @@ import { Hub, newProfile, type ReportRecord, type Store } from '../shared/sim/hu
 import { LevelSim } from '../shared/sim/nav.ts';
 
 const ROOT = resolve(import.meta.dirname, '..'), PORT = Number(process.env['PORT'] ?? 8080), DATA = process.env['DATA_DIR'] ?? join(ROOT, 'data'), ADMIN = process.env['ADMIN_TOKEN'] ?? '';
-const DIST = existsSync(join(ROOT, 'dist/index.html')) ? join(ROOT, 'dist') : join(ROOT, 'client/public');
+const BUILD = resolve(ROOT, process.env['DIST_DIR'] ?? 'dist'), DIST = existsSync(join(BUILD, 'index.html')) ? BUILD : join(ROOT, 'client/public');
 const log = (s: string): void => console.log(new Date().toISOString(), s);
 
 class SqlStore implements Store {

@@ -1,51 +1,50 @@
-import { Vector3 } from 'three';
+import { DEVICE, SCREEN, SOLO } from './core/build.ts';
+import { pickRate } from './core/device.ts';
 import { set, settings } from './core/settings.ts';
 import { App } from './game/app.ts';
+import { gate } from './gate.ts';
+import { screenPlay, takeScreen } from './screen.ts';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T, q = new URLSearchParams(location.search);
-const canvas = $<HTMLCanvasElement>('view'), status = $('status'), form = $<HTMLFormElement>('start'), vr = $<HTMLButtonElement>('vr'), flat = $<HTMLButtonElement>('flat'), solo = $<HTMLButtonElement>('solo'), note = $('note'), nameIn = $<HTMLInputElement>('name'), code = $<HTMLInputElement>('code');
-const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+const canvas = $<HTMLCanvasElement>('view'), status = $('status'), form = $<HTMLFormElement>('start'), vr = $<HTMLButtonElement>('vr'), flat = $<HTMLButtonElement>('flat') as HTMLButtonElement | null, solo = $<HTMLButtonElement>('solo'), note = $('note'), nameIn = $<HTMLInputElement>('name'), code = $<HTMLInputElement>('code');
+const busy = (on: boolean): void => { for (const b of [vr, flat, solo]) if (b) b.disabled = on; };
 
-/** `npm run build:solo`: a build for plain static hosting, where there is no game server, microphone or headset access. */
-const SOLO = import.meta.env.MODE === 'solo';
+/** Ask for the microphone while the page is still in view: a headset can't show the question once VR has started. */
+async function askMic(): Promise<boolean> {
+  if (!settings.mic || !navigator.mediaDevices?.getUserMedia) return false; const p = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).catch(() => null); if (p?.state !== 'prompt') return false;
+  note.textContent = 'Allow the microphone so players near you can hear you.'; await navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => { for (const t of s.getTracks()) t.stop(); }, () => {}); note.textContent = ''; return true;
+}
 
 async function boot(): Promise<void> {
-  let app: App; try { app = new App(canvas); } catch (e) { console.error(e); status.textContent = 'This browser can\u2019t run WebGL 2, which the game needs. Try an up-to-date Chrome, Safari or the Quest browser.'; return; }
+  const join = (q.get('join') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); if (!SCREEN) await gate(join); $('load').hidden = false;
+  let app: App; try { app = new App(canvas); } catch (e) { console.error(e); status.textContent = 'This browser can\u2019t run WebGL 2, which the game needs. Update the browser and your graphics driver, then reload.'; return; }
   const bar = document.querySelector<HTMLElement>('#bar i')!; let best = 0; try { await app.init((k) => { best = Math.max(best, Math.min(1, k)); bar.style.width = `${best * 100}%`; }); } catch (e) { console.error(e); status.textContent = 'Some files didn\u2019t load. Check your connection and reload the page.'; return; }
-  $('load').hidden = true; form.hidden = false; $('how').hidden = false; nameIn.value = settings.name; code.value = (q.get('join') ?? '').toUpperCase().slice(0, 4);
-  const ok = navigator.xr ? await navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : false; vr.hidden = !ok; (ok ? vr : flat).classList.add('primary'); if (!ok) note.textContent = !isSecureContext ? 'VR needs a secure (https) address.' : 'No headset found. For VR, open this same address in your headset\u2019s browser.';
-  if (SOLO) { vr.hidden = solo.hidden = code.hidden = true; document.querySelector<HTMLElement>('label[for=code]')!.hidden = true; form.classList.add('solo'); for (const e of document.querySelectorAll<HTMLElement>('#how h2:first-of-type, #how p:first-of-type, #touch [data-k=talk]')) e.style.display = 'none'; flat.textContent = 'Play'; flat.classList.add('primary'); $('lede').textContent = 'Your arms are your legs. This is the solo preview.'; note.textContent = 'Multiplayer, voice chat and VR need the full game running on its own server.'; }
-  if (touch) $('keys').textContent = 'Left thumb runs on your knuckles, right thumb looks around. Hold Grab to reach out and hang on. Tap a screen in the game to press it.';
-  let playing = false;
-  const enter = (): void => { document.body.classList.add('in'); $('hud').hidden = false; $('touch').hidden = !touch; canvas.focus(); };
+  $('load').hidden = true; form.hidden = false; $('how').hidden = false; nameIn.value = settings.name; code.value = join; const ok = !SCREEN || (!SOLO && !!navigator.xr && (await navigator.xr.isSessionSupported('immersive-vr').catch(() => false)));
+  if (flat && !ok) { vr.hidden = true; flat.classList.add('primary'); }
+  if (SOLO) { solo.hidden = code.hidden = true; document.querySelector<HTMLElement>('label[for=code]')!.hidden = true; form.classList.add('solo'); for (const e of document.querySelectorAll<HTMLElement>('#how h2:not(:last-of-type), #how p:not(#keys), #touch [data-k=talk]')) e.style.display = 'none'; flat!.textContent = 'Play'; $('lede').textContent = 'Your arms are your legs. This is the solo preview.'; note.textContent = 'The full game runs in a headset, with multiplayer and voice chat, on its own server.'; }
+  let playing = false, mic = false;
+  const left = (): void => {
+    app.entered3d(false); if (SCREEN) return; app.idle = true;
+    // Out of the headset there is nothing to play: silence both directions, keep the seat, and offer the way back.
+    mic = app.micState() === 'on'; if (mic) app.voiceChat.mute(); void app.mx.ctx.suspend(); document.body.classList.remove('in'); form.classList.add('back'); vr.textContent = 'Go back in'; note.textContent = 'Your seat is held and your microphone is off. Close this page to leave the game.'; solo.hidden = true;
+  };
   const startVr = async (): Promise<void> => {
-    const s = await navigator.xr!.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking', 'layers'] }); const rates = s.supportedFrameRates; if (rates && s.updateTargetFrameRate) { const want = rates.includes(90) ? 90 : rates.includes(72) ? 72 : rates[0]; if (want) await s.updateTargetFrameRate(want).catch(() => {}); }
-    await app.r.xr.setSession(s); app.entered3d(true); s.addEventListener('end', () => app.entered3d(false));
+    const s = await navigator.xr!.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking', 'layers'] }); if (s.supportedFrameRates && s.updateTargetFrameRate) { const want = pickRate(DEVICE, s.supportedFrameRates); if (want) await s.updateTargetFrameRate(want).catch(() => {}); }
+    await app.r.xr.setSession(s); app.idle = false; app.entered3d(true); s.addEventListener('end', left); note.textContent = ''; if (mic) { mic = false; void app.voiceChat.enable(); }
   };
   form.addEventListener('submit', (ev) => {
-    ev.preventDefault(); const b = (ev as SubmitEvent).submitter as HTMLButtonElement | null, how = b?.id === 'solo' ? 'solo' : b?.id === 'vr' || (!b && ok) ? 'vr' : 'flat'; set('name', nameIn.value.trim().slice(0, 16) || settings.name || 'Ape'); app.mx.resume(); for (const x of [vr, flat, solo]) x.disabled = true;
+    ev.preventDefault(); const b = (ev as SubmitEvent).submitter, how = SCREEN && (b ? b === flat || (b === solo && !ok) : !ok) ? 'flat' : 'vr', alone = SOLO || b === solo; set('name', nameIn.value.trim().slice(0, 16) || settings.name || 'Ape'); app.mx.resume(); busy(true);
     void (async () => {
-      try { if (how === 'vr' && !SOLO) await startVr(); } catch (e) { console.error(e); note.textContent = 'The headset didn\u2019t start. Check that it\u2019s awake and connected, then try again.'; for (const x of [vr, flat, solo]) x.disabled = false; return; }
-      if (how !== 'vr' && !touch) void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); if (touch && how !== 'vr') void document.documentElement.requestFullscreen?.().catch(() => {}); enter(); if (!playing) { playing = true; await app.play(code.value.trim().toUpperCase() || null, how === 'solo' || SOLO); } for (const x of [vr, flat, solo]) x.disabled = false;
+      if (how === 'vr') {
+        const asked = !playing && !alone && (await askMic()); if (asked && !navigator.userActivation.isActive) { note.textContent = 'All set. Press Enter VR once more.'; busy(false); return; }
+        try { await startVr(); } catch (e) { console.error(e); note.textContent = DEVICE === 'pc' ? 'The headset didn\u2019t start. Check that SteamVR is running and the headset is awake, then try again.' : 'The headset didn\u2019t start. Check that it\u2019s awake, then try again.'; busy(false); return; }
+      } else if (SCREEN) takeScreen(canvas);
+      document.body.classList.add('in'); $('hud').hidden = false; canvas.focus(); if (!playing) { playing = true; await app.play(code.value.trim().toUpperCase() || null, alone); } busy(false);
     })();
   });
   code.addEventListener('input', () => (code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '')));
-
-  // ---- flat-screen extras
-  const F = app.player.flat, task = $('task'), resume = $('resume'); F.touch = touch; const [tb, ts, tn] = [task.querySelector('b')!, task.querySelector('span')!, task.querySelector('i')!];
-  app.s.on(['objective', 'place'], () => { const o = app.s.objective; tb.textContent = o ? o.title : ''; ts.textContent = o ? o.hint : ''; tn.textContent = o && o.total > 1 ? `${o.done} of ${o.total}` : ''; });
-  const lock = (): void => { resume.hidden = touch || F.locked || app.xr || !document.body.classList.contains('in'); }; document.addEventListener('pointerlockchange', () => setTimeout(lock, 0)); setInterval(lock, 1000);
-  if (touch) touchControls(app); if (q.has('stats')) { const el = $('stats'); el.hidden = false; let n = 0; app.onFrame(() => { if (n++ % 20 === 0) el.textContent = `${app.fps().toFixed(0)} fps  ${app.stats.ms.toFixed(1)} ms\n${app.stats.calls} calls  ${(app.stats.tris / 1000).toFixed(0)}k tris\n${Math.round(app.net.rtt)} ms ping`; }); }
-  if (import.meta.env.DEV || q.has('debug')) (globalThis as unknown as { app: App }).app = app;
-  addEventListener('pagehide', () => app.net.close()); document.addEventListener('visibilitychange', () => { if (!document.hidden) app.mx.resume(); }); document.body.dataset['ready'] = '1';
-}
-
-/** Two thumbs: one steers the knuckles, the other looks and taps. */
-function touchControls(app: App): void {
-  const F = app.player.flat, stick = $('stick'), nub = stick.firstElementChild as HTMLElement, look = new Map<number, { x: number; y: number; sx: number; sy: number; t: number }>(); let mv: { id: number; x: number; y: number } | null = null;
-  const v = $('view'); v.addEventListener('touchstart', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (!mv && t.clientX < innerWidth * 0.42 && t.clientY > innerHeight * 0.3) { mv = { id: t.identifier, x: t.clientX, y: t.clientY }; stick.style.left = `${t.clientX - 58}px`; stick.style.top = `${t.clientY - 58}px`; stick.style.bottom = 'auto'; } else look.set(t.identifier, { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t: e.timeStamp }); }, { passive: false });
-  v.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) { if (mv && t.identifier === mv.id) { const dx = t.clientX - mv.x, dy = t.clientY - mv.y, l = Math.hypot(dx, dy), k = Math.min(1, 52 / Math.max(1, l)); nub.style.transform = `translate(${dx * k}px, ${dy * k}px)`; F.move.x = (dx * k) / 52; F.move.y = (dy * k) / 52; } const o = look.get(t.identifier); if (o) { F.lookBy(t.clientX - o.x, t.clientY - o.y, 0.0052); o.x = t.clientX; o.y = t.clientY; } } }, { passive: false });
-  const end = (e: TouchEvent): void => { for (const t of e.changedTouches) { if (mv && t.identifier === mv.id) { mv = null; F.move.x = F.move.y = 0; nub.style.transform = ''; stick.removeAttribute('style'); } const o = look.get(t.identifier); if (o) { look.delete(t.identifier); if (e.type === 'touchend' && e.timeStamp - o.t < 280 && Math.hypot(t.clientX - o.sx, t.clientY - o.sy) < 12) { const h = Math.tan((app.camera.fov * Math.PI) / 360); F.tap = new Vector3(((t.clientX / innerWidth) * 2 - 1) * h * app.camera.aspect, (1 - (t.clientY / innerHeight) * 2) * h, -1); } } } }; v.addEventListener('touchend', end); v.addEventListener('touchcancel', end);
-  for (const b of document.querySelectorAll<HTMLButtonElement>('#touch button')) { const k = b.dataset['k'], down = (on: boolean): void => { b.classList.toggle('on', on); if (k === 'jump') F.jump = on ? 1 : 0; else if (k === 'grab') F.reach[1] = on ? 1 : 0; else if (k === 'talk') { if (on) F.keys.add('KeyV'); else F.keys.delete('KeyV'); } else if (on) { if (k === 'menu') app.toggleMenu(); else { app.player.torch = !app.player.torch; app.sound('torch'); } } }; b.addEventListener('touchstart', (e) => { e.preventDefault(); down(true); }, { passive: false }); b.addEventListener('touchend', () => down(false)); b.addEventListener('touchcancel', () => down(false)); }
+  if (SCREEN) { screenPlay(app); if (q.has('debug')) (globalThis as unknown as { app: App }).app = app; }
+  if (q.has('stats')) { const el = $('stats'); el.hidden = false; let n = 0; app.onFrame(() => { if (n++ % 20 === 0) el.textContent = `${app.fps().toFixed(0)} fps  ${app.stats.ms.toFixed(1)} ms\n${app.stats.calls} calls  ${(app.stats.tris / 1000).toFixed(0)}k tris\n${Math.round(app.net.rtt)} ms ping`; }); }
+  addEventListener('pagehide', () => app.net.close()); document.addEventListener('visibilitychange', () => { if (!document.hidden && (SCREEN || app.xr)) app.mx.resume(); }); document.body.dataset['ready'] = '1';
 }
 void boot();

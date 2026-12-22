@@ -1,7 +1,8 @@
 import type { C2S, Entity, GameInfo, ItemState, MapId, Objective, PlaceId, PlayerInfo, Profile, ReportReason, ResultRow, RoomInfo } from '../../../shared/net/protocol.ts';
+import type { Controls } from '../core/device.ts';
 
 export interface PartyInfo { code: string; leader: string; members: { id: string; name: string; here: boolean }[] }
-type Key = 'profile' | 'room' | 'players' | 'party' | 'rooms' | 'game' | 'objective' | 'countdown' | 'results' | 'place' | 'online' | 'mute' | 'invite' | 'digits' | 'talk';
+type Key = 'profile' | 'room' | 'players' | 'party' | 'rooms' | 'game' | 'objective' | 'countdown' | 'results' | 'place' | 'online' | 'mute' | 'invite' | 'digits' | 'talk' | 'input';
 /** Everything the interface shows, in one place, with coarse change events. */
 export class State {
   profile: Profile | null = null; room: RoomInfo | null = null; players: PlayerInfo[] = []; party: PartyInfo = { code: '', leader: '', members: [] }; rooms: RoomInfo[] = []; pid = 0; place: PlaceId = 'lobby'; online = false; countdown = -1;
@@ -16,5 +17,5 @@ export class State {
   ranked(): PlayerInfo[] { return [...this.players].sort((a, b) => b.level - a.level || b.escapes - a.escapes || a.name.localeCompare(b.name)); }
 }
 export interface AppApi {
-  readonly s: State; send(m: C2S): void; sound(k: string): void; toast(msg: string, kind?: 'good' | 'bad' | 'info'): void; recenter(): void; exitVr(): void; time(): number; setMuted(pid: number, on: boolean): void; report(pid: number, r: ReportReason): void; micState(): 'on' | 'off' | 'blocked' | 'none'; toggleMic(): void; closeMenu(): void; fps(): number;
+  readonly s: State; send(m: C2S): void; sound(k: string): void; toast(msg: string, kind?: 'good' | 'bad' | 'info'): void; recenter(): void; exitVr(): void; time(): number; setMuted(pid: number, on: boolean): void; report(pid: number, r: ReportReason): void; micState(): 'on' | 'off' | 'blocked' | 'none'; toggleMic(): void; closeMenu(): void; fps(): number; controls(): Controls;
 }

@@ -17,6 +17,7 @@
 </head>
 <body>
 <canvas id="view" aria-label="Game view"></canvas>
+<img id="back" alt="" hidden>
 <div id="shade"></div>
 
 <main id="title">
@@ -24,37 +25,47 @@
     <h1><span>Beyond</span><span>Ape</span></h1>
     <p id="lede">Your arms are your legs. Bring up to eleven friends.</p>
   </header>
-  <section id="load" aria-live="polite"><div id="bar"><i></i></div><p id="status">Loading the Canopy</p></section>
+  <section id="gate" hidden>
+    <h2></h2><p></p>
+    <ol></ol>
+    <div id="addr"></div>
+    <div id="acts"><button id="send" class="primary" type="button"></button><button id="again" type="button">Check again</button></div>
+    <p id="gnote" aria-live="polite"></p>
+  </section>
+  <aside id="fits" hidden><h2>Plays on</h2><ul><li>Quest 2</li><li>Quest 3S</li><li>Quest 3</li><li>SteamVR <span>headsets on a Windows PC</span></li></ul></aside>
+  <section id="load" hidden aria-live="polite"><div id="bar"><i></i></div><p id="status">Loading the Canopy</p></section>
   <form id="start" hidden autocomplete="off">
     <div class="row"><label for="name">Your name</label><label for="code">Lobby code</label>
     <input id="name" maxlength="16" spellcheck="false" autocapitalize="off" placeholder="What friends call you">
     <input id="code" maxlength="4" spellcheck="false" autocapitalize="characters" placeholder="Optional"></div>
-    <button id="vr" type="submit" hidden>Enter VR</button>
-    <button id="flat" type="submit">Play on this screen</button>
+    <button id="vr" class="primary" type="submit">Enter VR</button>
+    <!--screen--><button id="flat" type="submit">Play on this screen</button><!--/screen-->
     <button id="solo" type="submit">Play offline, alone</button>
     <p id="note"></p>
   </form>
   <aside id="how" hidden>
-    <h2>In a headset</h2>
+    <h2>How to move</h2>
     <p>Push off the floor and walls with your hands. Both hands down at once is a jump. Hold grip to climb and carry.</p>
-    <h2>On a screen</h2>
-    <p id="keys"><kbd>W A S D</kbd> run on your knuckles <kbd>Space</kbd> jump <kbd>Mouse</kbd> reach, grab, throw <kbd>F</kbd> lamp <kbd>M</kbd> menu <kbd>V</kbd> talk</p>
+    <h2>Before you start</h2>
+    <p>Play standing or sitting with room to swing both arms. Your name and voice are shared with the players around you.</p>
+    <!--screen--><h2>On a screen</h2>
+    <p id="keys"><kbd>W A S D</kbd> run on your knuckles <kbd>Space</kbd> jump <kbd>Mouse</kbd> reach, grab, throw <kbd>F</kbd> lamp <kbd>M</kbd> menu <kbd>V</kbd> talk</p><!--/screen-->
   </aside>
 </main>
 
 <div id="hud" hidden>
-  <i id="cross"></i>
+  <!--screen--><i id="cross"></i><!--/screen-->
   <div id="task"><b></b><span></span><i></i></div>
   <div id="toasts" aria-live="polite"></div>
   <div id="mid"><div id="big"></div><div id="bigsub"></div></div>
   <div id="caps"></div>
-  <button id="resume" hidden>Click to look around</button>
+  <!--screen--><button id="resume" hidden>Click to look around</button><!--/screen-->
   <pre id="stats" hidden></pre>
 </div>
-<div id="touch" hidden>
+<!--screen--><div id="touch" hidden>
   <div id="stick"><i></i></div>
   <button data-k="menu">Menu</button><button data-k="lamp">Lamp</button><button data-k="talk">Talk</button><button data-k="grab">Grab</button><button data-k="jump">Jump</button>
-</div>
+</div><!--/screen-->
 <noscript>Beyond Ape needs JavaScript and WebGL 2.</noscript>
 <script type="module" src="src/main.ts"></script>
 </body>

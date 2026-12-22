@@ -6,6 +6,8 @@ import { KIND, MS } from '../../../shared/sim/monsters.ts';
 import { LevelSim } from '../../../shared/sim/nav.ts';
 import { Mixer, type Emitter } from '../audio/mixer.ts';
 import { Voice } from '../audio/voice.ts';
+import { DEVICE, SCREEN } from '../core/build.ts';
+import { controls, type Controls } from '../core/device.ts';
 import { onSetting, set, settings } from '../core/settings.ts';
 import { Session } from '../net/session.ts';
 import { WorldSync } from '../net/sync.ts';
@@ -53,14 +55,14 @@ export class App implements AppApi, PropHost, CrowdHost {
   time(): number { return this.clock; }
   get xr(): boolean { return this.r.xr.isPresenting; }
   private resize(): void { if (this.r.xr.isPresenting) return; const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, this.quality.px)); this.r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 96 : 80; this.camera.updateProjectionMatrix(); }
-  private setQuality(): void { const ua = navigator.userAgent, mobile = /Quest|Oculus|Pico|Android|iPhone|iPad/i.test(ua) || (navigator.maxTouchPoints > 2 && !/Windows/.test(ua)); const k = settings.quality === 'auto' ? (this.autoDrop > 1 ? 'low' : mobile || this.autoDrop ? 'medium' : 'high') : settings.quality; this.quality = QUALITY[k]; if (!this.r.xr.isPresenting) { this.r.xr.setFramebufferScaleFactor(this.quality.scale); this.resize(); } this.r.xr.setFoveation(this.quality.fov); if (this.quality.shadow && this.quality.shadow !== this.shadowSize) { const old = this.shadow; this.shadowSize = this.quality.shadow; this.shadow = new TorchShadow(this.shadowSize); this.shadow.prime(this.r); old.dispose(); } this.shadow.off(); }
+  private setQuality(): void { const mobile = DEVICE !== 'pc' && DEVICE !== 'mac' && DEVICE !== 'other'; const k = settings.quality === 'auto' ? (this.autoDrop > 1 ? 'low' : mobile || this.autoDrop ? 'medium' : 'high') : settings.quality; this.quality = QUALITY[k]; if (!this.r.xr.isPresenting) { this.r.xr.setFramebufferScaleFactor(DEVICE === 'pc' ? Math.min(1, this.quality.scale) : this.quality.scale); this.resize(); } this.r.xr.setFoveation(this.quality.fov); if (this.quality.shadow && this.quality.shadow !== this.shadowSize) { const old = this.shadow; this.shadowSize = this.quality.shadow; this.shadow = new TorchShadow(this.shadowSize); this.shadow.prime(this.r); old.dispose(); } this.shadow.off(); }
 
   // ================================================================================================ loading
   private view(n: PlaceId): Promise<LevelView> { let v = this.views.get(n); if (!v) { v = LevelView.load(n, this.assets); this.views.set(n, v); v.catch(() => this.views.delete(n)); } return v; }
   private sim(n: PlaceId): Promise<LevelSim> { let v = this.sims.get(n); if (!v) { v = this.view(n).then((l) => new LevelSim(l.data)); this.sims.set(n, v); } return v; }
   async init(progress: (k: number) => void): Promise<void> {
     this.assets.onProgress = (d, t) => progress(d / Math.max(t, 46)); await Promise.all(['700 40px Oswald', '500 40px Oswald', '600 40px "Barlow Condensed"', '400 40px Barlow'].map((f) => document.fonts.load(f).catch(() => [])));
-    const M = (n: string): Promise<MeshAsset> => MeshAsset.load(n, this.assets); const [ape, wear, gear, idol, shard, view] = await Promise.all([M('ape'), M('wear'), M('gear'), M('idol'), M('shard'), this.view('lobby'), this.mx.load((p) => this.assets.binary(p)), loadPics((p) => this.assets.binary(p)).catch(() => {})]); this.kits = { ape, wear, gear, idol, shard }; this.player = new LocalPlayer(this.kits, this.camera); this.player.avatar.rig.addTo(this.scene); this.scene.add(this.player.rig); this.player.flat.attach(this.r.domElement); this.crowd = new Crowd(this.kits, this.scene); this.sc = buildScreens(this); this.scene.add(this.sc.wrist.mesh, this.sc.results.mesh); this.sc.wrist.mesh.visible = this.sc.results.mesh.visible = false; this.lobbyView = view; this.enter(view, 'lobby', 0); this.r.setAnimationLoop(() => this.frame()); await this.r.compileAsync(this.scene, this.camera).catch(() => {}); progress(1);
+    const M = (n: string): Promise<MeshAsset> => MeshAsset.load(n, this.assets); const [ape, wear, gear, idol, shard, view] = await Promise.all([M('ape'), M('wear'), M('gear'), M('idol'), M('shard'), this.view('lobby'), this.mx.load((p) => this.assets.binary(p)), loadPics((p) => this.assets.binary(p)).catch(() => {})]); this.kits = { ape, wear, gear, idol, shard }; this.player = new LocalPlayer(this.kits, this.camera); this.player.avatar.rig.addTo(this.scene); this.scene.add(this.player.rig); if (SCREEN) this.player.flat.attach(this.r.domElement); this.crowd = new Crowd(this.kits, this.scene); this.sc = buildScreens(this); this.scene.add(this.sc.wrist.mesh, this.sc.results.mesh); this.sc.wrist.mesh.visible = this.sc.results.mesh.visible = false; this.lobbyView = view; this.enter(view, 'lobby', 0); this.r.setAnimationLoop(() => this.frame()); await this.r.compileAsync(this.scene, this.camera).catch(() => {}); progress(1);
   }
   private monsters(): Promise<Record<number, MeshAsset>> { return (this.monsterKits ??= Promise.all(['lank', 'hark', 'bather'].map((n) => MeshAsset.load(n, this.assets))).then(([a, b, c]) => (this.monAssets = { [KIND.lank]: a!, [KIND.hark]: b!, [KIND.bather]: c! }))); }
   /** Connect and step inside. `code` joins a friend's lobby straight away. */
@@ -147,16 +149,21 @@ export class App implements AppApi, PropHost, CrowdHost {
     const tk = [...this.crowd.friends.values()].filter((f) => f.talk).map((f) => f.pid).concat(this.voiceChat.talking ? [S.pid] : []); const key = tk.join(); if (key !== this.talkKey) { this.talkKey = key; S.talking.clear(); for (const k of tk) S.talking.add(k); S.touch('talk'); }
     // ---- light, air, sound, picture
     this.fx.update(dt); this.shade(t); this.lights(dt, t); this.steam(dt); this.audio(dt, t); if (this.entered) { this.poseAcc += dt; if (this.poseAcc >= 1 / POSE_HZ) { this.poseAcc = Math.min(this.poseAcc - 1 / POSE_HZ, 1 / POSE_HZ); if (P.fade < 0.999 || S.place === 'lobby') { P.pose.voice = this.voiceChat.talking ? this.voiceChat.level : 0; if (this.voiceChat.talking) P.pose.flags |= Flag.Speaking; const d = new DataView(this.out); d.setUint8(0, Bin.Pose); writePose(d, 1, P.pose); this.net.sendBinary(this.out.slice(0)); } } }
-    if (this.skip) { this.tickFrame(); return; } lv.cull(P.head.x, P.head.z); this.r.info.reset(); if (G.flCount.value > 0 && P.torch && this.quality.shadow) this.shadow.render(this.r, this.scene, v1.set(...(G.flPos.value[0]!.toArray().slice(0, 3) as V3)), v2.set(...(G.flDir.value[0]!.toArray().slice(0, 3) as V3))); else this.shadow.off(); this.r.render(this.scene, this.camera); this.stats.calls = this.r.info.render.calls; this.stats.tris = this.r.info.render.triangles; this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05; this.tickFrame(); this.autoQuality(raw);
+    if (this.skip || (this.idle && this.idleN++ % 30)) { this.tickFrame(); return; } lv.cull(P.head.x, P.head.z); this.r.info.reset(); if (G.flCount.value > 0 && P.torch && this.quality.shadow) this.shadow.render(this.r, this.scene, v1.set(...(G.flPos.value[0]!.toArray().slice(0, 3) as V3)), v2.set(...(G.flDir.value[0]!.toArray().slice(0, 3) as V3))); else this.shadow.off(); this.r.render(this.scene, this.camera); this.stats.calls = this.r.info.render.calls; this.stats.tris = this.r.info.render.triangles; this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05; this.tickFrame(); this.autoQuality(raw);
   }
+  /** Out of the headset the game goes on, but its picture is only a backdrop: redraw it now and then. */
+  idle = false; private idleN = 0;
   /** Called when a headset session starts or ends. */
   entered3d(on: boolean): void { document.body.classList.toggle('xr', on); this.player.vrChanged(); if (on) { this.r.xr.setFoveation(this.quality.fov); } else { this.closeMenu(); this.resize(); } }
   private lastPreview: string | number = '';
   onFrame(f: () => void): void { this.tickFrame = f; }
   private autoQuality(raw: number): void { if (settings.quality !== 'auto' || !this.entered || this.player.fade > 0 || raw > 0.4) { this.slow = 0; return; } const lim = this.xr ? 1 / 60 : 1 / 34; this.slow += raw > lim ? raw : -raw * 1.5; if (this.slow < 0) this.slow = 0; if (this.slow > 5 && this.autoDrop < 2) { this.slow = 0; this.autoDrop++; this.setQuality(); } }
 
+  /** What to call each control, given the controllers in use. */
+  controls(): Controls { return controls(this.player.input.hands[0].style, settings.leftMenu); }
+  private styleWas = ''; private leftWas = true;
   private buttons(): void {
-    const P = this.player, [l, r] = P.input.hands, menu = settings.leftMenu ? l : r, other = settings.leftMenu ? r : l, F = P.flat; if (!this.entered) return; if (l.hitB || r.hitB || F.hit('KeyF')) { P.torch = !P.torch; this.gloom = -60; this.mx.ui('torch', 0.8); } this.darkHint(); if (menu.hitA || F.hit('KeyM') || F.hit('Tab')) this.toggleMenu(); this.voiceChat.pushed = other.a || F.keys.has('KeyV');
+    const P = this.player, [l, r] = P.input.hands, menu = settings.leftMenu ? l : r, other = settings.leftMenu ? r : l, F = P.flat; if (!this.entered) return; if (l.hitB || r.hitB || F.hit('KeyF')) { P.torch = !P.torch; this.gloom = -60; this.mx.ui('torch', 0.8); } this.darkHint(); if (menu.hitA || F.hit('KeyM') || F.hit('Tab')) this.toggleMenu(); this.voiceChat.pushed = other.a || other.bare || F.keys.has('KeyV'); if (l.style !== this.styleWas || settings.leftMenu !== this.leftWas) { this.styleWas = l.style; this.leftWas = settings.leftMenu; this.s.touch('input'); }
     // Bare hands have no buttons: turn a palm up and pinch for the menu.
     if (menu.bare && menu.hitTrigger) { v1.set(settings.leftMenu ? 1 : -1, 0, 0).applyQuaternion(menu.quat); if (v1.y > 0.75) this.toggleMenu(); } if (other.bare && other.hitTrigger) { v1.set(settings.leftMenu ? -1 : 1, 0, 0).applyQuaternion(other.quat); if (v1.y > 0.75) { P.torch = !P.torch; this.mx.ui('torch', 0.8); } }
   }
@@ -165,7 +172,7 @@ export class App implements AppApi, PropHost, CrowdHost {
   private darkHint(): void {
     const P = this.player, dt = Math.min(0.1, this.clock - this.gloomAt); this.gloomAt = this.clock; if (this.s.place === 'lobby' || P.torch || this.s.me?.status !== 'alive' || this.nudges > 2) return;
     let l = 0; for (const c of P.avatar.rig.amb) l += (c.x * 0.3 + c.y * 0.59 + c.z * 0.11) / 6; this.gloom = l < 0.035 ? this.gloom + dt : Math.max(Math.min(this.gloom, 0), this.gloom - dt * 2); if (this.gloom < 1.6) return; this.gloom = -25; this.nudges++;
-    this.hud.toast(this.xr ? (P.input.hands[0].bare ? 'Too dark? Palm up and pinch with your free hand for the lamp.' : 'Too dark? The upper face button switches your chest lamp.') : !document.getElementById('touch')!.hidden ? 'Too dark? Tap Lamp.' : 'Too dark? Press F for your chest lamp.');
+    this.hud.toast(this.xr ? `Too dark? ${this.controls().lamp} for your chest lamp.` : document.getElementById('touch')?.hidden === false ? 'Too dark? Tap Lamp.' : 'Too dark? Press F for your chest lamp.');
   }
   private menuFrame(dt: number): void {
     const P = this.player, w = this.sc.wrist.mesh, W = this.watch.mesh; if (this.menuOpen) { if (this.xr) { const h = P.hands[settings.leftMenu ? 0 : 1]; v1.copy(h).add(v2.set(0, 0.2, 0)); if (w.position.distanceTo(v1) > 1.5) w.position.copy(v1); else w.position.lerp(v1, 1 - Math.exp(-dt * 14)); w.lookAt(P.head); } else if (P.head.distanceTo(this.menuAt) > 0.9 || P.held) this.closeMenu(); else this.fit(this.sc.wrist, 0.42); } if (this.sc.results.mesh.visible) this.fit(this.sc.results, 0.5); document.body.classList.toggle('menu', this.menuOpen || this.sc.results.mesh.visible);

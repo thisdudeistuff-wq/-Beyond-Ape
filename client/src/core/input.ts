@@ -1,12 +1,13 @@
 import { Euler, Matrix4, Quaternion, Vector3, type WebGLRenderer } from 'three';
 import type { HandInput } from '../../../shared/physics/locomotion.ts';
+import { padStyle, readPad, type PadState, type PadStyle } from './device.ts';
 
 /** One hand as the game sees it, wherever it came from. Positions are in tracking space. */
-export class Hand implements HandInput {
-  readonly pos = new Vector3(); readonly quat = new Quaternion(); tracked = false; grip = 0; trigger = 0;
+export class Hand implements HandInput, PadState {
+  readonly pos = new Vector3(); readonly quat = new Quaternion(); tracked = false; grip = 0; trigger = 0; squeeze = 0; zone: PadState['zone'] = ''; style: PadStyle | 'bare' = 'face';
   /** Pointing ray, also in tracking space. */
   readonly rayPos = new Vector3(); readonly rayDir = new Vector3(0, 0, -1);
-  /** Lower face button, upper face button, stick click. `hit*` are true for the frame the button went down. */
+  /** Menu or talk, and lamp: the lower and upper face buttons, or whatever stands in for them. `hit*` are true for the frame the button went down. */
   a = false; b = false; hitA = false; hitB = false; hitTrigger = false; upTrigger = false; hitGrip = false; upGrip = false;
   stickX = 0; stickY = 0; curlIndex = 0; curlRest = 0; bare = false; thumb = 0;
   private wasA = false; private wasB = false; private wasT = false; private wasG = false; pad: Gamepad | null = null;
@@ -39,16 +40,16 @@ export class Input {
       const ray = f.getPose(src.targetRaySpace, ref); q.set(o.x, o.y, o.z, o.w); if (ray) { const a = ray.transform.orientation, b = ray.transform.position; h.rayPos.set(b.x, b.y, b.z); h.rayDir.set(0, 0, -1).applyQuaternion(e2.set(a.x, a.y, a.z, a.w)); } else { h.rayPos.set(c.x, c.y, c.z); h.rayDir.set(0, 0, -1).applyQuaternion(q); }
       // Fingers follow the aiming direction, tipped down a little so a natural hold lays the palm flat when the wrist turns over.
       X.set(1, 0, 0).applyQuaternion(q); F.copy(h.rayDir).applyAxisAngle(X, -0.32); handFrame(F, v.copy(X), h.quat); h.pos.set(c.x, c.y, c.z).addScaledVector(F.set(0, 0, -1).applyQuaternion(h.quat), 0.03);
-      const g = src.gamepad; h.pad = g ?? null; if (g) { const B = g.buttons, val = (k: number): number => B[k]?.value ?? 0; h.trigger = val(0); h.grip = val(1); h.a = !!B[4]?.pressed; h.b = !!B[5]?.pressed; h.stickX = g.axes[2] ?? g.axes[0] ?? 0; h.stickY = g.axes[3] ?? g.axes[1] ?? 0; h.thumb = B[3]?.touched || B[4]?.touched || B[5]?.touched || B[4]?.pressed ? 1 : 0; h.curlIndex += ((B[0]?.touched ? 0.35 + h.trigger * 0.65 : 0.02) - h.curlIndex) * 0.35; h.curlRest += (0.12 + h.grip * 0.88 - h.curlRest) * 0.35; }
+      const g = src.gamepad; h.pad = g ?? null; if (g) { const B = g.buttons; h.style = padStyle(src.profiles, B.length); readPad(h.style, g, h); h.curlIndex += ((B[0]?.touched ? 0.35 + h.trigger * 0.65 : 0.02) - h.curlIndex) * 0.35; h.curlRest += (0.12 + Math.max(h.grip, h.squeeze) * 0.88 - h.curlRest) * 0.35; }
     }
-    for (let i = 0; i < 2; i++) { const h = this.hands[i]!; h.tracked = seen[i]!; if (!h.tracked) { h.grip = h.trigger = 0; h.stickX = h.stickY = 0; h.a = h.b = false; } h.edges(); } return true;
+    for (let i = 0; i < 2; i++) { const h = this.hands[i]!; h.tracked = seen[i]!; if (!h.tracked) { h.grip = h.trigger = 0; h.stickX = h.stickY = 0; h.a = h.b = false; h.zone = ''; } h.edges(); } return true;
   }
   /** Camera-tracked bare hands: a fist latches, a pinch clicks. */
   private bare(f: XRFrame, hand: XRHand, ref: XRReferenceSpace, h: Hand): boolean {
     const J = (n: XRHandJoint): Vector3 | null => { const j = hand.get(n), p = j && f.getJointPose ? f.getJointPose(j, ref) : null; return p ? new Vector3(p.transform.position.x, p.transform.position.y, p.transform.position.z) : null; };
     const wr = J('wrist'), kn = J('middle-finger-phalanx-proximal'), im = J('index-finger-phalanx-proximal'), pm = J('pinky-finger-phalanx-proximal'), it = J('index-finger-tip'), mt = J('middle-finger-tip'), rt = J('ring-finger-tip'), tt = J('thumb-tip'); if (!wr || !kn || !im || !pm || !it || !mt || !rt || !tt) return false;
     F.subVectors(kn, wr); Y.subVectors(im, pm); Z.copy(F).negate().normalize(); handFrame(F, v.crossVectors(Y, Z), h.quat); h.pos.lerpVectors(wr, kn, 0.72);
-    const len = wr.distanceTo(kn), curl = (t: Vector3): number => Math.min(1, Math.max(0, 1.12 - (t.distanceTo(wr) - len * 0.75) / (len * 0.95))); h.curlIndex = curl(it); h.curlRest = (curl(mt) + curl(rt)) / 2; const pinch = it.distanceTo(tt); h.trigger = Math.min(1, Math.max(0, (0.045 - pinch) / 0.03)); h.grip = h.curlRest > 0.72 ? 1 : 0; h.thumb = 1; h.a = h.b = false; h.stickX = h.stickY = 0; h.bare = true; h.pad = null;
+    const len = wr.distanceTo(kn), curl = (t: Vector3): number => Math.min(1, Math.max(0, 1.12 - (t.distanceTo(wr) - len * 0.75) / (len * 0.95))); h.curlIndex = curl(it); h.curlRest = (curl(mt) + curl(rt)) / 2; const pinch = it.distanceTo(tt); h.trigger = Math.min(1, Math.max(0, (0.045 - pinch) / 0.03)); h.grip = h.curlRest > 0.72 ? 1 : 0; h.thumb = 1; h.a = h.b = false; h.stickX = h.stickY = 0; h.bare = true; h.style = 'bare'; h.pad = null;
     h.rayPos.copy(im); h.rayDir.copy(kn).sub(this.head).add(v.set(0, 0.12, 0)).normalize(); return true;
   }
 }

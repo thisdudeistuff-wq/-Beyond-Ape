@@ -2,7 +2,9 @@
 
 A VR horror game for up to 12 players. You have no legs. You push, swing, climb and throw yourself through the Backrooms with your arms, and something in there is listening.
 
-It runs in the headset's browser, so there is nothing to install: open the link on a Quest and press **Enter VR**. It also plays on a computer or phone, with the same arm physics driven by keys or touch.
+It runs in the browser, so there is nothing to install: open the link and press **Enter VR**.
+
+**Plays on:** Quest 2, Quest 3S, Quest 3, and SteamVR headsets on a Windows PC (Chrome or Edge). It is VR only. On a phone, a tablet, a Mac or any other headset, the page explains how to open the game on one that works.
 
 ![The lobby](docs/lobby.jpg)
 
@@ -26,22 +28,29 @@ npm run build
 npm start          # http://localhost:8080
 ```
 
-Headsets only allow VR on `https://` or `localhost`. For a Quest on the same network, put a tunnel such as `cloudflared tunnel --url http://localhost:8080` in front, or use the Dockerfile on any host with HTTPS.
+Browsers only allow VR on `https://` or `localhost`, so a SteamVR headset on that computer works straight away. For a Quest on the same network, put a tunnel such as `cloudflared tunnel --url http://localhost:8080` in front, or use the Dockerfile on any host with HTTPS.
 
 If no server answers, the game carries on by itself: the lobby and every expedition work solo.
 
+**On SteamVR:** start SteamVR first. In its settings, under OpenXR, make SteamVR the active runtime. Then open the link in Chrome or Edge.
+
 ## How to move
 
-| | Headset | Computer |
-|---|---|---|
-| Move | Put your hands on a surface and push yourself along | `W A S D`, `Shift` to go faster |
-| Jump | Push down hard with both hands | `Space` |
-| Climb | Grip pipes, vines, ladders and shelves | Hold a mouse button on them |
-| Turn | Turn around, or right stick for snap/smooth turn | Mouse |
-| Grab, press, throw | Grip; poke buttons with a fingertip or point and pull the trigger | Left and right mouse buttons |
-| Chest lamp | Upper face button (`B` or `Y`) | `F` |
-| Menu | Lower face button on your menu hand | `M` or `Tab` |
-| Talk | Open mic, mute it from the menu | Same, or hold `V` |
+| | |
+|---|---|
+| Move | Put your hands on a surface and push yourself along |
+| Jump | Push down hard with both hands |
+| Climb | Grip pipes, vines, ladders and shelves |
+| Grab, press, throw | Grip; poke buttons with a fingertip or point and pull the trigger |
+
+The other controls depend on what you hold. The menu hand is the left one unless you change it in settings.
+
+| | Quest and other controllers with two face buttons | Valve Index | Vive wands | Bare hands (Quest) |
+|---|---|---|---|---|
+| Turn | Right stick | Right stick | Sides of the right trackpad | Turn around |
+| Chest lamp | Upper face button | Click a stick | Top of a trackpad | Other palm up, pinch |
+| Menu | Lower face button, menu hand | `A`, menu hand | Bottom of the trackpad, menu hand | Menu palm up, pinch |
+| Push to talk (if turned on) | Lower face button, other hand | `A`, other hand | Bottom of the trackpad, other hand | Always open |
 
 There is no thumbstick walking anywhere.
 
@@ -56,14 +65,16 @@ There is no thumbstick walking anywhere.
   - *The Drowned Baths*: return the idols and sing back the floor. The **Bather** only moves when nobody is looking. Count who is looking.
 - **Being caught** puts you in a cage. Friends can let you out. The third time you stay.
 - **Amber and cosmetics.** Furs, hats, glasses, scarves and backpacks to buy, wear and admire in the mirror.
+- **Tuned per headset.** Quest 2 runs at 72 frames a second and Quest 3 and 3S at 90, with detail that steps down by itself if a headset falls behind.
 - **Comfort.** Snap or smooth turning, vignette, captions for sounds, softer scares, left-handed menu, brightness and quality settings.
 
 ## For developers
 
 ```
-npm run dev         # live-reloading client
+npm run dev         # live-reloading client; also plays with keys or touch, for testing without a headset
 npm run check       # type check and tests
-npm run build:solo  # static single-player build in dist-solo/, for any plain web host
+npm run build:test  # the same, built into dist-test/; serve it with DIST_DIR=dist-test npm start
+npm run build:solo  # static single-player build in dist-solo/, for any plain web host; plays with keys or touch
 npm run bots -- --n 11 --talk 2 --start yellow    # fill a lobby with simulated players
 ```
 
@@ -74,7 +85,7 @@ npm run bots -- --n 11 --talk 2 --start yellow    # fill a lobby with simulated 
 | `client/` | three.js renderer, WebXR input, avatars, audio, screens |
 | `tools/` | The art and sound pipeline (Blender's Python module and numpy), bots, screenshots |
 
-Server settings (environment variables): `PORT`, `DATA_DIR`, `ADMIN_TOKEN` (read reports at `/api/reports` with `Authorization: Bearer <token>`), `MAX_PER_IP`.
+Server settings (environment variables): `PORT`, `DATA_DIR`, `DIST_DIR`, `ADMIN_TOKEN` (read reports at `/api/reports` with `Authorization: Bearer <token>`), `MAX_PER_IP`.
 
 The server checks every movement against what arms can do, owns all items, puzzles and money, and limits message rates.
 

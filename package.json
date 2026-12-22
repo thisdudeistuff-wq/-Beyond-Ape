@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "vite --config vite.config.ts",
     "build": "vite build --config vite.config.ts",
+    "build:test": "vite build --config vite.config.ts --mode test",
     "build:solo": "vite build --config vite.config.ts --mode solo",
     "start": "node server/main.ts",
     "typecheck": "tsc --noEmit",
