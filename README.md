@@ -1,10 +1,14 @@
 # Beyond Ape
 
-A VR horror game for up to 12 players. You have no legs. You push, swing, climb and throw yourself through the Backrooms with your arms, and things in there learn how you move.
+A VR horror game for up to 12 players. You have no legs. You push, swing, climb and throw yourself through the Backrooms with your arms, and something in there is listening.
 
 It runs in the headset's browser, so there is nothing to install: open the link on a Quest and press **Enter VR**. It also plays on a computer or phone, with the same arm physics driven by keys or touch.
 
 ![The lobby](docs/lobby.jpg)
+
+| Yellow Halls | Pipeworks | Drowned Baths |
+| --- | --- | --- |
+| ![The Lank](docs/yellow.jpg) | ![The Hark](docs/pipes.jpg) | ![The Bather](docs/baths.jpg) |
 
 ## Play it
 
@@ -44,7 +48,7 @@ There is no thumbstick walking anywhere.
 ## What is in it
 
 - **The lobby.** A concrete atrium around a climbing tree, with a gym of things to swing on, a lounge, a shop, a mirror hall, settings, a leaderboard with a Report button beside every player, a party board and three portals. It also has secrets.
-- **Lobbies and parties.** Public and private lobbies of up to 12, four-letter codes, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty, and removing or muting players.
+- **Lobbies and parties.** Public and private lobbies of up to 12, four-letter codes, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty, and removing or muting players. Latecomers can follow a running expedition, and a dropped connection keeps your seat for a minute.
 - **Voice.** Proximity chat that fades with distance, echoes in the room you are in and is muffled by walls.
 - **Three expeditions**, each with its own puzzles, tapes, amber to collect and hidden rooms:
   - *The Yellow Halls*: restore the power, read the walls, punch in the code. The **Lank** watches from around corners, creeps in from outside your view, cuts off your escape and, in a group, goes for whoever strayed.
@@ -59,6 +63,7 @@ There is no thumbstick walking anywhere.
 ```
 npm run dev         # live-reloading client
 npm run check       # type check and tests
+npm run build:solo  # static single-player build in dist-solo/, for any plain web host
 npm run bots -- --n 11 --talk 2 --start yellow    # fill a lobby with simulated players
 ```
 

@@ -255,6 +255,7 @@ class Builder:
         with open(f'{s.out}/{L.name}.lvl', 'wb') as f: f.write(struct.pack('<4sI', b'BAL1', len(js)) + js + bytes(blob))
         log(f'{L.name}.lvl {os.path.getsize(f"{s.out}/{L.name}.lvl") / 1e6:.1f} MB, {head["tris"]} tris, {len(meshes)} meshes, collision {len(I)} tris'); 
         if not os.environ.get('NOENC'): s.enc.run(); log('textures encoded')
+        if not DRAFT: import subprocess; subprocess.run(['node', os.path.join(os.path.dirname(__file__), '..', 'pvs.ts'), L.name], check=True)   # aim rays at every chunk the random ones called hidden
     def grown(s, by=.0016):
         """Quads widened by a hair so neighbours overlap; otherwise T-junctions let bright fog glint through the cracks."""
         if not hasattr(s, '_grown'):
