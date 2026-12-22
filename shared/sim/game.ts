@@ -7,7 +7,7 @@ import { TAPES } from './catalog.ts';
 import { Bather, Hark, KIND, Lank, Monster, MS, type MonWorld, type Noise, type Prey } from './monsters.ts';
 import { rng, type LevelSim } from './nav.ts';
 
-export interface GamePlayer { pid: number; name: string; prey: Prey; hands: [Vector3, Vector3]; status: 'alive' | 'caught' | 'held' | 'escaped' | 'lost'; strikes: number; heldBy: Monster | null; heldAt: number; cagedAt: number; shards: number; rescues: number; tapes: string[]; scald: number }
+export interface GamePlayer { pid: number; /** Connection dropped; not to be hunted. */ gone: boolean; name: string; prey: Prey; hands: [Vector3, Vector3]; status: 'alive' | 'caught' | 'held' | 'escaped' | 'lost'; strikes: number; heldBy: Monster | null; heldAt: number; cagedAt: number; shards: number; rescues: number; tapes: string[]; scald: number }
 export interface GameHost {
   /** pid 0 sends to everyone in the game. */
   send(m: S2C, pid?: number): void;
@@ -56,11 +56,13 @@ export class Game implements MonWorld {
 
   join(pid: number, name: string, strikes = 0): void {
     const prey: Prey = { pid, head: new Vector3(0, -50, 0), fwd: new Vector3(0, 0, -1), vel: new Vector3(), free: false, voice: 0, torch: false, seenBy: 0, zone: 0, lastMoved: 0 };
-    this.players.set(pid, { pid, name, prey, hands: [new Vector3(), new Vector3()], status: 'alive', strikes, heldBy: null, heldAt: 0, cagedAt: 0, shards: 0, rescues: 0, tapes: [], scald: 0 }); this.prey = [...this.players.values()].map((p) => p.prey);
+    this.players.set(pid, { pid, name, gone: false, prey, hands: [new Vector3(), new Vector3()], status: 'alive', strikes, heldBy: null, heldAt: 0, cagedAt: 0, shards: 0, rescues: 0, tapes: [], scald: 0 }); this.prey = [...this.players.values()].map((p) => p.prey);
   }
+  /** Their connection dropped or just came back: nothing hunts them until they send a pose again. */
+  away(pid: number): void { for (const i of this.items) if (i.state === 'held' && i.by === pid) this.drop(pid, i.id, null, null); const p = this.players.get(pid); if (p) { p.gone = true; p.prey.free = false; p.prey.voice = 0; } }
   leave(pid: number): void { for (const i of this.items) if (i.state === 'held' && i.by === pid) this.drop(pid, i.id, null, null); for (const m of this.monsters) if (m.victim === pid) m.victim = 0; this.players.delete(pid); this.prey = [...this.players.values()].map((p) => p.prey); this.verdict(); }
   info(): GameInfo { return { map: this.map, difficulty: this.difficulty, elapsed: this.time, limit: this.limit, entities: [...this.ents.values()], items: this.items, objective: this.objective, power: [...this.power] }; }
-  pose(pid: number, head: Vector3, fwd: Vector3, vel: Vector3, l: Vector3, r: Vector3, voice: number, torch: boolean): void { const p = this.players.get(pid); if (!p) return; const q = p.prey; q.head.copy(head); q.fwd.copy(fwd); q.vel.copy(vel); q.voice = voice; q.torch = torch; q.zone = this.sim.data.zoneAt(head.x, head.z); q.free = p.status === 'alive'; p.hands[0].copy(l); p.hands[1].copy(r); if (voice > 0.12 && q.free) this.noise(head, 0.18 + voice * 0.55, pid, 'voice'); }
+  pose(pid: number, head: Vector3, fwd: Vector3, vel: Vector3, l: Vector3, r: Vector3, voice: number, torch: boolean): void { const p = this.players.get(pid); if (!p) return; p.gone = false; const q = p.prey; q.head.copy(head); q.fwd.copy(fwd); q.vel.copy(vel); q.voice = voice; q.torch = torch; q.zone = this.sim.data.zoneAt(head.x, head.z); q.free = p.status === 'alive'; p.hands[0].copy(l); p.hands[1].copy(r); if (voice > 0.12 && q.free) this.noise(head, 0.18 + voice * 0.55, pid, 'voice'); }
 
   // ---- MonWorld -------------------------------------------------------------------------------------------
   lit(z: number): number { return this.power[z] ?? 1; }
@@ -132,7 +134,7 @@ export class Game implements MonWorld {
     if (!this.monsters.length && this.time > 14 - this.difficulty * 3) this.spawnMonsters();
     for (let i = this.later.length - 1; i >= 0; i--) if (this.later[i]!.at <= this.time) { const [l] = this.later.splice(i, 1); l!.f(); }
     for (const n of this.noises) for (const m of this.monsters) m.hear(n); this.noises.length = 0;
-    for (const p of this.players.values()) p.prey.free = p.status === 'alive' && p.prey.head.y > -40;
+    for (const p of this.players.values()) p.prey.free = p.status === 'alive' && !p.gone && p.prey.head.y > -40;
     for (const m of this.monsters) m.tick(dt);
     const cage = this.ents.get('cage')!, exit = this.ents.get('exit')!, solo = this.active().length <= 1;
     for (const p of this.players.values()) {

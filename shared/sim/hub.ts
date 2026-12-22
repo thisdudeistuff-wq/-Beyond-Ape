@@ -18,8 +18,12 @@ const BAD = /(n[i1!]gg|f[a@]gg?[o0]t|k[i1]ke|sp[i1]c\b|ch[i1]nk|tr[a@]nny|r[e3]t
 export function cleanName(s: unknown): string { const n = String(s ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} _.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); return !n || BAD.test(n.replace(/[ _.\-]/g, '')) ? 'Ape' + (100 + Math.floor(Math.random() * 900)) : n; }
 const SPEED = 15, SLACK = 2.2;
 
+const NOWHERE: Conn = { send: () => {}, bin: () => {}, close: () => {} };
+/** How long a dropped player keeps their seat, in ms. */
+const HOLD = { lobby: 15000, game: 60000 };
+
 export class Player {
-  readonly conn: Conn; readonly profile: Profile; room: Room | null = null; party: Party | null = null; pid = 0; place: PlaceId = 'lobby'; ready = false; loaded = false; status: PlayerStatus = 'lobby';
+  conn: Conn; /** When the connection dropped, 0 while connected. The seat is kept for a while. */ away = 0; back: { pos: V3; yaw: number } | null = null; readonly profile: Profile; room: Room | null = null; party: Party | null = null; pid = 0; place: PlaceId = 'lobby'; ready = false; loaded = false; status: PlayerStatus = 'lobby';
   readonly pose: Pose = newPose(); hasPose = false; private readonly okPos = new Vector3(); private budget = SLACK; private lastAt = 0; private bad = 0; ping = 0; readonly mutes = new Set<string>(); readonly reported = new Set<string>(); reports: number[] = []; private bucket = 60; private bucketAt = 0; silenced = false; voiceBytes = 0;
   constructor(conn: Conn, profile: Profile) { this.conn = conn; this.profile = profile; }
   send(m: S2C): void { this.conn.send(m); }
@@ -35,7 +39,9 @@ export class Player {
     let ok = d <= this.budget; if (ok && sim && d > 0.45 && !sim.los(this.okPos, _v.set(x, y, z))) ok = sim.pathLength(this.okPos, _v) < this.budget + 3.5;
     if (!ok) { if (++this.bad > 8) { this.bad = 0; this.send({ t: 'tp', pos: [this.okPos.x, this.okPos.y, this.okPos.z], yaw: 0, why: 'sync' }); } return false; } this.budget -= d; this.bad = 0; this.okPos.set(x, y, z); return true;
   }
-  moved(to: V3): void { this.okPos.set(...to); this.hasPose = true; this.bad = 0; this.budget = SLACK + 2; }
+  /** Connection lost: remember where to put them back. */
+  park(now: number): void { this.away = Math.max(1, now); this.conn = NOWHERE; this.ready = false; if (this.hasPose) { _f.set(0, 0, -1).applyQuaternion(_q.set(...this.pose.hq)); this.back = { pos: [this.okPos.x, this.okPos.y, this.okPos.z], yaw: Math.atan2(-_f.x, -_f.z) }; } }
+  moved(to: V3): void { if (this.away) this.back = { pos: to, yaw: this.back?.yaw ?? 0 }; this.okPos.set(...to); this.hasPose = true; this.bad = 0; this.budget = SLACK + 2; }
 }
 const _v = new Vector3(), _q = new Quaternion(), _f = new Vector3(), _l = new Vector3(), _r = new Vector3(), _h = new Vector3(), _w = new Vector3();
 
@@ -62,14 +68,17 @@ export class Room {
   remove(p: Player, why = ''): void {
     if (!this.players.delete(p.pid)) return; this.game?.leave(p.pid); const pid = p.pid; p.room = null; p.pid = 0; if (why) p.send({ t: 'left', why }); if (this.host === p) this.host = [...this.players.values()][0] ?? null; this.cast({ t: 'gone', pid }); this.cast({ t: 'toast', msg: `${p.profile.name} left`, kind: 'info' }); if (!this.players.size) this.emptySince = this.hub.o.now(); if (this.phase === 'countdown') this.stopCountdown(); this.sync();
   }
+  /** Somebody's connection dropped. Monsters lose interest, their hands open, and the seat waits. */
+  park(p: Player): void { p.park(this.hub.o.now()); this.game?.away(p.pid); this.cast({ t: 'toast', msg: `${p.profile.name} lost connection`, kind: 'info' }); this.touch(); }
+  resume(p: Player): void { p.away = 0; p.loaded = false; p.resetMotion(); if (this.game && p.place === this.map) this.game.away(p.pid); p.send({ t: 'joined', pid: p.pid, room: this.info(), place: p.place, spawn: (p.pid - 1) % MAX_PLAYERS }); p.party?.sync(); this.sync(); }
   sync(): void { this.dirty = false; this.cast({ t: 'room', room: this.info() }); this.cast({ t: 'players', players: [...this.players.values()].map((p) => this.row(p)) }); }
-  private row(p: Player): PlayerInfo { const g = this.game?.players.get(p.pid), s = p.profile.stats; return { pid: p.pid, name: p.profile.name, level: levelOf(p.profile.xp), escapes: s.escapes, status: g && p.place !== 'lobby' ? (g.status === 'held' ? 'caught' : g.status === 'lost' ? 'lobby' : g.status) : p.ready ? 'ready' : 'lobby', ready: p.ready, host: this.host === p, party: p.party?.code ?? '', look: p.profile.look, ping: Math.round(p.ping), muted: p.silenced }; }
+  private row(p: Player): PlayerInfo { const g = this.game?.players.get(p.pid), s = p.profile.stats; return { pid: p.pid, name: p.profile.name, level: levelOf(p.profile.xp), escapes: s.escapes, status: p.away ? 'away' : g && p.place !== 'lobby' ? (g.status === 'held' ? 'caught' : g.status === 'lost' ? 'lobby' : g.status) : p.ready ? 'ready' : 'lobby', ready: p.ready, host: this.host === p, party: p.party?.code ?? '', look: p.profile.look, ping: Math.round(p.ping), muted: p.silenced }; }
 
   // ---- match flow -----------------------------------------------------------------------------------------
   start(by: Player): void { if (this.host !== by) { by.toast('Only the lobby leader can start.', 'bad'); return; } if (this.phase !== 'lobby') return; const late = [...this.players.values()].filter((p) => !p.ready && p !== by); this.phase = 'countdown'; this.count = late.length ? 10 : 5; this.countAt = this.hub.o.now(); this.cast({ t: 'countdown', n: this.count }); void this.hub.o.level(this.map).then((l) => (this.levels[this.map] = l)); this.sync(); }
   stopCountdown(): void { if (this.phase !== 'countdown') return; this.phase = 'lobby'; this.cast({ t: 'countdown', n: -1 }); this.sync(); }
   private launch(): void {
-    const sim = this.levels[this.map]; if (!sim) { this.count = 1; return; } this.phase = 'game'; this.strikes.clear(); const roster = [...this.players.values()]; for (const p of roster) { p.place = this.map; p.ready = false; p.loaded = false; p.resetMotion(); p.profile.stats.games++; }
+    const sim = this.levels[this.map]; if (!sim) { this.count = 1; return; } this.phase = 'game'; this.strikes.clear(); const roster = [...this.players.values()]; for (const p of roster) { p.place = this.map; p.back = null; p.ready = false; p.loaded = false; p.resetMotion(); p.profile.stats.games++; }
     this.game = new Game(this.map, this.difficulty, sim, { send: (m, pid) => { if (m.t === 'tp' && pid) { this.players.get(pid)?.moved(m.pos); } if (pid) this.players.get(pid)?.send(m); else this.cast(m, this.map); if (m.t === 'caught' || m.t === 'freed' || m.t === 'escaped') this.touch(); if (m.t === 'caught') { const q = this.players.get(m.pid); if (q) q.profile.stats.caught++; } }, finished: (win, rows, tapes) => this.finish(win, rows, tapes), retire: (pid) => { const p = this.players.get(pid); if (p) { this.strikes.set(p.profile.id, 3); this.sendTo(p, 'lobby'); p.toast('Three times is enough. The lobby pulled you out.', 'bad'); } } }, (Math.random() * 2 ** 31) | 0, roster.map((p) => ({ pid: p.pid, name: p.profile.name })));
     for (const p of roster) p.send({ t: 'goto', place: this.map, spawn: (p.pid - 1) % 12 }); this.sync(); this.hub.log(`${this.code}: ${this.map} started with ${roster.length}`);
   }
@@ -79,12 +88,12 @@ export class Room {
     this.cast({ t: 'results', win, rows, seconds: secs }); this.sync();
   }
   private home(): void { this.game = null; this.phase = 'lobby'; for (const p of this.players.values()) if (p.place !== 'lobby') this.sendTo(p, 'lobby'); this.sync(); }
-  private sendTo(p: Player, place: PlaceId): void { p.place = place; p.ready = false; p.loaded = false; p.resetMotion(); p.send({ t: 'goto', place, spawn: (p.pid - 1) % 12 }); this.touch(); }
+  private sendTo(p: Player, place: PlaceId): void { p.place = place; p.back = null; p.ready = false; p.loaded = false; p.resetMotion(); p.send({ t: 'goto', place, spawn: (p.pid - 1) % 12 }); this.touch(); }
 
   handle(p: Player, m: C2S): void {
     const lead = this.host === p, g = p.place !== 'lobby' && p.loaded ? this.game : null;
     switch (m.t) {
-      case 'loaded': if (m.place === p.place) { p.loaded = true; if (this.game && p.place === this.map) p.send({ t: 'game', game: this.game.info() }); } break;
+      case 'loaded': if (m.place === p.place) { p.loaded = true; if (this.game && p.place === this.map) p.send({ t: 'game', game: this.game.info() }); if (p.back) { p.moved(p.back.pos); p.send({ t: 'tp', pos: p.back.pos, yaw: p.back.yaw, why: 'resume' }); p.back = null; } } break;
       case 'ready': p.ready = !!m.on; this.touch(); break;
       case 'map': if (lead && this.phase === 'lobby' && m.map in MAPS) { this.map = m.map; this.difficulty = Math.max(0, Math.min(2, m.difficulty | 0)); for (const q of this.players.values()) q.ready = false; this.touch(); } else if (!lead) p.toast('Only the lobby leader can pick the destination.', 'bad'); break;
       case 'start': this.start(p); break; case 'cancel': if (lead) this.stopCountdown(); break; case 'public': if (lead) { this.isPublic = !!m.on; this.touch(); } break;
@@ -130,17 +139,18 @@ export class Hub {
   log(s: string): void { this.o.log?.(s); }
   private code(n: number, used: Map<string, unknown>): string { for (;;) { let c = ''; for (let i = 0; i < n; i++) c += CODE[(Math.random() * CODE.length) | 0]; if (!used.has(c) && !BAD.test(c)) return c; } }
 
-  connect(conn: Conn): { message(m: C2S): void; binary(b: ArrayBuffer): void; closed(): void } {
+  connect(conn: Conn): { message(m: C2S): void; binary(b: ArrayBuffer): void; /** `clean`: they meant to go, so the seat isn't kept. */ closed(clean?: boolean): void } {
     let p: Player | null = null;
     return {
       message: (m) => {
-        if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+        if (!m || typeof m !== 'object' || typeof m.t !== 'string' || (p && p.conn !== conn)) return;
         if (!p) { if (m.t !== 'hello') return; if (m.v !== PROTOCOL) { conn.send({ t: 'error', code: 'version', msg: 'Please reload to get the latest version.' }); conn.close(); return; } const token = String(m.token ?? ''); if (!/^[a-zA-Z0-9_-]{16,64}$/.test(token)) { conn.send({ t: 'error', code: 'token', msg: 'Bad sign-in token.' }); conn.close(); return; }
+          const id = this.o.store.load(token, cleanName(m.name)).id, old = [...this.players].find((q) => q.profile.id === id); if (old && old.room && (old.away || m.again)) { const was = old.conn; old.conn = conn; p = old; was.close(); p.send({ t: 'welcome', profile: p.profile, now: this.o.now(), online: this.players.size, resumed: true }); old.room.resume(p); return; }
           const f = this.o.store.load(token, cleanName(m.name)); f.look = sanitizeLook(f.look, f.owned); for (const q of this.players) if (q.profile.id === f.id) { q.send({ t: 'left', why: 'You signed in somewhere else.' }); this.drop(q); q.conn.close(); } p = new Player(conn, f); this.players.add(p); p.send({ t: 'welcome', profile: f, now: this.o.now(), online: this.players.size }); return; }
         if (!p.allow(this.o.now())) return; try { this.handle(p, m); } catch (e) { this.log(`error handling ${m.t}: ${(e as Error).stack}`); }
       },
-      binary: (b) => { if (!p?.room || b.byteLength < 2) return; const d = new DataView(b), k = d.getUint8(0); if (k === Bin.Pose) p.room.pose(p, d); else if (k === Bin.VoiceUp) p.room.voice(p, b); },
-      closed: () => { if (p) this.drop(p); p = null; },
+      binary: (b) => { if (!p?.room || p.conn !== conn || b.byteLength < 2) return; const d = new DataView(b), k = d.getUint8(0); if (k === Bin.Pose) p.room.pose(p, d); else if (k === Bin.VoiceUp) p.room.voice(p, b); },
+      closed: (clean = true) => { const q = p; p = null; if (!q || q.conn !== conn) return; if (clean || !q.room) this.drop(q); else q.room.park(q); },
     };
   }
   private drop(p: Player): void { this.players.delete(p); this.leaveParty(p); p.room?.remove(p); this.o.store.save(p.profile); }
@@ -181,6 +191,6 @@ export class Hub {
     p.reports.push(now); p.reported.add(q.profile.id); this.o.store.report({ at: now, reason, room: p.room!.code, place: p.place, from: p.profile.id, fromName: p.profile.name, target: q.profile.id, targetName: q.profile.name }); p.mutes.add(q.profile.id); p.send({ t: 'reported', pid }); this.log(`report: ${reason} in ${p.room!.code}`);
     if (reason === 'voice') { const n = [...p.room!.players.values()].filter((o) => o.reported.has(q.profile.id)).length; if (n >= 3 && n * 2 >= p.room!.players.size - 1) { q.silenced = true; q.toast('Your microphone was switched off after several reports.', 'bad'); p.room!.touch(); } }
   }
-  tick(dt: number): void { const now = this.o.now(); for (const r of this.rooms.values()) { if (r.players.size) r.tick(dt); else if (r.emptySince && now - r.emptySince > 20000) { this.rooms.delete(r.code); this.log(`lobby ${r.code} closed`); } } }
+  tick(dt: number): void { const now = this.o.now(); for (const p of this.players) if (p.away && now - p.away > (p.place === 'lobby' ? HOLD.lobby : HOLD.game)) this.drop(p); for (const r of this.rooms.values()) { if (r.players.size) r.tick(dt); else if (r.emptySince && now - r.emptySince > 20000) { this.rooms.delete(r.code); this.log(`lobby ${r.code} closed`); } } }
 }
 export const newProfile = (id: string, name: string): Profile => ({ id, name, xp: 0, coins: 120, owned: [], look: sanitizeLook({ fur: (Math.random() * 4) | 0 }, []), tapes: [], eggs: [], stats: { games: 0, escapes: 0, rescues: 0, caught: 0 } });

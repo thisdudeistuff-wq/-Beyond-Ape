@@ -6,7 +6,7 @@ import { settings } from '../core/settings.ts';
 type Of<T extends S2C['t']> = Extract<S2C, { t: T }>;
 /** Connection to a game server, or to the very same rules running in this browser when there is none. */
 export class Session {
-  online = false; ready = false; private ws: WebSocket | null = null; private local: ReturnType<Hub['connect']> | null = null; private hub: Hub | null = null; private timer = 0; private pingTimer = 0; private tries = 0; private closed = false;
+  online = false; ready = false; private ws: WebSocket | null = null; private local: ReturnType<Hub['connect']> | null = null; private hub: Hub | null = null; private timer = 0; private pingTimer = 0; private tries = 0; private closed = false; private was = false; private heard = 0;
   private readonly subs = new Map<string, ((m: S2C) => void)[]>(); onBinary: (b: ArrayBuffer) => void = () => {}; onStatus: (s: 'online' | 'offline' | 'lost') => void = () => {};
   /** Server clock minus local clock, smoothed over the best round trips. */
   offset = 0; rtt = 0; /** Test runs only: let the private hub accept any position. */ trust = false; private best = 1e9; private readonly level: (n: PlaceId) => Promise<LevelSim>;
@@ -15,7 +15,7 @@ export class Session {
   now(): number { return Date.now() + this.offset; }
   private emit(m: S2C): void {
     if (m.t === 'pong') { const rtt = Date.now() - m.at; this.rtt = this.rtt ? this.rtt * 0.8 + rtt * 0.2 : rtt; if (rtt < this.best * 1.25) { this.best = Math.min(this.best + 1, rtt); const o = m.now + rtt / 2 - Date.now(); this.offset = this.offset ? this.offset + (o - this.offset) * 0.3 : o; } return; }
-    if (m.t === 'welcome') { this.ready = true; this.offset = m.now - Date.now(); } for (const f of this.subs.get(m.t) ?? []) f(m);
+    if (m.t === 'welcome') { this.ready = true; this.was = this.ws !== null; this.offset = m.now - Date.now(); } for (const f of this.subs.get(m.t) ?? []) f(m);
   }
   static url(): string { const s = settings.server.trim(); if (s) return s.replace(/^http/, 'ws').replace(/\/$/, '') + (s.endsWith('/ws') ? '' : '/ws'); return location.origin.replace(/^http/, 'ws') + location.pathname.replace(/[^/]*$/, '') + 'ws'; }
 
@@ -26,13 +26,16 @@ export class Session {
   private dial(url: string, wait: number): Promise<boolean> {
     return new Promise((done) => {
       let ws: WebSocket; try { ws = new WebSocket(url); } catch { done(false); return; } ws.binaryType = 'arraybuffer'; let open = false; const t = setTimeout(() => { if (!open) { ws.close(); done(false); } }, wait);
-      ws.onopen = () => { open = true; clearTimeout(t); this.ws = ws; this.online = true; this.tries = 0; this.best = 1e9; ws.send(JSON.stringify(this.hello())); this.ping(); clearInterval(this.pingTimer); this.pingTimer = window.setInterval(() => this.ping(), 2000); this.onStatus('online'); done(true); };
-      ws.onmessage = (e) => { if (typeof e.data === 'string') this.emit(JSON.parse(e.data) as S2C); else this.onBinary(e.data as ArrayBuffer); };
-      ws.onclose = () => { clearTimeout(t); if (!open) { done(false); return; } if (this.ws !== ws) return; this.ws = null; this.ready = false; clearInterval(this.pingTimer); if (this.closed) return; this.onStatus('lost'); this.retry(url); }; ws.onerror = () => {};
+      ws.onopen = () => { open = true; clearTimeout(t); this.ws = ws; this.online = true; this.tries = 0; this.best = 1e9; ws.send(JSON.stringify(this.hello())); this.ping(); clearInterval(this.pingTimer); this.heard = performance.now(); let beat = this.heard;
+        // A dead radio link can take minutes to surface as a close event, so give up on silence. The beat check ignores time spent asleep.
+        this.pingTimer = window.setInterval(() => { const t = performance.now(), slept = t - beat > 6000; beat = t; if (slept) this.heard = t; if (t - this.heard > 9000) { ws.close(4000); lost(); return; } this.ping(); }, 2000); this.onStatus('online'); done(true); };
+      const lost = (): void => { if (this.ws !== ws) return; this.ws = null; this.ready = false; clearInterval(this.pingTimer); if (this.closed) return; this.onStatus('lost'); this.retry(url); };
+      ws.onmessage = (e) => { this.heard = performance.now(); if (typeof e.data === 'string') this.emit(JSON.parse(e.data) as S2C); else this.onBinary(e.data as ArrayBuffer); };
+      ws.onclose = () => { clearTimeout(t); if (!open) { done(false); return; } lost(); }; ws.onerror = () => {};
     });
   }
   private retry(url: string): void { const d = Math.min(8000, 600 * 2 ** this.tries++); setTimeout(() => { if (this.closed) return; void this.dial(url, 5000).then((ok) => { if (ok) return; if (this.tries >= 6) { this.goLocal(); } else this.retry(url); }); }, d); }
-  private hello(): C2S { return { t: 'hello', v: PROTOCOL, token: settings.token, name: settings.name || 'Ape' }; }
+  private hello(): C2S { return { t: 'hello', v: PROTOCOL, token: settings.token, name: settings.name || 'Ape', ...(this.was ? { again: true } : {}) }; }
   private ping(): void { this.send({ t: 'ping', at: Date.now(), rtt: Math.round(this.rtt) }); }
   private goLocal(): void {
     this.online = false; this.offset = 0; this.hub ??= new Hub({ level: this.level, store: localStore(), now: () => Date.now(), trust: this.trust }); const queue: (() => void)[] = []; let on = true;

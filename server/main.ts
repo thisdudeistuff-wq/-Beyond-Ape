@@ -49,7 +49,7 @@ wss.on('connection', (ws: WebSocket, req) => {
   const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',')[0]!.trim(), n = (byIp.get(ip) ?? 0) + 1; if (n > Number(process.env['MAX_PER_IP'] ?? 32)) { ws.close(1008, 'too many connections'); return; } byIp.set(ip, n); ws.binaryType = 'arraybuffer'; let alive = true;
   const h = hub.connect({ send: (m) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m)); }, bin: (b) => { if (ws.readyState === ws.OPEN && ws.bufferedAmount < 262144) ws.send(b); }, close: () => ws.close() });
   ws.on('message', (d, bin) => { try { if (bin) h.binary(d as ArrayBuffer); else h.message(JSON.parse(Buffer.from(d as ArrayBuffer).toString()) as C2S); } catch { ws.close(1007, 'bad message'); } });
-  const beat = setInterval(() => { if (!alive) { ws.terminate(); return; } alive = false; ws.ping(); }, 15000); ws.on('pong', () => { alive = true; }); ws.on('error', () => ws.terminate()); ws.on('close', () => { clearInterval(beat); h.closed(); const k = (byIp.get(ip) ?? 1) - 1; if (k > 0) byIp.set(ip, k); else byIp.delete(ip); });
+  const beat = setInterval(() => { if (!alive) { ws.terminate(); return; } alive = false; ws.ping(); }, 15000); ws.on('pong', () => { alive = true; }); ws.on('error', () => ws.terminate()); ws.on('close', (code) => { clearInterval(beat); h.closed(code === 1000 || code === 1001); const k = (byIp.get(ip) ?? 1) - 1; if (k > 0) byIp.set(ip, k); else byIp.delete(ip); });
 });
 let last = performance.now(); setInterval(() => { const t = performance.now(), dt = Math.min(0.12, (t - last) / 1000); last = t; hub.tick(dt); }, 1000 / TICK_HZ);
 const stop = (): void => { store.flush(); process.exit(0); }; process.on('SIGTERM', stop); process.on('SIGINT', stop);

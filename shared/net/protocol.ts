@@ -88,7 +88,8 @@ export interface RoomInfo { code: string; name: string; public: boolean; phase: 
 
 /** Client to server. */
 export type C2S =
-  | { t: 'hello'; v: number; token: string; name: string }
+  /** `again`: the same page dialling back in after its connection dropped. */
+  | { t: 'hello'; v: number; token: string; name: string; again?: boolean }
   | { t: 'quick' } | { t: 'create'; public: boolean } | { t: 'join'; code: string } | { t: 'rooms' } | { t: 'leave' }
   | { t: 'name'; name: string } | { t: 'ready'; on: boolean } | { t: 'map'; map: MapId; difficulty: number } | { t: 'start' } | { t: 'cancel' } | { t: 'public'; on: boolean }
   | { t: 'kick'; pid: number } | { t: 'host'; pid: number } | { t: 'report'; pid: number; reason: ReportReason } | { t: 'mute'; pid: number; on: boolean }
@@ -109,7 +110,8 @@ export interface ResultRow { pid: number; name: string; escaped: boolean; coins:
 
 /** Server to client. */
 export type S2C =
-  | { t: 'welcome'; profile: Profile; now: number; online: number } | { t: 'error'; code: string; msg: string } | { t: 'toast'; msg: string; kind?: 'good' | 'bad' | 'info' }
+  /** `resumed`: the seat was kept, a `joined` for the old lobby follows. */
+  | { t: 'welcome'; profile: Profile; now: number; online: number; resumed?: boolean } | { t: 'error'; code: string; msg: string } | { t: 'toast'; msg: string; kind?: 'good' | 'bad' | 'info' }
   | { t: 'rooms'; rooms: RoomInfo[] } | { t: 'joined'; pid: number; room: RoomInfo; place: PlaceId; spawn: number } | { t: 'left'; why: string }
   | { t: 'room'; room: RoomInfo } | { t: 'players'; players: PlayerInfo[] } | { t: 'profile'; profile: Profile }
   | { t: 'party'; code: string; leader: string; members: { id: string; name: string; here: boolean }[] } | { t: 'invited'; code: string; from: string }

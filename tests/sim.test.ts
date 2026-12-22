@@ -121,3 +121,17 @@ test('a latecomer can follow a running expedition, and stepping out does not wip
   g.players.get(late.p.pid)!.strikes = 2; late.say({ t: 'back' }); await w.run(0.3); assert.equal(late.p.place, 'lobby'); assert.equal(g.players.has(late.p.pid), false); late.say({ t: 'follow' }); await w.run(0.3); assert.equal(g.players.get(late.p.pid)?.strikes, 2);
   assert.equal(late.p.profile.stats.games, 1);
 });
+
+test('a dropped player keeps their seat, place and party, and nothing hunts them meanwhile', async () => {
+  const { w, b } = await game('yellow', 2); const [ada, bo] = [b[0]!, b[1]!], room = ada.p.room!, g = room.game!, pid = bo.p.pid, id = bo.p.profile.id, token = [...w.profiles].find(([, q]) => q.id === id)![0];
+  ada.say({ t: 'party.invite', pid }); bo.say({ t: 'party.join', code: bo.last('invited').code }); const sp = level('yellow').data.head.markers['spawn']![0]!.pos; bo.warp(sp[0], sp[1] + 0.5, sp[2]); bo.look.set(1, 0, 0); bo.pose(); const at = bo.p.pose.head.slice(); g.players.get(pid)!.strikes = 1;
+  bo.h.closed(false); await w.run(5); assert.equal(room.players.size, 2); assert.equal(ada.last('players').players.find((q) => q.pid === pid)?.status, 'away'); assert.equal(g.players.get(pid)?.prey.free, false);
+  const got: S2C[] = []; const h = w.hub.connect({ send: (m) => got.push(m), bin: () => {}, close: () => {} }); h.message({ t: 'hello', v: PROTOCOL, token, name: 'Bot1', again: true }); const wel = got.find((m) => m.t === 'welcome'), joined = got.find((m) => m.t === 'joined'); assert.ok(wel?.t === 'welcome' && wel.resumed); assert.ok(joined?.t === 'joined' && joined.pid === pid && joined.place === 'yellow');
+  h.message({ t: 'loaded', place: 'yellow' }); const tp = got.find((m) => m.t === 'tp'); assert.ok(tp?.t === 'tp'); for (let i = 0; i < 3; i++) assert.ok(Math.abs(tp.pos[i]! - at[i]!) < 0.05); assert.ok(Math.abs(tp.yaw + Math.PI / 2) < 0.02); assert.ok(got.some((m) => m.t === 'game')); await w.run(0.5); assert.equal(got.filter((m) => m.t === 'tp').length, 1); assert.equal(g.players.get(pid)?.strikes, 1); assert.equal(ada.last('players').players.find((q) => q.pid === pid)?.status, 'alive'); assert.equal(ada.last('party').members.length, 2);
+  bo.h.closed(false); await w.run(1); assert.equal(room.players.size, 2, 'the old socket closing late changes nothing');
+  h.closed(false); await w.run(62); assert.equal(room.players.has(pid), false); assert.equal(ada.last('party').members.length, 1);
+});
+
+test('losing the connection alone does not end a solo expedition', async () => {
+  const { w, b } = await game('yellow', 1); const room = b[0]!.p.room!; b[0]!.h.closed(false); await w.run(20); assert.equal(room.phase, 'game'); await w.run(45); assert.equal(room.players.size, 0);
+});

@@ -11,9 +11,10 @@ export class Hud {
     this.panel = new Panel('hud', 1.0, 0.84, 1100, (u) => this.draw(u), true); this.panel.enabled = false;
     this.hintPanel = new Panel('hint', 0.56, 0.075, 720, (u) => { u.regions = []; u.c.clearRect(0, 0, u.w, u.h); u.c.font = u.font(50); const w = Math.min(u.w - 8, u.c.measureText(this.hintText).width + 56); u.box(u.w / 2 - w / 2, 8, w, u.h - 16, 'rgba(14,15,11,.82)', 40, C.line); u.text(this.hintText, u.w / 2, u.h / 2 + 2, 50, { align: 'center', max: u.w - 50 }); }, true); this.hintPanel.enabled = false; this.hintPanel.mesh.visible = false;
   }
+  /** No mission titles while the results are up. */ quiet = false;
   toast(text: string, kind: 'good' | 'bad' | 'info' = 'info'): void { const l = this.notes.find((n) => n.text === text); if (l) l.until = this.now + 3.6; else { this.notes.push({ text, kind, until: this.now + 3.2 + text.length * 0.035 }); if (this.notes.length > 4) this.notes.shift(); } this.panel.redraw(); this.flatKey = ''; }
   caption(text: string): void { if (!settings.captions) return; const l = this.caps.find((c) => c.text === text); if (l) l.until = this.now + 2; else { this.caps.push({ text, until: this.now + 2.2 }); if (this.caps.length > 3) this.caps.shift(); } this.panel.redraw(); this.flatKey = ''; }
-  title(big: string, sub = '', secs = 4): void { this.big = big; this.sub = sub; this.bigUntil = this.now + secs; this.panel.redraw(); this.flatKey = ''; }
+  title(big: string, sub = '', secs = 4): void { if (this.quiet && big) return; this.big = big; this.sub = sub; this.bigUntil = this.now + secs; this.panel.redraw(); this.flatKey = ''; }
   hint(text: string, at: THREE.Vector3): void { this.hintFor = text; this.hintAt = this.now; this.hintPanel.mesh.position.copy(at); }
   private draw(u: Ui): void {
     u.regions = []; const c = u.c; c.clearRect(0, 0, u.w, u.h); if (this.big) { c.shadowColor = 'rgba(0,0,0,.9)'; c.shadowBlur = 18; u.text(this.big, u.w / 2, 110, this.big.length < 4 ? 190 : 82, { kind: 'head', align: 'center', color: C.accent, max: u.w - 40 }); if (this.sub) u.wrap(this.sub, u.w / 2, this.big.length < 4 ? 250 : 185, u.w * 0.8, 34, { align: 'center', color: C.text, lines: 3 }); c.shadowBlur = 0; }
