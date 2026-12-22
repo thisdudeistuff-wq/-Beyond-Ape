@@ -41,10 +41,10 @@ def gauge(L, p, n, r=.11):
 def make():
     L = Level('pipes', UVS); P = Plan(32, 32); rng = np.random.default_rng(4)
     AIR, TUN, BOI, PMP, STO, CTL, FLD, GEN, BLA, LF, CRL = range(1, 12)
-    t = dict(wall='concrete', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='concrete_dark', trim='metal_grey', fog=.034, fogColor=(.085, .062, .042), ambience='pipes', reverb='tunnel')
+    t = dict(wall='concrete', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='concrete_dark', trim='metal_grey', fog=.021, fogColor=(.105, .080, .056), ambience='pipes', reverb='tunnel')
     Z = {AIR: dict(t, name='Airlock', h=3.2, dado=(1.25, 'metal_green', 'metal_grey'), ambience='machine'), TUN: dict(t, name='Service Tunnels', h=3.1), BOI: dict(t, name='Boiler Hall', h=11.0, wall='brick_cream', ambience='boiler', reverb='hall', fog=.026, fogColor=(.13, .075, .038), dado=(2.0, 'concrete_rough', 'metal_grey')),
-         PMP: dict(t, name='Pump Room', h=5.0, wall='brick', dado=(1.4, 'metal_green', 'metal_grey'), ambience='machine', reverb='hall'), STO: dict(t, name='Dead Storage', h=4.4, wall='concrete_rough', fog=.045, ambience='dark', reverb='room'), CTL: dict(t, name='Control Room', h=2.9, wall='plaster_worn', dado=(1.05, 'metal_cream', 'metal_grey'), floor='linoleum', fsurf='tile', ceil='ceiltile_d', ambience='machine', reverb='room'),
-         FLD: dict(t, name='The Flooded Line', h=3.1, floor_y=-1.0, wall='concrete_rough', fsurf='wet', fog=.055, fogColor=(.03, .05, .05), ambience='drip', reverb='wet'), GEN: dict(t, name='Generator Hall', h=6.0, wall='brick', dado=(1.6, 'metal_cream', 'metal_grey'), ambience='dark', reverb='hall', dark=True, fog=.04, fogColor=(.05, .02, .015)),
+         PMP: dict(t, name='Pump Room', h=5.0, wall='brick', dado=(1.4, 'metal_green', 'metal_grey'), ambience='machine', reverb='hall'), STO: dict(t, name='Dead Storage', h=4.4, wall='concrete_rough', fog=.028, ambience='dark', reverb='room'), CTL: dict(t, name='Control Room', h=2.9, wall='plaster_worn', dado=(1.05, 'metal_cream', 'metal_grey'), floor='linoleum', fsurf='tile', ceil='ceiltile_d', ambience='machine', reverb='room'),
+         FLD: dict(t, name='The Flooded Line', h=3.1, floor_y=-1.0, wall='concrete_rough', fsurf='wet', fog=.032, fogColor=(.045, .078, .078), ambience='drip', reverb='wet'), GEN: dict(t, name='Generator Hall', h=6.0, wall='brick', dado=(1.6, 'metal_cream', 'metal_grey'), ambience='dark', reverb='hall', dark=True, fog=.04, fogColor=(.05, .02, .015)),
          BLA: dict(t, name='Blast Door', h=4.2, wall='concrete_rough', ambience='machine', reverb='hall'), LF: dict(name='Freight Lift', h=3.0, wall='steel_dark', wsurf='metal', floor='grate', fsurf='metal', ceil='steel_dark', fog=.03, fogColor=(.08, .07, .05), ambience='machine', reverb='metal', trim='steel_dark', casing=False), CRL: dict(t, name='The Crawl', h=1.25, wall='rust', wsurf='metal', floor='grate', fsurf='metal', ceil='rust', ambience='dark', reverb='metal', fog=.08, casing=False)}
     L.zdefs = Z
     for r in ((2, 12, 4, 26), (4, 20, 21, 22), (10, 14, 12, 26), (4, 12, 11, 14), (22, 4, 24, 28), (11, 24, 24, 26), (6, 26, 12, 28), (12, 1, 22, 2), (10, 1, 12, 12), (24, 13, 31, 15), (13, 26, 14, 31), (14, 29, 23, 31), (21, 26, 23, 31)): P.z[r[1]:r[3], r[0]:r[2]] = TUN
@@ -67,20 +67,31 @@ def make():
         L.prop('industrial_caged_sconce', (x, y, z), yaw, 1.0); d = roty(yaw) @ A(0, 0, 1); q = A(x, y, z) + d * .22; L.emit(q + roty(yaw) @ A(-.05, -.02, .02), roty(yaw) @ A(.1, 0, 0), (0, .12, 0), 'plain', zone, 3.0, col); L.light(q + d * .2 - A(0, .05, 0), (.08,), p, col, zone, 'point')
     def tube_light(x, y, z, rot, col=COLD, p=42, on=True, zone=None):
         w, d = (1.25, .12) if not rot else (.12, 1.25); L.box((x - w / 2 - .02, y, z - d / 2 - .02), (x + w / 2 + .02, y + .07, z + d / 2 + .02), 'metal_cream', bevel=.012, density=.6); L.emit((x - w / 2, y - .002, z - d / 2), (w, 0, 0), (0, 0, d), 'plain', zone, 2.4 if on else .02, col)
-        if on: L.light((x, y - .02, z), (w, d), p, col, zone)
+        if on:      # the open top spills onto the slab, so a fitting never hangs in blackness
+            L.light((x, y - .02, z), (w, d), p, col, zone); L.light((x, y + .12, z), (w, d), p * .16, col, zone, dir=(0, 1, 0))
         for s in (-.45, .45): L.tube([(x + (0 if rot else s), y + .07, z + (s if rot else 0)), (x + (0 if rot else s), Z[P.zone(x, z)]['h'], z + (s if rot else 0))], .008, 'steel_dark', None, seg=5, density=.4)
     for x, z, r in ((8, 25.6, 0), (8, 41.9, 0), (14, 41.9, 1), (28, 41.9, 0), (38, 41.9, 0), (22, 31, 1), (22, 48, 1), (26, 49.8, 0), (40, 49.8, 0), (46, 11, 1), (46, 22, 1), (46, 33, 1), (46, 44, 1), (46, 53.5, 1), (5.9, 31, 1), (5.9, 47, 1), (22, 6, 1), (22, 18, 1), (30, 3, 0), (40, 3, 0), (52, 27.9, 0), (58, 27.9, 0), (16, 53.9, 0), (30, 59.8, 0), (41, 59.8, 0), (27, 55, 1)):
-        k = rng.random(); tube_light(x, 2.72, z, r, SOD if k < .6 else COLD, 30, on=k > .10)
-    for x, z in ((6, 56.5), (10, 59.5)): tube_light(x, 2.8, z, 0, COLD, 40)
-    for x, z in ((4.5, 5.5), (13, 5.5), (8.5, 14), (15, 15.5)): tube_light(x, 4.0, z, 0, COLD, 46)
+        k = rng.random(); tube_light(x, 2.72, z, r, SOD if k < .6 else COLD, 62, on=k > .10)
+    for x, z in ((6, 56.5), (10, 59.5)): tube_light(x, 2.8, z, 0, COLD, 58)
+    for x, z in ((4.5, 5.5), (13, 5.5), (8.5, 14), (15, 15.5)): tube_light(x, 4.0, z, 0, COLD, 84)
     for x in (28.5, 32, 35.6): troffer(L, x, 32, 2.9, False, 22, COLD, size=(1.1, .5))
-    for x, z in ((51, 5), (59, 9), (51, 17), (58, 20)): tube_light(x, 3.7, z, 1, COLD if z > 6 else SOD, 26, on=z != 9)
+    for x, z in ((51, 5), (59, 9), (51, 17), (58, 20)): tube_light(x, 3.7, z, 1, COLD if z > 6 else SOD, 66, on=z != 9)
     for x, z in ((52, 36), (58.5, 41.5)): caged(x, 4.6, 32.25 if z < 39 else 45.75, 0 if z < 39 else math.pi, RED, 60, GEN)
     for x, z in ((50.5, 39), (57, 36)): L.light((x, 5.4, z), (1.2, .2), 70, COLD, GEN); L.box((x - .65, 5.42, z - .12), (x + .65, 5.5, z + .12), 'metal_cream', bevel=.012); L.emit((x - .6, 5.415, z - .1), (1.2, 0, 0), (0, 0, .2), 'fluoro', GEN, 1.0, COLD)
     for x, z in ((53, 50), (59.5, 53.5)): tube_light(x, 3.7, z, 0, COLD, 52)
-    L.light((56, 2.95, 58), (1.4, 1.4), 30, COLD, LF); L.emit((55.4, 2.985, 57.4), (1.2, 0, 0), (0, 0, 1.2), 'fluoro', LF, 1.0, COLD)
+    L.light((56, 2.95, 58), (1.4, 1.4), 44, COLD, LF); L.light((56, 1.4, 59.6), (1.6, 1.2), 14, COLD, LF, dir=(0, 0, -1)); L.emit((55.4, 2.985, 57.4), (1.2, 0, 0), (0, 0, 1.2), 'fluoro', LF, 1.0, COLD)
     for x, z in ((29, 11), (39, 11), (29, 21), (39, 21)):   # high bays
         L.tube([(x, 11, z), (x, 9.3, z)], .012, 'steel_dark', None, seg=5); L.lathe((x, 8.85, z), [(.36, 0), (.33, .10), (.14, .34), (.08, .48), (0, .5)], 'metal_green', seg=18); L.disc((x, 8.88, z), (0, -1, 0), .32, 'paint_white', 18); L.emit((x - .14, 8.87, z - .14), (.28, 0, 0), (0, 0, .28), 'plain', BOI, 5, SOD); L.light((x, 8.8, z), (.5, .5), 330, SOD, BOI)
+    # Bulkhead lamps: warm pools along the tunnels, green over the flooded line, so there is always somewhere to aim for.
+    def bulkhead(p, n, col, pw, zone=None):
+        p, u, n = on_wall(L, p, n); L.tube([p, p + n * .05], .13, 'steel_dark', None, seg=14, caps=True, density=.7); q = p + n * .052; glow_globe(L, q + n * .035, .085, P.zone(*(q + n * .3)[[0, 2]]) if zone is None else zone, col, 2.6, 8, 4)
+        for s in (-1, 0, 1): L.tube([q + u * s * .06 - A(0, .11, 0), q + u * s * .07 - A(0, .06, 0) + n * .10, q + u * s * .07 + A(0, .06, 0) + n * .10, q + u * s * .06 + A(0, .11, 0)], .006, 'steel_dark', None, seg=5, density=.4)
+        L.light(p + n * .36, (.10,), pw, col, zone, 'point')
+    GRN = (.45, 1.0, .72); free = Walls(L, ('concrete', 'concrete_rough', 'brick'), 21, 1.6)
+    for zs, n, col, pw in (((TUN,), 26, SOD, 17), ((FLD,), 6, GRN, 24), ((STO,), 7, SOD, 24), ((PMP,), 4, COLD, 22)):
+        for _ in range(n):
+            r = free.pick(.4, .4, 1.95 if zs[0] != FLD else 1.55, zs, 3.6)
+            if r: bulkhead(r[0], r[2], col, pw)
     # ---------------- boiler hall  x 24..44, z 6..26
     boiler(L, 35.5, 11.2, 9.5); boiler(L, 35.5, 20.8, 9.5)
     for z in (11.2, 20.8):
@@ -100,7 +111,21 @@ def make():
     # ---------------- control room x 26..38, z 28..36
     for x in (28.2, 30.2, 32.2, 34.2):
         L.box((x - .95, 0, 28.5), (x + .95, .82, 29.2), 'metal_cream', 'metal', bevel=.02); L.quad((x - .93, .83, 29.18), (1.86, 0, 0), (0, .34, -.52), 'steel_dark', 'metal', split=False); L.quad((x + .93, .83, 28.66 - .14), (-1.86, 0, 0), (0, .34, .14), 'metal_cream', 'metal', split=False)
-        for q in range(9): lx = x - .75 + q * .19; L.emit((lx, .93, 29.02), (.045, 0, 0), (0, .03, -.045), 'plain', CTL, 2.2 if rng.random() < .5 else .1, [(1, .2, .1), (.2, 1, .3), (1, .75, .15)][rng.integers(3)])
+        on = lambda a, t, o=0: A(x + a, .83 + .34 * t, 29.18 - .52 * t) + A(0, .837, .547) * o     # a point on the sloping desk
+        for q in range(9): L.emit(on(-.75 + q * .19, .12, .004), (.045, 0, 0), (0, .03, -.045), 'plain', CTL, 2.2 if rng.random() < .5 else .1, [(1, .2, .1), (.2, 1, .3), (1, .75, .15)][rng.integers(3)])
+        for q in range(4): gauge(L, on(-.66 + q * .24, .66), (0, .837, .547), .085)
+        for q in range(8): c = on(-.76 + q * .115, .34); L.box(c - A(.016, .004, .016), c + A(.016, .014, .016), 'steel_dark', 'metal', density=.3); up = rng.random() < .5; L.tube([c, c + A(0, .05, .012 if up else .045)], .006, 'metal_cream', None, seg=6, caps=True, density=.3)
+        for q, m in enumerate(('metal_red', 'metal_green', 'metal_red')): c = on(.42 + q * .17, .36); L.tube([c, c + A(0, .025, .016)], .038, 'steel_dark', None, seg=14, caps=True, density=.4); L.tube([c + A(0, .025, .016), c + A(0, .048, .031)], .029, m, None, seg=14, caps=True, density=.4)
+        for q in range(2): c = on(.46 + q * .26, .72); L.tube([c, c + A(0, .03, .02)], .055, 'rubber', None, seg=16, caps=True, density=.4); L.box(c + A(-.006, .03, -.02), c + A(.006, .042, .055), 'metal_cream', None, density=.3)
+        for a, b in ((-.90, -.03), (.03, .90)):      # access doors below, with louvres and a latch
+            L.box((x + a, .14, 29.2), (x + b, .72, 29.212), 'metal_cream', 'metal', bevel=.006, density=.6); L.box((x + b - .09, .40, 29.212), (x + b - .06, .50, 29.232), 'steel_dark', 'metal', density=.4)
+            for y in np.arange(.22, .36, .035): L.box((x + a + .1, y, 29.212), (x + b - .16, y + .014, 29.220), 'steel_dark', None, density=.3)
+        L.box((x - .95, 0, 29.2), (x + .95, .09, 29.21), 'rubber', None, density=.5)
+    L.box((27.7, 1.42, 28.15), (34.7, 2.30, 28.25), 'metal_green', 'metal', bevel=.02)      # the instrument wall above the desks
+    for q in range(14):
+        lx = 28.05 + q * .485; gauge(L, (lx, 2.02, 28.25), (0, 0, 1), .15 if q % 3 else .19); L.box((lx - .10, 1.70, 28.25), (lx + .10, 1.75, 28.256), 'metal_cream', None, density=.3)
+        L.emit((lx - .03, 1.54, 28.262), (.06, 0, 0), (0, .06, 0), 'plain', CTL, 2.0 if rng.random() < .35 else .08, [(1, .2, .1), (.2, 1, .3), (1, .75, .15)][q % 3])
+    for q in (27.78, 31.2, 34.62): [L.tube([(q, y, 28.25), (q, y, 28.258)], .014, 'steel_dark', None, seg=8, caps=True, density=.3) for y in (1.5, 2.22)]
     L.box((29.0, .9, 35.70), (35.0, 2.35, 35.82), 'metal_cream', 'metal', bevel=.02); L.mark('board', (32, 1.62, 35.69), math.pi, w=5.4, h=1.25)
     for x in (26.5, 27.6): L.prop('drawer_cabinet', (x + .3, 0, 35.4), math.pi)
     L.prop('SchoolChair_01', (30.4, 0, 30.4), math.pi + .4); L.prop('SchoolChair_01', (34.0, 0, 30.2), math.pi - .3); L.prop('vintage_oil_lamp', (28.5, .84, 28.6), 0) if False else None; L.emit((33.2, 2.52, 27.80), (-2.4, 0, 0), (0, .24, 0), 'sign_control', BOI, 1.6)
@@ -122,6 +147,7 @@ def make():
     # ---------------- blast lobby x 50..62, z 48..56 -> lift x 54..58, z 56..60
     for x0, x1 in ((53.2, 54.18), (57.82, 58.8)): L.box((x0, 0, 55.45), (x1, 3.5, 55.84), 'concrete_rough', 'concrete', bevel=.03); L.decal((x0 + .05, .3, 55.445), (x1 - x0 - .1, 0, 0), (0, .45, 0), 'hazard') if False else None
     L.box((53.2, 3.0, 55.45), (58.8, 3.6, 55.84), 'steel_dark', 'metal', bevel=.03); L.emit((56.6, 3.18, 55.44), (-1.2, 0, 0), (0, .22, 0), 'sign_exit', BLA, 1.8)
+    lift_interior(L, 56, 58, (0, 0, 1), 3.0, LF, (.86, .95, 1.0), 14)
     L.mark('exit', (56, 0, 58), math.pi, size=[1.9, 2.8, 1.9], doorAxis='x', door=[56, 55.95, 3.62], doorH=2.98)
     for x, z in ((51.2, 49), (52, 49.3), (60.9, 55.2)): L.prop('Barrel_01', (x, 0, z), rng.uniform(0, 6))
     # ---------------- valves
@@ -139,7 +165,10 @@ def make():
     # ---------------- tunnel piping
     runs = [([(4.35, 2.75, 24.5), (4.35, 2.75, 51.6)], .13, 'rust'), ([(4.32, 2.42, 24.5), (4.32, 2.42, 51.6)], .07, 'metal_red'), ([(8.5, 2.72, 40.4), (41.6, 2.72, 40.4)], .15, 'metal_grey'), ([(8.5, 2.40, 40.35), (41.6, 2.40, 40.35)], .06, 'metal_blue'), ([(44.35, 2.75, 8.4), (44.35, 2.75, 55.6)], .16, 'rust'), ([(44.32, 2.38, 8.4), (44.32, 2.38, 55.6)], .08, 'metal_green'),
             ([(23.65, 2.72, 28.4), (23.65, 2.72, 39.7)], .12, 'rust'), ([(24.4, 2.75, 48.35), (43.6, 2.75, 48.35)], .13, 'metal_grey'), ([(24.4, 2.45, 48.32), (43.6, 2.45, 48.32)], .06, 'metal_red'), ([(20.35, 2.75, 2.5), (20.35, 2.75, 23.6)], .14, 'metal_green'), ([(48.4, 2.75, 26.35), (61.6, 2.75, 26.35)], .12, 'rust'), ([(8.5, 2.1, 28.3), (19.6, 2.1, 28.3)], .16, 'rust'), ([(28.4, 2.75, 61.65), (45.5, 2.75, 61.65)], .14, 'metal_green')]
-    for path, r, m in runs: pipe_run(L, path, r, m, climb=True, flange=3.1)
+    for path, r, m in runs:     # every run turns up through the slab at both ends, behind a collar
+        a, b = A(*path[0]), A(*path[1]); d = norm(b - a); top = Z[P.zone(*(a + d * .5)[[0, 2]])]['h']
+        pipe_run(L, [(a[0], top + .02, a[2]), a, b, (b[0], top + .02, b[2])], r, m, climb=True, flange=3.1)
+        for e in (a, b): L.lathe((e[0], top - .035, e[2]), [(r * 1.05, 0), (r * 1.7, .012), (r * 1.7, .036)], 'steel_dark', seg=12, density=.6)
     for path, r, m in runs[::2]:
         a, b = A(*path[0]), A(*path[1]); d = norm(b - a)
         for s in np.arange(1.2, np.linalg.norm(b - a), 2.4): c = a + d * s; L.tube([c + A(0, r, 0), (c[0], 3.1, c[2])], .012, 'steel_dark', None, seg=5, density=.4); L.tube([c - d * .02, c + d * .02], r * 1.12, 'steel_dark', None, seg=10, caps=True, density=.4)
@@ -149,6 +178,8 @@ def make():
     L.prop('old_military_compressor', (12.6, 0, 18.6), math.pi / 2); L.prop('propane_tank', (15.8, 0, 18.9), 0); L.prop('propane_tank', (16.3, 0, 18.7), 1); L.prop('old_tyre', (3.0, 0, 13.4), 0, R=rotz(.3)); L.prop('WetFloorSign_01', (17.2, 0, 41.2), .6); L.prop('korean_public_payphone_01', (3.0, 0, 61.4), math.pi); L.prop('metal_trash_can', (11.2, 0, 61.2), 0); L.prop('metal_tool_chest', (4.4, 0, 55.0), 0)
     for x in (4.2, 6, 7.8): L.prop('SchoolChair_01', (x, 0, 54.7), 0)
     for i, (x, z) in enumerate(((29, 24.9), (30.2, 25.1), (28.6, 7.2))): L.prop('barrel_03', (x, 0, z), i)
+    # ---------------- somebody worked here once
+    for n, p, a in (('tool_cart', (7.4, 0, 45.6), 1.2), ('industrial_storage_cart', (45.0, 0, 27.0), .15), ('industrial_storage_cart', (23.0, 0, 44.2), 1.62), ('portable_welding_cart', (40.9, 0, 8.6), 2.6), ('drill_press_01', (14.6, 0, 19.4), math.pi), ('tool_cart', (12.6, 0, 3.1), 0), ('tool_cart', (50.0, 0, 21.6), .3), ('industrial_storage_cart', (60.3, 0, 22.8), 1.5), ('metal_tool_chest', (3.2, 0, 27.4), 1.5), ('wooden_crate_01', (3.3, 0, 45.0), .2), ('wooden_crate_01', (3.4, .9, 45.0), .6), ('barrel_03', (4.4, 0, 45.7), 1), ('wooden_crate_01', (34.6, 0, 61.2), .1), ('tool_cart', (51.2, 0, 53.9), .2), ('medical_box', (11.3, .9, 54.8), .3)): L.prop(n, p, a)
     # ---------------- decals
     W = Walls(L, ('concrete', 'concrete_rough', 'brick', 'brick_cream', 'plaster_worn', 'metal_green', 'metal_cream'), 9)
     for c, w, h, y, zs in (('t_quiet', 3.2, .8, 1.6, (TUN,)), ('t_quiet', 2.6, .65, 1.6, (AIR,)), ('t_door', 2.8, .7, 1.5, (TUN,)), ('t_count', 2.8, .7, 1.6, (STO, GEN)), ('eye', .9, .9, 1.4, (TUN,)), ('tally', .8, .8, 1.1, (STO,)), ('ape', .5, .5, .8, (AIR, TUN)), ('t_real', 2.6, .65, 1.6, (BOI,)), ('poster1', .62, .62, 1.55, (AIR,)), ('poster1', .62, .62, 1.55, (CTL, PMP)), ('poster2', .62, .62, 1.55, (CTL,))): W.decal(c, w, h, y, zs)
@@ -156,7 +187,7 @@ def make():
     for _ in range(12): W.decal(str(W.rng.choice(['hand0', 'hand1'])), .26, .26, W.rng.uniform(.4, 1.6), (TUN, STO, GEN, BOI))
     for _ in range(120):
         w = W.rng.uniform(.6, 1.8); r = W.pick(w, .9, None, None, .1)
-        if r: h = Z[r[3]]['h']; hh = min(W.rng.uniform(.8, 2.2), h * .6); c = r[0].copy(); c[1] = min(h, W.rng.uniform(1.8, h)) - hh / 2 - .003; L.decal(c - r[1] * w / 2 - A(0, hh / 2, 0), r[1] * w, A(0, hh, 0), str(W.rng.choice(['drip0', 'drip1', 'rust0', 'rust0'])), zone=r[3], alpha=W.rng.uniform(.4, .9))
+        if r and r[3] in Z: h = Z[r[3]]['h']; hh = min(W.rng.uniform(.8, 2.2), h * .6); c = r[0].copy(); c[1] = min(h, W.rng.uniform(1.8, h)) - hh / 2 - .003; L.decal(c - r[1] * w / 2 - A(0, hh / 2, 0), r[1] * w, A(0, hh, 0), str(W.rng.choice(['drip0', 'drip1', 'rust0', 'rust0'])), zone=r[3], alpha=W.rng.uniform(.4, .9))
     for _ in range(40): W.decal(str(W.rng.choice(['crack0', 'crack1', 'mold0', 'mold1'])), *(2 * [W.rng.uniform(.5, 1.3)]), alpha=.9)
     for _ in range(110):
         i, j = rng.integers(0, 32, 2); z = P.z[j, i]
@@ -174,7 +205,8 @@ def make():
             if all((q['pos'][0] - x) ** 2 + (q['pos'][2] - zz) ** 2 > 20 for q in L.markers['shard']): L.mark('shard', (x, Z[z].get('floor_y', 0), zz))
     for p in ((30, 4.25, 7), (43, 4.25, 12), (38, 6.15, 12.8), (8.2, 4.5, 6), (55, 2.4, 35.4)): L.mark('shard', p)
     L.water.append(dict(x0=8, z0=28, x1=20, z1=38, y=-.32, kind='dark', zone=FLD))
-    for l in L.lights: l['power'] *= 1.5   # tunnels read too dark in the headset otherwise
-    return L, P, Z, dict(title='The Pipeworks', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster'), probe_y=[.6, 2.3, 5.2], spp=44)
+    # Concrete drinks light: the tunnels, stores and airlock need far more of it than the boiler hall does.
+    for l in L.lights: l['power'] *= {TUN: 2.7, AIR: 2.5, STO: 3.0, FLD: 2.4, PMP: 2.2, GEN: 2.4}.get(P.zone(l['pos'][0], l['pos'][2]), 1.5)
+    return L, P, Z, dict(title='The Pipeworks', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster'), probe_y=[.6, 2.3, 5.2], spp=32)
 if __name__ == '__main__':
     L, P, Z, meta = make(); Builder(L, P, Z, None, meta).run()

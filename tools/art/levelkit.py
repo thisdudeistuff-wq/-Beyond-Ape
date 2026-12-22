@@ -225,7 +225,7 @@ class Plan:
 
     def build(s, L, zones, t=.22, ceil=True):
         """zones: id -> dict(h, wall, floor, ceil, wsurf, fsurf, base, floor_y)."""
-        c = s.c; L.zone_at = lambda x, z, y=0: s.zone(x, z); solids = []; openings = []
+        c = s.c; L.zone_at = lambda x, z, y=0: s.zone(x, z); solids = []; openings = []; s.jambs = {}
         for ax, i, j, k in s.edges():
             p = A(i * c, 0, j * c); d = A(0, 0, c) if ax == 'V' else A(c, 0, 0)
             def seg(a, b): q0, q1 = p + d * a, p + d * b; return sbox(min(q0[0], q1[0]) - t / 2, min(q0[2], q1[2]) - t / 2, max(q0[0], q1[0]) + t / 2, max(q0[2], q1[2]) + t / 2)
@@ -235,13 +235,17 @@ class Plan:
                 g = (1 - w / c) / 2
                 if g > .02: solids += [seg(0, g - t / 2 / c), seg(1 - g + t / 2 / c, 1)]
                 openings.append((ax, p, d, g, top, sill, k))
+                for r in (g, 1 - g): m = p + d * r; s.jambs[(round(m[0], 2), round(m[2], 2))] = (ax, sill, top)
         for poly in s.solid: solids.append(poly)
         U = unary_union(solids).simplify(.001); s.union = U; polys = list(U.geoms) if U.geom_type == 'MultiPolygon' else [U]
         for P in polys:
             for hole, ring in [(False, P.exterior)] + [(True, r) for r in P.interiors]:
                 pts = np.array(ring.coords)[:-1]
                 if ring.is_ccw == hole: pts = pts[::-1]     # keep the solid on the left
-                for a, b in zip(pts, np.roll(pts, -1, 0)): s._face(L, zones, a, b, 0, None)
+                for a, b in zip(pts, np.roll(pts, -1, 0)):
+                    # The side of an opening stops where the wall above (and below) it starts: hidden behind that wall, its edge would flicker through.
+                    m = (np.asarray(a) + b) / 2; j = s.jambs.get((round(m[0], 2), round(m[1], 2))) if np.linalg.norm(np.asarray(b) - a) < t * 1.05 else None
+                    s._face(L, zones, a, b, j[1] if j else 0, j[2] if j else None)
         for ax, p, d, g, top, sill, k in openings: s._opening(L, zones, ax, p, d, g, top, sill, k, t)
         for zid, Z in zones.items(): s._slab(L, zid, Z, ceil)
 
@@ -262,14 +266,14 @@ class Plan:
         for s0, s1, z in spans:
             Z = zones.get(z)
             if not Z or s1 - s0 < .02: continue
-            h = Z['h'] if y1 is None else y1; lo = max(y0, 0) + (Z.get('floor_y', 0) if y0 == 0 else 0)
+            h = Z['h'] if y1 is None else min(y1, Z['h']); lo = max(y0, 0) + (Z.get('floor_y', 0) if y0 == 0 else 0)
             if h <= lo: continue
             p = a + d * s0; q = a + d * s1; P = A(q[0], lo, q[1]); u = A(p[0] - q[0], 0, p[1] - q[1])   # wound so the face looks into the room
             dado = Z.get('dado')
             if dado and lo < dado[0] < h:
                 L.quad(P, u, A(0, dado[0] - lo, 0), dado[1], Z['wsurf'], z); L.quad(P + A(0, dado[0] - lo, 0), u, A(0, h - dado[0], 0), Z['wall'], Z['wsurf'], z)
                 L.profile([P + u + A(0, dado[0] - lo, 0), P + A(0, dado[0] - lo, 0)], [(0, .03), (.018, .03), (.022, 0), (.018, -.03), (0, -.03)], dado[2], zone=z)
-            else: L.quad(P, u, A(0, h - lo, 0), Z['wall'], Z['wsurf'], z)
+            else: L.quad(P, u, A(0, h - lo, 0), dado[1] if dado and h <= dado[0] else Z['wall'], Z['wsurf'], z)
             if trims and y0 == 0 and Z.get('base') and s1 - s0 > .06:
                 bh, bm = Z['base']; L.profile([P + u, P], [(0, bh), (.010, bh), (.018, bh * .86), (.018, .012), (.026, 0)], bm, zone=z)
             if trims and y1 is None and Z.get('crown') and s1 - s0 > .06:
@@ -281,8 +285,13 @@ class Plan:
             q = (a + b) / 2 + o * sg * .3; z = s.zone(q[0], q[2]); Z = zones.get(z)
             if not Z: continue
             e = [a, b] if (np.cross(b - a, A(0, 1, 0)) @ (o * sg)) > 0 else [b, a]; off = o * sg * t / 2; trim = Z.get('trim', 'paint_white')
-            if top < Z['h']: L.quad(e[0] + off + A(0, top, 0), e[1] - e[0], A(0, Z['h'] - top, 0), Z['wall'], Z['wsurf'], z)
-            if sill > 0: L.quad(e[0] + off, e[1] - e[0], A(0, sill, 0), Z['wall'], Z['wsurf'], z)
+            fy = Z.get('floor_y', 0); low = Z.get('panel', Z['wall']) if k == 'half' else Z['wall']
+            if top < Z['h']:
+                L.quad(e[0] + off + A(0, top, 0), e[1] - e[0], A(0, Z['h'] - top, 0), Z['wall'], Z['wsurf'], z)
+                if Z.get('crown'): ch, cm = Z['crown']; C = off + A(0, Z['h'], 0); L.profile([e[1] + C, e[0] + C], [(ch, 0), (ch * .8, -ch * .25), (ch * .3, -ch * .75), (0, -ch)], cm, zone=z)
+            if sill > 0:
+                L.quad(e[0] + off, e[1] - e[0], A(0, sill, 0), low, Z['wsurf'], z)
+                if fy >= 0 and Z.get('base') and k in ('half', 'window'): bh, bm = Z['base']; L.profile([e[1] + off, e[0] + off], [(0, bh), (.010, bh), (.018, bh * .86), (.018, .012), (.026, 0)], bm, zone=z)
             if k in ('door', 'window', 'wide') and Z.get('casing', True):
                 w = .085
                 for r in (-1, 1): m = (a if r < 0 else b) + dn * r * w / 2 + off; L.box(m - np.abs(dn) * w / 2 - np.abs(o) * .014 + A(0, sill, 0), m + np.abs(dn) * w / 2 + np.abs(o) * .014 + A(0, top, 0), trim, bevel=.006, zone=z, density=.7)
@@ -292,7 +301,10 @@ class Plan:
         if top < 8:
             if ax == 'V': L.quad(A(m0[0], top, m0[2]), A(ex[0], 0, 0), A(0, 0, ex[2]), rm, Z['wsurf'])
             else: L.quad(A(m0[0], top, m0[2]), A(ex[0], 0, 0), A(0, 0, ex[2]), rm, Z['wsurf'])
-        if sill > 0: L.quad(A(m0[0], sill, m1[2]), A(ex[0], 0, 0), A(0, 0, -ex[2]), Z.get('trim', Z['wall']), Z['wsurf'])
+        if k == 'half':     # a capped partition, with a post at each end so it reads as built and not as a slab
+            cap = Z.get('cap', Z.get('trim', 'paint_white')); w2 = np.abs(o) * (t / 2 + .012); L.box(m0 * [1, 0, 1] - w2 + np.abs(o) * t / 2 + A(0, sill - .012, 0), m1 * [1, 0, 1] + w2 - np.abs(o) * t / 2 + A(0, sill + .028, 0), cap, Z['wsurf'], bevel=.008, density=.8)
+            for r in (a, b): L.box(r - np.abs(dn) * .03 - np.abs(o) * (t / 2 + .014), r + np.abs(dn) * .03 + np.abs(o) * (t / 2 + .014) + A(0, sill + .05, 0), cap, Z['wsurf'], bevel=.008, density=.7)
+        elif sill > 0: L.quad(A(m0[0], sill, m1[2]), A(ex[0], 0, 0), A(0, 0, -ex[2]), Z.get('trim', Z['wall']), Z['wsurf'])
 
     def rects(s, zid):
         """Greedy rectangles covering a zone, never crossing a culling chunk."""

@@ -6,6 +6,10 @@ export interface Region { id: string; x: number; y: number; w: number; h: number
 type Align = 'left' | 'center' | 'right';
 
 /** Immediate-mode drawing surface: a screen redraws from state and registers what can be pressed while it does. */
+/** Picture sheets used by the screens. They arrive with the rest of the lobby; a screen drawn before that simply has no picture yet. */
+export const PICS: Partial<Record<'wear' | 'maps' | 'moves', ImageBitmap>> = {};
+export async function loadPics(get: (path: string) => Promise<ArrayBuffer>): Promise<void> { await Promise.all((['wear', 'maps', 'moves'] as const).map(async (k) => { PICS[k] = await createImageBitmap(new Blob([await get(`ui/${k}.webp`)], { type: 'image/webp' })); })); }
+
 export class Ui {
   readonly c: CanvasRenderingContext2D; readonly w: number; readonly h: number; regions: Region[] = [];
   constructor(c: CanvasRenderingContext2D, w: number, h: number) { this.c = c; this.w = w; this.h = h; }
@@ -17,6 +21,12 @@ export class Ui {
     const c = this.c; c.font = this.font(size, o.kind); if (o.fit && o.max) { const w = c.measureText(s).width * 1.03 + s.length * 1.2; if (w > o.max) c.font = this.font(size * Math.max(0.6, o.max / w), o.kind); } c.textAlign = o.align ?? 'left'; c.textBaseline = 'middle'; c.fillStyle = o.color ?? C.text; (c as unknown as { letterSpacing: string }).letterSpacing = `${o.space ?? (o.kind === 'head' ? 1 : 0)}px`; let t = s; if (o.max) { if (c.measureText(t).width > o.max) { while (t.length > 1 && c.measureText(t + '\u2026').width > o.max) t = t.slice(0, -1); t += '\u2026'; } } c.fillText(t, x, y); const w = c.measureText(t).width; (c as unknown as { letterSpacing: string }).letterSpacing = '0px'; return w;
   }
   wrap(s: string, x: number, y: number, w: number, size: number, o: { color?: string; lead?: number; kind?: 'body' | 'label'; align?: Align; lines?: number } = {}): number { const c = this.c; c.font = this.font(size, o.kind ?? 'body'); const out: string[] = []; for (const para of s.split('\n')) { let l = ''; for (const word of para.split(' ')) { const t = l ? l + ' ' + word : word; if (c.measureText(t).width > w && l) { out.push(l); l = word; } else l = t; } out.push(l); } const lead = o.lead ?? size * 1.36; out.slice(0, o.lines ?? 99).forEach((l, i) => this.text(l, x, y + i * lead, size, { color: o.color ?? C.dim, kind: o.kind ?? 'body', align: o.align ?? 'left' })); return Math.min(out.length, o.lines ?? 99) * lead; }
+  width(s: string, size: number, kind: 'head' | 'label' | 'body' = 'label'): number { this.c.font = this.font(size, kind); return this.c.measureText(s).width; }
+  /** Cell `i` of a picture sheet with `cols` columns and `rows` rows, cropped to fill the box. */
+  pic(k: keyof typeof PICS, i: number, cols: number, rows: number, x: number, y: number, w: number, h: number, r = 0, dim = 0, alpha = 1): void {
+    const m = PICS[k]; if (!m) return; const c = this.c, cw = m.width / cols, ch = m.height / rows, z = Math.max(w / cw, h / ch), sw = w / z, sh = h / z; c.save(); if (r) { this.round(x, y, w, h, r); c.clip(); }
+    c.globalAlpha = alpha; c.imageSmoothingQuality = 'high'; c.drawImage(m, (i % cols) * cw + (cw - sw) / 2, Math.floor(i / cols) * ch + (ch - sh) / 2, sw, sh, x, y, w, h); if (dim) { c.fillStyle = `rgba(14,15,11,${dim})`; c.fillRect(x, y, w, h); } c.restore();
+  }
   hit(id: string, x: number, y: number, w: number, h: number, on: () => void, r = 12): void { this.regions.push({ id, x, y, w, h, on, r }); }
   button(id: string, label: string, x: number, y: number, w: number, h: number, on: (() => void) | null, o: { kind?: 'main' | 'plain' | 'danger' | 'ghost'; size?: number; icon?: string; active?: boolean; sub?: string } = {}): void {
     const k = o.kind ?? 'plain', off = !on, fill = off ? '#1a1b16' : o.active ? C.accent : k === 'main' ? C.accent : k === 'danger' ? '#54231a' : k === 'ghost' ? 'rgba(0,0,0,0)' : '#2b2c23', fg = off ? '#6c6a5b' : o.active || k === 'main' ? C.ink : k === 'danger' ? '#ffc9ba' : C.text; this.box(x, y, w, h, fill, 12, off ? '#2a2a22' : o.active || k === 'main' ? '#ffe07a' : k === 'danger' ? '#93402d' : '#4c4c3b');
@@ -34,6 +44,7 @@ export class Ui {
       case 'crown': c.beginPath(); c.moveTo(-9, 7); c.lineTo(-10, -6); c.lineTo(-4, 0); c.lineTo(0, -8); c.lineTo(4, 0); c.lineTo(10, -6); c.lineTo(9, 7); c.closePath(); c.fill(); break;
       case 'check': c.lineWidth = 3.4; L(-8, 0, -2, 6, 9, -7); break; case 'cross': c.lineWidth = 3; L(-7, -7, 7, 7); L(7, -7, -7, 7); break;
       case 'amber': c.beginPath(); c.moveTo(0, -10); c.lineTo(8, -3); c.lineTo(5, 8); c.lineTo(-5, 8); c.lineTo(-8, -3); c.closePath(); c.fill(); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1.6; L(-8, -3, 8, -3); L(0, -10, -3, -3, 0, 8, 3, -3, 0, -10); break;
+      case 'tape': c.lineWidth = 1.7; c.beginPath(); c.roundRect(-11, -7, 22, 14, 2.2); c.stroke(); c.beginPath(); c.arc(-4.4, -1, 2, 0, 7); c.stroke(); c.beginPath(); c.arc(4.4, -1, 2, 0, 7); c.stroke(); L(-6, 7, -4.4, 3.6, 4.4, 3.6, 6, 7); L(-2.4, -1, 2.4, -1); break;
       case 'lock': c.beginPath(); c.roundRect(-7, -1, 14, 11, 2); c.fill(); c.beginPath(); c.arc(0, -2, 5, Math.PI, 0); c.stroke(); break;
       case 'people': c.beginPath(); c.arc(-4, -5, 4, 0, 7); c.arc(6, -4, 3, 0, 7); c.fill(); c.beginPath(); c.ellipse(-4, 7, 7, 6, 0, Math.PI, 0); c.fill(); c.beginPath(); c.ellipse(7, 7, 5, 5, 0, Math.PI, 0); c.fill(); break;
       case 'plus': c.lineWidth = 3; L(-8, 0, 8, 0); L(0, -8, 0, 8); break; case 'door': c.strokeRect(-6, -10, 12, 20); c.beginPath(); c.arc(2.5, 0, 1.4, 0, 7); c.fill(); break; case 'back': c.lineWidth = 3; L(4, -8, -5, 0, 4, 8); break;

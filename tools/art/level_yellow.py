@@ -7,7 +7,7 @@ def make():
     TH, MZ, PI, OF, DK, RD, HI, WT, FL, EX, LF, NK = range(1, 13)
     base = dict(wall='wallpaper', wsurf='wallpaper', floor='carpet', fsurf='carpet', ceil='ceiltile', base=(.11, 'paint_brown'), trim='paint_brown', fog=.020, fogColor=(.42, .36, .17), ambience='hum', reverb='room')
     Z = {TH: dict(base, name='Threshold', h=2.8), MZ: dict(base, name='The Maze', h=2.8), PI: dict(base, name='Pillar Hall', h=3.4, reverb='hall', crown=(.07, 'paint_white')),
-         OF: dict(base, name='Dead Offices', h=2.7, wall='plaster_warm', wsurf='default', dado=(1.0, 'wallpaper_b', 'paint_brown'), floor='linoleum', fsurf='tile', ceil='ceiltile_d'),
+         OF: dict(base, name='Dead Offices', h=2.7, wall='plaster_warm', wsurf='default', dado=(1.0, 'wallpaper_b', 'paint_brown'), panel='screen', cap='metal_cream', floor='linoleum', fsurf='tile', ceil='ceiltile_d'),
          DK: dict(base, name='The Dim Wing', h=2.8, wall='wallpaper_b', ceil='ceiltile_d', fog=.05, fogColor=(.05, .045, .03), ambience='dark', dark=True), RD: dict(base, name='The Red Room', h=2.8, wall='red_paper', fog=.05, fogColor=(.16, .02, .015), ambience='red'),
          HI: dict(base, name='The Well', h=9.0, reverb='shaft', fog=.022, ambience='shaft'), WT: dict(base, name='Waiting Room', h=3.2, crown=(.07, 'paint_white')), FL: dict(base, name='The Damp', h=2.7, floor_y=-.24, fsurf='wet', wall='wallpaper_b', fog=.035, fogColor=(.30, .29, .15), ambience='drip', reverb='wet'),
          EX: dict(base, name='Service Lobby', h=3.0, wall='plaster_worn', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='ceiltile_d', base=(.12, 'metal_grey'), trim='metal_grey', ambience='machine'),
@@ -74,7 +74,7 @@ def make():
             r = rng.random(); on = r > (.20 if z in (MZ, FL) else .08); troffer(L, x, zz, Z[z]['h'], (i // 2 + j // 2) % 2 == 0 if z == MZ else False, dict([(PI, 46), (OF, 27), (WT, 40), (EX, 34), (TH, 38), (FL, 26)]).get(z, 36), (.92, .98, .86) if z in (OF, EX) else warm, on=on)
     for x, z in ((29, 6), (33, 5)): L.lathe((x, 2.62, z), [(.02, .18), (.02, .1), (.16, .03), (.17, 0), (.15, 0)], 'metal_red', seg=14); L.emit((x - .1, 2.63, z - .1), (.2, 0, 0), (0, 0, .2), 'plain', RD, 2.5, (1, .12, .06)); L.light((x, 2.6, z), (.2,), 34, (1, .10, .05), RD, 'point')
     for y, p in ((8.92, 150),): troffer(L, 54, 32, 9.0, False, p, warm, size=(2.4, 1.2)); troffer(L, 51, 29, 9.0, False, 60, warm)
-    L.light((56, 2.44, 60), (.9, .9), 22, (.85, .95, 1.0)); L.emit((55.4, 2.485, 59.4), (1.2, 0, 0), (0, 0, 1.2), 'fluoro', LF, .9, (.85, .95, 1))
+    L.light((56, 2.44, 60), (1.2, 1.2), 40, (.85, .95, 1.0)); L.light((56, 1.3, 61.7), (1.6, 1.2), 12, (.85, .95, 1.0), dir=(0, 0, -1)); L.emit((55.4, 2.485, 59.4), (1.2, 0, 0), (0, 0, 1.2), 'fluoro', LF, .9, (.85, .95, 1))
     L.light((41, 2.1, 5.2), (.05,), 5, (1, .62, .25), NK, 'point')
 
     # --- The Well: closets and ledges spiralling up to a hidden landing
@@ -82,7 +82,7 @@ def make():
     X0, Z0, X1, Z1 = 48.11, 26.11, 59.89, 37.89
     shelf(X0, 34.5, X0 + 2.6, Z1, 1.3); shelf(X0, 28.6, X0 + 1.5, 32.4, 2.6); shelf(X0, Z0, X0 + 3.4, Z0 + 1.6, 3.8); shelf(53.6, Z0, 56.6, Z0 + 1.5, 5.0); shelf(X1 - 1.5, 28.2, X1, 31.6, 5.9); shelf(X1 - 2.4, 33.6, X1, Z1, 6.9)
     L.tube([(54, 9, 33.5), (54, 1.6, 33.5)], .035, 'steel_dark', 'climb', seg=8); L.lathe((54, 1.42, 33.5), [(0, 0), (.09, .02), (.11, .09), (.06, .17), (.035, .2)], 'steel_dark', seg=12)
-    for y in (2.9, 5.6, 8.0): L.prop('hanging_picture_frame_01', (X0 + 5, y, Z0 + .02), 0)
+    for k, y in enumerate((2.9, 5.6, 8.0)): L.prop(('print_guest', 'print_hallway', 'print_guest')[k], (X0 + 5, y, Z0 + .02), 0)
     L.prop('ArmChair_01', (X1 - 1.1, 6.9, 36.6), -2.4); L.mark('tape', (X1 - .9, 7.05, 35.0)); L.mark('shard', (X0 + .8, 4.0, Z0 + .8)); L.mark('shard', (55, 5.2, Z0 + .7)); L.mark('shard', (X1 - .7, 6.1, 29.8))
 
     # --- furniture
@@ -112,11 +112,15 @@ def make():
         if rng.random() < .6: pr('trashbag', (x - .2, 0, z + .5), rng.uniform(0, 3))
     pr('garden_gnome', (41.4, 0, 2.5), math.pi); pr('bananas', (40.7, 0, 2.7), .4); L.box((40.6, 0, 3.6), (41.5, .42, 4.2), 'paint_brown', 'wood', bevel=.02); pr('vintage_oil_lamp', (41.2, .42, 3.9), 0) ; L.mark('tape', (40.9, .5, 3.9))
 
+    # --- things nobody came back for
+    for n, p, a in (('Ottoman_01', (7.6, 0, 61.0), .3), ('drawer_cabinet', (15.3, 0, 52.6), -math.pi / 2), ('wooden_bookshelf_worn', (15.4, 0, 57.4), -math.pi / 2), ('old_bed_frame', (4.2, 0, 13.6), .1) if False else ('old_bed_frame', (17.2, 0, 7.0), 1.2), ('vintage_cabinet_01', (30.0, 0, 48.0), 0) if False else ('wooden_bookshelf_worn', (22.8, 0, 48.6), 0), ('ArmChair_01', (23.4, 0, 60.6), 2.3), ('tool_cart', (59.6, 0, 57.0), .1), ('industrial_storage_cart', (49.4, 0, 52.6), 1.55), ('wicker_basket_01', (13.0, 0, 60.9), .4)): pr(n, p, a)
+
     # --- lift fascia, exit signage
     L.box((53.9, 2.3, 57.80), (58.1, 2.62, 57.89), 'steel_dark', 'metal', bevel=.012)
     for x in (53.95, 57.75): L.box((x, 0, 57.80), (x + .30, 2.3, 57.89), 'steel_dark', 'metal', bevel=.012)
     L.emit((55.4, 2.36, 57.795), (1.2, 0, 0), (0, .2, 0), 'sign_exit', EX, 1.6) if False else L.emit((56.6, 2.36, 57.795), (-1.2, 0, 0), (0, .2, 0), 'sign_exit', EX, 1.6)
     grille(L, (56, 1.9, 61.88), (0, 0, -1), 1.0, .5, 'steel_dark')
+    lift_interior(L, 56, 60, (0, 0, 1), 2.5, LF, (1, .90, .72))
     L.mark('exit', (56, 0, 60), math.pi, size=[1.8, 2.4, 1.8], doorAxis='x', door=[56, 57.9, 3.5])
     L.mark('keypad', (53.72, 1.05, 57.78), math.pi)
     L.mark('breaker', (61.86, 1.25, 54.5), -math.pi / 2, sockets=3)
@@ -140,7 +144,7 @@ def make():
         if r: pr('korean_fire_extinguisher_01', r[0] - A(0, .62, 0) + r[2] * .19, math.atan2(r[2][0], r[2][2]))
     for _ in range(9):
         r = W.pick(.6, .8, 1.55, (MZ, WT, OF, DK), .7)
-        if r: pr('hanging_picture_frame_01', r[0] - A(0, .42, 0), math.atan2(r[2][0], r[2][2]))
+        if r: pr(str(rng.choice(['print_hallway', 'print_canopy', 'print_guest'])), r[0] - A(0, .42, 0), math.atan2(r[2][0], r[2][2]))
     for _ in range(5):
         r = W.pick(.3, .5, 2.3, (MZ, PI, OF, EX), .8)
         if r: pr('security_camera_01', r[0] - A(0, .12, 0), math.atan2(r[2][0], r[2][2]))
@@ -176,7 +180,7 @@ def make():
         r = W.pick(.55, .7, 1.45, ((DK,), (OF,), (WT,), (FL,), (PI,), (MZ,), (MZ,), (MZ,))[c % 8], .6)
         if r: L.mark('digit', r[0] + r[2] * .006, math.atan2(r[2][0], r[2][2]))
     L.water.append(dict(x0=2, z0=24, x1=16, z1=42, y=-.10, kind='puddle', zone=FL))
-    meta = dict(title='The Yellow Halls', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster', 'item', 'shard_', 'exit'), spp=40)
+    meta = dict(title='The Yellow Halls', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster', 'item', 'shard_', 'exit'), spp=30)
     return L, P, Z, meta
 if __name__ == '__main__':
     L, P, Z, meta = make(); Builder(L, P, Z, None, meta).run()

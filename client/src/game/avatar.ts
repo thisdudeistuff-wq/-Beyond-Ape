@@ -52,6 +52,8 @@ export class Avatar {
     if (this.first) { this.bodyYaw = yaw; this.lean.set(0, 0, 0); this.leanV.set(0, 0, 0); this.lastVel.copy(this.vel); this.first = false; } this.bodyYaw += angleDelta(this.bodyYaw, yaw) * k(9); const over = angleDelta(this.bodyYaw, yaw); if (Math.abs(over) > 1.1) this.bodyYaw += over - Math.sign(over) * 1.1;
     // Swinging mass: the body lags behind sudden changes of speed.
     if (dt > 0) { t1.subVectors(this.vel, this.lastVel).divideScalar(dt).clampLength(0, 40); this.lastVel.copy(this.vel); t1.multiplyScalar(-0.010).addScaledVector(this.vel, -0.045).setY(0).clampLength(0, 0.55); this.leanV.addScaledVector(t2.subVectors(t1, this.lean), 90 * dt).multiplyScalar(Math.exp(-9 * dt)); this.lean.addScaledVector(this.leanV, dt); this.lean.clampLength(0, 0.7); }
+    // Seen through your own eyes the body may trail behind but never swing up in front of the view.
+    if (this.own) { t2.set(-Math.sin(this.bodyYaw), 0, -Math.cos(this.bodyYaw)); const ahead = this.lean.dot(t2); if (ahead > 0.06) this.lean.addScaledVector(t2, 0.06 - ahead); }
     q1.setFromAxisAngle(UP, this.bodyYaw); t1.set(this.lean.z, 0, -this.lean.x); const la = t1.length(); q2.setFromAxisAngle(la > 1e-5 ? t1.divideScalar(la) : AX, -la * 1.0); const pitchDown = Math.asin(Math.max(-1, Math.min(1, t2.set(0, 0, -1).applyQuaternion(this.headQ).y)));
     this.chestQ.copy(q2).multiply(q1).multiply(q2.setFromAxisAngle(AX, -0.16 + Math.min(0, pitchDown) * 0.22 + Math.sin(this.clock * 1.7) * 0.012));
     // ---- hang the chest from the base of the skull

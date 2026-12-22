@@ -49,6 +49,10 @@ export class LevelData {
     return v ? (v - 100) / 20 : NaN;
   }
 
+  /** Height of the lowest solid surface. Anything well below it has left the world. */
+  get bottom(): number { if (this.low === null) { const c = this.head.col, p = new Float32Array(this.buf, this.base + c.p, c.nv * 3); let y = Infinity; for (let i = 1; i < p.length; i += 3) y = Math.min(y, p[i]!); this.low = y; } return this.low; }
+  private low: number | null = null;
+
   /** Full collision, or only what blocks sight and sound. */
   collision(opaqueOnly = false): TriMesh {
     const c = this.head.col, b = this.base;

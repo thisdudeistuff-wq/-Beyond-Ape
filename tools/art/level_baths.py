@@ -6,11 +6,11 @@ DAY = (.86, .97, 1.0); AQ = (.45, .95, 1.0); WARM = (1.0, .80, .55)
 def make():
     L = Level('baths', UVS); P = Plan(32, 32); rng = np.random.default_rng(11)
     CHG, HAL, POOL, COR, CAN, BLK, BLD, COL, STM, ROT, EXC, LF, NCH = range(1, 14)
-    t = dict(wall='pooltile', wsurf='tile', floor='poolfloor', fsurf='tile', ceil='plaster', riser='pooltile_aqua', trim='pooltile', casing=False, fog=.016, fogColor=(.42, .56, .56), ambience='baths', reverb='baths')
+    t = dict(wall='pooltile', wsurf='tile', floor='poolfloor', fsurf='tile', ceil='plaster', riser='pooltile_aqua', trim='pooltile', casing=False, fog=.012, fogColor=(.42, .56, .56), ambience='baths', reverb='baths')
     Z = {CHG: dict(t, name='Changing Rooms', h=3.0, dado=(1.2, 'pooltile_aqua', 'pooltile'), ceil='ceiltile', reverb='room'), HAL: dict(t, name='The Grand Pool', h=9.0, fsurf='wet'), POOL: dict(t, name='The Grand Pool', h=9.0, floor_y=-2.4, floor='pooltile_aqua', fsurf='wet'),
-         COR: dict(t, name='Tiled Halls', h=3.4, dado=(.8, 'pooltile_aqua', 'pooltile')), CAN: dict(t, name='The Channel', h=3.8, floor_y=-.5, floor='pooltile_aqua', fsurf='wet', wall='pooltile_aqua', fog=.028, fogColor=(.16, .33, .35), ambience='drip'), BLK: dict(t, name='The Deep End', h=6.0, wall='pooltile_aqua', fog=.05, fogColor=(.015, .04, .05), ambience='dark'),
-         BLD: dict(t, name='The Deep End', h=6.0, floor_y=-4.6, floor='pooltile_aqua', wall='pooltile_aqua', fsurf='wet', fog=.05, fogColor=(.015, .04, .05), ambience='dark'), COL: dict(t, name="Children's Pool", h=5.4, floor_y=-.5, floor='pooltile_aqua', fsurf='wet'), STM: dict(t, name='Steam Room', h=2.8, wall='woodslat', wsurf='wood', floor='poolfloor', ceil='woodslat', fog=.16, fogColor=(.40, .36, .30), ambience='steam', reverb='room'),
-         ROT: dict(t, name='The Rotunda', h=10.0, wall='plaster_warm', dado=(3.2, 'pooltile', 'pooltile_aqua'), floor='terrazzo', fog=.02, fogColor=(.34, .40, .36), reverb='hall'), EXC: dict(t, name='Plant Passage', h=3.0, wall='concrete', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='concrete_dark', ambience='machine', reverb='tunnel'),
+         COR: dict(t, name='Tiled Halls', h=3.4, dado=(.8, 'pooltile_aqua', 'pooltile')), CAN: dict(t, name='The Channel', h=3.8, floor_y=-.5, floor='pooltile_aqua', fsurf='wet', wall='pooltile_aqua', fog=.028, fogColor=(.16, .33, .35), ambience='drip'), BLK: dict(t, name='The Deep End', h=6.0, wall='pooltile_aqua', fog=.034, fogColor=(.022, .062, .075), ambience='dark'),
+         BLD: dict(t, name='The Deep End', h=6.0, floor_y=-4.6, floor='pooltile_aqua', wall='pooltile_aqua', fsurf='wet', fog=.034, fogColor=(.022, .062, .075), ambience='dark'), COL: dict(t, name="Children's Pool", h=5.4, floor_y=-.5, floor='pooltile_aqua', fsurf='wet'), STM: dict(t, name='Steam Room', h=2.8, wall='woodslat', wsurf='wood', floor='poolfloor', ceil='woodslat', fog=.095, fogColor=(.40, .34, .27), ambience='steam', reverb='room'),
+         ROT: dict(t, name='The Rotunda', h=10.0, wall='plaster_warm', dado=(3.2, 'pooltile', 'pooltile_aqua'), floor='terrazzo', fog=.012, fogColor=(.34, .40, .36), reverb='hall'), EXC: dict(t, name='Plant Passage', h=3.0, wall='concrete', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='concrete_dark', ambience='machine', reverb='tunnel'),
          LF: dict(name='Service Lift', h=2.6, wall='steel_dark', wsurf='metal', floor='grate', fsurf='metal', ceil='steel_dark', fog=.02, fogColor=(.2, .24, .24), ambience='machine', reverb='metal', trim='steel_dark', casing=False), NCH: dict(t, name='The Overflow', h=1.3, wall='pooltile_aqua', ceil='pooltile_aqua', fog=.09, fogColor=(.04, .10, .10), ambience='drip', reverb='wet')}
     L.zdefs = Z
     for r in ((8, 21, 12, 23), (8, 19, 9, 31), (7, 28, 9, 30), (12, 21, 25, 22), (23, 8, 25, 21), (9, 6, 25, 8), (8, 1, 9, 8), (25, 11, 31, 13), (25, 20, 31, 21), (29, 13, 31, 20)): P.z[r[1]:r[3], r[0]:r[2]] = COR
@@ -57,22 +57,22 @@ def make():
         x = 22.8 + k * 4.6
         for z in (24.4, 31.6): L.emit((x - 1.5, 8.96, z - 2.5), (3.0, 0, 0), (0, 0, 5.0), 'sky', HAL, 1.0, DAY); L.light((x, 8.9, z), (3.0, 5.0), 210, DAY, HAL); [L.box((x - 1.55 + i * 1.0, 8.88, z - 2.55), (x - 1.45 + i * 1.0, 9.0, z + 2.55), 'metal_cream', skip='y+', density=.4) for i in range(4)]; [L.box((x - 1.55, 8.89, z - 2.55 + j * 1.25), (x + 1.55, 8.99, z - 2.47 + j * 1.25), 'metal_cream', skip='y+', density=.4) for j in range(5)]
     # -------- lamps
-    def globe(x, y, z, col=WARM, p=26, zone=None, r=.16): L.lathe((x, y - r, z), [(0, 0), (r * .7, r * .3), (r, r), (r * .7, r * 1.7), (r * .3, r * 2)], 'plaster', seg=14, density=.6); L.light((x, y - .32, z), (.14,), p, col, zone, 'point'); L.emit((x - r * .62, y - r - .002, z - r * .62), (r * 1.24, 0, 0), (0, 0, r * 1.24), 'plain', zone, 2.6, col)
+    def globe(x, y, z, col=WARM, p=26, zone=None, r=.16): glow_globe(L, (x, y, z), r, zone, col, 2.4, 12, 6); L.lathe((x, y + r * .86, z), [(r * .5, 0), (r * .56, .02), (r * .3, .07), (.012, .09)], 'steel_dark', seg=12, density=.6); L.light((x, y - .34, z), (.14,), p, col, zone, 'point')
     def cove(x, y, z, w, rot, col=DAY, p=30, on=True, zone=None):
         a, b = (w, .16) if not rot else (.16, w); L.box((x - a / 2 - .03, y - .05, z - b / 2 - .03), (x + a / 2 + .03, y, z + b / 2 + .03), 'plaster', skip='y+', bevel=.01, density=.6); L.emit((x - a / 2, y - .052, z - b / 2), (a, 0, 0), (0, 0, b), 'plain', zone, 1.9 if on else .02, col)
         if on: L.light((x, y - .07, z), (a, b), p, col, zone)
-    for x, z, r in ((20, 43, 0), (30, 43, 0), (40, 43, 0), (47.9, 24, 1), (47.9, 34, 1), (47.9, 40, 1), (20, 14, 0), (28, 14, 0), (36, 14, 0), (44, 14, 0), (22, 9, 0), (34, 9, 0), (45, 9, 0), (17, 5, 1), (17, 47, 1), (17, 58, 1), (54, 24, 0), (60, 30, 1), (60, 38, 1), (54, 41, 0), (17, 40, 1)): cove(x, 3.4, z, 1.8, r, DAY if rng.random() < .8 else AQ, 34, rng.random() > .14)
+    for x, z, r in ((20, 43, 0), (30, 43, 0), (40, 43, 0), (47.9, 24, 1), (47.9, 34, 1), (47.9, 40, 1), (20, 14, 0), (28, 14, 0), (36, 14, 0), (44, 14, 0), (22, 9, 0), (34, 9, 0), (45, 9, 0), (17, 5, 1), (17, 47, 1), (17, 58, 1), (54, 24, 0), (60, 30, 1), (60, 38, 1), (54, 41, 0), (17, 40, 1)): cove(x, 3.4, z, 1.8, r, DAY if rng.random() < .8 else AQ, 66, rng.random() > .14)
     for x, z in ((5, 51), (10, 51), (5, 58), (10, 58)): troffer(L, x, z, 3.0, False, 32, DAY)
-    for x, z in ((3, 24), (3, 34), (3, 43), (13, 28), (13, 38), (9, 45), (9, 24.2), (9, 41.6), (10, 18.6)): cove(x, 3.8, z, 1.3, 1, AQ, 26, rng.random() > .2)
+    for x, z in ((3, 24), (3, 34), (3, 43), (13, 28), (13, 38), (9, 45), (9, 24.2), (9, 41.6), (10, 18.6)): cove(x, 3.8, z, 1.3, 1, AQ, 46, rng.random() > .2)
     for x, z in ((5.4, 5.4), (12.6, 5.4), (5.4, 12.6), (12.6, 12.6)): L.emit((x - 1, 5.36, z - 1), (2, 0, 0), (0, 0, 2), 'sky', COL, .95, DAY); L.light((x, 5.33, z), (2, 2), 70, DAY, COL)
-    for x, z in ((56, 3.4), (61, 14.5)): cove(x, 6.0, z, 1.4, 0, AQ, 20)
+    for x, z in ((56, 3.4), (61, 14.5)): cove(x, 6.0, z, 1.4, 0, AQ, 44)
     for z in (8, 12, 16): L.light((52.05 if z != 12 else 59.95, -2.4, z), (.3, .3), 9, AQ, BLD, dir=(1 if z != 12 else -1, 0, 0)); L.emit((52.004, -2.55, z + .15) if z != 12 else (59.996, -2.55, z - .15), (0, 0, -.3 if z != 12 else .3), (0, .3, 0), 'plain', BLD, 2.6, AQ)
     for x, z, dx in ((24.004, 24, 1), (24.004, 32, 1), (39.996, 24, -1), (39.996, 32, -1)): L.emit((x, -1.45, z + .17 * dx), (0, 0, -.34 * dx), (0, .34, 0), 'plain', POOL, 2.4, AQ); L.light((x + .04 * dx, -1.3, z), (.34, .34), 16, AQ, POOL, dir=(dx, 0, 0))
-    globe(53, 2.75, 33, WARM, 20, STM); L.light((52, 1.0, 30), (.4, .3), 16, (1, .35, .08), STM); 
+    globe(53, 2.72, 30.4, WARM, 26, STM); globe(53, 2.72, 35.6, WARM, 26, STM); L.light((52, 1.0, 30), (.4, .3), 16, (1, .35, .08), STM); 
     for a in range(6): q = a * math.pi / 3 + .52; globe(32 + math.cos(q) * 6.2, 4.6, 54 + math.sin(q) * 6.2, WARM, 34, ROT, .2); L.tube([(32 + math.cos(q) * 6.2, 4.8, 54 + math.sin(q) * 6.2), (32 + math.cos(q) * 6.2, 10, 54 + math.sin(q) * 6.2)], .012, 'steel_dark', None, seg=5)
     L.emit((30, 9.96, 52), (4, 0, 0), (0, 0, 4), 'sky', ROT, 1.0, DAY); L.light((32, 9.9, 54), (4, 4), 260, DAY, ROT)
-    for x, z in ((43.5, 52), (47.5, 56)): cove(x, 3.0, z, 1.3, 0, DAY, 30)
-    L.light((52, 2.55, 54), (1.4, 1.4), 28, DAY, LF); L.emit((51.4, 2.585, 53.4), (1.2, 0, 0), (0, 0, 1.2), 'fluoro', LF, 1.0, DAY)
+    for x, z in ((43.6, 53.6), (47.5, 56), (47.6, 52.4)): cove(x, 3.0, z, 1.3, 0, DAY, 60)
+    L.light((52, 2.55, 54), (1.4, 1.4), 44, DAY, LF); L.light((53.8, 1.3, 54), (1.6, 1.2), 12, DAY, LF, dir=(-1, 0, 0)); L.emit((51.4, 2.585, 53.4), (1.2, 0, 0), (0, 0, 1.2), 'fluoro', LF, 1.0, DAY)
     # -------- children's pool: columns, slide, ducks
     for x in (5.2, 9, 12.8):
         for z in (5.2, 9, 12.8):
@@ -92,6 +92,12 @@ def make():
             L.box((x + .34, .95, min(zf, zf + .03 * sg)), (x + .365, 1.08, max(zf, zf + .03 * sg)), 'steel_dark', density=.3)
     for z in (53, 57): L.box((4, .42, z - .2), (10.4, .48, z + .2), 'woodslat', 'wood', bevel=.012); [L.box((x - .04, 0, z - .16), (x + .04, .42, z + .16), 'steel_dark', 'metal', density=.5) for x in (4.5, 7.2, 9.9)]
     L.prop('trashbag', (12.9, 0, 49), 0); L.prop('WetFloorSign_01', (16.6, 0, 54), 1.7); L.prop('WetFloorSign_01', (44, 0, 44.6), .4); L.prop('life_jacket', (2.4, 1.0, 55), 0, R=roty(math.pi / 2)); L.emit((9, 2.55, 48.165), (1.8, 0, 0), (0, .24, 0), 'sign_nodive', CHG, .5)
+    for n, p, a in (('painted_wooden_bench', (13.3, 0, 51.6), -math.pi / 2), ('wicker_basket_01', (5.2, .48, 53.0), .3), ('wicker_basket_01', (9.0, .48, 57.0), 1.4), ('wicker_basket_01', (12.9, 0, 60.4), .8), ('potted_plant_04', (13.2, 0, 49.6), .4), ('metal_trash_can', (2.7, 0, 56.0), 0)): L.prop(n, p, a, 2.2 if n == 'potted_plant_04' else 1.0)
+    for z0, z1 in ((48.17, 48.62),):     # a second bank of lockers and a mirror-tiled wash shelf
+        for k in range(7): x = 7.6 + k * .42; L.box((x, .08, z0), (x + .41, 1.95, z1), 'metal_blue', 'metal', bevel=.012, density=.7); [L.box((x + .1, y, z1), (x + .31, y + .02, z1 + .006), 'rubber', density=.3) for y in (1.62, 1.68, 1.74)]; L.box((x + .34, .95, z1), (x + .365, 1.08, z1 + .03), 'steel_dark', density=.3)
+    # -------- plant passage: the machinery that still filters the water
+    for x in (43.6, 45.3): L.lathe((x, 0, 57.0), [(.62, 0), (.62, .08), (.55, .12), (.55, 1.45), (.40, 1.72), (.12, 1.80), (.12, 1.92)], 'metal_blue', seg=22, surf='metal'); L.tube([(x, 1.9, 57.0), (x, 2.72, 57.0), (x, 2.72, 50.3)], .09, 'metal_green', 'climb', seg=12, bend=.2); [L.tube([(x, y, 57.0), (x, y + .06, 57.0)], .57, 'steel_dark', None, seg=22, caps=True, density=.6) for y in (.42, 1.12)]; L.tube([(x, .9, 56.45), (x, .9, 56.38)], .10, 'brass', None, seg=16, caps=True); L.disc((x, .9, 56.378), (0, 0, -1), .085, 'paint_white', 16)
+    for n, p, a in (('utility_box_02', (46.9, 0, 57.4), math.pi), ('industrial_storage_cart', (48.6, 0, 51.2), 1.57), ('barrel_03', (42.8, 0, 51.0), 0), ('barrel_03', (43.4, 0, 51.3), 1), ('plastic_crate_01', (44.4, 0, 51.0), .4), ('plastic_crate_01', (44.4, .33, 51.0), .7), ('tool_cart', (47.6, 0, 51.0), .1), ('portable_welding_cart', (42.7, 0, 57.5), 2.4)): L.prop(n, p, a)
     # -------- steam room benches
     for y, d in ((.45, 1.3), (.9, .65)): L.box((50.15, y - .08, 28.15), (50.15 + d, y, 37.85), 'woodslat', 'wood', bevel=.01); L.box((50.15, 0, 28.15), (50.15 + d - .08, y - .08, 37.85), 'woodslat', 'wood')
     L.box((54.3, 0, 28.3), (55.7, .8, 29.5), 'rust', 'metal', bevel=.03); [L.mark('steam', p, 0, soft=1) for p in ((55, .9, 28.9), (52.4, .2, 33))]
@@ -107,6 +113,7 @@ def make():
     for x, z in ((26, 48.2), (38, 48.2)): L.prop('marble_bust_01', (x, 1.1, z), 0, 1.3); L.box((x - .3, 0, z - .3), (x + .3, 1.1, z + .3), 'pooltile', 'tile', bevel=.03)
     # -------- lift
     L.box((49.55, 2.4, 51.7), (49.84, 2.75, 56.3), 'steel_dark', 'metal', bevel=.012); L.emit((49.54, 2.47, 53.4), (0, 0, 1.2), (0, .2, 0), 'sign_exit', EXC, 1.8); [L.box((49.55, 0, z), (49.84, 2.4, z + .4), 'steel_dark', 'metal', bevel=.012) for z in (51.7, 55.9)]
+    lift_interior(L, 52, 54, (1, 0, 0), 2.6, LF, (.80, .97, 1.0))
     L.mark('exit', (52, 0, 54), -math.pi / 2, size=[1.9, 2.5, 1.9], doorAxis='z', door=[49.95, 54, 3.9], doorH=2.4)
     pipe_run(L, [(42.4, 2.7, 50.3), (49.6, 2.7, 50.3)], .13, 'metal_green', climb=True); pipe_run(L, [(42.4, 2.4, 50.25), (49.6, 2.4, 50.25)], .06, 'metal_blue')
     W = Walls(L, ('pooltile', 'pooltile_aqua', 'plaster_warm', 'concrete'), 31)
@@ -126,6 +133,6 @@ def make():
         if z in (COR, HAL, CAN, COL, ROT, BLK, POOL, EXC) and len(L.markers['shard']) < 28:
             x, zz = i * 2 + 1 + rng.uniform(-.4, .4), j * 2 + 1 + rng.uniform(-.4, .4)
             if all((q['pos'][0] - x) ** 2 + (q['pos'][2] - zz) ** 2 > 20 for q in L.markers['shard']): L.mark('shard', (x, Z[z].get('floor_y', 0), zz))
-    return L, P, Z, dict(title='The Drowned Baths', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster', 'exit'), probe_y=[.5, 2.4, 5.5], spp=40)
+    return L, P, Z, dict(title='The Drowned Baths', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster', 'exit'), probe_y=[.5, 2.4, 5.5], spp=30)
 if __name__ == '__main__':
     L, P, Z, meta = make(); Builder(L, P, Z, None, meta).run()

@@ -30,7 +30,7 @@ class Tag {
   dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.tex.dispose(); }
 }
 
-export interface Friend { pid: number; av: Avatar; tag: Tag; pose: Pose; info: PlayerInfo; touch: [boolean, boolean]; last: [THREE.Vector3, THREE.Vector3]; speed: [number, number]; twin: Twin | null; talk: boolean; seen: boolean; wet: boolean }
+export interface Friend { pid: number; av: Avatar; tag: Tag; pose: Pose; info: PlayerInfo; touch: [boolean, boolean]; last: [THREE.Vector3, THREE.Vector3]; speed: [number, number]; twin: Twin | null; talk: boolean; seen: boolean; wet: boolean; inside: boolean }
 export interface CrowdHost { slap(surface: number, p: THREE.Vector3, n: THREE.Vector3, speed: number): void; splash(p: THREE.Vector3, s: number): void; voice(pid: number, mouth: THREE.Vector3, muted: boolean, dt: number): number; party(): string; muted(pid: number): boolean }
 /** Everyone else in the room. */
 export class Crowd {
@@ -38,14 +38,16 @@ export class Crowd {
   constructor(kits: Kits, scene: THREE.Scene) { this.kits = kits; this.scene = scene; }
   sync(list: PlayerInfo[], me: number): void {
     for (const k of [...this.friends.keys()]) if (!list.some((p) => p.pid === k)) this.remove(k);
-    for (const p of list) { if (p.pid === me) continue; let f = this.friends.get(p.pid); if (!f) { const av = new Avatar(this.kits); av.rig.addTo(this.scene); av.visible = false; f = { pid: p.pid, av, tag: new Tag(), pose: newPose(), info: p, touch: [false, false], last: [new THREE.Vector3(), new THREE.Vector3()], speed: [0, 0], twin: null, talk: false, seen: false, wet: false }; av.dress(p.look); this.scene.add(f.tag.mesh); this.friends.set(p.pid, f); if (this.mirror) f.twin = new Twin(av, this.mirror); } else if (JSON.stringify(p.look) !== JSON.stringify(f.av.look)) f.av.dress(p.look); f.info = p; }
+    for (const p of list) { if (p.pid === me) continue; let f = this.friends.get(p.pid); if (!f) { const av = new Avatar(this.kits); av.rig.addTo(this.scene); av.visible = false; f = { pid: p.pid, av, tag: new Tag(), pose: newPose(), info: p, touch: [false, false], last: [new THREE.Vector3(), new THREE.Vector3()], speed: [0, 0], twin: null, talk: false, seen: false, wet: false, inside: false }; av.dress(p.look); this.scene.add(f.tag.mesh); this.friends.set(p.pid, f); if (this.mirror) f.twin = new Twin(av, this.mirror); } else if (JSON.stringify(p.look) !== JSON.stringify(f.av.look)) f.av.dress(p.look); f.info = p; }
   }
   setMirror(m: Mirror | null): void { this.mirror = m; for (const f of this.friends.values()) { f.twin?.dispose(); f.twin = m ? new Twin(f.av, m) : null; } }
   remove(pid: number): void { const f = this.friends.get(pid); if (!f) return; f.twin?.dispose(); f.tag.dispose(); f.av.dispose(); this.friends.delete(pid); }
   update(dt: number, tracks: Map<number, PoseTrack>, level: LevelView | null, cam: THREE.Vector3, camQ: THREE.Quaternion, h: CrowdHost): void {
     const now = performance.now(); for (const f of this.friends.values()) {
-      const t = tracks.get(f.pid), ok = !!t && t.sample(now, f.pose) && f.pose.head[1] > -40; if (ok !== f.seen) { f.seen = ok; f.av.visible = ok; f.av.snap(); f.last[0].fromArray(f.pose.lp); f.last[1].fromArray(f.pose.rp); } f.tag.mesh.visible = ok && settings.names; if (!ok) { f.twin?.update(false); continue; }
+      const t = tracks.get(f.pid), ok = !!t && t.sample(now, f.pose) && f.pose.head[1] > -40; if (ok !== f.seen) { f.seen = ok; f.inside = false; f.av.visible = ok; f.av.snap(); f.last[0].fromArray(f.pose.lp); f.last[1].fromArray(f.pose.rp); } f.tag.mesh.visible = ok && settings.names; if (!ok) { f.twin?.update(false); continue; }
       const A = f.av, P = f.pose, muted = h.muted(f.pid); A.setPose(P); A.torch = (P.flags & Flag.Torch) !== 0; const vol = h.voice(f.pid, v1.fromArray(P.head).add(v2.set(0, -0.05, -0.12).applyQuaternion(A.headQ)), muted, dt); f.talk = vol > 0.04 || (!muted && P.voice > 0.05); let look = 9; A.hasGaze = false; for (const g of this.friends.values()) if (g !== f && g.seen) { const d = g.av.head.distanceTo(A.head); if (d < Math.min(5, look)) { look = d; A.gazeTarget.copy(g.av.head); A.hasGaze = true; } } if (cam.distanceTo(A.head) < Math.min(5, look)) { A.gazeTarget.copy(cam); A.hasGaze = true; }
+      // two apes in one spot: hide the other body while our eyes are inside it
+      const gap = Math.min(cam.distanceTo(A.head), v1.copy(A.head).add(v2.set(0, -0.24, 0)).distanceTo(cam)), inside = gap < (f.inside ? 0.33 : 0.27); if (inside !== f.inside) { f.inside = inside; A.visible = !inside; }
       A.update(dt, Math.max(vol, P.voice), P.curl, P.flags, level, cam); f.twin?.update(this.mirror!.active && A.head.distanceTo(this.mirror!.center) < 10);
       for (let i = 0; i < 2; i++) { const p = A.hands[i]!, s = dt > 0 ? p.distanceTo(f.last[i]!) / dt : 0; f.speed[i]! = Math.max(s, f.speed[i]! * Math.exp(-dt * 9)); f.last[i]!.copy(p); const now2 = (P.flags & (i ? Flag.TouchR : Flag.TouchL)) !== 0; if (now2 && !f.touch[i] && level) { if (level.world.closest(p, 0.16, this.hit)) h.slap(this.hit.surface, this.hit.point, this.hit.normal, Math.min(7, f.speed[i]!)); else h.slap(Surface.Default, p, v2.set(0, 1, 0), 1); } f.touch[i] = now2; }
       const wet = (P.flags & Flag.Water) !== 0; if (wet !== f.wet) { f.wet = wet; h.splash(A.head, wet ? 2 : 1); }

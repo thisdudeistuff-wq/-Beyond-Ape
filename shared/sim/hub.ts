@@ -30,18 +30,21 @@ export class Player {
   toast(msg: string, kind: 'good' | 'bad' | 'info' = 'info'): void { this.send({ t: 'toast', msg, kind }); }
   /** Token bucket for JSON messages. */
   allow(now: number): boolean { this.bucket = Math.min(60, this.bucket + (now - this.bucketAt) * 0.04); this.bucketAt = now; if (this.bucket < 1) return false; this.bucket--; return true; }
+  /** The last place they stood on real ground: where to put them if they ever end up outside the world. */
+  private readonly footing = new Vector3();
   resetMotion(): void { this.hasPose = false; this.bad = 0; this.budget = SLACK; }
   /** Accept a pose only if the body could have travelled there. */
   accept(p: Pose, now: number, sim: LevelSim | null): boolean {
     const x = p.head[0], y = p.head[1], z = p.head[2]; if (![x, y, z].every(Number.isFinite)) return false; const dt = Math.min(1, Math.max(0.001, (now - this.lastAt) / 1000)); this.lastAt = now;
-    if (!this.hasPose) { this.okPos.set(x, y, z); this.hasPose = true; this.budget = SLACK; return true; }
+    if (!this.hasPose) { this.okPos.set(x, y, z); this.footing.copy(this.okPos); this.hasPose = true; this.budget = SLACK; return true; }
+    if (sim && y < sim.data.bottom - 1) { if (this.bad++ % 12 === 0) this.send({ t: 'tp', pos: [this.footing.x, this.footing.y, this.footing.z], yaw: 0, why: 'sync' }); this.okPos.copy(this.footing); this.budget = SLACK + 2; return false; }
     this.budget = Math.min(SPEED * 0.5 + SLACK, this.budget + SPEED * dt); const d = Math.hypot(x - this.okPos.x, y - this.okPos.y, z - this.okPos.z);
     let ok = d <= this.budget; if (ok && sim && d > 0.45 && !sim.los(this.okPos, _v.set(x, y, z))) ok = sim.pathLength(this.okPos, _v) < this.budget + 3.5;
-    if (!ok) { if (++this.bad > 8) { this.bad = 0; this.send({ t: 'tp', pos: [this.okPos.x, this.okPos.y, this.okPos.z], yaw: 0, why: 'sync' }); } return false; } this.budget -= d; this.bad = 0; this.okPos.set(x, y, z); return true;
+    if (!ok) { if (++this.bad > 8) { this.bad = 0; this.send({ t: 'tp', pos: [this.okPos.x, this.okPos.y, this.okPos.z], yaw: 0, why: 'sync' }); } return false; } this.budget -= d; this.bad = 0; this.okPos.set(x, y, z); if (sim) { const g = sim.data.navHeight(x, z); if (y > g + 0.3 && y < g + 1.7) this.footing.set(x, y, z); } return true;
   }
   /** Connection lost: remember where to put them back. */
   park(now: number): void { this.away = Math.max(1, now); this.conn = NOWHERE; this.ready = false; if (this.hasPose) { _f.set(0, 0, -1).applyQuaternion(_q.set(...this.pose.hq)); this.back = { pos: [this.okPos.x, this.okPos.y, this.okPos.z], yaw: Math.atan2(-_f.x, -_f.z) }; } }
-  moved(to: V3): void { if (this.away) this.back = { pos: to, yaw: this.back?.yaw ?? 0 }; this.okPos.set(...to); this.hasPose = true; this.bad = 0; this.budget = SLACK + 2; }
+  moved(to: V3): void { if (this.away) this.back = { pos: to, yaw: this.back?.yaw ?? 0 }; this.okPos.set(...to); this.footing.set(...to); this.hasPose = true; this.bad = 0; this.budget = SLACK + 2; }
 }
 const _v = new Vector3(), _q = new Quaternion(), _f = new Vector3(), _l = new Vector3(), _r = new Vector3(), _h = new Vector3(), _w = new Vector3();
 

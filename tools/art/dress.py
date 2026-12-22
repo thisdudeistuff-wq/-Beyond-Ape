@@ -3,14 +3,14 @@ import math
 import numpy as np
 from levelkit import *
 
-UVS = dict(wallpaper=1.6, wallpaper_b=1.6, red_paper=1.6, carpet=2.1, ceiltile=1.0, ceiltile_d=1.0, paint_white=1.2, paint_brown=1.2, paint_yellow=1.2, plaster=2.5, plaster_warm=2.5, plaster_worn=2.4, linoleum=1.2, steel=1.0, steel_dark=1.0, metal_grey=1.6, metal_cream=1.6, metal_green=1.6, metal_red=1.6, metal_blue=1.6,
-           rust=1.8, rust_paint=1.8, grate=1.2, concrete=3.0, concrete_dark=3.0, concrete_rough=2.6, concrete_floor=3.2, brick=2.0, brick_cream=2.0, pooltile=.8, pooltile_aqua=.8, poolfloor=1.2, terrazzo=2.0, parquet=1.8, woodslat=1.4, velour=1.0, bark=1.6, moss=2.0, rubber=1.6, brass=1.0)
+UVS = dict(wallpaper=1.6, wallpaper_b=1.6, red_paper=1.6, carpet=2.1, ceiltile=1.0, ceiltile_d=1.0, paint_white=1.2, paint_brown=1.2, paint_yellow=1.2, plaster=2.5, plaster_warm=2.5, plaster_worn=4.8, linoleum=1.2, steel=1.0, steel_dark=1.0, metal_grey=1.6, metal_cream=1.6, metal_green=1.6, metal_red=1.6, metal_blue=1.6,
+           rust=1.8, rust_paint=1.8, grate=1.2, concrete=3.0, concrete_dark=3.0, concrete_rough=2.6, concrete_floor=3.2, brick=2.0, brick_cream=2.0, pooltile=.8, pooltile_aqua=.8, poolfloor=1.2, terrazzo=2.0, terrazzo_dark=2.0, terrazzo_red=2.0, screen=.7, parquet=1.8, woodslat=1.4, velour=1.0, bark=1.6, moss=2.0, rubber=1.6, brass=1.0)
 MATS = dict(
     wallpaper=dict(tex='wallpaper'), wallpaper_b=dict(tex='wallpaper', tint=(.90, .93, .82)), red_paper=dict(tex='acoustic_red'), carpet=dict(tex='carpet'), ceiltile=dict(tex='ceiltile'), ceiltile_d=dict(tex='ceiltile', tint=(.82, .80, .72)),
     paint_white=dict(tex='plaster', tint=(.98, .97, .94), rough=-.25), paint_brown=dict(tex='plaster', tint=(.42, .30, .20), rough=-.3), paint_yellow=dict(tex='plaster', tint=(.95, .72, .22), rough=-.3), plaster=dict(tex='plaster'), plaster_warm=dict(tex='plaster', tint=(1.0, .90, .76)), plaster_worn=dict(tex='plaster_worn'),
     linoleum=dict(tex='linoleum'), steel=dict(tex='steel'), steel_dark=dict(tex='paint_metal', tint=(.50, .51, .53), rough=-.2, metal=.7), metal_grey=dict(tex='paint_metal'), metal_cream=dict(tex='paint_metal', tint=(1.25, 1.18, 1.0)), metal_green=dict(tex='paint_metal', tint=(.55, .82, .60)), metal_red=dict(tex='paint_metal', tint=(1.15, .30, .22)), metal_blue=dict(tex='paint_metal', tint=(.36, .62, .85)),
     rust=dict(tex='rust', metal=-.2), rust_paint=dict(tex='rust_paint'), grate=dict(tex='grate'), concrete=dict(tex='concrete'), concrete_dark=dict(tex='concrete', tint=(.70, .69, .66)), concrete_rough=dict(tex='concrete_rough'), concrete_floor=dict(tex='concrete_floor'), brick=dict(tex='brick'), brick_cream=dict(tex='brick', tint=(1.12, 1.05, .92)),
-    pooltile=dict(tex='pooltile'), pooltile_aqua=dict(tex='pooltile_aqua'), poolfloor=dict(tex='poolfloor'), terrazzo=dict(tex='terrazzo'), parquet=dict(tex='parquet'), woodslat=dict(tex='woodslat'), velour=dict(tex='velour'), bark=dict(tex='bark'), moss=dict(tex='moss'), rubber=dict(tex='paint_metal', tint=(.16, .16, .17), rough=.25), brass=dict(tex='paint_metal', tint=(1.05, .78, .36), rough=-.35, metal=.85))
+    pooltile=dict(tex='pooltile'), pooltile_aqua=dict(tex='pooltile_aqua'), poolfloor=dict(tex='poolfloor'), terrazzo=dict(tex='terrazzo'), terrazzo_dark=dict(tex='terrazzo', tint=(.30, .36, .33)), terrazzo_red=dict(tex='terrazzo', tint=(.66, .30, .22)), screen=dict(tex='cloth'), parquet=dict(tex='parquet'), woodslat=dict(tex='woodslat'), velour=dict(tex='velour'), bark=dict(tex='bark'), moss=dict(tex='moss'), rubber=dict(tex='paint_metal', tint=(.16, .16, .17), rough=.25), brass=dict(tex='paint_metal', tint=(1.05, .78, .36), rough=-.35, metal=.85))
 def mats_for(L): used = {p.mat for p in L.patches}; return {k: dict(MATS[k], uv=UVS[k]) for k in sorted(used)}
 
 def troffer(L, x, z, h, rot=False, power=36, color=(1.0, .93, .74), on=True, zone=None, size=(1.2, .58)):
@@ -46,6 +46,47 @@ def shaft_ladder(L, base, top, n, w=.42, mat='metal_grey'):
     for y in np.arange(.28, h, .30): L.tube([p - u * w / 2 + o + A(0, y, 0), p + u * w / 2 + o + A(0, y, 0)], .016, mat, 'climb', seg=8, cseg=5)
 def bolt_row(L, a, b, n, k, r=.012, mat='steel_dark'):
     for t in np.linspace(0, 1, k): c = A(*a) * (1 - t) + A(*b) * t; L.lathe(c, [(r, 0), (r, r * .7), (r * .55, r * 1.1), (0, r * 1.15)], mat, seg=6, density=.4) if abs(n[1]) > .5 else L.disc(c + A(*n) * r, n, r, mat, 6, density=.4)
+
+def glow_globe(L, c, r, zone, col, strength=2.4, seg=10, rows=5):
+    """A lit glass globe: the surface itself glows, so it never reads as a dark ball next to its own light."""
+    c = A(*c); q = lambda i, j: c + A(math.cos(2 * math.pi * j / seg) * math.sin(math.pi * i / rows), math.cos(math.pi * i / rows), math.sin(2 * math.pi * j / seg) * math.sin(math.pi * i / rows)) * r
+    for i in range(rows):
+        for j in range(seg):
+            a, b, d, e = q(i + 1, j + 1), q(i + 1, j), q(i, j), q(i, j + 1); n = norm((a + b + d + e) / 4 - c); L.emissive.append(dict(P=[a, b, d, e], N=n, tex='plain', zone=zone, strength=strength, color=col))
+def lightbox(L, p, n, w, h, sign, zone, glow=16, col=(1, .93, .82), mat='brass'):
+    """Framed, back-lit poster on a wall. p is the centre on the wall face, n points into the room."""
+    p, u, n = on_wall(L, p, n); d = .07; f = .05; q = lambda a, b, o: p + u * a + A(0, b, 0) + n * o
+    for a, b in (((-w / 2 - f, -h / 2 - f), (w / 2 + f, -h / 2)), ((-w / 2 - f, h / 2), (w / 2 + f, h / 2 + f)), ((-w / 2 - f, -h / 2), (-w / 2, h / 2)), ((w / 2, -h / 2), (w / 2 + f, h / 2))): x, y = q(*a, 0), q(*b, d); L.box(np.minimum(x, y), np.maximum(x, y), mat, 'metal', bevel=.008, density=.7)
+    L.emit(q(-w / 2, -h / 2, d - .025), u * w, A(0, h, 0), 'sign_' + sign, zone, .92); L.light(q(0, 0, d + .03), (w * .8, h * .8), glow, col, zone, dir=tuple(n))
+def bench(L, x0, z0, x1, z1, y=.44, top='woodslat', leg='brass'):
+    """Slatted bench; long side along whichever axis is longer."""
+    L.box((x0, y - .07, z0), (x1, y, z1), top, 'wood', bevel=.012); along = x1 - x0 > z1 - z0; n = max(2, int(max(x1 - x0, z1 - z0) / 1.3) + 1)
+    for t in np.linspace(.08, .92, n):
+        c = (x0 + (x1 - x0) * t, z0 + (z1 - z0) * t); a = ((c[0] - .03, z0 + .05), (c[0] + .03, z1 - .05)) if along else ((x0 + .05, c[1] - .03), (x1 - .05, c[1] + .03)); L.box((a[0][0], 0, a[0][1]), (a[1][0], y - .07, a[1][1]), leg, 'metal', bevel=.01, density=.6)
+
+def hang(L, name, p, yaw, s=1.0, pw=7.0):
+    """A framed painting with its own little brass picture lamp."""
+    L.prop(name, p, yaw, s); p, up, n = A(*p), A(0, 1, 0), A(math.sin(yaw), 0, math.cos(yaw)); u = np.cross(up, n); t = p + up * ((.24 if name in ('art_doorway', 'art_bananas') else .40) * s + .05)
+    L.tube([t, t + n * .07 + up * .05, t + n * .17 + up * .04], .007, 'brass', None, seg=6, density=.4); c = t + n * .17 + up * .035; L.tube([c - u * .15 * s, c + u * .15 * s], .017, 'brass', None, seg=10, caps=True, density=.5)
+    L.light(c - up * .03 + n * .10, (.3 * s, .05), pw * s * s, (1, .84, .62), None, dir=tuple(-n * .52 - up))
+
+def lift_interior(L, cx, cz, f, h, zone, col, pw=16, panel='metal_cream'):
+    """Fit out a 4 x 4 m lift car. f points from the doors to the back wall."""
+    C, f, up = A(cx, 0, cz), A(*f), A(0, 1, 0); r = np.cross(up, f); hw = 1.85; bx = lambda a, b, *k, **q: L.box(np.minimum(a, b), np.maximum(a, b), *k, **q)
+    for n in (-f, r, -r):                                  # n points into the car
+        u = np.cross(up, n); c = C - n * hw
+        for k in (-1, 0, 1): bx(c + u * (k * 1.19 - .555) + up * .20, c + u * (k * 1.19 + .555) + n * .028 + up * (h - .34), panel, 'metal', bevel=.012, density=.8); [L.tube([q, q + n * .008], .016, 'steel_dark', None, seg=8, caps=True, density=.3) for q in (c + u * (k * 1.19 + s * .49) + n * .028 + up * y for s in (-1, 1) for y in (.28, h - .42))]
+        bx(c - u * hw, c + u * hw + n * .035 + up * .16, 'steel_dark', 'metal', bevel=.01, density=.6)
+        L.tube([c - u * 1.62 + n * .13 + up * .88, c + u * 1.62 + n * .13 + up * .88], .026, 'brass', 'climb', seg=10, caps=True); [L.tube([c + u * s * 1.45 + n * .02 + up * .88, c + u * s * 1.45 + n * .13 + up * .88], .014, 'brass', None, seg=8, density=.5) for s in (-1, 0, 1)]
+        for s in (-.595, .595): L.emit(c + u * (s - .02) + n * .006 + up * .30, u * .04, up * (h - .78), 'plain', zone, 2.2, col)
+        L.light(c + n * .10 + up * (h * .5), (2.4, h * .5), pw * .5, col, zone, dir=tuple(n))
+    for d in (f, -f, r, -r): e = np.cross(up, d); bx(C + d * hw - e * hw + up * (h - .11), C + d * 1.12 + e * hw + up * (h - .005), panel, 'metal', bevel=.02, density=.7)
+    for d in (f, -f, r, -r): e = np.cross(up, d); bx(C + d * 1.12 - e * 1.12 + up * (h - .13), C + d * 1.09 + e * 1.12 + up * h, 'brass', None, density=.5)
+    n = -r; u = np.cross(up, n); c = C + r * hw - f * 1.28 + n * .028; bx(c - u * .15 + up * .42, c + u * .15 + n * .022 + up * 1.34, 'metal_grey', 'metal', bevel=.01, density=.8); c = c + n * .022     # the button plate, at ape height
+    L.emit(c - u * .10 + n * .003 + up * 1.18, u * .20, up * .10, 'sign_lift', zone, 1.3)
+    for i in range(5):
+        for j in (-1, 1): b = c + u * j * .055 + up * (.56 + i * .115); L.tube([b, b + n * .012], .032, 'steel_dark', None, seg=14, caps=True, density=.4); on = (i, j) == (4, 1); L.emit(b - u * .015 - up * .015 + n * .0135, u * .03, up * .03, 'plain', zone, 2.4 if on else .30, (1, .62, .2) if on else (.9, .9, .85))
+    c = C + f * (hw - .030) + up * (h - .62); L.emit(c + r * .30, -r * .60, up * .15, 'sign_capacity', zone, .55)
 
 class Walls:
     """Random free positions on wall faces, for decals and small fixtures."""

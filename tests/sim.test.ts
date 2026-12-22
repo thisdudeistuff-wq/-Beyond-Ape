@@ -76,6 +76,11 @@ test('teleporting and speeding are refused', async () => {
   const { w, b } = await lobby(1), q = b[0]!; q.warp(20, 0.6, 33); await w.run(0.5, () => q.pose()); q.at.set(40, 0.6, 14); await w.run(1, () => q.pose()); assert.ok(q.p.pose.head[0] < 21, 'the jump was not accepted'); assert.equal(q.last('tp').why, 'sync'); q.at.set(20, 0.6, 33); await w.run(1.0, () => { q.at.x += 5 / 24; q.pose(); }); assert.ok(q.p.pose.head[0] > 24, 'normal movement is fine');
 });
 
+test('falling out of the world puts you back on your last solid footing', async () => {
+  const { w, b } = await lobby(1), q = b[0]!; q.warp(20, 0.6, 33); await w.run(0.5, () => q.pose()); await w.run(3, () => { q.at.y -= 0.3; q.pose(); }); const tp = q.last('tp'); assert.equal(tp.why, 'sync'); assert.ok(Math.hypot(tp.pos[0] - 20, tp.pos[1] - 0.6, tp.pos[2] - 33) < 0.4, `put back at ${tp.pos}`);
+  q.at.set(...(tp.pos as [number, number, number])); await w.run(0.5, () => q.pose()); assert.ok(q.p.pose.head[1] > 0.3, 'and play goes on from there');
+});
+
 test('names are cleaned', () => { assert.equal(cleanName('  Koko  <b> '), 'Koko b'); assert.match(cleanName(''), /^Ape\d+/); assert.match(cleanName('F u c k'), /^Ape\d+/); assert.equal(cleanName('x'.repeat(50)).length, 16); });
 
 // ---- full playthroughs -----------------------------------------------------------------------------------------

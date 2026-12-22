@@ -112,8 +112,21 @@ def steel():
 def grate(): return scan('metal_grate_rusty', (.30, .235, .19), .5, 1.2)
 @mat
 def plaster(): return scan('plastered_wall_04', (.80, .775, .72), .3, 1.3)
+def spread(maps, seed, layers=5):
+    """Twice the size with no visible repeat: shifted and mirrored copies of the scan, joined along ragged borders."""
+    c, n, a = (np.tile(m, (2, 2, 1)) for m in maps); rng = np.random.default_rng(seed); K = c.shape[0]; l = maps[0].mean(2); l = np.tile((l - l.mean()) / l.std(), (2, 2))
+    for k in range(layers):
+        dy, dx = rng.integers(0, N, 2); flip = k % 2 == 0
+        def var(m, nx=False):
+            m = np.roll(np.tile(m, (2, 2, 1)), (int(dy), int(dx)), (0, 1))
+            if flip:
+                m = m[:, ::-1].copy()
+                if nx: m[..., 0] = 1 - m[..., 0]
+            return m
+        t = smooth(.555, .585, noise(K, 4, seed + 10 + k, 4) + l * .012)[..., None]; c, n, a = c * (1 - t) + var(maps[0]) * t, n * (1 - t) + var(maps[1], True) * t, a * (1 - t) + var(maps[2]) * t
+    return c, n, a
 @mat
-def plaster_worn(): return scan('worn_plaster_wall', (.66, .62, .53), .5, 1.0)
+def plaster_worn(): return spread(scan('worn_plaster_wall', (.66, .62, .53), .5, 1.0), 71)
 @mat
 def terrazzo():
     c, n, a = scan('terrazzo_tiles', (.70, .655, .585), .75, .6); a[..., 1] = np.clip(a[..., 1] * .42, .1, 1); return c, n, a
@@ -134,6 +147,8 @@ def velour(): return scan('velour_velvet', (.36, .055, .065), .2, 1.1)
 def bark(): return scan('bark_brown_02', (.33, .235, .16), .7, 1.1)
 @mat
 def moss(): return scan('forest_floor', (.20, .215, .095), .8, 1.2)
+@mat
+def cloth(): return scan('denim_fabric', (.30, .37, .37), .45, .9)
 @mat
 def acoustic_red():
     c, n, a = wallpaper(); return recolor(c, (.42, .055, .045), .3, 1.5), n, a

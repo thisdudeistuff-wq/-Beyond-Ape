@@ -17,6 +17,15 @@ DRAFT = bool(os.environ.get('DRAFT')); T0 = time.time()
 def log(*a): print(f'[{time.time() - T0:6.1f}s]', *a, flush=True)
 RNM = np.array([(np.sqrt(2 / 3), 0, 1 / np.sqrt(3)), (-1 / np.sqrt(6), 1 / np.sqrt(2), 1 / np.sqrt(3)), (-1 / np.sqrt(6), -1 / np.sqrt(2), 1 / np.sqrt(3))])
 
+def glow(c):
+    """Too bright to store: fade towards white like film does. Clipping each channel by itself turns amber light green."""
+    m = np.maximum(c.max(-1, keepdims=True), 1); k = .6 * (1 - 1 / m); return c / m * (1 - k) + k * (m > 1)
+
+def even_hue(f, S):
+    """The denoiser leaves odd colours in very hot spots, which the texture encoder turns into red and green blocks. Give them the hue of the light around them."""
+    w = np.array([.25, .6, .15]); lum = f @ w; k = np.minimum(1, S / np.maximum(lum, 1e-6)); g = lambda a, r: ndi.gaussian_filter(a, r, truncate=2.5)
+    hot = np.clip(g((lum > S * .9).astype('f4'), 1.6) * 5, 0, 1)[..., None]; c = np.stack([g(f[..., i] * k, 3) for i in range(3)], -1); return f * (1 - hot) + hot * c / np.maximum(g(lum * k, 3), 1e-6)[..., None] * lum[..., None]
+
 def pack(patches, W, dens):
     """Shelf-pack one rectangle per patch. Returns the density that fits and pixel rects (x, y, w, h)."""
     S = np.array([p.size for p in patches])
@@ -118,8 +127,8 @@ class Builder:
         po = mesh('probes', dict(P=PP, N=NN, I=II, A=np.ones_like(PP) * .5)); vcol(po)
         for f in ('diffuse', 'glossy', 'transmission', 'shadow', 'volume_scatter'): setattr(po, f'visible_{f}', False)
         def grab(): a = np.empty(s.W * s.W * 4, 'f4'); img.pixels.foreach_get(a); return a.reshape(s.W, s.W, 4)[..., :3].copy()
-        log('bake: probes + props'); run(po, 24 if DRAFT else 160, 'VERTEX_COLORS'); s.b_probe = colors(po).reshape(K, 6, 4, 3).mean(2)
-        if s.vc: run(vo, 16 if DRAFT else 128, 'VERTEX_COLORS'); s.b_vc = colors(vo)
+        log('bake: probes + props'); run(po, 24 if DRAFT else 128, 'VERTEX_COLORS'); s.b_probe = colors(po).reshape(K, 6, 4, 3).mean(2)
+        if s.vc: run(vo, 12 if DRAFT else 88, 'VERTEX_COLORS'); s.b_vc = colors(vo)
         if os.environ.get('VCONLY'):  # keep the lightmap, refresh probes and vertex light after props or trims changed
             f = f'{CACHE}/cooked/bake_{s.L.name}.npz'; z = np.load(f); s.b_flat, s.b_basis = z['flat'], z['basis']; np.savez(f, flat=s.b_flat, basis=s.b_basis, vc=s.b_vc if s.vc else np.zeros(0), probe=s.b_probe); log('baked props'); return
         log('bake: lightmap'); run(arch, 10 if DRAFT else s.meta.get('spp', 40)); flat = s.clean(grab())
@@ -149,7 +158,7 @@ class Builder:
             for xs, ys, ex, ey, d in ((a, 0 * a, fa, 0 * fa, (0, 1)), (a, 0 * a + ny - 1, fa, 0 * fa + 1, (0, -1)), (0 * b, b, 0 * fb, fb, (1, 0)), (0 * b + nx - 1, b, 0 * fb + 1, fb, (-1, 0))):
                 px.append(np.c_[X + xs, Y + ys].astype(int)); pos.append(o + ex[:, None] * u + ey[:, None] * v); n = len(xs); nrm.append(np.tile(p.N[0], (n, 1))); inw.append(np.tile(d, (n, 1))); own.append(np.full(n, i))
         if not px: return img
-        px, pos, nrm, inw, own = map(np.concatenate, (px, pos, nrm, inw, own)); px = px.clip(0, img.shape[0] - 1); t = cKDTree(pos + nrm * 50); D, J = t.query(pos + nrm * 50, k=4, distance_upper_bound=.5 / (s.dens * k)); out = img.copy(); val = img[px[:, 1], px[:, 0]]
+        px, pos, nrm, inw, own = map(np.concatenate, (px, pos, nrm, inw, own)); px = px.clip(0, img.shape[0] - 1); t = cKDTree(pos + nrm * 50); D, J = t.query(pos + nrm * 50, k=4, distance_upper_bound=.8 / (s.dens * k)); out = img.copy(); val = img[px[:, 1], px[:, 0]]
         J = np.where(J >= len(pos), 0, J); ok = np.isfinite(D) & (own[J] != own[:, None]); any_ = ok.any(1); j = J[np.arange(len(J)), ok.argmax(1)]; dl = np.where(any_[:, None], (val[j] - val) * .5, 0)
         for st, w in enumerate((1, .8, .6, .4, .2)): q = (px + inw * st).clip(0, img.shape[0] - 1); np.add.at(out, (q[:, 1], q[:, 0]), dl * w)
         return np.maximum(out, 0)
@@ -208,8 +217,8 @@ class Builder:
         s.probe_grid(); z = np.load(f'{CACHE}/cooked/bake_{L.name}.npz') if not hasattr(s, 'b_flat') else dict(flat=s.b_flat, basis=s.b_basis, vc=s.b_vc if s.vc else 0, probe=s.b_probe); flat, basis = z['flat'], z['basis']
         lum = flat @ np.array([.25, .6, .15]); S = float(np.clip(np.percentile(lum[lum > 1e-4], 99.7) * 1.15, .2, 12)); log(f'lightmap mean {lum[lum > 1e-5].mean():.3f}, range {S:.2f}')
         half = ndi.zoom(lum, (basis.shape[0] / lum.shape[0],) * 2, order=1) if basis.shape[0] * 2 != lum.shape[0] else lum.reshape(basis.shape[0], 2, basis.shape[1], 2).mean((1, 3)); ratio = np.clip(basis / np.maximum(half, 2e-3)[..., None], 0, 2) / 2
-        s.enc.add(f'{s.out}/{L.name}_lm.ktx2', lin2srgb(flat / S), mode='uastc', srgb=True, mips=False, rdo=.6); s.enc.add(f'{s.out}/{L.name}_dir.ktx2', ratio, mode='uastc', srgb=False, mips=False, rdo=1.2)
-        enc3 = lambda c: (np.sqrt(np.clip(c / S, 0, 1)) * 255 + .5).astype('u1')
+        s.enc.add(f'{s.out}/{L.name}_lm.ktx2', lin2srgb(glow(even_hue(flat, S) / S)), mode='uastc', srgb=True, mips=False, rdo=.6); s.enc.add(f'{s.out}/{L.name}_dir.ktx2', ratio, mode='uastc', srgb=False, mips=False, rdo=1.2)
+        enc3 = lambda c: (np.sqrt(np.clip(glow(c / S), 0, 1)) * 255 + .5).astype('u1')
         meshes = []
         def emit(kind, mat, P, N, UV, I, Zn, lm=None, col=None, uvs=1024):
             tri = P[I].mean(1); ch = (tri[:, 2] // CHUNK).clip(0, cz - 1).astype(int) * cx + (tri[:, 0] // CHUNK).clip(0, cx - 1).astype(int)
@@ -257,13 +266,24 @@ class Builder:
         if not os.environ.get('NOENC'): s.enc.run(); log('textures encoded')
         if not DRAFT: import subprocess; subprocess.run(['node', os.path.join(os.path.dirname(__file__), '..', 'pvs.ts'), L.name], check=True)   # aim rays at every chunk the random ones called hidden
     def grown(s, by=.0016):
-        """Quads widened by a hair so neighbours overlap; otherwise T-junctions let bright fog glint through the cracks."""
+        """Quads widened by a hair so neighbours overlap; otherwise T-junctions let bright fog glint through the cracks.
+        An edge on an outside corner stays put: grown past it, it would stand proud of the next face as a thin line."""
         if not hasattr(s, '_grown'):
-            out = []
+            q = [p for p in s.Q if len(p.P) == 4]; O = np.array([p.P.min(0) for p in q]) - .0005; H = np.array([p.P.max(0) for p in q]) + .0005; N = np.array([p.N[0] for p in q]); C = np.array([p.P[0] for p in q]); out = []
+            def proud(e0, e1, n, d):
+                for t in (.15, .5, .85):
+                    c = e0 + (e1 - e0) * t; f = c + d * .004; near = np.where(((f > O) & (f < H)).all(1) & (N @ n > .999))[0]
+                    if any(abs((f - C[k]) @ N[k]) < .0008 for k in near): return False   # more of the same wall: overlap it
+                side = np.where((N @ d > .5) & (((e0 + e1) / 2 > O) & ((e0 + e1) / 2 < H)).all(1))[0]
+                return any(abs(((e0 + e1) / 2 - C[k]) @ N[k]) < .0008 for k in side)
             for p in s.Q:
                 if len(p.P) != 4: out.append(p.P); continue
-                e = p.P - p.P.mean(0); u = p.P[1] - p.P[0]; u = u / max(np.linalg.norm(u), 1e-9); v = np.cross(p.N[0], u)
-                out.append(p.P + np.sign(e @ u)[:, None] * u * by + np.sign(e @ v)[:, None] * v * by)
+                P = p.P; n = p.N[0]; m = P.mean(0); u = P[1] - P[0]; u = u / max(np.linalg.norm(u), 1e-9); v = np.cross(n, u); e = P - m; a, b = e @ u, e @ v; g = np.zeros((4, 3))
+                for ax, w in ((u, a), (v, b)):
+                    for sg in (-1, 1):
+                        k = np.where(np.sign(w) == sg)[0]
+                        if len(k) == 2 and not proud(P[k[0]], P[k[1]], n, ax * sg): g[k] += ax * sg * by
+                out.append(P + g)
             s._grown = np.concatenate(out)
         return s._grown
     def patch_uv(s):

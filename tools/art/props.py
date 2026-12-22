@@ -2,6 +2,7 @@
 import json, os
 import numpy as np
 from common import *
+from paintings import picture
 import bpy, bmesh
 
 #        name: (triangles, atlas tile px, collision, surface[, uniform scale])
@@ -23,6 +24,9 @@ SPEC = {
  'Shelf_01': (400, 512, 'mesh', 'wood'), 'mid_century_lounge_chair': (2200, 512, 'hull', 'fabric'), 'hanging_industrial_lamp': (1400, 256, 'none', 'metal'), 'planter_box_01': (1000, 256, 'hull', 'wood'),
  'vintage_grandfather_clock_01': (2000, 512, 'hull', 'wood'), 'fern_02': (2600, 512, 'none', 'foliage'), 'mounted_fluorescent_lights': (1200, 256, 'none', 'metal'), 'Megaphone_01': (1400, 256, 'none', 'metal'),
  'vintage_flashlight': (1500, 256, 'none', 'metal'), 'portable_cassette_player': (2000, 256, 'none', 'default'), 'crowbar_01': (900, 256, 'none', 'metal'), 'binoculars': (1500, 256, 'none', 'metal'), 'circuit_board': (1600, 256, 'none', 'default'),
+ 'Ottoman_01': (1100, 256, 'hull', 'fabric'), 'bar_chair_round_01': (1400, 256, 'hull', 'fabric'), 'wooden_bookshelf_worn': (1800, 512, 'mesh', 'wood'), 'fancy_picture_frame_01': (1300, 512, 'none', 'wood'), 'fancy_picture_frame_02': (1300, 512, 'none', 'wood'), 'painted_wooden_bench': (900, 256, 'hull', 'wood'),
+ 'chinese_screen_panels': (1800, 512, 'mesh', 'wood'), 'vintage_cabinet_01': (1800, 512, 'hull', 'wood'), 'brass_vase_01': (900, 256, 'none', 'metal'), 'tool_cart': (1800, 512, 'mesh', 'metal'), 'industrial_storage_cart': (1600, 512, 'mesh', 'metal'), 'portable_welding_cart': (2600, 512, 'hull', 'metal'), 'drill_press_01': (2400, 512, 'hull', 'metal'),
+ 'old_bed_frame': (1500, 256, 'mesh', 'metal'), 'wicker_basket_01': (1400, 256, 'hull', 'fabric'), 'medical_box': (700, 256, 'none', 'metal'),
  'fishermans_hat': (1800, 512, 'none', 'fabric'), 'old_gas_mask': (3600, 512, 'none', 'fabric'), 'round_spectacles': (1600, 256, 'none', 'metal'), 'vintage_oil_lamp': (1800, 256, 'none', 'metal'),
 }
 # Some assets ship as a catalogue of variants laid out in a row. Keep only the named parts and move them to the origin.
@@ -35,6 +39,12 @@ def _pick(first, *rest):
     return f
 _end = lambda *e: (lambda n: n.endswith(e))
 SOURCE = {'calathea_solo': 'calathea_orbifolia_01'}
+# Framed pictures: a scanned frame around one of our own paintings (paintings.py). name: (frame, picture)
+# Clear panes would come out solid here and hide what is behind them, so they are left out.
+PANES = {'wall_clock': (1,), 'vintage_grandfather_clock_01': (1,), 'vintage_cabinet_01': (2,), 'Lantern_01': (1,), 'CashRegister_01': (1,)}
+OPAL = (0.4678, 0.1416)
+FRAMED = {'art_founder': ('fancy_picture_frame_02', 'founder'), 'art_guest': ('fancy_picture_frame_02', 'guest'), 'art_canopy': ('fancy_picture_frame_02', 'canopy'), 'art_doorway': ('fancy_picture_frame_01', 'doorway'), 'art_bananas': ('fancy_picture_frame_01', 'bananas'), 'print_hallway': ('hanging_picture_frame_01', 'hallway'), 'print_guest': ('hanging_picture_frame_01', 'guest'), 'print_canopy': ('hanging_picture_frame_01', 'canopy')}
+for k, (f, _) in FRAMED.items(): SPEC[k] = SPEC[f]; SOURCE[k] = f
 PICK = {
  'pachira_aquatica_01': _pick((_end('_d'), (-4.0, 0, 0)), (_end('_a'), (2.12, 0, .13))),
  'calathea_solo': _pick((_end('_a'), (1.0, 0, 0)), (_end('_c'), (-.86, 0, .10)), (_end('_b'), (-.13, 0, -.10))),
@@ -85,17 +95,25 @@ def load_prop(name):
             me = bpy.data.meshes.new('h'); w, wi = np.unique(np.round(P, 3), axis=0, return_inverse=True); me.from_pydata(w.tolist(), [], wi.reshape(-1, 3).tolist()); me.validate(); o = bpy.data.objects.new('h', me); bpy.context.scene.collection.objects.link(o)
             d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 420 / max(len(me.polygons), 1)); me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); me.calc_loop_triangles(); cp = np.array([v.co for v in me.vertices]); ci = np.array([t.vertices for t in me.loop_triangles])
         os.makedirs(os.path.dirname(npz), exist_ok=True); np.savez(npz, P=P[f], N=N[f], UV=UV[f], M=M[f], I=I.reshape(-1, 3), cp=cp, ci=ci)
-    z = np.load(npz); r = dict(P=z['P'], N=z['N'], UV=z['UV'], M=z['M'], I=z['I'], mats=mats, px=px, col=col, surf=surf, cp=z['cp'], ci=z['ci']); r['lo'], r['hi'] = r['P'].min(0), r['P'].max(0); _cache[name] = r
+    z = np.load(npz); r = dict(P=z['P'], N=z['N'], UV=z['UV'], M=z['M'], I=z['I'], mats=mats, px=px, col=col, surf=surf, cp=z['cp'], ci=z['ci'])
+    if name in FRAMED:      # our picture on the canvas, no glass in front of it
+        c = r['M'] == 1; lo, hi = r['P'][c].min(0), r['P'][c].max(0); r['UV'] = r['UV'].copy(); r['UV'][c] = np.stack([(r['P'][c, 0] - lo[0]) / (hi[0] - lo[0]), (r['P'][c, 1] - lo[1]) / (hi[1] - lo[1])], 1); r['P'] = r['P'].copy(); r['P'][c, 2] += {'fancy_picture_frame_01': .012, 'fancy_picture_frame_02': .040}.get(SOURCE[name], .004); mats[1] = (picture(FRAMED[name][1], f'{CACHE}/cooked'), None, None, False); r['big'] = 1
+        if SOURCE[name].startswith('hanging'): r['I'] = r['I'][r['M'][r['I'][:, 0]] != 0]; mats[0] = mats[2]
+    for i in PANES.get(name, ()): r['I'] = r['I'][r['M'][r['I'][:, 0]] != i]
+    if name == 'vintage_oil_lamp': c = r['M'] == 0; r['M'] = np.where(c, 1, r['M']); r['UV'] = np.where(c[:, None], OPAL + np.clip(r['UV'], 0, 1) * .02 - .01, r['UV'])      # the chimney becomes milk glass
+    r['lo'], r['hi'] = r['P'].min(0), r['P'].max(0); _cache[name] = r
     return r
 
 def atlas(names, enc, out, extra=()):
     """Pack every material of the named props into one atlas. Returns {(name, matIndex): (u, v, su, sv, mean albedo, alpha)}."""
-    tiles = []
+    tiles, same, alias = [], {}, []
     for n in names:
         r = load_prop(n)
-        for i, m in enumerate(r['mats']): tiles.append((r['px'] if i == 0 else min(r['px'], 256), n, i, m))
+        for i, m in enumerate(r['mats']):
+            if m in same: alias.append(((n, i), same[m])); continue      # frames share one tile, only the picture differs
+            same[m] = (n, i); tiles.append((r['px'] if i == 0 or i == r.get('big') else min(r['px'], 256), n, i, m))
     tiles.sort(key=lambda t: -t[0]); area = sum(t[0] ** 2 for t in tiles); W = 2048 if area > 1024 * 1024 else 1024; H = W if area > W * W / 2 else W // 2
-    tall = max(H * 2, 4096 if W == 2048 else 0); cells = np.zeros((tall // 256, W // 256), bool); place = {}; top = 0
+    tall = max(H * 2, 6144 if W == 2048 else 0); cells = np.zeros((tall // 256, W // 256), bool); place = {}; top = 0
     C, Nn, R = np.zeros((tall, W, 4), 'f4'), np.zeros((tall, W, 3), 'f4') + (.5, .5, 1), np.ones((tall, W, 3), 'f4') * (1, .8, 0)
     for px, n, i, (d, nr, arm, al) in tiles:
         k = px // 256; done = False
@@ -108,7 +126,8 @@ def atlas(names, enc, out, extra=()):
         if nr: Nn[Y:Y + px, X:X + px] = load(nr, px)
         if arm: R[Y:Y + px, X:X + px] = load(arm, px)
         w = c[..., 3:] ; mean = (srgb2lin(c[..., :3]) * w).sum((0, 1)) / max(w.sum(), 1); place[(n, i)] = (X, Y, px, mean, al)
-    H = 2 ** int(np.ceil(np.log2(max(top, 256)))); C, Nn, R = C[:H], Nn[:H], R[:H]; print(f'atlas {W}x{H}, {len(tiles)} tiles, used to {top}', flush=True); hasA = C[..., 3].min() < .5
+    for k, o in alias: place[k] = place[o]
+    H = 2 ** int(np.ceil(np.log2(max(top, 256)))) if top <= 4096 else -(-top // 512) * 512; C, Nn, R = C[:H], Nn[:H], R[:H]; print(f'atlas {W}x{H}, {len(tiles)} tiles, used to {top}', flush=True); hasA = C[..., 3].min() < .5
     enc.add(f'{out}_c.ktx2', C if hasA else C[..., :3], quality=215); enc.add(f'{out}_n.ktx2', Nn, mode='uastc', srgb=False, normal=True, rdo=2); enc.add(f'{out}_r.ktx2', R, srgb=False, quality=150)
     return {k: (X / W, Y / H, px / W, px / H, mean, al, px) for k, (X, Y, px, mean, al) in place.items()}
 def map_uv(uv, tile):
