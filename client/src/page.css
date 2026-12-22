@@ -40,3 +40,6 @@ form button { margin-top: 6px; } .primary { background: var(--accent); color: va
 @media (max-width: 760px), (max-height: 560px) { #title { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; align-content: start; padding: max(22px, env(safe-area-inset-top)) 22px var(--safe-b); } h1 { font-size: clamp(56px, 18vw, 92px); } #lede { margin: 12px 0 18px; font-size: 18px; } #shade { background: rgba(10, 11, 8, .74); } #how { margin-top: 18px; } #note { min-height: 0; } }
 @media (max-height: 560px) and (min-width: 700px) { #title { grid-template-columns: 20rem 1fr; } h1 span { display: inline; } h1 span + span { margin-left: .22em; } h1 { font-size: 60px; } header { margin-bottom: 0; } #how { margin-top: 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Upright phones: keep messages clear of the thumb controls. */
+@media (pointer: coarse) and (orientation: portrait) { #toasts { bottom: calc(var(--safe-b) + 232px); } #caps { bottom: calc(var(--safe-b) + 200px); } }
+form.solo .row { grid-template-columns: 1fr; }

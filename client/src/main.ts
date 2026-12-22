@@ -6,11 +6,15 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 const canvas = $<HTMLCanvasElement>('view'), status = $('status'), form = $<HTMLFormElement>('start'), vr = $<HTMLButtonElement>('vr'), flat = $<HTMLButtonElement>('flat'), solo = $<HTMLButtonElement>('solo'), note = $('note'), nameIn = $<HTMLInputElement>('name'), code = $<HTMLInputElement>('code');
 const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
 
+/** `npm run build:solo`: a build for plain static hosting, where there is no game server, microphone or headset access. */
+const SOLO = import.meta.env.MODE === 'solo';
+
 async function boot(): Promise<void> {
   let app: App; try { app = new App(canvas); } catch (e) { console.error(e); status.textContent = 'This browser can\u2019t run WebGL 2, which the game needs. Try an up-to-date Chrome, Safari or the Quest browser.'; return; }
   const bar = document.querySelector<HTMLElement>('#bar i')!; let best = 0; try { await app.init((k) => { best = Math.max(best, Math.min(1, k)); bar.style.width = `${best * 100}%`; }); } catch (e) { console.error(e); status.textContent = 'Some files didn\u2019t load. Check your connection and reload the page.'; return; }
   $('load').hidden = true; form.hidden = false; $('how').hidden = false; nameIn.value = settings.name; code.value = (q.get('join') ?? '').toUpperCase().slice(0, 4);
   const ok = navigator.xr ? await navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : false; vr.hidden = !ok; (ok ? vr : flat).classList.add('primary'); if (!ok) note.textContent = !isSecureContext ? 'VR needs a secure (https) address.' : 'No headset found. For VR, open this same address in your headset\u2019s browser.';
+  if (SOLO) { vr.hidden = solo.hidden = code.hidden = true; document.querySelector<HTMLElement>('label[for=code]')!.hidden = true; form.classList.add('solo'); for (const e of document.querySelectorAll<HTMLElement>('#how h2:first-of-type, #how p:first-of-type, #touch [data-k=talk]')) e.style.display = 'none'; flat.textContent = 'Play'; flat.classList.add('primary'); $('lede').textContent = 'Your arms are your legs. This is the solo preview.'; note.textContent = 'Multiplayer, voice chat and VR need the full game running on its own server.'; }
   if (touch) $('keys').textContent = 'Left thumb runs on your knuckles, right thumb looks around. Hold Grab to reach out and hang on. Tap a screen in the game to press it.';
   let playing = false;
   const enter = (): void => { document.body.classList.add('in'); $('hud').hidden = false; $('touch').hidden = !touch; canvas.focus(); };
@@ -21,8 +25,8 @@ async function boot(): Promise<void> {
   form.addEventListener('submit', (ev) => {
     ev.preventDefault(); const b = (ev as SubmitEvent).submitter as HTMLButtonElement | null, how = b?.id === 'solo' ? 'solo' : b?.id === 'vr' || (!b && ok) ? 'vr' : 'flat'; set('name', nameIn.value.trim().slice(0, 16) || settings.name || 'Ape'); app.mx.resume(); for (const x of [vr, flat, solo]) x.disabled = true;
     void (async () => {
-      try { if (how === 'vr') await startVr(); } catch (e) { console.error(e); note.textContent = 'The headset didn\u2019t start. Check that it\u2019s awake and connected, then try again.'; for (const x of [vr, flat, solo]) x.disabled = false; return; }
-      if (how !== 'vr' && !touch) void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); if (touch && how !== 'vr') void document.documentElement.requestFullscreen?.().catch(() => {}); enter(); if (!playing) { playing = true; await app.play(code.value.trim().toUpperCase() || null, how === 'solo'); } for (const x of [vr, flat, solo]) x.disabled = false;
+      try { if (how === 'vr' && !SOLO) await startVr(); } catch (e) { console.error(e); note.textContent = 'The headset didn\u2019t start. Check that it\u2019s awake and connected, then try again.'; for (const x of [vr, flat, solo]) x.disabled = false; return; }
+      if (how !== 'vr' && !touch) void Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); if (touch && how !== 'vr') void document.documentElement.requestFullscreen?.().catch(() => {}); enter(); if (!playing) { playing = true; await app.play(code.value.trim().toUpperCase() || null, how === 'solo' || SOLO); } for (const x of [vr, flat, solo]) x.disabled = false;
     })();
   });
   code.addEventListener('input', () => (code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '')));

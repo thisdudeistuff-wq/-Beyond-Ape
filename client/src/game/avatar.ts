@@ -14,7 +14,7 @@ export interface Kits { ape: MeshAsset; wear: MeshAsset; gear: MeshAsset }
 /** A dressed, animated ape driven by a head and two hands. Everything else is inferred. */
 export class Avatar {
   readonly rig: Rig; readonly pose: Pose = newPose(); readonly head = V(); readonly headQ = new THREE.Quaternion(); readonly hands = [V(), V()] as const; readonly handQ = [new THREE.Quaternion(), new THREE.Quaternion()] as const; readonly vel = V();
-  readonly gear: THREE.Mesh[] = []; readonly own: boolean; look: Look = { fur: 0, hat: '', face: '', neck: '', back: '' }; lamp: THREE.Mesh; lens: THREE.Mesh; private readonly lensMat: THREE.ShaderMaterial; private readonly wearMat: THREE.ShaderMaterial; private readonly gearMat: THREE.ShaderMaterial; private readonly kits: Kits;
+  readonly gear: THREE.Mesh[] = []; readonly own: boolean; look: Look = { fur: 0, hat: '', face: '', neck: '', back: '' }; lamp: THREE.Mesh; lens: THREE.Mesh; readonly watch: THREE.Mesh; private readonly lensMat: THREE.ShaderMaterial; private readonly wearMat: THREE.ShaderMaterial; private readonly gearMat: THREE.ShaderMaterial; private readonly kits: Kits;
   private bodyYaw = 0; private lean = V(); private leanV = V(); private legs = 0; private legsV = 0; private readonly lastVel = V(); private blinkAt = 1 + Math.random() * 3; private blink = 0; private clock = Math.random() * 10; private jaw = 0; private readonly gaze = V(); private gazeAt = 0; private probe = 0; private first = true; readonly gazeTarget = V(); hasGaze = false;
   private readonly at: Record<string, THREE.Vector3> = {}; private readonly bind: { f: THREE.Vector3; t: THREE.Vector3; p: THREE.Vector3; curl: THREE.Vector3; thumb: THREE.Vector3 }[]; private readonly rest: { shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3; pole: THREE.Vector3 }[]; readonly chestPos = V(); readonly chestQ = new THREE.Quaternion(); onChange: () => void = () => {};
 
@@ -26,7 +26,12 @@ export class Avatar {
     this.wearMat = uber({ mode: 'probe', ...kits.wear.tex, rim: 0.25 }, this.rig.amb); this.gearMat = uber({ mode: 'probe', ...kits.gear.tex }, this.rig.amb); this.lensMat = uber({ mode: 'probe', ...kits.gear.tex, emissive: 0x000000 }, this.rig.amb);
     // A lamp clipped to the chest strap: hands stay free for climbing.
     const c = this.rig.bone['chest']!, p = V(0.07, -0.205, -0.092).sub(this.at['chest']!); this.lamp = new THREE.Mesh(kits.gear.lods[0]!['lamp']!, this.gearMat); this.lens = new THREE.Mesh(kits.gear.lods[0]!['lamp_lens']!, this.lensMat); for (const m of [this.lamp, this.lens]) { m.position.copy(p); m.rotation.set(-0.08, -0.12, 0); m.scale.setScalar(0.82); m.frustumCulled = false; c.add(m); }
-    if (own) this.rig.meshes['head']!.visible = false;
+    if (own) this.rig.meshes['head']!.visible = false; this.watch = new THREE.Mesh(kits.gear.lods[0]!['watch']!, this.gearMat); this.watch.visible = false; this.watch.frustumCulled = false; this.watch.matrixAutoUpdate = false; this.rig.root.add(this.watch);
+  }
+  /** Strap the mission watch to the left forearm, face on the back of the wrist, and lay its screen into the case. */
+  placeWatch(screen: THREE.Object3D): void {
+    const f = this.rig.bone['foreL']!, w = this.rig.bone['handL']!, e = V().setFromMatrixPosition(f.matrixWorld), c = V().setFromMatrixPosition(w.matrixWorld), x = V().subVectors(c, e).normalize(), z = V(-1, 0, 0).applyQuaternion(this.handQ[0]); z.addScaledVector(x, -z.dot(x)).normalize(); const y = V().crossVectors(z, x);
+    c.addScaledVector(x, -0.072).addScaledVector(z, 0.0605); const m = this.watch.matrixWorld.makeBasis(x, y, z).setPosition(c); screen.quaternion.setFromRotationMatrix(m); screen.position.copy(c).addScaledVector(z, -0.0012); this.watch.matrix.copy(this.rig.root.matrixWorld).invert().multiply(m);
   }
   /** Fur colour and cosmetics. */
   dress(l: Look): void {
