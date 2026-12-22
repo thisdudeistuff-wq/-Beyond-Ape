@@ -96,7 +96,9 @@ export type C2S =
   | { t: 'buy'; id: string } | { t: 'equip'; slot: keyof Look; id: string | number }
   | { t: 'grab'; id: number; hand: 0 | 1 } | { t: 'drop'; id: number; pos: V3; vel: V3 } | { t: 'use'; id: string; v?: number }
   | { t: 'noise'; pos: V3; loud: number } | { t: 'hit'; mon: number; speed: number } | { t: 'free' } | { t: 'egg'; id: string } | { t: 'loaded'; place: PlaceId }
-  | { t: 'emote'; k: string } | { t: 'ping'; at: number; rtt?: number } | { t: 'back' };
+  | { t: 'emote'; k: string } | { t: 'ping'; at: number; rtt?: number } | { t: 'back' }
+  /** Catch up with an expedition that left without you. */
+  | { t: 'follow' };
 export type V3 = [number, number, number];
 
 export interface Entity { id: string; kind: string; pos: V3; yaw: number; state: number; data?: Record<string, unknown> }

@@ -54,9 +54,9 @@ export class Game implements MonWorld {
   /** Pick markers far from each other so the group has a reason to split up. */
   private spread(a: Marker[], n: number): Marker[] { const s = this.shuffle(a), out = [s.pop()!]; while (out.length < n && s.length) { let b = 0, bd = -1; s.forEach((m, i) => { const d = Math.min(...out.map((o) => Math.hypot(o.pos[0] - m.pos[0], o.pos[2] - m.pos[2]))) * (0.7 + this.rand() * 0.6); if (d > bd) { bd = d; b = i; } }); out.push(s.splice(b, 1)[0]!); } return out; }
 
-  join(pid: number, name: string): void {
+  join(pid: number, name: string, strikes = 0): void {
     const prey: Prey = { pid, head: new Vector3(0, -50, 0), fwd: new Vector3(0, 0, -1), vel: new Vector3(), free: false, voice: 0, torch: false, seenBy: 0, zone: 0, lastMoved: 0 };
-    this.players.set(pid, { pid, name, prey, hands: [new Vector3(), new Vector3()], status: 'alive', strikes: 0, heldBy: null, heldAt: 0, cagedAt: 0, shards: 0, rescues: 0, tapes: [], scald: 0 }); this.prey = [...this.players.values()].map((p) => p.prey);
+    this.players.set(pid, { pid, name, prey, hands: [new Vector3(), new Vector3()], status: 'alive', strikes, heldBy: null, heldAt: 0, cagedAt: 0, shards: 0, rescues: 0, tapes: [], scald: 0 }); this.prey = [...this.players.values()].map((p) => p.prey);
   }
   leave(pid: number): void { for (const i of this.items) if (i.state === 'held' && i.by === pid) this.drop(pid, i.id, null, null); for (const m of this.monsters) if (m.victim === pid) m.victim = 0; this.players.delete(pid); this.prey = [...this.players.values()].map((p) => p.prey); this.verdict(); }
   info(): GameInfo { return { map: this.map, difficulty: this.difficulty, elapsed: this.time, limit: this.limit, entities: [...this.ents.values()], items: this.items, objective: this.objective, power: [...this.power] }; }

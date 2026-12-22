@@ -114,3 +114,10 @@ test('the Bather stands still while watched, including by a second player, and c
   const l = level('baths'), r = rng(9); let from: Vector3 | null = null, at = new Vector3(); for (let i = 0; i < 50 && !from; i++) { at = l.spot(r, null, 0, 0)!; from = l.spot(r, at, 6, 11, (q) => l.los(new Vector3(q.x, q.y + 1.5, q.z), new Vector3(at.x, at.y + 0.6, at.z)), 80); } assert.ok(from); const a = prey(1, at), c = prey(2, at), w = arena('baths', [a, c]), m = new Bather(0, w, from); const stare = (p: Prey): void => void p.fwd.set(m.pos.x - p.head.x, m.pos.y + 1.2 - p.head.y, m.pos.z - p.head.z).normalize(); const away = (p: Prey): void => { stare(p); p.fwd.negate(); };
   stare(a); away(c); sim(w, m, 5); assert.ok(m.pos.distanceTo(from) < 1e-6, 'one watcher is enough'); away(a); const t = sim(w, m, 12, () => { away(a); away(c); return w.caught.length > 0; }); assert.equal(w.caught.length, 1); assert.ok(t > 0.8, `caught after ${t.toFixed(1)} s`);
 });
+
+test('a latecomer can follow a running expedition, and stepping out does not wipe strikes', async () => {
+  const { w, b } = await game('yellow', 2); const late = w.bot('Late'); late.name = 'Late'; late.say({ t: 'join', code: b[0]!.last('joined').room.code }); await w.run(0.5); assert.equal(late.last('room').room.phase, 'game'); assert.equal(late.all('goto').length, 0);
+  late.say({ t: 'follow' }); await w.run(0.5); assert.equal(late.last('goto').place, 'yellow'); assert.equal(late.last('game').game.map, 'yellow'); const room = late.p.room!, g = room.game!; assert.equal(g.players.get(late.p.pid)?.status, 'alive'); assert.equal(late.last('players').players.find((q) => q.pid === late.p.pid)?.status, 'alive');
+  g.players.get(late.p.pid)!.strikes = 2; late.say({ t: 'back' }); await w.run(0.3); assert.equal(late.p.place, 'lobby'); assert.equal(g.players.has(late.p.pid), false); late.say({ t: 'follow' }); await w.run(0.3); assert.equal(g.players.get(late.p.pid)?.strikes, 2);
+  assert.equal(late.p.profile.stats.games, 1);
+});

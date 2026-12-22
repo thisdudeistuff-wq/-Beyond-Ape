@@ -1,6 +1,6 @@
 /**
  * Fill a lobby with simulated players that speak the real protocol. Useful for load tests and for trying the game alone.
- *   node tools/bots.ts [--code ABCD] [--n 11] [--url ws://localhost:8080/ws] [--secs 60] [--talk 1] [--start yellow] [--ready]
+ *   node tools/bots.ts [--code ABCD] [--n 11] [--url ws://localhost:8080/ws] [--secs 60] [--talk 1] [--start yellow] [--wait] [--hard 0..2] [--ready]
  * Bots walk the level's navigation grid at a believable pace, swing their arms, look around, chat and go where the group goes.
  */
 import { readFileSync } from 'node:fs';
@@ -13,13 +13,15 @@ import { LevelSim } from '../shared/sim/nav.ts';
 
 const arg = (k: string, d: string): string => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1]?.startsWith('--') ?? true) ? '1' : process.argv[i + 1]!; };
 const URL_ = arg('url', 'ws://localhost:8080/ws'), N = Number(arg('n', '11')), SECS = Number(arg('secs', '60')), TALK = Number(arg('talk', '1')), START = arg('start', '') as MapId | '', READY = arg('ready', '') !== '' || START !== '';
+/** --wait: hold the start until somebody who is not a bot has joined. */
+const WAIT = arg('wait', '') !== '';
 const NAMES = ['Mango', 'Pip', 'Doctor Vine', 'Kestrel', 'Bongo', 'Sable', 'Tuck', 'Marrow', 'Ollie', 'Quill', 'Juniper', 'Fig'];
 const sims = new Map<PlaceId, LevelSim>(), sim = (n: PlaceId): LevelSim => { let s = sims.get(n); if (!s) { const b = readFileSync(join(import.meta.dirname, `../client/public/assets/levels/${n}.lvl`)); sims.set(n, (s = new LevelSim(new LevelData(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)))); } return s; };
 const stats = { bytes: 0, snaps: 0, voice: 0, tp: 0, errors: [] as string[], rtt: [] as number[], places: new Map<number, string>(), closed: 0 };
 let code = arg('code', '');
 
 class Bot {
-  readonly ws: WebSocket; readonly i: number; pid = 0; place: PlaceId = 'lobby'; loaded = false; private readonly pos = new Vector3(); private path: Vector3[] = []; private yaw = 0; private phase = Math.random(); private wait = 0; private look = 0; private readonly p = newPose(); private readonly buf = new ArrayBuffer(1 + POSE_BYTES); private last = performance.now(); private seq = 0; private phaseV = 0; status = 'lobby';
+  readonly ws: WebSocket; readonly i: number; pid = 0; place: PlaceId = 'lobby'; loaded = false; private readonly pos = new Vector3(); private path: Vector3[] = []; private yaw = 0; private phase = Math.random(); private wait = 0; private look = 0; private readonly p = newPose(); private readonly buf = new ArrayBuffer(1 + POSE_BYTES); private last = performance.now(); private seq = 0; private phaseV = 0; status = 'lobby'; private begun = false;
   constructor(i: number) {
     this.i = i; this.ws = new WebSocket(URL_); this.ws.binaryType = 'arraybuffer'; this.ws.on('open', () => this.send({ t: 'hello', v: PROTOCOL, token: `bot-token-number-${i}-aaaaaaaa`, name: NAMES[i % NAMES.length]! })); this.ws.on('close', () => stats.closed++); this.ws.on('error', (e) => stats.errors.push(String(e)));
     this.ws.on('message', (d: ArrayBuffer | Buffer, bin: boolean) => { if (bin) { const b = d as ArrayBuffer; stats.bytes += b.byteLength; const k = new Uint8Array(b)[0]; if (k === Bin.Snapshot) stats.snaps++; else if (k === Bin.VoiceDown) stats.voice++; } else { const s = d instanceof ArrayBuffer ? Buffer.from(d).toString() : String(d); stats.bytes += s.length; this.on(JSON.parse(s) as S2C); } });
@@ -28,9 +30,9 @@ class Bot {
   private on(m: S2C): void {
     switch (m.t) {
       case 'welcome': if (code) this.send({ t: 'join', code }); else this.send({ t: 'create', public: true }); break;
-      case 'joined': this.pid = m.pid; if (!code) { code = m.room.code; console.log('lobby', code); for (let i = 1; i < N; i++) setTimeout(() => bots.push(new Bot(i)), i * 60); } this.enter('lobby', m.spawn); setInterval(() => this.send({ t: 'ping', at: Date.now(), rtt: 0 }), 2000); this.send({ t: 'equip', slot: 'fur', id: this.i % 8 }); if (READY) setTimeout(() => this.send({ t: 'ready', on: true }), 1500 + this.i * 50); if (START && this.i === 0) { setTimeout(() => this.send({ t: 'map', map: START, difficulty: 1 }), 1200); setTimeout(() => this.send({ t: 'start' }), 3500); } break;
+      case 'joined': this.pid = m.pid; if (!code) { code = m.room.code; console.log('lobby', code); for (let i = 1; i < N; i++) setTimeout(() => bots.push(new Bot(i)), i * 60); } this.enter('lobby', m.spawn); setInterval(() => this.send({ t: 'ping', at: Date.now(), rtt: 0 }), 2000); this.send({ t: 'equip', slot: 'fur', id: this.i % 8 }); if (READY) setTimeout(() => this.send({ t: 'ready', on: true }), 1500 + this.i * 50); if (START && this.i === 0) { setTimeout(() => this.send({ t: 'map', map: START, difficulty: Number(arg('hard', '1')) }), 1200); if (!WAIT) setTimeout(() => this.send({ t: 'start' }), 3500); } break;
       case 'goto': this.enter(m.place, m.spawn); break; case 'pong': stats.rtt.push(Date.now() - m.at); break; case 'tp': if (m.why === 'sync') stats.tp++; this.pos.set(m.pos[0], this.floor(m.pos[0], m.pos[2], m.pos[1]), m.pos[2]); this.path = []; break;
-      case 'players': { const me = m.players.find((q) => q.pid === this.pid); if (me) this.status = me.status; break; } case 'error': stats.errors.push(m.msg); break; default:
+      case 'players': { if (WAIT && START && this.i === 0 && !this.begun && m.players.length > N) { this.begun = true; setTimeout(() => this.send({ t: 'start' }), 4000); } const me = m.players.find((q) => q.pid === this.pid); if (me) this.status = me.status; break; } case 'error': stats.errors.push(m.msg); break; default:
     }
   }
   private floor(x: number, z: number, y: number): number { const h = sim(this.place).data.navHeight(x, z); return Number.isFinite(h) ? h : y - 0.5; }

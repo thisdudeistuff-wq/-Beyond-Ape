@@ -6,7 +6,7 @@ import bpy, bmesh
 
 #        name: (triangles, atlas tile px, collision, surface[, uniform scale])
 SPEC = {
- 'SchoolChair_01': (1100, 512, 'mesh', 'wood'), 'metal_office_desk': (1400, 512, 'mesh', 'metal'), 'ArmChair_01': (1500, 512, 'hull', 'fabric'), 'wall_clock': (500, 256, 'none', 'default'),
+ 'SchoolChair_01': (1100, 256, 'mesh', 'wood'), 'metal_office_desk': (1400, 512, 'mesh', 'metal'), 'ArmChair_01': (1500, 512, 'hull', 'fabric'), 'wall_clock': (500, 256, 'none', 'default'),
  'Television_01': (700, 512, 'hull', 'default'), 'cardboard_box_01': (500, 512, 'hull', 'default'), 'security_camera_01': (900, 256, 'none', 'metal'), 'fire_alarm': (400, 256, 'none', 'metal'),
  'korean_fire_extinguisher_01': (1200, 256, 'hull', 'metal'), 'WetFloorSign_01': (400, 256, 'hull', 'default'), 'drawer_cabinet': (1300, 512, 'hull', 'metal'), 'potted_plant_02': (5000, 512, 'none', 'foliage'),
  'trashbag': (900, 256, 'hull', 'fabric'), 'power_box_01': (1300, 512, 'none', 'metal'), 'wheelchair_01': (3200, 512, 'hull', 'metal'), 'hanging_picture_frame_01': (400, 256, 'none', 'wood'), 'metal_trash_can': (1200, 256, 'hull', 'metal'),
@@ -16,7 +16,7 @@ SPEC = {
  'ladder_sectioned_01': (1500, 256, 'none', 'metal'), 'wooden_crate_01': (900, 512, 'hull', 'wood'), 'wooden_crate_02': (900, 512, 'hull', 'wood'), 'plastic_crate_01': (1200, 256, 'hull', 'default'), 'industrial_wall_lamp': (900, 256, 'none', 'metal'),
  'metal_jerrycan': (900, 256, 'hull', 'metal'), 'old_tyre': (900, 256, 'hull', 'fabric'), 'korean_public_payphone_01': (2600, 512, 'hull', 'metal', .01),
  'rubber_duck_toy': (1200, 256, 'hull', 'bouncy'), 'lifebuoy': (900, 256, 'none', 'fabric'), 'plastic_monobloc_chair_01': (1300, 512, 'mesh', 'default'), 'marble_bust_01': (3200, 512, 'hull', 'tile'), 'potted_plant_04': (2600, 256, 'none', 'foliage'), 'life_jacket': (1200, 256, 'none', 'fabric'),
- 'CoffeeCart_01': (5200, 1024, 'mesh', 'wood'), 'CashRegister_01': (2200, 512, 'hull', 'metal'), 'Sofa_01': (1500, 512, 'hull', 'fabric'), 'sofa_02': (1500, 512, 'hull', 'fabric'), 'coffee_table_round_01': (1300, 512, 'hull', 'wood'),
+ 'CoffeeCart_01': (5200, 512, 'mesh', 'wood'), 'CashRegister_01': (2200, 512, 'hull', 'metal'), 'Sofa_01': (1500, 512, 'hull', 'fabric'), 'sofa_02': (1500, 512, 'hull', 'fabric'), 'coffee_table_round_01': (1300, 512, 'hull', 'wood'),
  'pachira_aquatica_01': (6400, 512, 'none', 'foliage'), 'calathea_orbifolia_01': (3600, 512, 'none', 'foliage'), 'calathea_solo': (2400, 512, 'none', 'foliage'), 'potted_plant_01': (9000, 512, 'none', 'foliage'), 'ClassicConsole_01': (1800, 512, 'hull', 'wood'), 'boombox': (2200, 512, 'hull', 'default'),
  'standing_chalkboard_01': (900, 512, 'hull', 'wood'), 'Chandelier_03': (4200, 512, 'none', 'metal'), 'Lantern_01': (2200, 256, 'none', 'metal'), 'wooden_display_shelves_01': (1200, 512, 'mesh', 'wood'), 'dartboard': (600, 256, 'none', 'wood'),
  'modern_ceiling_lamp_01': (1100, 256, 'none', 'metal'), 'vintage_suitcase': (1600, 256, 'hull', 'fabric'), 'garden_gnome': (2600, 256, 'hull', 'default'), 'bananas': (1800, 256, 'none', 'default'), 'concrete_cat_statue': (2000, 256, 'hull', 'concrete'),
@@ -95,8 +95,8 @@ def atlas(names, enc, out, extra=()):
         r = load_prop(n)
         for i, m in enumerate(r['mats']): tiles.append((r['px'] if i == 0 else min(r['px'], 256), n, i, m))
     tiles.sort(key=lambda t: -t[0]); area = sum(t[0] ** 2 for t in tiles); W = 2048 if area > 1024 * 1024 else 1024; H = W if area > W * W / 2 else W // 2
-    cells = np.zeros((H * 2 // 256, W // 256), bool); place = {}; top = 0
-    C, Nn, R = np.zeros((H * 2, W, 4), 'f4'), np.zeros((H * 2, W, 3), 'f4') + (.5, .5, 1), np.ones((H * 2, W, 3), 'f4') * (1, .8, 0)
+    tall = max(H * 2, 4096 if W == 2048 else 0); cells = np.zeros((tall // 256, W // 256), bool); place = {}; top = 0
+    C, Nn, R = np.zeros((tall, W, 4), 'f4'), np.zeros((tall, W, 3), 'f4') + (.5, .5, 1), np.ones((tall, W, 3), 'f4') * (1, .8, 0)
     for px, n, i, (d, nr, arm, al) in tiles:
         k = px // 256; done = False
         for y in range(0, cells.shape[0] - k + 1):
@@ -108,7 +108,7 @@ def atlas(names, enc, out, extra=()):
         if nr: Nn[Y:Y + px, X:X + px] = load(nr, px)
         if arm: R[Y:Y + px, X:X + px] = load(arm, px)
         w = c[..., 3:] ; mean = (srgb2lin(c[..., :3]) * w).sum((0, 1)) / max(w.sum(), 1); place[(n, i)] = (X, Y, px, mean, al)
-    H = 2 ** int(np.ceil(np.log2(max(top, 256)))); C, Nn, R = C[:H], Nn[:H], R[:H]; hasA = C[..., 3].min() < .5
+    H = 2 ** int(np.ceil(np.log2(max(top, 256)))); C, Nn, R = C[:H], Nn[:H], R[:H]; print(f'atlas {W}x{H}, {len(tiles)} tiles, used to {top}', flush=True); hasA = C[..., 3].min() < .5
     enc.add(f'{out}_c.ktx2', C if hasA else C[..., :3], quality=215); enc.add(f'{out}_n.ktx2', Nn, mode='uastc', srgb=False, normal=True, rdo=2); enc.add(f'{out}_r.ktx2', R, srgb=False, quality=150)
     return {k: (X / W, Y / H, px / W, px / H, mean, al, px) for k, (X, Y, px, mean, al) in place.items()}
 def map_uv(uv, tile):
