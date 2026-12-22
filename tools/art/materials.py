@@ -116,7 +116,7 @@ def plaster(): return scan('plastered_wall_04', (.80, .775, .72), .3, 1.3)
 def plaster_worn(): return scan('worn_plaster_wall', (.66, .62, .53), .5, 1.0)
 @mat
 def terrazzo():
-    c, n, a = scan('terrazzo_tiles', (.70, .655, .585), .9, 1.35); a[..., 1] = np.clip(a[..., 1] * .42, .1, 1); return c, n, a
+    c, n, a = scan('terrazzo_tiles', (.70, .655, .585), .75, .6); a[..., 1] = np.clip(a[..., 1] * .42, .1, 1); return c, n, a
 @mat
 def parquet(): return scan('herringbone_parquet', (.42, .275, .155), .8, 1.15, 0, .72)
 @mat

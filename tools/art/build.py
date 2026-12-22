@@ -61,7 +61,7 @@ class Builder:
 
     def gather(s):
         L = s.L; small = lambda p: max(p.size) < 1.25 and (min(p.size) < .16 or p.size[0] * p.size[1] < .06)
-        tiny = [p for p in L.patches if small(p)]; Q = s.Q = [p for p in L.patches if not small(p)]; W = 1024 if DRAFT else s.meta.get('lm', 2048); d, R = pack(Q, W, L.lm_density); s.W = W; log(f'{len(Q)} charts, {d:.1f} texels/m at {W}')
+        tiny = [p for p in L.patches if small(p)]; Q = s.Q = [p for p in L.patches if not small(p)]; W = 1024 if DRAFT else s.meta.get('lm', 2048); d, R = pack(Q, W, L.lm_density); s.W = W; s.dens = d; log(f'{len(Q)} charts, {d:.1f} texels/m at {W}')
         P, N, UV, LM, I, Z, Alb, mats, n0 = [], [], [], [], [], [], [], [], 0
         for p, (x, y, w, h, rot) in zip(Q, R):
             l = p.L[:, ::-1] if rot else p.L; LM.append((np.array([x, y]) + .5 + l * (np.array([w, h]) - 1)) / W)
@@ -125,7 +125,7 @@ class Builder:
         sc.collection.objects.unlink(arch); half = s.W // 2; img.scale(half, half); s_W, s.W = s.W, half; arch = mesh('arch2', s.lm, True, uv); basis = []
         for k in range(3):
             nb = T * RNM[k][0] + Bn * RNM[k][1] + s.lm['N'] * RNM[k][2]; arch.data.attributes['nb'].data.foreach_set('vector', nb.astype('f4').ravel()); log(f'bake: basis {k}'); run(arch, 8 if DRAFT else 28); basis.append(s.clean(grab()) @ np.array([.25, .6, .15]))
-        s.W = s_W; s.b_flat = flat; s.b_basis = np.stack(basis, -1); np.savez(f'{CACHE}/cooked/bake_{s.L.name}.npz', flat=flat, basis=s.b_basis, vc=s.b_vc if s.vc else np.zeros(0), probe=s.b_probe); log('baked')
+        s.W = s_W; s.b_flat = s.stitch(flat); s.b_basis = s.stitch(np.stack(basis, -1)); flat = s.b_flat; np.savez(f'{CACHE}/cooked/bake_{s.L.name}.npz', flat=flat, basis=s.b_basis, vc=s.b_vc if s.vc else np.zeros(0), probe=s.b_probe); log('baked')
     def clean(s, a):
         """OIDN for big charts; thin strips (trims, chamfers) are smoothed along their length so neighbours can't bleed in."""
         d = denoise(np.nan_to_num(a)); k = s.W / (1024 if DRAFT else s.meta.get('lm', 2048)); out = d.copy()
@@ -134,6 +134,22 @@ class Builder:
             x0, y0, x1, y1 = int(x * k), int(y * k), int(np.ceil((x + w) * k)), int(np.ceil((y + h) * k)); r = a[y0:y1 + 1, x0:x1]
             if r.size and r.shape[1] > 1: v = ndi.uniform_filter1d(r.mean(0), min(9, r.shape[1]), axis=0, mode='nearest'); out[y0:y1 + 1, x0:x1] = v[None]
             elif r.size: out[y0:y1 + 1, x0:x1] = r.mean((0, 1))
+        return np.maximum(out, 0)
+    def stitch(s, img):
+        """Hide chart seams: where two coplanar charts share an edge, pull both towards their common value."""
+        from scipy.spatial import cKDTree
+        k = img.shape[0] / s.W; px, pos, nrm, inw, own = [], [], [], [], []
+        for i, (p, (x, y, w, h, rot)) in enumerate(zip(s.Q, s.R)):
+            if len(p.P) != 4 or w * k < 6 or h * k < 6: continue
+            o, u, v = p.P[0], p.P[1] - p.P[0], p.P[3] - p.P[0]; u, v = (v, u) if rot else (u, v)
+            nx, ny = int(round(w * k)), int(round(h * k)); X, Y = x * k, y * k
+            a, b = np.arange(nx), np.arange(ny); fa, fb = a / max(nx - 1, 1), b / max(ny - 1, 1)
+            for xs, ys, ex, ey, d in ((a, 0 * a, fa, 0 * fa, (0, 1)), (a, 0 * a + ny - 1, fa, 0 * fa + 1, (0, -1)), (0 * b, b, 0 * fb, fb, (1, 0)), (0 * b + nx - 1, b, 0 * fb + 1, fb, (-1, 0))):
+                px.append(np.c_[X + xs, Y + ys].astype(int)); pos.append(o + ex[:, None] * u + ey[:, None] * v); n = len(xs); nrm.append(np.tile(p.N[0], (n, 1))); inw.append(np.tile(d, (n, 1))); own.append(np.full(n, i))
+        if not px: return img
+        px, pos, nrm, inw, own = map(np.concatenate, (px, pos, nrm, inw, own)); px = px.clip(0, img.shape[0] - 1); t = cKDTree(pos + nrm * 50); D, J = t.query(pos + nrm * 50, k=4, distance_upper_bound=.5 / (s.dens * k)); out = img.copy(); val = img[px[:, 1], px[:, 0]]
+        J = np.where(J >= len(pos), 0, J); ok = np.isfinite(D) & (own[J] != own[:, None]); any_ = ok.any(1); j = J[np.arange(len(J)), ok.argmax(1)]; dl = np.where(any_[:, None], (val[j] - val) * .5, 0)
+        for st, w in enumerate((1, .8, .6, .4, .2)): q = (px + inw * st).clip(0, img.shape[0] - 1); np.add.at(out, (q[:, 1], q[:, 0]), dl * w)
         return np.maximum(out, 0)
     def probe_grid(s):
         p = s.plan; s.pstep = 2.0; s.pn = (int(p.nx * p.c / 2), int(p.nz * p.c / 2)); s.pys = s.meta.get('probe_y', [.6, 2.3])
@@ -178,6 +194,7 @@ class Builder:
                     for _ in range(n // len(hs) + 1):
                         o = np.array([x + rng.uniform(-.35, .35), rng.uniform(f + .15, h - .1), z + rng.uniform(-.35, .35)]); a = rng.uniform(0, 2 * np.pi); e = rng.normal(0, .22); d = np.array([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)]); r = bvh.ray_cast(Vector(o), Vector(d), far); t = r[3] if r[0] is not None else far
                         q = o + d * np.arange(0, t + 2, 2.0).clip(0, t + .05)[:, None]; u, v = (q[:, 0] // CHUNK).astype(int), (q[:, 2] // CHUNK).astype(int); ok = (u >= 0) & (u < cx) & (v >= 0) & (v < cz); V[k, v[ok] * cx + u[ok]] = True
+        G_ = V.reshape(nz, nx, -1); U = G_.copy(); U[1:] |= G_[:-1]; U[:-1] |= G_[1:]; U[:, 1:] |= G_[:, :-1]; U[:, :-1] |= G_[:, 1:]; V = np.where(G_.any(2, keepdims=True), U, False).reshape(nz * nx, -1)   # neighbours' views too, so nothing pops at a cell border
         log(f'pvs: {V.sum(1)[V.any(1)].mean():.1f} of {cx * cz} chunks visible on average'); return dict(cell=c, nx=nx, nz=nz, cx=cx, cz=cz), np.packbits(V, axis=1, bitorder='little')
 
     # ---- export ----------------------------------------------------------------------------------------------

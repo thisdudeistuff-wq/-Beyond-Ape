@@ -7,7 +7,7 @@ await srv.listen();
 const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: Number(flags.w ?? 960), height: Number(flags.h ?? 600) } });
 p.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') console.log(m.type(), m.text().slice(0, 1500)); }); p.on('pageerror', (e) => console.log('PAGEERROR', e.message));
-await p.goto(`http://127.0.0.1:${srv.config.server.port}/view.html?level=${level}&${new URLSearchParams(flags)}`);
+await p.goto(`http://127.0.0.1:${srv.config.server.port}/${flags.char !== undefined ? "chars.html?char=" : "view.html?level="}${level}&${new URLSearchParams(Object.entries(flags).filter(([k]) => k !== "char"))}`);
 await p.waitForFunction(() => window.ready, null, { timeout: 70000 }); const r = await p.evaluate(() => window.ready); if (r !== true) console.log(r);
 else for (let i = 0; i < shots.length; i++) { console.log(shots[i], JSON.stringify(await p.evaluate((s) => window.shot(s), shots[i]))); await p.screenshot({ path: `${out}${i}.png` }); }
 await b.close(); await srv.close(); process.exit(0);
