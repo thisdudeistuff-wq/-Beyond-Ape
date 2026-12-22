@@ -6,10 +6,12 @@ import { FlatInput, Input } from '../core/input.ts';
 import { settings } from '../core/settings.ts';
 import type { LevelView } from '../render/level.ts';
 import { Avatar, type Kits } from './avatar.ts';
+import { Swing } from '../../../shared/physics/swing.ts';
 
 const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), v1 = V(), v2 = V(), v3 = V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 /** Palm direction in hand space: +X on the left hand, -X on the right. */
 export const PALM = [V(1, 0, 0), V(-1, 0, 0)] as const;
+
 
 /** The person playing: tracked input, arm physics, their own body, and everything attached to their view. */
 export class LocalPlayer {
@@ -23,7 +25,9 @@ export class LocalPlayer {
   }
   /** Swap to another level's collision. */
   enter(world: CollisionWorld, water: (p: THREE.Vector3) => number): void { this.loco = new ArmLocomotion(world); this.loco.waterAt = water; }
-  spawn(pos: readonly number[], yaw: number, up = 0.75): void { v1.set(pos[0]!, pos[1]! + up, pos[2]!); if (this.input.xr) { const f = v2.set(0, 0, -1).applyQuaternion(this.input.headQuat); this.loco.teleport(v1, yaw - Math.atan2(-f.x, -f.z), this.input.head); } else { this.flat.yaw = yaw; this.flat.pitch = 0; this.loco.teleport(v1, 0, this.input.head); } this.avatar.snap(); }
+  /** How fast a hand was really moving when it let go. */
+  readonly swing = [new Swing(), new Swing()] as const;
+  spawn(pos: readonly number[], yaw: number, up = 0.75): void { this.swing[0].clear(); this.swing[1].clear(); v1.set(pos[0]!, pos[1]! + up, pos[2]!); if (this.input.xr) { const f = v2.set(0, 0, -1).applyQuaternion(this.input.headQuat); this.loco.teleport(v1, yaw - Math.atan2(-f.x, -f.z), this.input.head); } else { this.flat.yaw = yaw; this.flat.pitch = 0; this.loco.teleport(v1, 0, this.input.head); } this.avatar.snap(); }
   recenter(): void { if (this.input.xr) this.spawn([this.head.x, this.head.y - 0.02, this.head.z], this.yaw(), 0.02); }
   /** Start each headset session standing where the flat player was, whatever the tracking origin says. */
   vrChanged(): void { this.lastLocal.set(0, 0, 0); }
@@ -42,7 +46,7 @@ export class LocalPlayer {
       const h = L.hands[i]!, src = I.hands[i]!, Q = this.handQ[i]!, P = this.hands[i]!; Q.multiplyQuaternions(q1, src.quat); this.palmK[i]! += ((h.touching && !h.latched ? 1 : 0) - this.palmK[i]!) * Math.min(1, dt * 26);
       // Lay the palm onto the surface it is pressing instead of clipping through it.
       if (this.palmK[i]! > 0.02) { const palm = v1.copy(PALM[i]!).applyQuaternion(Q), into = v2.copy(h.normal).negate(), c = palm.dot(into); if (c > 0.05) { q2.setFromUnitVectors(palm, into); Q.slerp(q2.multiply(Q), this.palmK[i]! * 0.85); } }
-      P.copy(src.tracked ? h.pos : v1.copy(this.head).add(v2.set(i ? 0.22 : -0.22, -0.42, -0.05).applyAxisAngle(UP, this.yaw()))); if (this.palmK[i]! > 0.02) P.addScaledVector(h.normal, -0.026 * this.palmK[i]!); this.handVel[i]!.copy(h.velocity); this.tips[i]!.set(0, 0, -0.092).applyQuaternion(Q).add(P); this.spin[i]!.copy(P);
+      P.copy(src.tracked ? h.pos : v1.copy(this.head).add(v2.set(i ? 0.22 : -0.22, -0.42, -0.05).applyAxisAngle(UP, this.yaw()))); if (this.palmK[i]! > 0.02) P.addScaledVector(h.normal, -0.026 * this.palmK[i]!); this.handVel[i]!.copy(h.velocity); this.swing[i]!.add(P, performance.now() / 1000); this.tips[i]!.set(0, 0, -0.092).applyQuaternion(Q).add(P); this.spin[i]!.copy(P);
       if (h.touching) fl |= i ? Flag.TouchR : Flag.TouchL; if (h.latched || this.carrying[i]) fl |= i ? Flag.LatchR : Flag.LatchL; p.curl[i * 2] = src.curlIndex; p.curl[i * 2 + 1] = src.curlRest;
     }
     if (this.torch) fl |= Flag.Torch; if (L.submerged > 0.2) fl |= Flag.Water; p.flags = fl; p.t = performance.now() & 0xffff; this.head.toArray(p.head); this.headQ.toArray(p.hq); this.hands[0].toArray(p.lp); this.hands[1].toArray(p.rp); this.handQ[0].toArray(p.lq); this.handQ[1].toArray(p.rq); L.velocity.toArray(p.vel);
