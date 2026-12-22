@@ -11,7 +11,7 @@ export interface Conn { send(m: S2C): void; bin(b: ArrayBuffer): void; close(): 
 export interface ReportRecord { at: number; reason: string; room: string; place: string; from: string; fromName: string; target: string; targetName: string }
 /** Persistence. The server backs this with SQLite, the offline client with local storage. */
 export interface Store { load(token: string, name: string): Profile; save(p: Profile): void; report(r: ReportRecord): void }
-export interface HubOptions { level(name: PlaceId): Promise<LevelSim>; store: Store; now(): number; log?(s: string): void; seed?: number }
+export interface HubOptions { level(name: PlaceId): Promise<LevelSim>; store: Store; now(): number; log?(s: string): void; seed?: number; /** Skip movement checks. Only for automated tests against a private hub. */ trust?: boolean }
 
 const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const BAD = /(n[i1!]gg|f[a@]gg?[o0]t|k[i1]ke|sp[i1]c\b|ch[i1]nk|tr[a@]nny|r[e3]t[a@]rd|n[a@]z[i1]|h[i1]tl[e3]r|r[a@]p[e3]|c[u]nt|f[u]ck|sh[i1]t|b[i1]tch|wh[o0]re|p[e3]d[o0])/i;
@@ -98,7 +98,7 @@ export class Room {
     }
   }
   pose(p: Player, dv: DataView): void {
-    if (!p.loaded || dv.byteLength < 1 + POSE_BYTES) return; const n = readPose(dv, 1, _pose); if (!p.accept(n, this.hub.o.now(), this.levels[p.place] ?? null)) return; readPose(dv, 1, p.pose);
+    if (!p.loaded || dv.byteLength < 1 + POSE_BYTES) return; const n = readPose(dv, 1, _pose); if (!this.hub.o.trust && !p.accept(n, this.hub.o.now(), this.levels[p.place] ?? null)) return; readPose(dv, 1, p.pose);
     if (this.game && p.place === this.map) this.game.pose(p.pid, _h.set(...n.head), _f.set(0, 0, -1).applyQuaternion(_q.set(...n.hq)), _w.set(...n.vel), _l.set(...n.lp), _r.set(...n.rp), p.silenced ? 0 : n.voice, (n.flags & Flag.Torch) !== 0);
   }
   /** Relay a voice frame to people in earshot. Walls don't matter here; the listener's mixer muffles them. */

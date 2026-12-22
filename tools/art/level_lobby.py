@@ -24,8 +24,8 @@ def make():
     cx, cz = 23, 20    # tree centre
     # ------------- piers, fascia and gallery around the atrium (x 12..34, z 10..30)
     def pier(x, z, h=11.0, w=.34): L.box((x - w, 0, z - w), (x + w, h, z + w), 'concrete', 'concrete', bevel=.05); [L.box((x - w - .02, y, z - w - .02), (x + w + .02, y + .05, z + w + .02), 'brass', bevel=.01, density=.6) for y in (.30, 4.02)]
-    for x in (14.6, 31.4):
-        for z in (12.6, 20, 27.4): pier(x, z)
+    for x, zs in ((14.6, (12.6, 17.2, 22.8, 27.4)), (31.4, (12.6, 17.5, 22.3, 27.4))):   # the middle pairs frame the two wall screens
+        for z in zs: pier(x, z)
     G = 4.3
     for lo, hi in (((12.15, 10.15), (14.4, 29.85)), ((31.6, 10.15), (33.85, 29.85)), ((14.4, 27.6), (31.6, 29.85))):
         L.box((lo[0], G - .32, lo[1]), (hi[0], G, hi[1]), 'plaster_warm', 'wood', skip='y+', bevel=.03); L.quad((lo[0], G, hi[1]), (hi[0] - lo[0], 0, 0), (0, 0, lo[1] - hi[1]), 'parquet', 'wood')
@@ -79,19 +79,19 @@ def make():
     L.emit((36.7, 3.05, 19.835), (0.0001, 0, 0), (0, .01, 0), 'plain', SHP, .01); L.emit((33.835, 3.98, 16.9), (0, 0, -3.8), (0, .66, 0), 'sign_shop', ATR, 1.8) if False else L.emit((33.83, 2.9 + 1.5, 13.1), (0, 0, 0.0001), (0, .01, 0), 'plain', ATR, .01)
     L.box((33.72, 3.98 + .42, 12.9), (33.84, 5.15, 17.1), 'steel_dark', 'metal', bevel=.02); L.emit((33.71, 4.47, 13.1), (0, 0, 3.8), (0, .62, 0), 'sign_shop', ATR, 1.9); L.light((33.4, 4.7, 15), (.4, 3.6), 24, PINK, ATR, dir=(-1, -.3, 0))
     L.mark('shop', (40.6, 1.95, 19.80), math.pi, w=3.4, h=1.9); pr('wooden_display_shelves_01', (35.0, 0, 19.3), math.pi / 2); pr('Chandelier_03', (40, 2.95, 14.2), 0, 1.1); L.light((40, 2.70, 14.2), (.3,), 120, TUNG, SHP, 'point')
-    for x, z in ((36.6, 13.6), (43.4, 13.6), (36.6, 17.6), (43.4, 17.6), (40, 18.4)): L.box((x - .5, 3.84, z - .5), (x + .5, 3.9, z + .5), 'brass', skip='y+', bevel=.01); L.emit((x - .44, 3.838, z - .44), (.88, 0, 0), (0, 0, .88), 'plain', SHP, 1.6, TUNG); L.light((x, 3.82, z), (.9, .9), 62, TUNG, SHP)
+    for x, z in ((36.6, 13.6), (43.4, 13.6), (36.6, 17.6), (43.4, 17.6), (40, 18.4)): L.box((x - .5, 3.84, z - .5), (x + .5, 3.9, z + .5), 'brass', skip='y+', bevel=.01); L.emit((x - .44, 3.838, z - .44), (.88, 0, 0), (0, 0, .88), 'plain', SHP, 1.6, TUNG); L.light((x, 3.82, z), (.9, .9), 86, TUNG, SHP)
     for p, a in (((44.9, 0, 19.2), -2.2), ((35.4, 0, 12.6), .4)): pr('vintage_grandfather_clock_01' if a < 0 else 'standing_chalkboard_01', p, a)
     pr('Shelf_01', (36.6, 0, 19.65), math.pi); pr('marble_bust_01', (39.1, 1.05, 16.95), .2, .7); pr('vintage_suitcase', (43.4, 0, 15.9), .3); pr('boombox', (36.6, 1.33, 19.6), math.pi, .8) if False else None; pr('concrete_cat_statue', (45.2, 0, 18.9), -2, 1.3); L.mark('egg', (45.2, .3, 18.9), 0, id='cat'); pr('dartboard', (34.18, 1.75, 18.6), 0, R=roty(math.pi / 2))
     # ------------- mirror hall  x 34..46, z 20..30: mirror on the east wall
     L.mark('mirror', (45.83, 1.95, 25.0), -math.pi / 2, w=7.0, h=3.3)
     for a, b in (((45.72, .18, 21.32), (45.86, .30, 28.68)), ((45.72, 3.60, 21.32), (45.86, 3.72, 28.68)), ((45.72, .18, 21.32), (45.86, 3.72, 21.5)), ((45.72, .18, 28.5), (45.86, 3.72, 28.68))): L.box(a, b, 'brass', 'metal', bevel=.02)
     for z in (21.0, 29.0):
-        for y in (1.0, 1.7, 2.4, 3.1): L.lathe((45.70, y - .07, z), [(0, 0), (.06, .02), (.08, .07), (.05, .13), (0, .14)], 'plaster', seg=10, density=.5); L.light((45.55, y, z), (.06,), 5.5, TUNG, MIR, 'point'); L.emit((45.615, y - .05, z - .05), (0, 0, .1), (0, .1, 0), 'plain', MIR, 3.0, TUNG)
-    for x, z in ((37, 23), (37, 27), (41.5, 23), (41.5, 27)): pr('modern_ceiling_lamp_01', (x, 3.4, z), 0); L.light((x, 3.3, z), (.16,), 40, TUNG, MIR, 'point')
-    L.mark('wardrobe', (40.0, 1.6, 29.80), math.pi, w=3.4, h=1.9); L.emit((44.4, 3.7, 29.83), (-2.6, 0, 0), (0, .32, 0), 'sign_mirror', MIR, 1.5); L.box((36.2, 0, 20.4), (39.4, .44, 21.0), 'velour', 'fabric', bevel=.06); pr('calathea_orbifolia_01', (35.0, .35, 29.1), 0, 1.8); pr('planter_box_01', (35.0, 0, 29.1), 0)
+        for y in (1.0, 1.7, 2.4, 3.1): L.lathe((45.70, y - .07, z), [(0, 0), (.06, .02), (.08, .07), (.05, .13), (0, .14)], 'plaster', seg=10, density=.5); L.light((45.55, y, z), (.06,), 9, TUNG, MIR, 'point'); L.emit((45.615, y - .05, z - .05), (0, 0, .1), (0, .1, 0), 'plain', MIR, 3.0, TUNG)
+    for x, z in ((37, 23), (37, 27), (41.5, 23), (41.5, 27)): pr('modern_ceiling_lamp_01', (x, 3.4, z), 0); L.light((x, 3.3, z), (.16,), 64, TUNG, MIR, 'point')
+    L.mark('wardrobe', (40.0, 1.6, 29.80), math.pi, w=3.4, h=1.9); L.emit((44.4, 3.7, 29.83), (-2.6, 0, 0), (0, .32, 0), 'sign_mirror', MIR, 1.5); L.box((36.2, 0, 20.4), (39.4, .44, 21.0), 'velour', 'fabric', bevel=.06); pr('calathea_solo', (35.0, .35, 29.1), 0, 1.7); pr('planter_box_01', (35.0, 0, 29.1), 0)
     # ------------- lounge  x 2..12, z 20..30
     pr('Sofa_01', (4.0, 0, 21.2), 0); pr('Sofa_01', (2.95, 0, 24.0), math.pi / 2); pr('mid_century_lounge_chair', (6.7, 0, 21.8), -.7); pr('coffee_table_round_01', (4.9, 0, 23.4), 0); pr('bananas', (4.8, .45, 23.3), .5, 1.3); L.mark('egg', (4.8, .55, 23.3), 0, id='bananas'); pr('ClassicConsole_01', (8.6, 0, 29.4), math.pi); pr('Television_01', (8.4, .86, 29.4), math.pi); L.emit((8.58, .99, 29.13), (-.36, 0, 0), (0, .27, 0), 'crt', LNG, 1.0, (.7, .9, 1)); pr('boombox', (9.05, .86, 29.4), math.pi - .2, .7); L.mark('radio', (9.05, 1.0, 29.3), math.pi)
-    pr('CoffeeCart_01', (10.4, 0, 21.3), 0); pr('hanging_industrial_lamp', (4.9, 2.5, 23.4), 0); L.light((4.9, 2.35, 23.4), (.2,), 85, TUNG, LNG, 'point'); pr('hanging_industrial_lamp', (8.4, 2.5, 27), 0); L.light((8.4, 2.35, 27), (.2,), 85, TUNG, LNG, 'point'); pr('pachira_aquatica_01', (2.9, 0, 29.0), 0, 1.15); pr('vintage_suitcase', (6.4, 0, 20.7), .2)
+    pr('CoffeeCart_01', (10.4, 0, 21.3), 0); pr('hanging_industrial_lamp', (4.9, 2.5, 23.4), 0); L.light((4.9, 2.35, 23.4), (.2,), 85, TUNG, LNG, 'point'); pr('hanging_industrial_lamp', (8.4, 2.5, 27), 0); L.light((8.4, 2.35, 27), (.2,), 85, TUNG, LNG, 'point'); L.lathe((2.9, 0, 28.9), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((2.9, .52, 28.9), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (2.9, .5, 28.9), 1, 1.0); pr('vintage_suitcase', (6.4, 0, 20.7), .2)
     L.box((3.6, 1.0, 29.72), (6.2, 2.5, 29.84), 'steel_dark', 'metal', bevel=.03); L.mark('settings', (4.9, 1.75, 29.71), math.pi, w=2.4, h=1.34); L.emit((5.7, 2.6, 29.83), (-1.6, 0, 0), (0, .27, 0), 'sign_settings', LNG, 1.3)
     # ------------- jungle gym  x 2..12, z 6..20
     for z0, z1, y, x0, x1 in ((6.2, 8.4, 1.4, 2.15, 6.0), (6.2, 8.0, 2.9, 7.6, 11.85), (12, 14.2, 4.2, 2.15, 5.2), (16.2, 19.85, 2.2, 2.15, 5.4)): L.box((x0, y - .22, z0), (x1, y, z1), 'woodslat', 'wood', bevel=.04)
@@ -106,7 +106,7 @@ def make():
     for x, z in ((4.5, 9.5), (9, 9.5), (4.5, 16.5), (9, 16.5)): L.tube([(x, 7.5, z), (x, 6.75, z)], .012, 'steel_dark', None, seg=5); L.lathe((x, 6.45, z), [(.26, 0), (.24, .08), (.1, .26), (0, .34)], 'paint_yellow', seg=16); L.emit((x - .1, 6.47, z - .1), (.2, 0, 0), (0, 0, .2), 'plain', GYM, 4, TUNG); L.light((x, 6.42, z), (.36, .36), 190, TUNG, GYM)
     # ------------- arrivals  x 16..30, z 30..38
     for x in (19, 23, 27): troffer(L, x, 34, 3.9, False, 34, TUNG)
-    pr('sofa_02', (17.2, 0, 34.8), math.pi / 2); pr('wall_clock', (23, 2.7, 37.84), math.pi); pr('pachira_aquatica_01', (29.0, 0, 37.0), 2, 1.0); pr('hanging_picture_frame_01', (19.2, 1.35, 37.83), math.pi); pr('hanging_picture_frame_01', (26.6, 1.35, 37.83), math.pi); pr('korean_public_payphone_01', (29.6, 0, 32.2), -math.pi / 2)
+    pr('sofa_02', (17.2, 0, 34.8), math.pi / 2); pr('wall_clock', (23, 2.7, 37.84), math.pi); L.lathe((28.9, 0, 37.1), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((28.9, .52, 37.1), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (28.9, .5, 37.1), 2, 1.0); pr('hanging_picture_frame_01', (19.2, 1.35, 37.83), math.pi); pr('hanging_picture_frame_01', (26.6, 1.35, 37.83), math.pi); pr('korean_public_payphone_01', (29.6, 0, 32.2), -math.pi / 2)
     L.box((21.3, 1.0, 37.72), (24.7, 2.45, 37.84), 'steel_dark', 'metal', bevel=.03); L.mark('welcome', (23, 1.725, 37.71), math.pi, w=3.2, h=1.3)
     # ------------- atrium dressing
     L.box((18.3, .75, 29.56), (27.7, 3.45, 29.84), 'steel_dark', 'metal', bevel=.03) if False else None
@@ -127,7 +127,7 @@ def make():
     V = Walls(L, ('concrete',), 6)
     for c, w, zs in (('ape', .8, (DEP, GYM)), ('ape', .6, (GYM,)), ('t_count', 2.8, (DEP, GYM)), ('poster0', .7, (DEP,)), ('poster1', .7, (DEP,)), ('arrow', .5, (GYM,)), ('tally', .8, (GYM,))): V.decal(c, w, w if not c.startswith('t_') else w / 4, 1.5, zs)
     for _ in range(26): i, j = rng.integers(6, 17), rng.integers(1, 15); floor_decal(L, i * 2 + 1, j * 2 + 1, rng.uniform(.7, 1.4), str(rng.choice(['stain0', 'stain2', 'ring', 'puddle'])), 0, 0, rng.uniform(.15, .4))
-    for k in range(12): L.mark('spawn', (18.0 + (k % 6) * 2.0, 0, 32.4 + (k // 6) * 2.4), 0)
+    for k in range(12): L.mark('spawn', (18.0 + (k % 6) * 2.0, 0, 32.4 + (k // 6) * 2.4), math.atan2(-(23 - (18.0 + (k % 6) * 2.0)), 32.4 + (k // 6) * 2.4 - 25.5))
     for p in ((23, 9.0, 20.3), (13.0, 4.35, 28.8), (3.6, 4.25, 13.2), (32.8, 4.35, 11)): L.mark('orb', p)
     return L, P, Z, dict(title='The Canopy', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn',), probe_y=[.6, 2.4, 5.2, 8.6], spp=48)
 if __name__ == '__main__':

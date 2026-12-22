@@ -131,7 +131,7 @@ export class App implements AppApi, PropHost, CrowdHost {
   private dropBeast(b: Beast): void { b.voice?.stop(0.4); b.extra?.stop(0.4); b.view.dispose(); }
 
   // ================================================================================================ the frame
-  zoneId = 0;
+  zoneId = 0; /** Run the game without drawing it (used by automated tests on machines with no GPU). */ skip = false;
   private frame(): void {
     const t0 = performance.now(), raw = (t0 - this.last) / 1000; this.last = t0; const dt = Math.min(0.05, Math.max(0.001, raw)), t = this.clock, P = this.player, S = this.s, xr = this.xr, lv = this.level!; G.time.value = t % 3600; if (raw < 0.5) { this.frames.push(raw * 1000); if (this.frames.length > 60) this.frames.shift(); }
     // ---- you
@@ -145,7 +145,7 @@ export class App implements AppApi, PropHost, CrowdHost {
     const tk = [...this.crowd.friends.values()].filter((f) => f.talk).map((f) => f.pid).concat(this.voiceChat.talking ? [S.pid] : []); const key = tk.join(); if (key !== this.talkKey) { this.talkKey = key; S.talking.clear(); for (const k of tk) S.talking.add(k); S.touch('talk'); }
     // ---- light, air, sound, picture
     this.fx.update(dt); this.shade(t); this.lights(dt, t); this.steam(dt); this.audio(dt, t); if (this.entered) { this.poseAcc += dt; if (this.poseAcc >= 1 / POSE_HZ) { this.poseAcc = Math.min(this.poseAcc - 1 / POSE_HZ, 1 / POSE_HZ); if (P.fade < 0.999 || S.place === 'lobby') { P.pose.voice = this.voiceChat.talking ? this.voiceChat.level : 0; if (this.voiceChat.talking) P.pose.flags |= Flag.Speaking; const d = new DataView(this.out); d.setUint8(0, Bin.Pose); writePose(d, 1, P.pose); this.net.sendBinary(this.out.slice(0)); } } }
-    lv.cull(P.head.x, P.head.z); this.r.info.reset(); if (G.flCount.value > 0 && P.torch && this.quality.shadow) this.shadow.render(this.r, this.scene, v1.set(...(G.flPos.value[0]!.toArray().slice(0, 3) as V3)), v2.set(...(G.flDir.value[0]!.toArray().slice(0, 3) as V3))); else this.shadow.off(); this.r.render(this.scene, this.camera); this.stats.calls = this.r.info.render.calls; this.stats.tris = this.r.info.render.triangles; this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05; this.tickFrame(); this.autoQuality(raw);
+    if (this.skip) { this.tickFrame(); return; } lv.cull(P.head.x, P.head.z); this.r.info.reset(); if (G.flCount.value > 0 && P.torch && this.quality.shadow) this.shadow.render(this.r, this.scene, v1.set(...(G.flPos.value[0]!.toArray().slice(0, 3) as V3)), v2.set(...(G.flDir.value[0]!.toArray().slice(0, 3) as V3))); else this.shadow.off(); this.r.render(this.scene, this.camera); this.stats.calls = this.r.info.render.calls; this.stats.tris = this.r.info.render.triangles; this.stats.ms += (performance.now() - t0 - this.stats.ms) * 0.05; this.tickFrame(); this.autoQuality(raw);
   }
   /** Called when a headset session starts or ends. */
   entered3d(on: boolean): void { document.body.classList.toggle('xr', on); this.player.vrChanged(); if (on) { this.r.xr.setFoveation(this.quality.fov); } else { this.closeMenu(); this.resize(); } }

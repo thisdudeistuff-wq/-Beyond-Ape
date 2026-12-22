@@ -6,6 +6,24 @@ import { emissiveMaterial, G, MAX_ZONES, uber, type Ambient } from './uber.ts';
 import { signTexture } from './signs.ts';
 import { waterMaterial } from './water.ts';
 
+export interface Part { start: number; count: number; chunk: number; box: THREE.Box3; on: boolean }
+const _pv = new THREE.Matrix4(), _fr = new THREE.Frustum(), _cp = new THREE.Vector3();
+/**
+ * All the chunks of one material. three.js submits anything flagged as a batched mesh through WEBGL_multi_draw (or a loop
+ * where that is missing); the vertices are already in place, so only the list of index ranges has to change per view.
+ */
+export class ChunkMesh extends THREE.Mesh {
+  readonly isBatchedMesh = true; readonly _colorsTexture = null; readonly _matricesTexture = null; readonly _indirectTexture = null; _multiDrawCount = 0; readonly _multiDrawInstances = null; readonly _multiDrawStarts: Int32Array; readonly _multiDrawCounts: Int32Array; readonly parts: Part[]; private readonly order: Part[] = []; private readonly far = new Map<Part, number>();
+  constructor(g: THREE.BufferGeometry, m: THREE.Material, parts: Part[]) { super(g, m); this.parts = parts; this._multiDrawStarts = new Int32Array(parts.length); this._multiDrawCounts = new Int32Array(parts.length); this.frustumCulled = false; }
+  /** Cull and sort front to back for whichever camera is about to draw: either eye, the lamp, or the environment probe. */
+  /** Replaces the camera's own frustum, for views through a mirror. Writes the eye position it used. */
+  view: ((cam: THREE.Camera, out: THREE.Frustum, eye: THREE.Vector3) => void) | null = null;
+  override onBeforeRender = (_r: THREE.WebGLRenderer, _s: THREE.Scene, cam: THREE.Camera): void => {
+    if (this.view) this.view(cam, _fr, _cp); else { _fr.setFromProjectionMatrix(_pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); _cp.setFromMatrixPosition(cam.matrixWorld); } const L = this.order; L.length = 0; for (const q of this.parts) if (q.on && _fr.intersectsBox(q.box)) { this.far.set(q, q.box.distanceToPoint(_cp)); L.push(q); }
+    L.sort((a, b) => this.far.get(a)! - this.far.get(b)!); for (let i = 0; i < L.length; i++) { this._multiDrawStarts[i] = L[i]!.start; this._multiDrawCounts[i] = L[i]!.count; } this._multiDrawCount = L.length;
+  };
+}
+
 /** A loaded, renderable level with visibility culling and light probes. */
 export class LevelView {
   readonly data: LevelData;
@@ -13,7 +31,7 @@ export class LevelView {
   readonly world: CollisionWorld;
   /** Chunk meshes that cast into the torch shadow map. */
   readonly casters: THREE.Mesh[] = [];
-  private readonly chunks: THREE.Mesh[][] = [];
+  readonly batches: ChunkMesh[] = [];
   private readonly disposables: { dispose(): void }[] = [];
   private lastCell = -2;
   visibleChunks = 0;
@@ -46,31 +64,19 @@ export class LevelView {
       if (!p) { p = this.material(m, assets); mats.set(key, p); }
       return p;
     };
-    const nChunks = h.pvs.cx * h.pvs.cz;
-    for (let i = 0; i < nChunks; i++) this.chunks.push([]);
     const S = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001).setPosition(...h.center);
-
-    await Promise.all(h.meshes.map(async (m) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(new Int16Array(buf, base + m.p, m.n * 4), 4));
-      const nr = new THREE.InterleavedBuffer(new Int8Array(buf, base + m.nr, m.n * 4), 4);
-      g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nr, 3, 0, true));
-      g.setAttribute('zone', new THREE.InterleavedBufferAttribute(nr, 1, 3, false));
-      g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(buf, base + m.uv, m.n * 2), 2, true));
-      if (m.lm !== undefined) g.setAttribute('lm', new THREE.BufferAttribute(new Uint16Array(buf, base + m.lm, m.n * 2), 2, true));
-      if (m.cl !== undefined) g.setAttribute('cl', new THREE.BufferAttribute(new Uint8Array(buf, base + m.cl, m.n * 4), 4, true));
-      g.setIndex(new THREE.BufferAttribute(m.w ? new Uint32Array(buf, base + m.idx, m.i) : new Uint16Array(buf, base + m.idx, m.i), 1));
-      const b = m.box as [number, number, number, number, number, number];
-      const c = h.center;
-      g.boundingBox = new THREE.Box3(new THREE.Vector3((b[0] - c[0]) * 1000, b[1] * 1000, (b[2] - c[2]) * 1000), new THREE.Vector3((b[3] - c[0]) * 1000, b[4] * 1000, (b[5] - c[2]) * 1000));
-      g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
-      const mesh = new THREE.Mesh(g, await matFor(m));
-      mesh.matrixAutoUpdate = false; mesh.matrix.copy(S); mesh.matrixWorld.copy(S);
-      mesh.renderOrder = m.k === 'dc' ? 2 : 0;
-      this.chunks[m.c]!.push(mesh);
-      this.group.add(mesh);
-      this.disposables.push(g);
-      if (m.k !== 'dc' && m.k !== 'em') this.casters.push(mesh);
+    // Every chunk of one material goes into one set of buffers and is drawn with a single multi-draw call.
+    const bins = new Map<string, MeshRec[]>();
+    for (const m of h.meshes) { const k = m.k + ':' + m.m, l = bins.get(k); if (l) l.push(m); else bins.set(k, [m]); }
+    await Promise.all([...bins.values()].map(async (list) => {
+      const mat = await matFor(list[0]!), g = new THREE.BufferGeometry(), nv = list.reduce((a, m) => a + m.n, 0), ni = list.reduce((a, m) => a + m.i, 0), has = (k: 'lm' | 'cl'): boolean => list[0]![k] !== undefined;
+      const pos = new Int16Array(nv * 4), nor = new Int8Array(nv * 4), uv = new Uint16Array(nv * 2), lmUv = has('lm') ? new Uint16Array(nv * 2) : null, col = has('cl') ? new Uint8Array(nv * 4) : null, idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), parts: Part[] = []; let v = 0, i = 0;
+      for (const m of list) {
+        pos.set(new Int16Array(buf, base + m.p, m.n * 4), v * 4); nor.set(new Int8Array(buf, base + m.nr, m.n * 4), v * 4); uv.set(new Uint16Array(buf, base + m.uv, m.n * 2), v * 2); if (lmUv) lmUv.set(new Uint16Array(buf, base + m.lm!, m.n * 2), v * 2); if (col) col.set(new Uint8Array(buf, base + m.cl!, m.n * 4), v * 4);
+        const src = m.w ? new Uint32Array(buf, base + m.idx, m.i) : new Uint16Array(buf, base + m.idx, m.i); for (let k = 0; k < m.i; k++) idx[i + k] = src[k]! + v; const q = m.box as number[]; parts.push({ start: i * idx.BYTES_PER_ELEMENT, count: m.i, chunk: m.c, box: new THREE.Box3(new THREE.Vector3(q[0], q[1], q[2]), new THREE.Vector3(q[3], q[4], q[5])), on: true }); v += m.n; i += m.i;
+      }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 4)); const nr = new THREE.InterleavedBuffer(nor, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(nr, 3, 0, true)); g.setAttribute('zone', new THREE.InterleavedBufferAttribute(nr, 1, 3, false)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true)); if (lmUv) g.setAttribute('lm', new THREE.BufferAttribute(lmUv, 2, true)); if (col) g.setAttribute('cl', new THREE.BufferAttribute(col, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+      const mesh = new ChunkMesh(g, mat, parts), kind = list[0]!.k; mesh.matrixAutoUpdate = false; mesh.matrix.copy(S); mesh.matrixWorld.copy(S); mesh.renderOrder = kind === 'dc' ? 2 : 0; this.batches.push(mesh); this.group.add(mesh); this.disposables.push(g); if (kind !== 'dc' && kind !== 'em') this.casters.push(mesh);
     }));
     for (const m of mats.values()) this.disposables.push(await m);
 
@@ -121,11 +127,9 @@ export class LevelView {
     let any = 0;
     for (let k = 0; k < p.stride; k++) any |= V[o + k]!;
     this.visibleChunks = 0;
-    for (let c = 0; c < this.chunks.length; c++) {
-      const on = !any || (V[o + (c >> 3)]! & (1 << (c & 7))) !== 0;
-      if (on) this.visibleChunks++;
-      for (const m of this.chunks[c]!) m.visible = on;
-    }
+    const see = (c: number): boolean => !any || (V[o + (c >> 3)]! & (1 << (c & 7))) !== 0;
+    for (let c = 0; c < p.cx * p.cz; c++) if (see(c)) this.visibleChunks++;
+    for (const b of this.batches) { let n = 0; for (const q of b.parts) if ((q.on = see(q.chunk))) n++; b.visible = n > 0; }
   }
 
   zone(x: number, z: number): (ZoneDef & { id: number }) | null {

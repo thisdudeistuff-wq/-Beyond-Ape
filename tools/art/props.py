@@ -17,13 +17,29 @@ SPEC = {
  'metal_jerrycan': (900, 256, 'hull', 'metal'), 'old_tyre': (900, 256, 'hull', 'fabric'), 'korean_public_payphone_01': (2600, 512, 'hull', 'metal', .01),
  'rubber_duck_toy': (1200, 256, 'hull', 'bouncy'), 'lifebuoy': (900, 256, 'none', 'fabric'), 'plastic_monobloc_chair_01': (1300, 512, 'mesh', 'default'), 'marble_bust_01': (3200, 512, 'hull', 'tile'), 'potted_plant_04': (2600, 256, 'none', 'foliage'), 'life_jacket': (1200, 256, 'none', 'fabric'),
  'CoffeeCart_01': (5200, 1024, 'mesh', 'wood'), 'CashRegister_01': (2200, 512, 'hull', 'metal'), 'Sofa_01': (1500, 512, 'hull', 'fabric'), 'sofa_02': (1500, 512, 'hull', 'fabric'), 'coffee_table_round_01': (1300, 512, 'hull', 'wood'),
- 'pachira_aquatica_01': (9000, 512, 'none', 'foliage'), 'calathea_orbifolia_01': (3600, 512, 'none', 'foliage'), 'potted_plant_01': (9000, 512, 'none', 'foliage'), 'ClassicConsole_01': (1800, 512, 'hull', 'wood'), 'boombox': (2200, 512, 'hull', 'default'),
+ 'pachira_aquatica_01': (6400, 512, 'none', 'foliage'), 'calathea_orbifolia_01': (3600, 512, 'none', 'foliage'), 'calathea_solo': (2400, 512, 'none', 'foliage'), 'potted_plant_01': (9000, 512, 'none', 'foliage'), 'ClassicConsole_01': (1800, 512, 'hull', 'wood'), 'boombox': (2200, 512, 'hull', 'default'),
  'standing_chalkboard_01': (900, 512, 'hull', 'wood'), 'Chandelier_03': (4200, 512, 'none', 'metal'), 'Lantern_01': (2200, 256, 'none', 'metal'), 'wooden_display_shelves_01': (1200, 512, 'mesh', 'wood'), 'dartboard': (600, 256, 'none', 'wood'),
  'modern_ceiling_lamp_01': (1100, 256, 'none', 'metal'), 'vintage_suitcase': (1600, 256, 'hull', 'fabric'), 'garden_gnome': (2600, 256, 'hull', 'default'), 'bananas': (1800, 256, 'none', 'default'), 'concrete_cat_statue': (2000, 256, 'hull', 'concrete'),
  'Shelf_01': (400, 512, 'mesh', 'wood'), 'mid_century_lounge_chair': (2200, 512, 'hull', 'fabric'), 'hanging_industrial_lamp': (1400, 256, 'none', 'metal'), 'planter_box_01': (1000, 256, 'hull', 'wood'),
  'vintage_grandfather_clock_01': (2000, 512, 'hull', 'wood'), 'fern_02': (2600, 512, 'none', 'foliage'), 'mounted_fluorescent_lights': (1200, 256, 'none', 'metal'), 'Megaphone_01': (1400, 256, 'none', 'metal'),
  'vintage_flashlight': (1500, 256, 'none', 'metal'), 'portable_cassette_player': (2000, 256, 'none', 'default'), 'crowbar_01': (900, 256, 'none', 'metal'), 'binoculars': (1500, 256, 'none', 'metal'), 'circuit_board': (1600, 256, 'none', 'default'),
  'fishermans_hat': (1800, 512, 'none', 'fabric'), 'old_gas_mask': (3600, 512, 'none', 'fabric'), 'round_spectacles': (1600, 256, 'none', 'metal'), 'vintage_oil_lamp': (1800, 256, 'none', 'metal'),
+}
+# Some assets ship as a catalogue of variants laid out in a row. Keep only the named parts and move them to the origin.
+def _pick(first, *rest):
+    table = [first, *rest]
+    def f(n):
+        for test, off in table:
+            if test(n): return off
+        return None
+    return f
+_end = lambda *e: (lambda n: n.endswith(e))
+SOURCE = {'calathea_solo': 'calathea_orbifolia_01'}
+PICK = {
+ 'pachira_aquatica_01': _pick((_end('_d'), (-4.0, 0, 0)), (_end('_a'), (2.12, 0, .13))),
+ 'calathea_solo': _pick((_end('_a'), (1.0, 0, 0)), (_end('_c'), (-.86, 0, .10)), (_end('_b'), (-.13, 0, -.10))),
+ 'industrial_caged_sconce': _pick((_end('sconce_a'), (-.5, 0, 0))),
+ 'metal_trash_can': _pick((lambda n: 'rust' not in n, (-.5, 0, 0))),
 }
 _cache = {}
 
@@ -46,18 +62,18 @@ def weld(*arrs):
 def load_prop(name):
     """-> dict(P,N,UV,M(material per vertex),I, mats=[(diff,nor,arm,alpha)], col=(P,I))"""
     if name in _cache: return _cache[name]
-    tris, px, col, surf, *sc = SPEC[name]; sc = sc[0] if sc else 1.0; path = f'{CACHE}/models/{name}/{name}.gltf'; npz = f'{CACHE}/cooked/{name}_{tris}.npz'
+    tris, px, col, surf, *sc = SPEC[name]; sc = sc[0] if sc else 1.0; file = SOURCE.get(name, name); path = f'{CACHE}/models/{file}/{file}.gltf'; npz = f'{CACHE}/cooked/{name}_{tris}{"_v2" if name in PICK else ""}.npz'
     g = json.load(open(path)); mats = []
     for m in g.get('materials', []):
         p = m.get('pbrMetallicRoughness', {}); src = lambda t: os.path.join(os.path.dirname(path), g['images'][g['textures'][t['index']]['source']]['uri']) if t else None
         mats.append((src(p.get('baseColorTexture')), src(m.get('normalTexture')), src(p.get('metallicRoughnessTexture')), m.get('alphaMode', 'OPAQUE') != 'OPAQUE'))
     if not os.path.exists(npz):
-        reset(); bpy.ops.import_scene.gltf(filepath=path); obs = [o for o in bpy.context.scene.objects if o.type == 'MESH']; names = [m['name'] for m in g.get('materials', [])]
+        reset(); bpy.ops.import_scene.gltf(filepath=path); obs = [o for o in bpy.context.scene.objects if o.type == 'MESH']; pick = PICK.get(name); obs = [o for o in obs if not pick or pick(o.name.split('.')[0].replace('_bark', '').replace('_leaves', '')) is not None]; assert obs, f'{name}: no parts picked'; names = [m['name'] for m in g.get('materials', [])]
         P, N, UV, M = [], [], [], []; total = sum(len(o.data.polygons) for o in obs)
         for o in obs:
             if len(o.data.polygons) and total > tris:
                 d = o.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, max(tris * (len(o.data.polygons) / total), 24) / len(o.data.polygons)); d.use_collapse_triangulate = True
-            ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = ev.to_mesh(); me.transform(o.matrix_world); p, n, u, m = _arrays(me)
+            ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = ev.to_mesh(); me.transform(o.matrix_world); p, n, u, m = _arrays(me); p = p + np.array(pick(o.name.split('.')[0].replace('_bark', '').replace('_leaves', '')) if pick else (0, 0, 0), 'f4')
             idx = np.array([names.index(s.material.name) if s.material and s.material.name in names else 0 for s in o.material_slots] or [0]); P.append(p); N.append(n); UV.append(u); M.append(idx[np.minimum(m, len(idx) - 1)]); ev.to_mesh_clear()
         P, N, UV, M = map(np.concatenate, (P, N, UV, M)); P = P * sc; f, I = weld((P, 1e4), (N, 60), (UV, 4096), (M[:, None], 1))
         bm = bmesh.new(); vs = [bm.verts.new(p) for p in np.unique(np.round(P, 3), axis=0)]; cp, ci = np.zeros((0, 3)), np.zeros((0, 3), 'i4')

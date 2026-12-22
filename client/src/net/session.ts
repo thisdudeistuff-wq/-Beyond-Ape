@@ -9,7 +9,7 @@ export class Session {
   online = false; ready = false; private ws: WebSocket | null = null; private local: ReturnType<Hub['connect']> | null = null; private hub: Hub | null = null; private timer = 0; private pingTimer = 0; private tries = 0; private closed = false;
   private readonly subs = new Map<string, ((m: S2C) => void)[]>(); onBinary: (b: ArrayBuffer) => void = () => {}; onStatus: (s: 'online' | 'offline' | 'lost') => void = () => {};
   /** Server clock minus local clock, smoothed over the best round trips. */
-  offset = 0; rtt = 0; private best = 1e9; private readonly level: (n: PlaceId) => Promise<LevelSim>;
+  offset = 0; rtt = 0; /** Test runs only: let the private hub accept any position. */ trust = false; private best = 1e9; private readonly level: (n: PlaceId) => Promise<LevelSim>;
   constructor(level: (n: PlaceId) => Promise<LevelSim>) { this.level = level; }
   on<T extends S2C['t']>(t: T, f: (m: Of<T>) => void): void { const l = this.subs.get(t) ?? []; l.push(f as (m: S2C) => void); this.subs.set(t, l); }
   now(): number { return Date.now() + this.offset; }
@@ -35,7 +35,7 @@ export class Session {
   private hello(): C2S { return { t: 'hello', v: PROTOCOL, token: settings.token, name: settings.name || 'Ape' }; }
   private ping(): void { this.send({ t: 'ping', at: Date.now(), rtt: Math.round(this.rtt) }); }
   private goLocal(): void {
-    this.online = false; this.offset = 0; this.hub ??= new Hub({ level: this.level, store: localStore(), now: () => Date.now() }); const queue: (() => void)[] = []; let on = true;
+    this.online = false; this.offset = 0; this.hub ??= new Hub({ level: this.level, store: localStore(), now: () => Date.now(), trust: this.trust }); const queue: (() => void)[] = []; let on = true;
     const conn: Conn = { send: (m) => { const c = JSON.parse(JSON.stringify(m)) as S2C; queueMicrotask(() => on && this.emit(c)); }, bin: (b) => queueMicrotask(() => on && this.onBinary(b)), close: () => { on = false; } }; void queue;
     this.local = this.hub.connect(conn); let last = performance.now(); clearInterval(this.timer); this.timer = window.setInterval(() => { const t = performance.now(), dt = Math.min(0.12, (t - last) / 1000); last = t; this.hub!.tick(dt); }, 1000 / TICK_HZ); this.onStatus('offline'); this.local.message(this.hello());
   }
