@@ -154,9 +154,16 @@ export class App implements AppApi, PropHost, CrowdHost {
   private autoQuality(raw: number): void { if (settings.quality !== 'auto' || !this.entered || this.player.fade > 0 || raw > 0.4) { this.slow = 0; return; } const lim = this.xr ? 1 / 60 : 1 / 34; this.slow += raw > lim ? raw : -raw * 1.5; if (this.slow < 0) this.slow = 0; if (this.slow > 5 && this.autoDrop < 2) { this.slow = 0; this.autoDrop++; this.setQuality(); } }
 
   private buttons(): void {
-    const P = this.player, [l, r] = P.input.hands, menu = settings.leftMenu ? l : r, other = settings.leftMenu ? r : l, F = P.flat; if (!this.entered) return; if (l.hitB || r.hitB || F.hit('KeyF')) { P.torch = !P.torch; this.mx.ui('torch', 0.8); } if (menu.hitA || F.hit('KeyM') || F.hit('Tab')) this.toggleMenu(); this.voiceChat.pushed = other.a || F.keys.has('KeyV');
+    const P = this.player, [l, r] = P.input.hands, menu = settings.leftMenu ? l : r, other = settings.leftMenu ? r : l, F = P.flat; if (!this.entered) return; if (l.hitB || r.hitB || F.hit('KeyF')) { P.torch = !P.torch; this.gloom = -60; this.mx.ui('torch', 0.8); } this.darkHint(); if (menu.hitA || F.hit('KeyM') || F.hit('Tab')) this.toggleMenu(); this.voiceChat.pushed = other.a || F.keys.has('KeyV');
     // Bare hands have no buttons: turn a palm up and pinch for the menu.
     if (menu.bare && menu.hitTrigger) { v1.set(settings.leftMenu ? 1 : -1, 0, 0).applyQuaternion(menu.quat); if (v1.y > 0.75) this.toggleMenu(); } if (other.bare && other.hitTrigger) { v1.set(settings.leftMenu ? -1 : 1, 0, 0).applyQuaternion(other.quat); if (v1.y > 0.75) { P.torch = !P.torch; this.mx.ui('torch', 0.8); } }
+  }
+  /** Seconds spent in the dark with the lamp off; a nudge follows, a few times at most. */
+  private gloom = 0; private nudges = 0; private gloomAt = 0;
+  private darkHint(): void {
+    const P = this.player, dt = Math.min(0.1, this.clock - this.gloomAt); this.gloomAt = this.clock; if (this.s.place === 'lobby' || P.torch || this.s.me?.status !== 'alive' || this.nudges > 2) return;
+    let l = 0; for (const c of P.avatar.rig.amb) l += (c.x * 0.3 + c.y * 0.59 + c.z * 0.11) / 6; this.gloom = l < 0.035 ? this.gloom + dt : Math.max(Math.min(this.gloom, 0), this.gloom - dt * 2); if (this.gloom < 1.6) return; this.gloom = -25; this.nudges++;
+    this.hud.toast(this.xr ? (P.input.hands[0].bare ? 'Too dark? Palm up and pinch with your free hand for the lamp.' : 'Too dark? The upper face button switches your chest lamp.') : !document.getElementById('touch')!.hidden ? 'Too dark? Tap Lamp.' : 'Too dark? Press F for your chest lamp.');
   }
   private menuFrame(dt: number): void {
     const P = this.player, w = this.sc.wrist.mesh, W = this.watch.mesh; if (this.menuOpen) { if (this.xr) { const h = P.hands[settings.leftMenu ? 0 : 1]; v1.copy(h).add(v2.set(0, 0.2, 0)); if (w.position.distanceTo(v1) > 1.5) w.position.copy(v1); else w.position.lerp(v1, 1 - Math.exp(-dt * 14)); w.lookAt(P.head); } else if (P.head.distanceTo(this.menuAt) > 0.9 || P.held) this.closeMenu(); }

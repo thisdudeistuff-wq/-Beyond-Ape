@@ -1,0 +1,81 @@
+# Beyond Ape
+
+A VR horror game for up to 12 players. You have no legs. You push, swing, climb and throw yourself through the Backrooms with your arms, and things in there learn how you move.
+
+It runs in the headset's browser, so there is nothing to install: open the link on a Quest and press **Enter VR**. It also plays on a computer or phone, with the same arm physics driven by keys or touch.
+
+![The lobby](docs/lobby.jpg)
+
+## Play it
+
+**Host it for friends (about five minutes):** press the button, sign in, and Render builds and runs it. You get an `https://` link that works in a headset.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/thisdudeistuff-wq/-Beyond-Ape)
+
+The free plan sleeps when nobody is playing (the first visit then takes about a minute) and forgets saved progress when it restarts. `render.yaml` says how to add storage.
+
+**Run it on your own computer** (Node 22.18 or newer):
+
+```
+npm install
+npm run build
+npm start          # http://localhost:8080
+```
+
+Headsets only allow VR on `https://` or `localhost`. For a Quest on the same network, put a tunnel such as `cloudflared tunnel --url http://localhost:8080` in front, or use the Dockerfile on any host with HTTPS.
+
+If no server answers, the game carries on by itself: the lobby and every expedition work solo.
+
+## How to move
+
+| | Headset | Computer |
+|---|---|---|
+| Move | Put your hands on a surface and push yourself along | `W A S D`, `Shift` to go faster |
+| Jump | Push down hard with both hands | `Space` |
+| Climb | Grip pipes, vines, ladders and shelves | Hold a mouse button on them |
+| Turn | Turn around, or right stick for snap/smooth turn | Mouse |
+| Grab, press, throw | Grip; poke buttons with a fingertip or point and pull the trigger | Left and right mouse buttons |
+| Chest lamp | Upper face button (`B` or `Y`) | `F` |
+| Menu | Lower face button on your menu hand | `M` or `Tab` |
+| Talk | Open mic, mute it from the menu | Same, or hold `V` |
+
+There is no thumbstick walking anywhere.
+
+## What is in it
+
+- **The lobby.** A concrete atrium around a climbing tree, with a gym of things to swing on, a lounge, a shop, a mirror hall, settings, a leaderboard with a Report button beside every player, a party board and three portals. It also has secrets.
+- **Lobbies and parties.** Public and private lobbies of up to 12, four-letter codes, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty, and removing or muting players.
+- **Voice.** Proximity chat that fades with distance, echoes in the room you are in and is muffled by walls.
+- **Three expeditions**, each with its own puzzles, tapes, amber to collect and hidden rooms:
+  - *The Yellow Halls*: restore the power, read the walls, punch in the code. The **Lank** watches from around corners, creeps in from outside your view, cuts off your escape and, in a group, goes for whoever strayed.
+  - *The Pipeworks*: bleed the valves in order, fuel the generators, pull two levers together. The **Hark** is blind. Every slap of your hands tells it where you are, and it stops falling for the same decoy twice.
+  - *The Drowned Baths*: return the idols and sing back the floor. The **Bather** only moves when nobody is looking. Count who is looking.
+- **Being caught** puts you in a cage. Friends can let you out. The third time you stay.
+- **Amber and cosmetics.** Furs, hats, glasses, scarves and backpacks to buy, wear and admire in the mirror.
+- **Comfort.** Snap or smooth turning, vignette, captions for sounds, softer scares, left-handed menu, brightness and quality settings.
+
+## For developers
+
+```
+npm run dev         # live-reloading client
+npm run check       # type check and tests
+npm run bots -- --n 11 --talk 2 --start yellow    # fill a lobby with simulated players
+```
+
+| Folder | What it holds |
+|---|---|
+| `shared/` | Physics, levels, network protocol, rooms, objectives and monster AI. The same code runs on the server and in the browser when offline. |
+| `server/` | Static files, WebSocket lobbies, voice relay, SQLite storage |
+| `client/` | three.js renderer, WebXR input, avatars, audio, screens |
+| `tools/` | The art and sound pipeline (Blender's Python module and numpy), bots, screenshots |
+
+Server settings (environment variables): `PORT`, `DATA_DIR`, `ADMIN_TOKEN` (read reports at `/api/reports` with `Authorization: Bearer <token>`), `MAX_PER_IP`.
+
+The server checks every movement against what arms can do, owns all items, puzzles and money, and limits message rates.
+
+## Credits
+
+- Surface scans and several props: [Poly Haven](https://polyhaven.com), CC0. The list is in `tools/art/fetch_polyhaven.py`.
+- Fonts: Barlow and Oswald, SIL Open Font License (`client/public/fonts`).
+- Apes, monsters, buildings, puzzles, sounds and music were made for this game by the scripts in `tools/`.
+- The way of moving follows the approach Another Axiom published for Gorilla Tag. This game is not affiliated with it.

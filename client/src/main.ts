@@ -28,8 +28,8 @@ async function boot(): Promise<void> {
   code.addEventListener('input', () => (code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, '')));
 
   // ---- flat-screen extras
-  const F = app.player.flat, task = $('task'), resume = $('resume'); F.touch = touch; const [tb, ts] = [task.querySelector('b')!, task.querySelector('span')!];
-  app.s.on(['objective', 'place'], () => { const o = app.s.objective; tb.textContent = o ? o.title : ''; ts.textContent = o ? `${o.hint}${o.total > 1 ? ` ${o.done} of ${o.total}.` : ''}` : ''; });
+  const F = app.player.flat, task = $('task'), resume = $('resume'); F.touch = touch; const [tb, ts, tn] = [task.querySelector('b')!, task.querySelector('span')!, task.querySelector('i')!];
+  app.s.on(['objective', 'place'], () => { const o = app.s.objective; tb.textContent = o ? o.title : ''; ts.textContent = o ? o.hint : ''; tn.textContent = o && o.total > 1 ? `${o.done} of ${o.total}` : ''; });
   const lock = (): void => { resume.hidden = touch || F.locked || app.xr || !document.body.classList.contains('in'); }; document.addEventListener('pointerlockchange', () => setTimeout(lock, 0)); setInterval(lock, 1000);
   if (touch) touchControls(app); if (q.has('stats')) { const el = $('stats'); el.hidden = false; let n = 0; app.onFrame(() => { if (n++ % 20 === 0) el.textContent = `${app.fps().toFixed(0)} fps  ${app.stats.ms.toFixed(1)} ms\n${app.stats.calls} calls  ${(app.stats.tris / 1000).toFixed(0)}k tris\n${Math.round(app.net.rtt)} ms ping`; }); }
   if (import.meta.env.DEV || q.has('debug')) (globalThis as unknown as { app: App }).app = app;

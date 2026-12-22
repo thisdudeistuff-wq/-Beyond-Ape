@@ -160,10 +160,16 @@ class Level:
         base = np.asarray(base, 'f8'); m = s.uvscale.get(mat, 1.0); P, N, UV, L, I = [], [], [], [], []; n = len(profile); D = [0]
         for i in range(1, n): D.append(D[-1] + math.dist(profile[i], profile[i - 1]))
         R = max(p[0] for p in profile); reps = max(1, round(2 * math.pi * R / m))
-        for i, (r, h) in enumerate(profile):
-            a, b = profile[max(i - 1, 0)], profile[min(i + 1, n - 1)]; t = (b[0] - a[0], b[1] - a[1]); l = math.hypot(*t) or 1; nr, nh = t[1] / l, -t[0] / l
-            for j in range(seg + 1): q = 2 * math.pi * j / seg; c, d = math.cos(q), math.sin(q); P.append(base + (c * r, h, d * r)); N.append((c * nr, nh, d * nr)); UV.append((j / seg * reps, D[i] / m)); L.append((j / seg, D[i] / D[-1]))
+        def nrm(i): a, b = profile[i], profile[i + 1]; l = math.dist(a, b) or 1; return np.array([(b[1] - a[1]) / l, -(b[0] - a[0]) / l])
+        rows = []  # one ring per smooth point, two where the silhouette turns sharply
         for i in range(n - 1):
+            k, flat = nrm(i), abs(profile[i][1] - profile[i + 1][1]) < 1e-6
+            for e in (0, 1):
+                o = i - 1 if e == 0 else i + 1; q = nrm(o) if 0 <= o < n - 1 else k; nn = k + q if q @ k > .76 else k; rows.append((i + e, nn / np.linalg.norm(nn), flat))
+        for i, (nr, nh), flat in rows:
+            r, h = profile[i]
+            for j in range(seg + 1): q = 2 * math.pi * j / seg; c, d = math.cos(q), math.sin(q); P.append(base + (c * r, h, d * r)); N.append((c * nr, nh, d * nr)); UV.append((c * r / m + .5, d * r / m + .5) if flat else (j / seg * reps, D[i] / m)); L.append((j / seg, D[i] / D[-1]))
+        for i in range(0, len(rows), 2):
             for j in range(seg): a = i * (seg + 1) + j; b = a + seg + 1; I += [a, b, a + 1, a + 1, b, b + 1]
         s.patch(mat, P, N, UV, L, I, (2 * math.pi * R * density * .8, D[-1] * density), zone, surf)
 

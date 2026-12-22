@@ -1,0 +1,16 @@
+# One-click hosting on Render. HTTPS is included, which headsets require for VR.
+services:
+  - type: web
+    name: beyond-ape
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ADMIN_TOKEN   # lets you read player reports at /api/reports
+        generateValue: true
+# The free plan sleeps when idle and forgets saved progress on restart. To keep levels, amber and cosmetics,
+# move to a paid plan, add a disk mounted at /var/data, and set DATA_DIR to /var/data.

@@ -1,6 +1,6 @@
 """Finish a Level: pack lightmap charts, bake with Cycles, derive nav + visibility, write <name>.lvl and textures.
 
-Draft bakes: DRAFT=1. Skip baking entirely (reuse the last one): NOBAKE=1.
+Draft bakes: DRAFT=1. Skip baking entirely (reuse the last one): NOBAKE=1. Only relight props and probes: VCONLY=1.
 """
 import json, os, struct, time
 from collections import defaultdict
@@ -120,6 +120,8 @@ class Builder:
         def grab(): a = np.empty(s.W * s.W * 4, 'f4'); img.pixels.foreach_get(a); return a.reshape(s.W, s.W, 4)[..., :3].copy()
         log('bake: probes + props'); run(po, 24 if DRAFT else 160, 'VERTEX_COLORS'); s.b_probe = colors(po).reshape(K, 6, 4, 3).mean(2)
         if s.vc: run(vo, 16 if DRAFT else 128, 'VERTEX_COLORS'); s.b_vc = colors(vo)
+        if os.environ.get('VCONLY'):  # keep the lightmap, refresh probes and vertex light after props or trims changed
+            f = f'{CACHE}/cooked/bake_{s.L.name}.npz'; z = np.load(f); s.b_flat, s.b_basis = z['flat'], z['basis']; np.savez(f, flat=s.b_flat, basis=s.b_basis, vc=s.b_vc if s.vc else np.zeros(0), probe=s.b_probe); log('baked props'); return
         log('bake: lightmap'); run(arch, 10 if DRAFT else s.meta.get('spp', 40)); flat = s.clean(grab())
         T, B = tangents(s.lm['P'], s.lm['UV'], s.lm['I']); T = T - s.lm['N'] * (T * s.lm['N']).sum(1, keepdims=True); T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9); Bn = np.cross(s.lm['N'], T); Bn *= np.sign((Bn * B).sum(1, keepdims=True) + 1e-12)
         sc.collection.objects.unlink(arch); half = s.W // 2; img.scale(half, half); s_W, s.W = s.W, half; arch = mesh('arch2', s.lm, True, uv); basis = []

@@ -106,7 +106,7 @@ export class LevelView {
       return uber({ mode: 'lm', ...flat, map: await assets.texture('tex/decals', { srgb: true }), decal: true, normal: 0.15, macro: false });
     }
     const d = h.materials[m.m]!;
-    const UV = 65535 / 1024;
+    const UV = (65535 / 1024) * (d.tex === 'carpet' ? 1.7 : 1);
     return uber({ mode: m.k, ...(await assets.pbr('tex/' + d.tex)), tint: d.tint, rough: d.rough, metal: d.metal, uvScale: [UV, UV] });
   }
 

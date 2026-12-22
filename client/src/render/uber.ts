@@ -159,6 +159,8 @@ void main() {
   irr *= vPow;
   float lum = dot(irr, vec3(0.3, 0.59, 0.11));
   vec3 dif = alb * (1.0 - metal), f0 = mix(vec3(0.04), alb, metal); float nv = max(dot(n, V), 1e-3), a = rough * rough, a2 = max(a * a, 1e-3);
+  // Widen highlights where the normal map changes faster than the pixels: no sparkle on wet floors.
+  { vec3 dx = dFdx(n), dy = dFdy(n); a2 = min(1.0, a2 + min(0.5 * (dot(dx, dx) + dot(dy, dy)), 0.18)); }
   vec3 col = dif * irr * ao;
   // Specular from the dominant baked direction, then a box of reflected room scaled by local brightness.
   vec3 H = normalize(D + V); float nl = max(dot(n, D), 0.0), nh = max(dot(n, H), 0.0), vh = max(dot(V, H), 0.0);

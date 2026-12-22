@@ -74,13 +74,13 @@ export class FlatInput {
     inp.xr = false; const K = (c: string): number => (this.keys.has(c) ? 1 : 0); let x = K('KeyD') - K('KeyA') + K('ArrowRight') - K('ArrowLeft') + this.move.x, z = K('KeyS') - K('KeyW') + K('ArrowDown') - K('ArrowUp') + this.move.y; const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } const go = Math.min(1, l), run = K('ShiftLeft') ? 1 : 0.62;
     inp.head.set(0, 0.6, 0); inp.headQuat.setFromEuler(e.set(this.pitch, this.yaw, 0, 'YXZ')); if ((this.keys.has('Space') || this.jump) && this.jumpT < 0 && grounded) this.jumpT = 0; if (this.jumpT >= 0) { this.jumpT += dt; if (this.jumpT > 0.36) { this.jumpT = -1; this.jump = 0; } } else if (!grounded) this.jump = 0;
     if (go > 0.05) this.phase = (this.phase + dt * (1.5 + run * 1.35)) % 1; else this.phase += (Math.round(this.phase * 2) / 2 - this.phase) * Math.min(1, dt * 8);
-    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), low = -Math.min(0.62, floor + 0.05);
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), low = -0.56;
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, p = (this.phase + (i ? 0.5 : 0)) % 1, h = inp.hands[i]!, T = this.out; let fx = 0, fz = 0, y = low;
       if (go > 0.05) { const st = p < 0.55, u = st ? p / 0.55 : (p - 0.55) / 0.45, a = st ? 0.5 - u : -0.5 + u, amp = 0.52 * run; fx = x * a * amp * 1.6; fz = z * a * amp * 1.6; y = st ? low : low + Math.sin(u * Math.PI) * 0.2; }
       T.set(s * 0.21 + fx, y, -0.12 + fz);
       if (this.jumpT >= 0) { const u = this.jumpT; const lift = u < 0.12 ? 0.22 * (u / 0.12) : 0.22 - 0.62 * Math.min(1, (u - 0.12) / 0.11); T.set(s * 0.2 - x * (u < 0.12 ? -0.1 : 0.36) * go, Math.max(low + lift, -0.78), -0.1 - z * (u < 0.12 ? -0.1 : 0.36) * go); }
-      else if (!grounded && go < 0.05) T.set(s * 0.26, -0.3, -0.24);
+      else if (!grounded && go < 0.05 && floor > 1.05) T.set(s * 0.26, -0.3, -0.24);
       this.reachK[i]! += ((this.reach[i] ? 1 : 0) - this.reachK[i]!) * Math.min(1, dt * 14); const P = this.pose[i]!; P.lerp(T, Math.min(1, dt * 30));
       // Body frame is yaw only; the reaching hand goes out along the gaze.
       h.pos.set(P.x * cy + P.z * sy, 0.6 + P.y, -P.x * sy + P.z * cy); if (this.reachK[i]! > 0.01) { T.set(s * 0.09, -0.07, -Math.min(0.74, Math.max(0.2, ahead - 0.02))).applyQuaternion(inp.headQuat); T.y += 0.6; h.pos.lerp(T, this.reachK[i]!); }
