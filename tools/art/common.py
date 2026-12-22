@@ -1,5 +1,5 @@
 """Shared helpers for the art pipeline: image IO, OIDN denoising, KTX2 encoding, tileable noise."""
-import ctypes, glob, json, os, subprocess, sys, tempfile
+import ctypes, json, os, subprocess, sys, tempfile, time
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
@@ -106,10 +106,16 @@ class Encoder:
         os.makedirs(os.path.dirname(out), exist_ok=True)
         self.jobs.append(dict(raw=raw, w=a.shape[1], h=a.shape[0], out=out, mode=mode, srgb=srgb, normal=normal, mips=mips, quality=quality, rdo=rdo))
     def run(self, procs=4):
-        self.jobs.sort(key=lambda j: -j['w'] * j['h'] * (2 if j['mode'] == 'uastc' else 1))
-        ps = []
-        for k in range(min(procs, len(self.jobs))):
-            p = f'{self.tmp.name}/jobs{k}.json'; json.dump(self.jobs[k::procs], open(p, 'w'))
-            ps.append(subprocess.Popen(['node', f'{HERE}/encode.mjs', p], cwd=ROOT))
-        if any(p.wait() for p in ps): sys.exit('texture encoding failed')
+        """Encode from a shared queue, cheapest first; RDO is skipped on very large images where it takes minutes."""
+        q = []
+        for k, j in enumerate(sorted(self.jobs, key=lambda j: j['w'] * j['h'] * (3 if j['mode'] == 'uastc' else 1))):
+            if j['w'] * j['h'] > 2 ** 22: j['rdo'] = 0
+            p = f'{self.tmp.name}/job{k}.json'; json.dump([j], open(p, 'w')); q.append(p)
+        live, bad = [], 0
+        while q or live:
+            while q and len(live) < procs: live.append(subprocess.Popen(['node', f'{HERE}/encode.mjs', q.pop(0)], cwd=ROOT, stdout=subprocess.DEVNULL))
+            for p in live[:]:
+                if p.poll() is not None: live.remove(p); bad += p.returncode != 0
+            time.sleep(.05)
+        if bad: sys.exit(f'{bad} texture encodes failed')
         self.jobs = []

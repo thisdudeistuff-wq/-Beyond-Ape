@@ -60,20 +60,23 @@ class Builder:
         return s.albedo[m]
 
     def gather(s):
-        L = s.L; Q = L.patches; W = 1024 if DRAFT else s.meta.get('lm', 2048); d, R = pack(Q, W, L.lm_density); s.W = W; log(f'{len(Q)} charts, {d:.1f} texels/m at {W}')
+        L = s.L; small = lambda p: max(p.size) < 1.25 and (min(p.size) < .16 or p.size[0] * p.size[1] < .06)
+        tiny = [p for p in L.patches if small(p)]; Q = s.Q = [p for p in L.patches if not small(p)]; W = 1024 if DRAFT else s.meta.get('lm', 2048); d, R = pack(Q, W, L.lm_density); s.W = W; log(f'{len(Q)} charts, {d:.1f} texels/m at {W}')
         P, N, UV, LM, I, Z, Alb, mats, n0 = [], [], [], [], [], [], [], [], 0
         for p, (x, y, w, h, rot) in zip(Q, R):
             l = p.L[:, ::-1] if rot else p.L; LM.append((np.array([x, y]) + .5 + l * (np.array([w, h]) - 1)) / W)
             P.append(p.P); N.append(p.N); UV.append(p.UV); I.append(p.I.reshape(-1, 3) + n0); Z.append(np.full(len(p.P), p.zone)); Alb.append(np.tile(s.mean_albedo(p.mat), (len(p.P), 1))); mats += [p.mat] * (len(p.I) // 3); n0 += len(p.P)
         s.R = R; s.lm = dict(P=np.concatenate(P), N=np.concatenate(N), UV=np.concatenate(UV), LM=np.concatenate(LM), I=np.concatenate(I), Z=np.concatenate(Z), A=np.concatenate(Alb), M=np.array(mats))
-        P, N, UV, I, Z, Alb, AL, n0 = [], [], [], [], [], [], [], 0
+        # Vertex-lit set: small trim (tiling materials) first, then props (atlas materials).
+        P, N, UV, I, Z, Alb, G, n0 = [], [], [], [], [], [], [], 0
+        for p in tiny: P.append(p.P); N.append(p.N); UV.append(p.UV - np.floor(p.UV.min(0))); I.append(p.I.reshape(-1, 3) + n0); Z.append(np.full(len(p.P), p.zone)); Alb.append(np.tile(s.mean_albedo(p.mat), (len(p.P), 1))); G += [p.mat] * (len(p.I) // 3); n0 += len(p.P)
         for q in L.props:
             r = PR.load_prop(q['name']); M = q['M']; sc = np.cbrt(np.linalg.det(M)); p = r['P'] @ M.T + q['pos']; n = r['N'] @ (M / sc).T; uv = np.zeros((len(p), 2)); al = np.zeros(len(p), bool); ab = np.zeros((len(p), 3))
             for mi in np.unique(r['M']): t = s.atlas[(q['name'], mi)]; k = r['M'] == mi; uv[k] = PR.map_uv(r['UV'][k], t); ab[k] = t[4]; al[k] = t[5]
-            c = p.mean(0); P.append(p); N.append(n); UV.append(uv); I.append(r['I'] + n0); Z.append(np.full(len(p), L.zone_at(q['pos'][0], q['pos'][2], c[1]) or 1)); Alb.append(ab); AL.append(al); n0 += len(p)
+            c = p.mean(0); P.append(p); N.append(n); UV.append(uv); I.append(r['I'] + n0); Z.append(np.full(len(p), L.zone_at(q['pos'][0], q['pos'][2], c[1]) or 1)); Alb.append(ab); G += ['propsA' if a else 'props' for a in al[r['I'][:, 0]]]; n0 += len(p)
             if len(r['ci']) and q['col'] != 'none': L.collide(r['cp'] @ M.T + q['pos'], r['ci'], q['surf'] or r['surf'], opaque=False)
-        s.vc = dict(P=np.concatenate(P), N=np.concatenate(N), UV=np.concatenate(UV), I=np.concatenate(I), Z=np.concatenate(Z), A=np.concatenate(Alb), AL=np.concatenate(AL)) if P else None
-        log(f"arch {len(s.lm['I'])} tris, props {len(s.vc['I']) if s.vc else 0} tris, {len(L.props)} props, {len(L.lights)} lights")
+        s.vc = dict(P=np.concatenate(P), N=np.concatenate(N), UV=np.concatenate(UV), I=np.concatenate(I), Z=np.concatenate(Z), A=np.concatenate(Alb), G=np.array(G)) if P else None
+        log(f"arch {len(s.lm['I'])} tris, vertex-lit {len(s.vc['I']) if s.vc else 0} tris, {len(L.props)} props, {len(L.lights)} lights")
 
     # ---- Cycles ----------------------------------------------------------------------------------------------
     def bake(s):
@@ -119,7 +122,7 @@ class Builder:
         if s.vc: run(vo, 16 if DRAFT else 128, 'VERTEX_COLORS'); s.b_vc = colors(vo)
         log('bake: lightmap'); run(arch, 10 if DRAFT else s.meta.get('spp', 40)); flat = s.clean(grab())
         T, B = tangents(s.lm['P'], s.lm['UV'], s.lm['I']); T = T - s.lm['N'] * (T * s.lm['N']).sum(1, keepdims=True); T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9); Bn = np.cross(s.lm['N'], T); Bn *= np.sign((Bn * B).sum(1, keepdims=True) + 1e-12)
-        sc.objects.unlink(arch); half = s.W // 2; img.scale(half, half); s_W, s.W = s.W, half; arch = mesh('arch2', s.lm, True, uv); basis = []
+        sc.collection.objects.unlink(arch); half = s.W // 2; img.scale(half, half); s_W, s.W = s.W, half; arch = mesh('arch2', s.lm, True, uv); basis = []
         for k in range(3):
             nb = T * RNM[k][0] + Bn * RNM[k][1] + s.lm['N'] * RNM[k][2]; arch.data.attributes['nb'].data.foreach_set('vector', nb.astype('f4').ravel()); log(f'bake: basis {k}'); run(arch, 8 if DRAFT else 28); basis.append(s.clean(grab()) @ np.array([.25, .6, .15]))
         s.W = s_W; s.b_flat = flat; s.b_basis = np.stack(basis, -1); np.savez(f'{CACHE}/cooked/bake_{s.L.name}.npz', flat=flat, basis=s.b_basis, vc=s.b_vc if s.vc else np.zeros(0), probe=s.b_probe); log('baked')
@@ -179,18 +182,18 @@ class Builder:
 
     # ---- export ----------------------------------------------------------------------------------------------
     def export(s):
-        L = s.L; blob = bytearray(); C0 = np.array([s.plan.nx * s.plan.c / 2, 0, s.plan.nz * s.plan.c / 2]); cx = int(np.ceil(s.plan.nx * s.plan.c / CHUNK))
+        L = s.L; blob = bytearray(); C0 = np.array([s.plan.nx * s.plan.c / 2, 0, s.plan.nz * s.plan.c / 2]); cx, cz = int(np.ceil(s.plan.nx * s.plan.c / CHUNK)), int(np.ceil(s.plan.nz * s.plan.c / CHUNK))
         def put(a):
             while len(blob) % 4: blob.append(0)
             o = len(blob); blob.extend(np.ascontiguousarray(a).tobytes()); return o
-        z = np.load(f'{CACHE}/cooked/bake_{L.name}.npz') if not hasattr(s, 'b_flat') else dict(flat=s.b_flat, basis=s.b_basis, vc=s.b_vc if s.vc else 0, probe=s.b_probe); flat, basis = z['flat'], z['basis']
+        s.probe_grid(); z = np.load(f'{CACHE}/cooked/bake_{L.name}.npz') if not hasattr(s, 'b_flat') else dict(flat=s.b_flat, basis=s.b_basis, vc=s.b_vc if s.vc else 0, probe=s.b_probe); flat, basis = z['flat'], z['basis']
         lum = flat @ np.array([.25, .6, .15]); S = float(np.clip(np.percentile(lum[lum > 1e-4], 99.7) * 1.15, .2, 12)); log(f'lightmap mean {lum[lum > 1e-5].mean():.3f}, range {S:.2f}')
         half = ndi.zoom(lum, (basis.shape[0] / lum.shape[0],) * 2, order=1) if basis.shape[0] * 2 != lum.shape[0] else lum.reshape(basis.shape[0], 2, basis.shape[1], 2).mean((1, 3)); ratio = np.clip(basis / np.maximum(half, 2e-3)[..., None], 0, 2) / 2
         s.enc.add(f'{s.out}/{L.name}_lm.ktx2', lin2srgb(flat / S), mode='uastc', srgb=True, mips=False, rdo=.6); s.enc.add(f'{s.out}/{L.name}_dir.ktx2', ratio, mode='uastc', srgb=False, mips=False, rdo=1.2)
         enc3 = lambda c: (np.sqrt(np.clip(c / S, 0, 1)) * 255 + .5).astype('u1')
         meshes = []
         def emit(kind, mat, P, N, UV, I, Zn, lm=None, col=None, uvs=1024):
-            tri = P[I].mean(1); ch = (tri[:, 2] // CHUNK).clip(0, 99).astype(int) * cx + (tri[:, 0] // CHUNK).clip(0, cx - 1).astype(int)
+            tri = P[I].mean(1); ch = (tri[:, 2] // CHUNK).clip(0, cz - 1).astype(int) * cx + (tri[:, 0] // CHUNK).clip(0, cx - 1).astype(int)
             for k in np.unique(ch):
                 f = I[ch == k]; u, inv = np.unique(f, return_inverse=True); inv = inv.ravel(); n = len(u); p = P[u] - C0; q = np.round(p * 1000)
                 assert np.abs(q).max() < 32767, 'level too large for the vertex format'
@@ -210,9 +213,8 @@ class Builder:
             # tiling UVs: recentre each patch so 16-bit coordinates keep sub-texel precision
             emit('lm', m, g['P'], g['N'], s.patch_uv(), I, g['Z'], lm=g['LM'])
         if s.vc:
-            v = s.vc; col = enc3(z['vc']); al = v['AL'][v['I'][:, 0]]
-            for a, nm in ((False, 'props'), (True, 'propsA')):
-                if (al == a).any(): emit('vc', nm, v['P'], v['N'], v['UV'], v['I'][al == a], v['Z'], col=col, uvs=1)
+            v = s.vc; col = enc3(z['vc'])
+            for nm in sorted(set(v['G'])): emit('vc', nm, v['P'], v['N'], v['UV'], v['I'][v['G'] == nm], v['Z'], col=col, uvs=1 if nm.startswith('props') else 1024)
         E = defaultdict(list)
         for e in L.emissive: E[e['tex']].append(e)
         for t, es in E.items():
@@ -229,14 +231,15 @@ class Builder:
         head = dict(name=L.name, title=s.meta['title'], center=C0.tolist(), size=[s.plan.nx * s.plan.c, s.plan.nz * s.plan.c], chunk=CHUNK, lmScale=S, materials=s.meta['materials'], meshes=meshes, zones={str(k): {a: b for a, b in v.items() if a in ('name', 'h', 'floor_y', 'fog', 'fogColor', 'ambience', 'reverb', 'dark', 'group')} for k, v in s.zones.items()},
             zoneGrid=dict(nx=s.plan.nx, nz=s.plan.nz, cell=s.plan.c, o=put(s.plan.z.astype('u1'))), lights=[dict(p=[round(x, 2) for x in l['pos']], z=int(l['zone']), c=[round(float(x), 3) for x in l['color']], e=round(l['power'], 1)) for l in L.lights], water=L.water, markers=L.markers,
             probes=dict(nx=pn[0], nz=pn[1], ys=s.pys, step=2.0, o=put(enc3(pg))), nav=dict(**navh, o=put(navd)), pvs=dict(**pvh, o=put(pvd), stride=pvd.shape[1]),
-            col=dict(nv=len(P), nt=len(I), p=put(P), i=put(I), s=put(Sf), q=put(O.astype('u1'))), hasProps=bool(s.vc), tris=int(sum(m['i'] for m in meshes) // 3))
+            col=dict(nv=len(P), nt=len(I), p=put(P), i=put(I), s=put(Sf), q=put(O.astype('u1'))), hasProps=bool(L.props), tris=int(sum(m['i'] for m in meshes) // 3))
         js = json.dumps(head, separators=(',', ':'), default=lambda o: o.item() if hasattr(o, 'item') else o.tolist()).encode(); js += b' ' * (-len(js) % 4)
         with open(f'{s.out}/{L.name}.lvl', 'wb') as f: f.write(struct.pack('<4sI', b'BAL1', len(js)) + js + bytes(blob))
-        log(f'{L.name}.lvl {os.path.getsize(f"{s.out}/{L.name}.lvl") / 1e6:.1f} MB, {head["tris"]} tris, {len(meshes)} meshes, collision {len(I)} tris'); s.enc.run(); log('textures encoded')
+        log(f'{L.name}.lvl {os.path.getsize(f"{s.out}/{L.name}.lvl") / 1e6:.1f} MB, {head["tris"]} tris, {len(meshes)} meshes, collision {len(I)} tris'); 
+        if not os.environ.get('NOENC'): s.enc.run(); log('textures encoded')
     def patch_uv(s):
         if not hasattr(s, '_puv'):
             out = []
-            for p in s.L.patches: out.append(p.UV - np.floor(p.UV.min(0)))
+            for p in s.Q: out.append(p.UV - np.floor(p.UV.min(0)))
             s._puv = np.concatenate(out)
         return s._puv
     def fix_probes(s, pg, bv):
@@ -252,7 +255,7 @@ class Builder:
     def export_decals(s, emit):
         """Decals borrow the lightmap coordinates of the wall or floor they lie on."""
         if not s.L.decals: return
-        Q = [(i, p) for i, p in enumerate(s.L.patches) if len(p.P) == 4]; O = np.array([p.P[0] for _, p in Q]); U = np.array([p.P[1] - p.P[0] for _, p in Q]); Vv = np.array([p.P[3] - p.P[0] for _, p in Q]); N = np.array([p.N[0] for _, p in Q]); uu, vv = (U ** 2).sum(1), (Vv ** 2).sum(1)
+        Q = [(i, p) for i, p in enumerate(s.Q) if len(p.P) == 4]; O = np.array([p.P[0] for _, p in Q]); U = np.array([p.P[1] - p.P[0] for _, p in Q]); Vv = np.array([p.P[3] - p.P[0] for _, p in Q]); N = np.array([p.N[0] for _, p in Q]); uu, vv = (U ** 2).sum(1), (Vv ** 2).sum(1)
         PP, NN, UV, LM, Z, C, I, miss = [], [], [], [], [], [], [], 0
         for d in s.L.decals:
             n = norm(np.cross(d['u'], d['v'])); c = d['o'] + d['u'] / 2 + d['v'] / 2; r = c - O; a, b = (r * U).sum(1) / uu, (r * Vv).sum(1) / vv

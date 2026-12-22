@@ -232,11 +232,9 @@ class Plan:
         for poly in s.solid: solids.append(poly)
         U = unary_union(solids).simplify(.001); s.union = U; polys = list(U.geoms) if U.geom_type == 'MultiPolygon' else [U]
         for P in polys:
-            for ring in [P.exterior] + list(P.interiors):
+            for hole, ring in [(False, P.exterior)] + [(True, r) for r in P.interiors]:
                 pts = np.array(ring.coords)[:-1]
-                ccw = Polygon(ring).exterior.is_ccw if ring is P.exterior else not Polygon(ring).exterior.is_ccw
-                if not ccw: pts = pts[::-1]
-                run = []
+                if ring.is_ccw == hole: pts = pts[::-1]     # keep the solid on the left
                 for a, b in zip(pts, np.roll(pts, -1, 0)): s._face(L, zones, a, b, 0, None)
         for ax, p, d, g, top, sill, k in openings: s._opening(L, zones, ax, p, d, g, top, sill, k, t)
         for zid, Z in zones.items(): s._slab(L, zid, Z, ceil)
@@ -260,16 +258,16 @@ class Plan:
             if not Z or s1 - s0 < .02: continue
             h = Z['h'] if y1 is None else y1; lo = max(y0, 0) + (Z.get('floor_y', 0) if y0 == 0 else 0)
             if h <= lo: continue
-            p = a + d * s0; q = a + d * s1; P = A(p[0], lo, p[1]); u = A(q[0] - p[0], 0, q[1] - p[1])
+            p = a + d * s0; q = a + d * s1; P = A(q[0], lo, q[1]); u = A(p[0] - q[0], 0, p[1] - q[1])   # wound so the face looks into the room
             dado = Z.get('dado')
             if dado and lo < dado[0] < h:
                 L.quad(P, u, A(0, dado[0] - lo, 0), dado[1], Z['wsurf'], z); L.quad(P + A(0, dado[0] - lo, 0), u, A(0, h - dado[0], 0), Z['wall'], Z['wsurf'], z)
-                L.profile([P + u + A(0, dado[0] - lo, 0), P + A(0, dado[0] - lo, 0)], [(0, -.03), (-.018, -.03), (-.022, 0), (-.018, .03), (0, .03)], dado[2], zone=z)
+                L.profile([P + u + A(0, dado[0] - lo, 0), P + A(0, dado[0] - lo, 0)], [(0, .03), (.018, .03), (.022, 0), (.018, -.03), (0, -.03)], dado[2], zone=z)
             else: L.quad(P, u, A(0, h - lo, 0), Z['wall'], Z['wsurf'], z)
             if trims and y0 == 0 and Z.get('base') and s1 - s0 > .06:
-                bh, bm = Z['base']; L.profile([P + u, P], [(0, bh), (-.010, bh), (-.018, bh * .86), (-.018, .012), (-.026, 0)], bm, zone=z)
+                bh, bm = Z['base']; L.profile([P + u, P], [(0, bh), (.010, bh), (.018, bh * .86), (.018, .012), (.026, 0)], bm, zone=z)
             if trims and y1 is None and Z.get('crown') and s1 - s0 > .06:
-                ch, cm = Z['crown']; C = A(0, h - lo, 0); L.profile([P + u + C, P + C], [(-ch, 0), (-ch * .8, -ch * .25), (-ch * .3, -ch * .75), (0, -ch)], cm, zone=z)
+                ch, cm = Z['crown']; C = A(0, h - lo, 0); L.profile([P + u + C, P + C], [(ch, 0), (ch * .8, -ch * .25), (ch * .3, -ch * .75), (0, -ch)], cm, zone=z)
 
     def _opening(s, L, zones, ax, p, d, g, top, sill, k, t):
         o = A(1, 0, 0) if ax == 'V' else A(0, 0, 1); dn = norm(d); a = p + d * g; b = p + d * (1 - g)

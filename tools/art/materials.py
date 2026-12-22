@@ -45,11 +45,11 @@ def wallpaper():
 def carpet():
     c0 = tex('dirty_carpet', 'diff'); l = c0 @ rgb(.3, .59, .11); l = l / blur(l, 40)
     fine = noise(N, 340, 11, 2); mid = noise(N, 36, 12, 3); big = noise(N, 6, 13, 3)
-    c = rgb(.565, .470, .270) * (0.62 + 0.30 * l + 0.22 * (fine - .5) + 0.22 * (mid - .5) + .22 * (big - .5))[..., None]
+    c = rgb(.640, .540, .320) * (0.62 + 0.30 * l + 0.22 * (fine - .5) + 0.22 * (mid - .5) + .22 * (big - .5))[..., None]
     damp = smooth(.56, .72, big * .7 + mid * .3)
-    c = mix(c, c * rgb(.62, .60, .55), damp)
+    c = mix(c, c * rgb(.86, .84, .80), damp)
     n = blend_normals(tex('dirty_carpet', 'nor'), height_to_normal(fine * 2 + noise(N, 180, 14, 1), .9), 0.8)
-    return c, n, orm(0.80 + .2 * np.clip(l, .5, 1.2) / 1.2, 0.96 - 0.42 * damp)
+    return c, n, orm(0.80 + .2 * np.clip(l, .5, 1.2) / 1.2, 0.96 - 0.22 * damp)
 
 @mat
 def ceiltile():
