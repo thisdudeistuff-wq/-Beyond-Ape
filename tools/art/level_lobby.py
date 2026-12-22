@@ -67,7 +67,7 @@ def make():
         L.emit((x - 1.7, 3.62, zf + .56), (3.4, 0, 0), (0, .46, 0), 'sign_' + key, DEP, 1.7); L.light((x, 1.7, zf + .3), (2.5, 3.1), 130, col, DEP, dir=(0, 0, 1)); L.mark('portal', (x, 1.72, zf + .26), 0, map=key, w=2.56, h=3.12, color=list(col))
         L.decal((x - 1.8, .001, zf + 2.0), (3.6, 0, 0), (0, 0, -.62), 'stripes', alpha=.8)
     for x in (19.5, 26.5): L.box((x - .55, 0, 2.15), (x + .55, 6.2, 2.6), 'concrete', 'concrete', bevel=.05); L.prop('industrial_wall_lamp', (x, 2.9, 2.61), 0); L.light((x, 2.7, 2.95), (.08,), 20, AMB, DEP, 'point')
-    L.box((21.6, 0, 7.35), (24.4, .82, 7.95), 'steel_dark', 'metal', bevel=.04); L.box((21.45, 0, 7.25), (24.55, .10, 8.05), 'brass', 'metal', bevel=.02); L.mark('console', (23, 1.42, 7.62), 0, w=2.6, h=1.12, tilt=-.32)
+    L.box((21.6, 0, 7.35), (24.4, .82, 7.95), 'steel_dark', 'metal', bevel=.04); L.box((21.45, 0, 7.25), (24.55, .10, 8.05), 'brass', 'metal', bevel=.02); L.mark('console', (23, 1.42, 7.62), 0, w=2.6, h=1.12, tilt=.12)
     L.emit((20.6, 5.02, 9.835), (4.8, 0, 0), (0, .8, 0), 'sign_title', ATR, 1.6) if False else L.emit((20.6, 5.12, 10.02), (4.8, 0, 0), (0, .8, 0), 'sign_title', ATR, 1.7); L.box((20.45, 4.98, 9.86), (25.55, 6.06, 10.0), 'steel_dark', 'metal', bevel=.03); [L.tube([(x, 6.0, 9.93), (x, 11.0, 9.93)], .02, 'steel_dark', 'climb', seg=6) for x in (20.9, 25.1)]
     # ------------- shop  x 34..46, z 10..20
     pr = L.prop

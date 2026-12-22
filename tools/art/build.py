@@ -228,7 +228,7 @@ class Builder:
         for m in sorted(set(g['M'])):
             k = g['M'] == m; mid = np.where(k)[0]; I = g['I'][mid]
             # tiling UVs: recentre each patch so 16-bit coordinates keep sub-texel precision
-            emit('lm', m, g['P'], g['N'], s.patch_uv(), I, g['Z'], lm=g['LM'])
+            emit('lm', m, s.grown(), g['N'], s.patch_uv(), I, g['Z'], lm=g['LM'])
         if s.vc:
             v = s.vc; col = enc3(z['vc'])
             for nm in sorted(set(v['G'])): emit('vc', nm, v['P'], v['N'], v['UV'], v['I'][v['G'] == nm], v['Z'], col=col, uvs=1 if nm.startswith('props') else 1024)
@@ -253,6 +253,16 @@ class Builder:
         with open(f'{s.out}/{L.name}.lvl', 'wb') as f: f.write(struct.pack('<4sI', b'BAL1', len(js)) + js + bytes(blob))
         log(f'{L.name}.lvl {os.path.getsize(f"{s.out}/{L.name}.lvl") / 1e6:.1f} MB, {head["tris"]} tris, {len(meshes)} meshes, collision {len(I)} tris'); 
         if not os.environ.get('NOENC'): s.enc.run(); log('textures encoded')
+    def grown(s, by=.0016):
+        """Quads widened by a hair so neighbours overlap; otherwise T-junctions let bright fog glint through the cracks."""
+        if not hasattr(s, '_grown'):
+            out = []
+            for p in s.Q:
+                if len(p.P) != 4: out.append(p.P); continue
+                e = p.P - p.P.mean(0); u = p.P[1] - p.P[0]; u = u / max(np.linalg.norm(u), 1e-9); v = np.cross(p.N[0], u)
+                out.append(p.P + np.sign(e @ u)[:, None] * u * by + np.sign(e @ v)[:, None] * v * by)
+            s._grown = np.concatenate(out)
+        return s._grown
     def patch_uv(s):
         if not hasattr(s, '_puv'):
             out = []

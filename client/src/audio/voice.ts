@@ -1,6 +1,7 @@
 import type { Vector3 } from 'three';
 import { Bin, VOICE_FRAME_MS, VOICE_RATE } from '../../../shared/net/protocol.ts';
 import { settings } from '../core/settings.ts';
+import { adpcmDecode, adpcmEncode } from './adpcm.ts';
 import type { Mixer } from './mixer.ts';
 
 const FRAME = (VOICE_RATE * VOICE_FRAME_MS) / 1000;
@@ -12,12 +13,6 @@ class Jit extends AudioWorkletProcessor { constructor(){ super(); this.q = new F
   process(_, o){ const y = o[0][0], N = this.q.length; let have = (this.w - this.r) / this.rate; if (!this.on && have >= this.target) this.on = true; if (this.on && have < 0.004) { this.on = false; this.target = Math.min(0.16, this.target + 0.012); } if (have > this.target) this.target = Math.max(0.05, this.target - 0.00002); const s = (this.rate / sampleRate) * (have > this.target + 0.08 ? 1.05 : have > this.target + 0.03 ? 1.01 : 1);
     for (let i = 0; i < y.length; i++) { const w = this.on && this.w - this.r > 1.01 ? 1 : 0; this.g += (w - this.g) * 0.02; if (w) { const a = Math.floor(this.r), f = this.r - a; y[i] = (this.q[a % N] * (1 - f) + this.q[(a + 1) % N] * f) * this.g; this.r += s; } else y[i] = 0; } return !this.dead; } }
 registerProcessor('jit', Jit);`;
-
-/** IMA ADPCM, the fallback when a browser has no Opus encoder. Four bits a sample, no library. */
-const STEP = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767], IDX = [-1, -1, -1, -1, 2, 4, 6, 8];
-const ima = (c: number, s: { p: number; i: number }): number => { const st = STEP[s.i]!; let d = st >> 3; if (c & 4) d += st; if (c & 2) d += st >> 1; if (c & 1) d += st >> 2; s.p = Math.max(-32768, Math.min(32767, s.p + (c & 8 ? -d : d))); s.i = Math.max(0, Math.min(88, s.i + IDX[c & 7]!)); return s.p; };
-export function adpcmEncode(x: Float32Array, s: { p: number; i: number }): Uint8Array { const out = new Uint8Array(3 + (x.length >> 1)); new DataView(out.buffer).setInt16(0, s.p, true); out[2] = s.i; for (let n = 0; n < x.length; n++) { const st = STEP[s.i]!; let d = Math.max(-32768, Math.min(32767, Math.round(x[n]! * 32767))) - s.p, c = 0; if (d < 0) { c = 8; d = -d; } if (d >= st) { c |= 4; d -= st; } if (d >= st >> 1) { c |= 2; d -= st >> 1; } if (d >= st >> 2) c |= 1; ima(c, s); out[3 + (n >> 1)]! |= c << (n & 1 ? 4 : 0); } return out; }
-export function adpcmDecode(b: Uint8Array): Float32Array { const s = { p: new DataView(b.buffer, b.byteOffset).getInt16(0, true), i: Math.min(88, b[2]!) }, x = new Float32Array((b.length - 3) * 2); for (let n = 0; n < x.length; n++) x[n] = ima((b[3 + (n >> 1)]! >> (n & 1 ? 4 : 0)) & 15, s) / 32768; return x; }
 
 interface Peer { node: AudioWorkletNode; out: ReturnType<Mixer['voiceOut']>; dec: AudioDecoder | null; ts: number; seq: number; level: number; at: number; check: number; muffled: boolean; lost: number }
 /** Proximity voice: microphone to Opus frames to the server, and every nearby speaker placed at their mouth. */
