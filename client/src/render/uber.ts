@@ -85,7 +85,7 @@ vec3 torch(int i, vec3 w, out vec3 L) {
   float c = dot(-L, flDir[i].xyz); float edge = smoothstep(flDir[i].w, flCol[i].w, c);
   if (edge <= 0.0) return vec3(0.0);
   float a = 1.0 - smoothstep(flCol[i].w, 1.0, c); float core = 0.55 + 0.75 * exp(-a * a * 7.0) + 0.14 * exp(-pow((a - 0.62) * 9.0, 2.0));
-  float fall = max(1.0 - pow(dist * flPos[i].w, 2.0), 0.0); return flCol[i].rgb * edge * core * fall * fall / (0.35 + dist * dist * 0.22);
+  float fall = max(1.0 - pow(dist * flPos[i].w, 2.0), 0.0); return flCol[i].rgb * edge * core * fall * fall / (1.05 + dist * dist * 0.19);
 }
 vec3 applyFog(vec3 c, vec3 w) { float d = length(w - cameraPosition); return mix(fogColor, c, exp(-d * fogDensity)); }
 float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
