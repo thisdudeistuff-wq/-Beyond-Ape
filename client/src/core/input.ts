@@ -59,6 +59,8 @@ export class Input {
  */
 export class FlatInput {
   yaw = 0; pitch = 0; readonly keys = new Set<string>(); readonly move = { x: 0, y: 0 }; jump = 0; private phase = 0; private jumpT = -1; private readonly pose: [Vector3, Vector3] = [new Vector3(-0.22, -0.3, -0.2), new Vector3(0.22, -0.3, -0.2)]; reach = [0, 0]; private reachK = [0, 0]; locked = false; touch = false; pointer = { x: 0, y: 0 }; private readonly down = new Set<string>(); wheel = 0; private readonly out = new Vector3();
+  /** One-frame click along a camera-space direction, set by tapping the screen. */
+  tap: Vector3 | null = null; private tapping = false;
   attach(el: HTMLElement): void {
     addEventListener('keydown', (ev) => { if ((ev.target as HTMLElement).tagName === 'INPUT') return; if (!this.keys.has(ev.code)) this.down.add(ev.code); this.keys.add(ev.code); if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(ev.code)) ev.preventDefault(); });
     addEventListener('keyup', (ev) => this.keys.delete(ev.code)); addEventListener('blur', () => this.keys.clear());
@@ -82,7 +84,7 @@ export class FlatInput {
       this.reachK[i]! += ((this.reach[i] ? 1 : 0) - this.reachK[i]!) * Math.min(1, dt * 14); const P = this.pose[i]!; P.lerp(T, Math.min(1, dt * 30));
       // Body frame is yaw only; the reaching hand goes out along the gaze.
       h.pos.set(P.x * cy + P.z * sy, 0.6 + P.y, -P.x * sy + P.z * cy); if (this.reachK[i]! > 0.01) { T.set(s * 0.09, -0.07, -Math.min(0.74, Math.max(0.2, ahead - 0.02))).applyQuaternion(inp.headQuat); T.y += 0.6; h.pos.lerp(T, this.reachK[i]!); }
-      const k = this.reachK[i]!; h.quat.setFromEuler(e.set(k * (this.pitch + 0.1) - 0.08, this.yaw, 0, 'YXZ')).multiply(e2.identity().slerp(FLAT[i]!, 1 - k * 0.75)); h.tracked = true; h.trigger = this.reach[i] ? 1 : 0; h.grip = this.reach[i] ? 1 : 0; h.curlIndex = 0.1 + k * 0.15; h.curlRest = 0.15 + (this.reach[i] ? 0.55 * k : 0); h.thumb = 0; h.rayPos.set(0, 0.6, 0); h.rayDir.set(this.touch ? 0 : 0, 0, -1).applyQuaternion(inp.headQuat); h.stickX = h.stickY = 0; h.a = h.b = false; h.pad = null; h.edges();
+      const k = this.reachK[i]!; h.quat.setFromEuler(e.set(k * (this.pitch + 0.1) - 0.08, this.yaw, 0, 'YXZ')).multiply(e2.identity().slerp(FLAT[i]!, 1 - k * 0.75)); h.tracked = true; h.trigger = this.reach[i] ? 1 : 0; h.grip = this.reach[i] ? 1 : 0; h.curlIndex = 0.1 + k * 0.15; h.curlRest = 0.15 + (this.reach[i] ? 0.55 * k : 0); h.thumb = 0; h.rayPos.set(0, 0.6, 0); h.rayDir.set(0, 0, -1).applyQuaternion(inp.headQuat); if (i === 1 && this.tapping) { this.tapping = false; this.tap = null; h.trigger = 0; } else if (i === 1 && this.tap) { h.rayDir.copy(this.tap).normalize().applyQuaternion(inp.headQuat); h.trigger = 1; this.tapping = true; } h.stickX = h.stickY = 0; h.a = h.b = false; h.pad = null; h.edges();
     }
   }
 }

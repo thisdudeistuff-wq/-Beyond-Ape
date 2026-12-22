@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beyond Ape</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="A 12-player VR horror game. Your arms are your legs. Three buildings that should not exist, and something lives in each of them.">
+<meta name="theme-color" content="#0c0d09">
+<meta property="og:title" content="Beyond Ape">
+<meta property="og:description" content="A 12-player VR horror game. Your arms are your legs.">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preload" href="fonts/oswald-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="src/page.css">
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="shade"></div>
+
+<main id="title">
+  <header>
+    <h1><span>Beyond</span><span>Ape</span></h1>
+    <p id="lede">Your arms are your legs. Bring up to eleven friends.</p>
+  </header>
+  <section id="load" aria-live="polite"><div id="bar"><i></i></div><p id="status">Loading the Canopy</p></section>
+  <form id="start" hidden autocomplete="off">
+    <div class="row"><label for="name">Your name</label><label for="code">Lobby code</label>
+    <input id="name" maxlength="16" spellcheck="false" autocapitalize="off" placeholder="What friends call you">
+    <input id="code" maxlength="4" spellcheck="false" autocapitalize="characters" placeholder="Optional"></div>
+    <button id="vr" type="submit" hidden>Enter VR</button>
+    <button id="flat" type="submit">Play on this screen</button>
+    <button id="solo" type="submit">Play offline, alone</button>
+    <p id="note"></p>
+  </form>
+  <aside id="how" hidden>
+    <h2>In a headset</h2>
+    <p>Push off the floor and walls with your hands. Both hands down at once is a jump. Hold grip to climb and carry.</p>
+    <h2>On a screen</h2>
+    <p id="keys"><kbd>W A S D</kbd> run on your knuckles <kbd>Space</kbd> jump <kbd>Mouse</kbd> reach, grab, throw <kbd>F</kbd> lamp <kbd>M</kbd> menu <kbd>V</kbd> talk</p>
+  </aside>
+</main>
+
+<div id="hud" hidden>
+  <i id="cross"></i>
+  <div id="task"><b></b><span></span></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="mid"><div id="big"></div><div id="bigsub"></div></div>
+  <div id="caps"></div>
+  <button id="resume" hidden>Click to look around</button>
+  <pre id="stats" hidden></pre>
+</div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button data-k="menu">Menu</button><button data-k="lamp">Lamp</button><button data-k="talk">Talk</button><button data-k="grab">Grab</button><button data-k="jump">Jump</button>
+</div>
+<noscript>Beyond Ape needs JavaScript and WebGL 2.</noscript>
+<script type="module" src="src/main.ts"></script>
+</body>
+</html>

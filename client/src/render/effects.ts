@@ -65,7 +65,10 @@ export class TorchShadow {
     const c = this.cam; c.position.copy(pos); c.up.set(Math.abs(dir.y) > 0.95 ? 1 : 0, Math.abs(dir.y) > 0.95 ? 0 : 1, 0); c.lookAt(pos.x + dir.x, pos.y + dir.y, pos.z + dir.z); c.updateMatrixWorld(); const xr = r.xr.enabled, old = r.getRenderTarget(), bg = scene.background, au = r.shadowMap.autoUpdate; r.xr.enabled = false; scene.background = null; scene.overrideMaterial = this.mat; r.setRenderTarget(this.rt); r.clear(true, true, false); r.render(scene, c); r.setRenderTarget(old); scene.overrideMaterial = null; scene.background = bg; r.xr.enabled = xr; r.shadowMap.autoUpdate = au;
     G.shMat.value.multiplyMatrices(this.bias, c.projectionMatrix).multiply(c.matrixWorldInverse); G.shMap.value = this.rt.depthTexture; G.shOn.value = 1;
   }
-  off(): void { G.shOn.value = 0; if (!G.shMap.value) G.shMap.value = this.rt.depthTexture; }
+  off(): void { G.shOn.value = 0; }
+  /** Allocate the map and bind it, so shaders always see a real comparison texture even before the lamp is first lit. */
+  prime(r: THREE.WebGLRenderer): void { const old = r.getRenderTarget(); r.setRenderTarget(this.rt); r.clear(true, true, false); r.setRenderTarget(old); r.initTexture(this.rt.depthTexture!); G.shMap.value = this.rt.depthTexture; G.shOn.value = 0; }
+  dispose(): void { this.rt.dispose(); this.mat.dispose(); }
 }
 
 /** Doorway into another place: a slow whirlpool of its colours behind rippling glass. */

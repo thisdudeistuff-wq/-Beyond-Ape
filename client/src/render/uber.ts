@@ -181,6 +181,9 @@ void main() {
   #ifdef USE_DECAL
     al *= tx.a * vCol.a;
   #endif
+  #ifdef USE_ALPHA
+    al *= tx.a;
+  #endif
   col = applyFog(col, vW);
   gl_FragColor = vec4(col, al);
   #include <tonemapping_fragment>
@@ -192,7 +195,7 @@ export interface UberOpts {
   mode: 'lm' | 'vc' | 'probe';
   map: THREE.Texture; normalMap: THREE.Texture; ormMap: THREE.Texture;
   tint?: THREE.ColorRepresentation | [number, number, number]; rough?: number; metal?: number; normal?: number; grime?: number; uvScale?: [number, number];
-  decal?: boolean; alphaTest?: boolean; doubleSided?: boolean; macro?: boolean; emissive?: THREE.ColorRepresentation; emissiveMap?: THREE.Texture; rim?: number; opacity?: number; tintMask?: boolean;
+  decal?: boolean; alphaTest?: boolean; doubleSided?: boolean; macro?: boolean; emissive?: THREE.ColorRepresentation; emissiveMap?: THREE.Texture; rim?: number; opacity?: number; tintMask?: boolean; alpha?: boolean;
 }
 
 export type Ambient = THREE.Vector3[];
@@ -202,12 +205,12 @@ export function uber(o: UberOpts, ambient?: Ambient): THREE.ShaderMaterial {
   const defines: Record<string, string> = {};
   if (o.mode === 'lm') defines['USE_LM'] = ''; if (o.mode === 'vc') defines['USE_VC'] = ''; if (o.mode === 'probe') defines['USE_PROBE'] = '';
   if (o.decal) defines['USE_DECAL'] = ''; if (o.alphaTest) defines['ALPHA_TEST'] = ''; if (o.doubleSided) defines['DOUBLE_SIDED'] = ''; if (o.emissiveMap) defines['USE_EMAP'] = '';
-  if (o.tintMask) defines['USE_TINTMASK'] = '';
+  if (o.tintMask) defines['USE_TINTMASK'] = ''; if (o.alpha) defines['USE_ALPHA'] = '';
   if (o.macro === false || o.mode === 'probe') defines['NO_MACRO'] = '';
   const t = o.tint ?? [1, 1, 1];
   const m = new THREE.ShaderMaterial({
     vertexShader: COMMON_VERT, fragmentShader: FRAG, defines,
-    side: o.doubleSided ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.decal || (o.opacity ?? 1) < 1, depthWrite: !o.decal,
+    side: o.doubleSided ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.decal || !!o.alpha || (o.opacity ?? 1) < 1, depthWrite: !o.decal && !o.alpha,
     uniforms: {
       ...G, map: { value: o.map }, normalMap: { value: o.normalMap }, ormMap: { value: o.ormMap },
       tint: { value: Array.isArray(t) ? new THREE.Color().setRGB(t[0], t[1], t[2]) : new THREE.Color(t) }, rm: { value: new THREE.Vector2(o.rough ?? 0, o.metal ?? 0) },
@@ -215,7 +218,7 @@ export function uber(o: UberOpts, ambient?: Ambient): THREE.ShaderMaterial {
       emissive: { value: new THREE.Color(o.emissive ?? 0) }, emissiveMap: { value: o.emissiveMap ?? null }, rim: { value: o.rim ?? 0 }, amb: { value: ambient ?? newAmbient() },
     },
   });
-  if (o.decal) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; }
+  if (o.decal || o.alpha) { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -4; }
   return m;
 }
 
