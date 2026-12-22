@@ -90,10 +90,10 @@ def ape():
         if x.get('height'): return h
         tone = (.34 + .44 * lock[:, 0] + .42 * hair[:, 0]) * (.82 + .36 * (lock[:, 1] * .5 + hair[:, 1] * .5)) * (1 + .14 * fbm(q, 7, 3, 17)); back = ss(-.05, .12, q[:, 2]) * ss(-.10, -.30, q[:, 1]) * ss(-.45, -.33, q[:, 1]); tone = tone * (1 + .55 * back) * lerp(.72, 1.0, ss(-.62, -.10, q[:, 1])); fur = np.repeat(tone[:, None], 3, 1) * V(1.03, 1.0, .95)
         base = lerp(col('66504a'), col('96776a'), ss(-.5, .6, fbm(q, 22, 3, 12))[:, None]); base = lerp(base, col('a87a6c'), (ellm(q, (0, -.055, -.10), (.05, .02, .03), .6) * .6)[:, None]); base = lerp(base, col('a08478'), (palm * .6)[:, None]); base = base * (.62 + .42 * wr * .6 + .38 * ss(0, .15, lines))[:, None]
-        nose = ellm(q, (0, -.018, -.098), (.034, .018, .018), .3); base = lerp(base, col('1f1815'), (nose * .6)[:, None]); m = ellm(q, (0, -.062, -.07), (.06, .006, .05), .5); base = lerp(base, col('2a1512'), (m * .8)[:, None])
+        nose = ellm(q, (0, -.018, -.098), (.034, .018, .018), .3); base = lerp(base, col('1f1815'), (nose * .6)[:, None]); m = ellm(q, (0, -.062, -.07), (.06, .006, .05), .5); base = lerp(base, col('2a1512'), (m * .8)[:, None]); hol = np.maximum(ellm(np.c_[np.abs(q[:, 0]), q[:, 1:]], (.017, -.018, -.104), (.0088, .0078, .012), .25), ss(.50, .28, x['ao'])); base = lerp(base, V(.004, .002, .002), (hol * .95)[:, None])
         nail = np.zeros(len(q))
         for a, e, r, p in hands: nail = np.maximum(nail, ss(r * .80, r * .62, np.linalg.norm((q - (e + (e - a) / np.linalg.norm(e - a) * .003 - p * r * .75)), axis=1)))
-        base = lerp(base, col('2b2320'), nail[:, None]); a = lerp(fur, base, sk[:, None]); ro = lerp(.88 - .20 * hair[:, 0], .56 + .18 * (1 - wr) - .10 * nose, sk); ro = lerp(ro, .28, nail); a *= (.45 + .55 * x['ao'])[:, None]; return a, ro, np.zeros(len(q)), 1 - sk, h
+        base = lerp(base, col('2b2320'), nail[:, None]); a = lerp(fur, base, sk[:, None]); ro = lerp(.88 - .20 * hair[:, 0], .56 + .18 * (1 - wr) - .10 * nose, sk); ro = lerp(ro, .28, nail); ro = lerp(ro, 1.0, hol * sk); a *= (.45 + .55 * x['ao'])[:, None]; return a, ro, np.zeros(len(q)), 1 - sk, h * (1 - .9 * hol)
     def disp(P):
         n = S.grad(P); sk, _, _ = masks(P, n); D = segdir(P, segs); return (1 - sk) * (.004 + .006 * fbm(P * V(1, .5, 1), 30, 2, 21))
     P, I = S.mesh(.0042, disp); P, I = simplify(P, I, 13500); tri = P[I].mean(1); w = skin_from(S, tri, .01); hd = np.isin(w.argmax(1), [ID[k] for k in ('head', 'jaw')]) & (tri[:, 1] > -.12)
@@ -224,8 +224,8 @@ def bather():
         for nm2, by, ln in (('index', .026, .078), ('middle', .009, .086), ('ring', -.009, .080), ('pinky', -.026, .062)): a, m, e = X(.080, by, 0), X(.080 + ln * .5, by * 1.08, .003), X(.080 + ln, by * 1.10, .012); b1 = bone(nm2 + '1' + nm, 'hand' + nm, a); b2 = bone(nm2 + '2' + nm, nm2 + '1' + nm, m); Bd.cone(X(.05, by * .9, 0), a, .0095, .0095, .006, h).cone(a, m, .0092, .0082, .003, b1).cone(m, e, .0082, .0062, .002, b2)
         a, m, e = X(.014, .030, .004), X(.040, .054, .010), X(.070, .064, .014); b1 = bone('thumb1' + nm, 'hand' + nm, a); b2 = bone('thumb2' + nm, 'thumb1' + nm, m); Bd.cone(a, m, .0125, .010, .01, b1).cone(m, e, .010, .0075, .003, b2)
     # head core (dark, wet, wrong) hidden behind a serene two-piece mask; petal bathing cap
-    Hd = Sculpt(); Hd.ell((0, 1.83, .018), (.088, .112, .100), 0, hd)
-    for i in range(7): a = i * .9; Hd.path([(math.cos(a) * .05, 1.83 + math.sin(a) * .07, -.070), (math.cos(a + .8) * .026, 1.83 + math.sin(a + .8) * .036, -.085), (0, 1.825, -.060)], [.013, .010, .006], .010, bone=hd)
+    Hd = Sculpt(); Hd.ell((0, 1.825, .022), (.076, .098, .086), 0, hd)
+    for i in range(7): a = i * .9; Hd.path([(math.cos(a) * .040, 1.815 + math.sin(a) * .050, -.050), (math.cos(a + .8) * .022, 1.815 + math.sin(a + .8) * .028, -.066), (0, 1.815, -.050)], [.013, .010, .006], .010, bone=hd)
     Hd.ell((0, 1.825, -.085), (.030, .042, .05), .015, hd, cut=True)
     Cap = Sculpt(); Cap.ell((0, 1.868, .034), (.101, .104, .110), 0, hd)
     for row, (y, r, m) in enumerate(((1.862, .100, 12), (1.905, .086, 10), (1.945, .058, 7))):

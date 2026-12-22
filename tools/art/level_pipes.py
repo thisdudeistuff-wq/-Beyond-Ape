@@ -129,6 +129,12 @@ def make():
     L.mark('valve', (34, 7.05, 12.12), 0, color=0); L.box((33.8, 6.85, 11.98), (34.2, 7.25, 12.10), 'steel_dark', bevel=.02); pipe_run(L, [(34, 6.0, 12.0), (34, 6.9, 12.0)], .06, 'metal_red')
     L.mark('valve', (61.70, 1.3, 13.8), -math.pi / 2, color=2); L.box((61.72, 1.1, 13.6), (61.86, 1.5, 14.0), 'steel_dark', bevel=.02); pipe_run(L, [(61.72, 1.5, 13.8), (61.72, 4.3, 13.8)], .07, 'metal_green')
     L.mark('valve', (8.32, .55, 33.6), math.pi / 2, color=3); L.box((8.16, .35, 33.4), (8.30, .75, 33.8), 'steel_dark', bevel=.02); pipe_run(L, [(8.27, .75, 33.6), (8.27, 3.0, 33.6)], .07, 'metal_blue')
+    # Steel steps under the wheels and levers.
+    for x0, z0, x1, z1 in ((7.80, 2.42, 8.60, 2.98), (61.10, 13.4, 61.68, 14.2), (48.34, 33.8, 48.92, 34.6), (61.10, 44.2, 61.68, 45.0)):
+        L.box((x0, .40, z0), (x1, .45, z1), 'steel_dark', 'metal', bevel=.012)
+        for sx in (x0 + .03, x1 - .08):
+            for sz in (z0 + .03, z1 - .08): L.box((sx, 0, sz), (sx + .05, .40, sz + .05), 'steel_dark', 'metal')
+        L.box((x0 + .05, .16, z0 + .04), (x1 - .05, .20, z0 + .07), 'steel_dark', 'metal'); L.box((x0 + .05, .16, z1 - .07), (x1 - .05, .20, z1 - .04), 'steel_dark', 'metal')
     for p, y in (((29.2, 1.0, 16.0), 0), ((22.0, 1.0, 13.2), 0), ((46, 1.0, 24.6), 0)): L.mark('steam', p, y)
     # ---------------- tunnel piping
     runs = [([(4.35, 2.75, 24.5), (4.35, 2.75, 51.6)], .13, 'rust'), ([(4.32, 2.42, 24.5), (4.32, 2.42, 51.6)], .07, 'metal_red'), ([(8.5, 2.72, 40.4), (41.6, 2.72, 40.4)], .15, 'metal_grey'), ([(8.5, 2.40, 40.35), (41.6, 2.40, 40.35)], .06, 'metal_blue'), ([(44.35, 2.75, 8.4), (44.35, 2.75, 55.6)], .16, 'rust'), ([(44.32, 2.38, 8.4), (44.32, 2.38, 55.6)], .08, 'metal_green'),
@@ -168,6 +174,7 @@ def make():
             if all((q['pos'][0] - x) ** 2 + (q['pos'][2] - zz) ** 2 > 20 for q in L.markers['shard']): L.mark('shard', (x, Z[z].get('floor_y', 0), zz))
     for p in ((30, 4.25, 7), (43, 4.25, 12), (38, 6.15, 12.8), (8.2, 4.5, 6), (55, 2.4, 35.4)): L.mark('shard', p)
     L.water.append(dict(x0=8, z0=28, x1=20, z1=38, y=-.32, kind='dark', zone=FLD))
+    for l in L.lights: l['power'] *= 1.5   # tunnels read too dark in the headset otherwise
     return L, P, Z, dict(title='The Pipeworks', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster'), probe_y=[.6, 2.3, 5.2], spp=44)
 if __name__ == '__main__':
     L, P, Z, meta = make(); Builder(L, P, Z, None, meta).run()

@@ -120,6 +120,9 @@ def make():
     L.mark('exit', (56, 0, 60), math.pi, size=[1.8, 2.4, 1.8], doorAxis='x', door=[56, 57.9, 3.5])
     L.mark('keypad', (53.72, 1.05, 57.78), math.pi)
     L.mark('breaker', (61.86, 1.25, 54.5), -math.pi / 2, sockets=3)
+    # Crates under the machinery: apes have short arms.
+    for x0, z0, x1, z1 in ((53.36, 57.20, 54.08, 57.74), (61.18, 54.05, 61.80, 54.95)):
+        L.box((x0, .06, z0), (x1, .38, z1), 'paint_brown', 'wood', bevel=.012); L.box((x0 - .03, .38, z0 - .03), (x1 + .03, .43, z1 + .02), 'paint_brown', 'wood', bevel=.012); L.box((x0 + .02, 0, z0 + .02), (x1 - .02, .06, z1 - .02), 'paint_brown', 'wood')
 
     # --- wall and ceiling detail
     W = Walls(L, ('wallpaper', 'wallpaper_b', 'plaster_warm', 'plaster_worn', 'red_paper'), 5)

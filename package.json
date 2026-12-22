@@ -20,6 +20,9 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
     "@types/dom-webcodecs": "^0.1.19",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",

@@ -118,7 +118,12 @@ void main() {
   #ifdef ALPHA_TEST
     if (tx.a < 0.45) discard;
   #endif
-  vec3 alb = tx.rgb * tint; vec3 orm = texture2D(ormMap, vUv).rgb;
+  #ifdef USE_TINTMASK
+    vec3 alb = tx.rgb * mix(vec3(1.0), tint, tx.a);
+  #else
+    vec3 alb = tx.rgb * tint;
+  #endif
+  vec3 orm = texture2D(ormMap, vUv).rgb;
   float rough = clamp(orm.g + rm.x, 0.05, 1.0), metal = clamp(orm.b + rm.y, 0.0, 1.0), ao = orm.r;
   vec3 N = normalize(vN);
   #ifdef DOUBLE_SIDED
@@ -187,7 +192,7 @@ export interface UberOpts {
   mode: 'lm' | 'vc' | 'probe';
   map: THREE.Texture; normalMap: THREE.Texture; ormMap: THREE.Texture;
   tint?: THREE.ColorRepresentation | [number, number, number]; rough?: number; metal?: number; normal?: number; grime?: number; uvScale?: [number, number];
-  decal?: boolean; alphaTest?: boolean; doubleSided?: boolean; macro?: boolean; emissive?: THREE.ColorRepresentation; emissiveMap?: THREE.Texture; rim?: number; opacity?: number;
+  decal?: boolean; alphaTest?: boolean; doubleSided?: boolean; macro?: boolean; emissive?: THREE.ColorRepresentation; emissiveMap?: THREE.Texture; rim?: number; opacity?: number; tintMask?: boolean;
 }
 
 export type Ambient = THREE.Vector3[];
@@ -197,6 +202,7 @@ export function uber(o: UberOpts, ambient?: Ambient): THREE.ShaderMaterial {
   const defines: Record<string, string> = {};
   if (o.mode === 'lm') defines['USE_LM'] = ''; if (o.mode === 'vc') defines['USE_VC'] = ''; if (o.mode === 'probe') defines['USE_PROBE'] = '';
   if (o.decal) defines['USE_DECAL'] = ''; if (o.alphaTest) defines['ALPHA_TEST'] = ''; if (o.doubleSided) defines['DOUBLE_SIDED'] = ''; if (o.emissiveMap) defines['USE_EMAP'] = '';
+  if (o.tintMask) defines['USE_TINTMASK'] = '';
   if (o.macro === false || o.mode === 'probe') defines['NO_MACRO'] = '';
   const t = o.tint ?? [1, 1, 1];
   const m = new THREE.ShaderMaterial({
