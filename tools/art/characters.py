@@ -54,12 +54,7 @@ def ape():
     S.cone((0, -.055, .085), (0, -.170, .080), .088, .110, .05, N_)
     S.ell((0, -.245, .070), (.168, .120, .120), .06, C).ell((0, -.185, .130), (.135, .080, .070), .06, C)
     for s in (-1, 1): S.ell((s * .074, -.235, -.022), (.080, .060, .046), .035, C).cone((s * .060, -.140, .090), (s * .180, -.185, .072), .062, .072, .05, C).ell((s * .125, -.300, .085), (.052, .100, .075), .05, C)
-    S.ell((0, -.395, .058), (.132, .115, .112), .06, Y).ell((0, -.370, .000), (.090, .085, .070), .05, Y).ell((0, -.480, .066), (.112, .060, .094), .05, Y)
-    for s, n in ((-1, 'L'), (1, 'R')):
-        t = bone('thigh' + n, 'belly', (s * .070, -.480, .050)); k = bone('shin' + n, 'thigh' + n, (s * .098, -.520, -.040))
-        S.cone((s * .070, -.480, .050), (s * .098, -.520, -.040), .060, .046, .035, t).cone((s * .098, -.522, -.040), (s * .100, -.582, -.022), .042, .030, .025, k).ell((s * .102, -.594, -.050), (.032, .018, .050), .018, k)
-        for q in range(4): S.cone((s * (.084 + q * .0125), -.597, -.088), (s * (.083 + q * .0135), -.600, -.104), .0095, .008, .006, k)
-        S.cone((s * .078, -.594, -.040), (s * .058, -.598, -.062), .012, .0095, .008, k)
+    S.ell((0, -.395, .058), (.132, .115, .112), .06, Y).ell((0, -.370, .000), (.090, .085, .070), .05, Y).ell((0, -.465, .062), (.102, .092, .088), .06, Y)      # no legs: the body ends in a rounded base
     # arms in an A-pose; hand built in its own frame (f along the fingers, t thumb side, p out of the palm)
     hb = {}; hands = []
     for s, n in ((-1, 'L'), (1, 'R')):
@@ -76,13 +71,13 @@ def ape():
         hands[-1] = hands[-1]
     fur_mask_c = [((0, .004, -.050), (.074, .040, .050)), ((0, -.045, -.070), (.068, .052, .062))]
     segs = [((0, .15, .0), (0, .11, .16), None), ((0, .05, -.03), (0, .08, .12), (0, .5, 1)), ((0, 0, .08), (0, -.2, .09), None), ((0, -.2, .08), (0, -.5, .07), (0, -1, .12))]
-    for s in (-1, 1): d = V(s * .7071, -.7071, 0); sh = V(s * .19, -.19, .07); segs += [(sh, sh + d * .3, None), (sh + d * .32, sh + d * .62, None), ((s * .07, -.48, .05), (s * .10, -.52, -.04), None), ((s * .10, -.52, -.04), (s * .10, -.6, -.03), None), ((s * .07, -.03, 0), (s * .10, -.05, .06), (s * .3, -.5, .8))]
+    for s in (-1, 1): d = V(s * .7071, -.7071, 0); sh = V(s * .19, -.19, .07); segs += [(sh, sh + d * .3, None), (sh + d * .32, sh + d * .62, None), ((s * .07, -.03, 0), (s * .10, -.05, .06), (s * .3, -.5, .8))]
     def masks(q, n):
         skin = np.maximum.reduce([ellm(q, *m) for m in fur_mask_c]); s = np.sign(q[:, 0]); ax = np.abs(q[:, 0])
         sk = np.maximum(skin * ss(.012, -.02, q[:, 2]), ellm(np.c_[ax, q[:, 1:]], (.124, .020, .055), (.030, .050, .030), .2) * ss(.112, .122, ax))
         chest = np.maximum(ellm(np.c_[ax, q[:, 1:]], (.062, -.245, -.055), (.078, .062, .055), .3), ellm(q, (0, -.36, -.065), (.082, .095, .05), .4)) * ss(.05, -.25, n[:, 2]); sk = np.maximum(sk, chest)
         f = (q - np.c_[s * (.19 + .60 * .7071), np.full(len(q), -.19 - .60 * .7071), np.full(len(q), .07)]); fa = f[:, 0] * s * .7071 - f[:, 1] * .7071; pn = -(n[:, 0] * s + n[:, 1]) * .7071; arm = ax > .48
-        palm = arm * np.maximum(ss(.012, .03, fa) * ss(-.15, .35, pn), ss(.070, .098, fa)); foot = ss(-.572, -.590, q[:, 1]) * (ax < .16) * np.maximum(ss(.1, -.4, n[:, 1]), ss(-.075, -.09, q[:, 2])); return np.clip(np.maximum.reduce([sk, palm, foot]), 0, 1), chest, palm
+        palm = arm * np.maximum(ss(.012, .03, fa) * ss(-.15, .35, pn), ss(.070, .098, fa)); return np.clip(np.maximum(sk, palm), 0, 1), chest, palm
     def shade(q, n, x):
         sk, chest, palm = masks(q, n); D = segdir(q, segs); D = D - n * (D * n).sum(1, keepdims=True); D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-6); D = D + .28 * np.stack([vnoise(q * 28 + i * 9, 40 + i) for i in range(3)], 1); D /= np.linalg.norm(D, axis=1, keepdims=True)
         lock = hairs(q, n, D, .024, .0062, 5, 11); hair = hairs(q, n, D, .015, .0017, 26, 77); fur_h = strands(q, D * 0 + V(0, 1, 0), 30, 3, 21, 2) * .003 + lock[:, 0] * .0032 + hair[:, 0] * .0011; w = worley(q * 260, 5); wr = np.minimum((w[:, 1] - w[:, 0]) * 2.2, 1); lines = np.abs(fbm(q * V(1, 2.2, 1), 85, 3, 8)); skin_h = wr * .0003 - ss(.10, 0, lines) * .0007 + fbm(q, 40, 3, 6) * .0008
@@ -96,7 +91,7 @@ def ape():
         base = lerp(base, col('2b2320'), nail[:, None]); a = lerp(fur, base, sk[:, None]); ro = lerp(.88 - .20 * hair[:, 0], .56 + .18 * (1 - wr) - .10 * nose, sk); ro = lerp(ro, .28, nail); ro = lerp(ro, 1.0, hol * sk); a *= (.45 + .55 * x['ao'])[:, None]; return a, ro, np.zeros(len(q)), 1 - sk, h * (1 - .9 * hol)
     def disp(P):
         n = S.grad(P); sk, _, _ = masks(P, n); D = segdir(P, segs); return (1 - sk) * (.004 + .006 * fbm(P * V(1, .5, 1), 30, 2, 21))
-    P, I = S.mesh(.0042, disp); P, I = simplify(P, I, 13500); tri = P[I].mean(1); w = skin_from(S, tri, .01); hd = np.isin(w.argmax(1), [ID[k] for k in ('head', 'jaw')]) & (tri[:, 1] > -.12)
+    P, I = S.mesh(.0042, disp); P, I = simplify(P, I, 12800); tri = P[I].mean(1); w = skin_from(S, tri, .01); hd = np.isin(w.argmax(1), [ID[k] for k in ('head', 'jaw')]) & (tri[:, 1] > -.12)
     T = S; wf = lambda q: skin_from(S, q, .011); parts = [Part(P, I[~hd], shade, sculpt=T, weights=wf), Part(P, I[hd], shade, sculpt=T, weights=wf, group='head', uvscale=1.7)]
     for i, p in enumerate(parts): p.P, p.I = _compact2(p.P, p.I)
     for s, n in ((-1, 'L'), (1, 'R')): c = (s * .040, .010, -.0325); parts += [eye_part(c, .0235, 'c07a22', .27, [ID['eye' + n]], 'head', isz=.60, white='efe6d2'), lid_part(c, .0262, [ID['lid' + n]], 'head', '7a5f55')]

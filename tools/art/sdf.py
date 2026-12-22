@@ -175,9 +175,17 @@ def ao_sdf(sc, P, N, scale):
 
 def build(name, parts, bones, extras, size=2048, lods=(1, .38, .13), tau=.012, ao=.05, enc=None, out='chars', heights=True):
     """Pack parts into one atlas, bake textures, skin and write <out>/<name>.msh + textures."""
-    at = xatlas.Atlas(); ns = []
-    for p in parts: N = normals(p.P, p.I); ns.append(N); at.add_mesh((p.P * p.uvscale).astype('f4'), p.I.astype('u4'), N.astype('f4'))
-    co = xatlas.ChartOptions(); co.max_cost = 5.0; co.normal_deviation_weight = 1.4; po = xatlas.PackOptions(); po.resolution = size; po.padding = max(4, size // 256); po.bilinear = True; at.generate(co, po)
+    ns = [normals(p.P, p.I) for p in parts]
+    co = xatlas.ChartOptions(); co.max_cost = 5.0; co.normal_deviation_weight = 1.4
+    def pack(tpu):
+        a = xatlas.Atlas(); po = xatlas.PackOptions(); po.resolution = size; po.padding = max(4, size // 256); po.bilinear = True; po.texels_per_unit = tpu
+        for p, N in zip(parts, ns): a.add_mesh((p.P * p.uvscale).astype('f4'), p.I.astype('u4'), N.astype('f4'))
+        a.generate(co, po); return a
+    # How well the charts fit depends on luck, so try a range of scales and keep the one that leaves the sharpest texture.
+    at = pack(0); t0 = at.texels_per_unit; best = t0 * size / max(at.width, at.height)
+    for q in np.arange(.66, 1.06, .035):
+        a = pack(t0 * q)
+        if a.atlas_count == 1 and t0 * q * size / max(a.width, a.height) > best * 1.01: at, best = a, t0 * q * size / max(a.width, a.height)
     P, N, UV, WG, I, G, own = [], [], [], [], [], [], []; n0 = 0; nb = len(bones); wh = np.array([at.width, at.height], 'f8'); assert at.atlas_count == 1 or True
     for i, p in enumerate(parts):
         vm, idx, uv = at[i]; q = p.P[vm]; P.append(q); N.append(ns[i][vm]); UV.append(uv * wh / max(wh)); idx = idx.astype('i8')
