@@ -1,0 +1,117 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 37d43c35269065dd708c4907057d6500, type: 3}
+  m_Name: Library
+  m_EditorClassIdentifier: 
+  wear:
+  - id: hardhat
+    prefab: {fileID: 4126609168855862261, guid: 370e63307bfcf294cd228ec14083b176, type: 3}
+  - id: fisher
+    prefab: {fileID: 1921700437311025456, guid: fc9f72d5b9c4bc4ed8295cfbe3619239, type: 3}
+  - id: beanie
+    prefab: {fileID: 2044740538931421001, guid: cec6aa7a98d4bd6c5a3da810b184f192, type: 3}
+  - id: tophat
+    prefab: {fileID: 3556915995991202521, guid: f1b8911269f5c686d5d3b90e72a328bc, type: 3}
+  - id: crown
+    prefab: {fileID: 3615924833686989271, guid: 2dfe6719c3eaaf214feb2e6f61148857, type: 3}
+  - id: cap
+    prefab: {fileID: 3739494194875271765, guid: a918b1f486596f9f7b0122cc4820bf3d, type: 3}
+  - id: gasmask
+    prefab: {fileID: 2181308430610256166, guid: dc5c32be9e9b9e8d70429955bd0c97ad, type: 3}
+  - id: specs
+    prefab: {fileID: 1264572548507921441, guid: 4f53b2f352983776cb1d121f470e3f3c, type: 3}
+  - id: phones
+    prefab: {fileID: 1693786521918786195, guid: 55562879b82ed99e15801601ce1f6ad1, type: 3}
+  - id: bowtie
+    prefab: {fileID: 4610035865484872455, guid: b8ff8bde49c177550515a22173580b8e, type: 3}
+  - id: scarf
+    prefab: {fileID: 2147641170527590543, guid: bc68fc814c418bdf1833c46d7c790256, type: 3}
+  - id: medal
+    prefab: {fileID: 1834408654836040151, guid: 5072486cc445e1795d58024c46695d5c, type: 3}
+  - id: backpack
+    prefab: {fileID: 1239383865040468428, guid: e46aee7bc650559c5b690b6421a8146a, type: 3}
+  - id: lifebuoy
+    prefab: {fileID: 3775008384269355778, guid: 4c14c21757a717da30c49120b9dc652d, type: 3}
+  props:
+  - id: breaker
+    prefab: {fileID: 3928536506737253986, guid: 0e7b057828e4a9c0c08223456baa45d7, type: 3}
+  - id: keypad
+    prefab: {fileID: 4397937700008681725, guid: 3107465a925749d960f3566ac35466c5, type: 3}
+  - id: digit
+    prefab: {fileID: 4189269496663311639, guid: 49a374affa466e06c908249c1455f112, type: 3}
+  - id: valve
+    prefab: {fileID: 2254614752917224826, guid: fd5b775de382a639b3941436fb844ea2, type: 3}
+  - id: board
+    prefab: {fileID: 4553545643107169524, guid: b0083e7911d64aeb0025b36beb0d9e6f, type: 3}
+  - id: lever
+    prefab: {fileID: 4430101856142907564, guid: cf22680ea6b000180a2de72576533ea0, type: 3}
+  - id: socket_canister
+    prefab: {fileID: 4464325345845312754, guid: 1763718d18764b642dbd86253f8aae4c, type: 3}
+  - id: socket_idol
+    prefab: {fileID: 3624462129059862541, guid: 7dd5e8160d046d2f213dc373f5be34e3, type: 3}
+  - id: pad
+    prefab: {fileID: 2007135848573742508, guid: 7f909aaa7602ca48b1e606632e01aaee, type: 3}
+  - id: cage
+    prefab: {fileID: 1567100890553093321, guid: dce9f2430e8e5cfe15889331c693223d, type: 3}
+  - id: tape
+    prefab: {fileID: 1330488968884003892, guid: a40f24fc86fc459aebd66ab32fc8f15c, type: 3}
+  - id: shard
+    prefab: {fileID: 4521684905048937149, guid: a2580519e0e9fb08657081b66b865f79, type: 3}
+  - id: fuse
+    prefab: {fileID: 4246569231101653929, guid: d27b7136d8db4c3084fe0d123dbdb201, type: 3}
+  - id: canister
+    prefab: {fileID: 3855178471367234122, guid: 0a7ddbb841700cb8cb66c20b2db99fcd, type: 3}
+  - id: idol
+    prefab: {fileID: 1649027714185482906, guid: aea908e01035ee4f878c3a02c46f4c1b, type: 3}
+  - id: bottle
+    prefab: {fileID: 4539040759567094150, guid: 6cd3643fbf7b1e221a468391387965c1, type: 3}
+  - id: phantom_lank
+    prefab: {fileID: 3615465519418345176, guid: f70ff0c5e05c410bc8db2b05fdab6f63, type: 3}
+  - id: phantom_hark
+    prefab: {fileID: 1524184583235447656, guid: d627ad58df2260ac5b94802a71c12a43, type: 3}
+  - id: phantom_bather
+    prefab: {fileID: 3656096517478650418, guid: a5fb600cb8977de2e0fcdb1967d39e25, type: 3}
+  pictures:
+  - id: wear_hardhat
+    sprite: {fileID: 1368992999, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_fisher
+    sprite: {fileID: 336435571, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_beanie
+    sprite: {fileID: 1543469413, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_tophat
+    sprite: {fileID: 1892846881, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_crown
+    sprite: {fileID: 1515199583, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_cap
+    sprite: {fileID: 1190538699, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_gasmask
+    sprite: {fileID: 742583885, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_specs
+    sprite: {fileID: 1469656017, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_phones
+    sprite: {fileID: 814572989, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_bowtie
+    sprite: {fileID: 2010861069, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_scarf
+    sprite: {fileID: 1892869269, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_medal
+    sprite: {fileID: 1840407717, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_backpack
+    sprite: {fileID: 733580739, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: wear_lifebuoy
+    sprite: {fileID: 1334000537, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - id: map_0
+    sprite: {fileID: 21300000, guid: 9fdd82045c12fbd8bb8b4b1bd20f8d30, type: 3}
+  - id: map_1
+    sprite: {fileID: 21300000, guid: 6b509560ccb2196773a8213c73bc7d62, type: 3}
+  - id: map_2
+    sprite: {fileID: 21300000, guid: 043a4cc33dfabd842ee7f71611db3095, type: 3}

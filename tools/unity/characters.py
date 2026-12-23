@@ -28,9 +28,11 @@ def build(name):
         for g, (o, c) in d.items(): r[g, l] = s.mesh(F, nice(g) + (f' LOD{l}' if len(s.h['lods']) > 1 else ''), o, c)
     F.save(); return s, r
 def character_material(name, path=None, **f):
-    n = X.pascal(name); kw = []; fl = {k: v for k, v in f.items() if k.startswith('_')}
-    if f.get('tint'): kw.append('_TINTMASK')
-    return material(f'{BASE}/Art/Materials/Characters/{path or n}.mat', shader('Character'), tex3(f'{X.T}/Characters/{n}'), fl, dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=f.get('emission', (0, 0, 0, 1))), keywords=kw)
+    """tint: only the masked part (fur, a valve wheel) takes the colour. glow: a texture that shapes the emission. ambient: a fixed light instead of the room's."""
+    n = X.pascal(name); fl = {k: v for k, v in f.items() if k.startswith('_')}; t = tex3(f'{X.T}/Characters/{n}'); c = dict(_BaseColor=[*f.get('color', (1, 1, 1))][:3] + [1], _EmissionColor=f.get('emission', (0, 0, 0, 1)))
+    if f.get('glow'): t['_EmissionMap'] = f['glow']
+    if f.get('ambient'): c.update({'_Ambient' + k: (*f['ambient'], 1) for k in ('XP', 'XN', 'YP', 'YN', 'ZP', 'ZN')})
+    return material(f'{BASE}/Art/Materials/Characters/{path or n}.mat', shader('Character'), t, fl, c, keywords=['_TINTMASK'] if f.get('tint') else [])
 ALL = ['ape', 'bather', 'hark', 'lank', 'computer', 'gear', 'idol', 'shard', 'wear']
 if __name__ == '__main__':
     for n in ALL: s, r = build(n); print(n, len(r), 'meshes')

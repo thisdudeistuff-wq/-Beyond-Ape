@@ -1,0 +1,67 @@
+"""The five scenes: Boot (what starts the game), the lobby and the three horror maps."""
+import sys
+import prefabs as PF
+from prefabs import *
+import levels as LV
+def settings(f):
+    """Lighting is baked into textures the shaders read, so Unity's own ambient light, sky and fog are off."""
+    return ('--- !u!29 &1\nOcclusionCullingSettings:\n  m_ObjectHideFlags: 0\n  serializedVersion: 2\n  m_OcclusionBakeSettings:\n    smallestOccluder: 5\n    smallestHole: 0.25\n    backfaceThreshold: 100\n  m_SceneGUID: 00000000000000000000000000000000\n  m_OcclusionCullingData: {fileID: 0}\n'
+    '--- !u!104 &2\nRenderSettings:\n  m_ObjectHideFlags: 0\n  serializedVersion: 10\n  m_Fog: 0\n  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}\n  m_FogMode: 3\n  m_FogDensity: 0.01\n  m_LinearFogStart: 0\n  m_LinearFogEnd: 300\n  m_AmbientSkyColor: {r: 0, g: 0, b: 0, a: 1}\n  m_AmbientEquatorColor: {r: 0, g: 0, b: 0, a: 1}\n  m_AmbientGroundColor: {r: 0, g: 0, b: 0, a: 1}\n  m_AmbientIntensity: 1\n  m_AmbientMode: 3\n  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}\n  m_SkyboxMaterial: {fileID: 0}\n  m_HaloStrength: 0.5\n  m_FlareStrength: 1\n  m_FlareFadeSpeed: 3\n  m_HaloTexture: {fileID: 0}\n  m_SpotCookie: {fileID: 10001, guid: 0000000000000000e000000000000000, type: 0}\n  m_DefaultReflectionMode: 1\n  m_DefaultReflectionResolution: 128\n  m_ReflectionBounces: 1\n  m_ReflectionIntensity: 1\n  m_CustomReflection: {fileID: 0}\n  m_Sun: {fileID: 0}\n  m_UseRadianceAmbientProbe: 0\n'
+    '--- !u!157 &3\nLightmapSettings:\n  m_ObjectHideFlags: 0\n  serializedVersion: 13\n  m_BakeOnSceneLoad: 0\n  m_GISettings:\n    serializedVersion: 2\n    m_BounceScale: 1\n    m_IndirectOutputScale: 1\n    m_AlbedoBoost: 1\n    m_EnvironmentLightingMode: 0\n    m_EnableBakedLightmaps: 0\n    m_EnableRealtimeLightmaps: 0\n  m_LightingDataAsset: {fileID: 0}\n  m_LightingSettings: {fileID: 0}\n'
+    '--- !u!196 &4\nNavMeshSettings:\n  serializedVersion: 2\n  m_ObjectHideFlags: 0\n  m_BuildSettings:\n    serializedVersion: 2\n    agentTypeID: 0\n    agentRadius: 0.5\n    agentHeight: 2\n    agentSlope: 45\n    agentClimb: 0.4\n    ledgeDropHeight: 0\n    maxJumpAcrossDistance: 0\n    minRegionArea: 2\n    manualCellSize: 0\n    cellSize: 0.16666667\n    manualTileSize: 0\n    tileSize: 256\n    buildHeightMesh: 0\n    maxJobWorkers: 0\n    preserveTilesOutsideBounds: 0\n    debug:\n      m_Flags: 0\n  m_NavMeshData: {fileID: 0}\n')
+def scene(name, roots): f = File(f'{BASE}/Scenes/{name}.unity', roots); f.save(settings(f)); return f
+def at(L, m): return dict(pos=L.pos(m['pos']), rot=tuple(yaw(-m.get('yaw', 0))))
+MAPS = ('yellow', 'pipes', 'baths')
+
+def markers(L, root):
+    q = root.node('Markers')
+    for kind, l in L.h['markers'].items():
+        g = q.node(kind.title())
+        for i, m in enumerate(l):
+            size = m.get('size') or (m.get('w', 0), m.get('h', 0), 0); idx = m['color'] if kind == 'valve' else m.get('slot', i) if kind == 'display' else i
+            if kind == 'portal': idx = MAPS.index(m['map'])
+            assert m.get('idx', i) == i, (kind, m); n = g.node(f'{kind.title()} {i + 1}', **at(L, m)); n.comp('LevelMarker', kind=kind, index=idx, id=str(m.get('id', '')), size=size)
+    return q
+def world(name):
+    """Rooms, collision, water, markers and the Level component that runs them."""
+    L, parts, cols, data = LV.build(name); h = L.h; U = LEVELS[name]; r = Node(' '.join(X.words(U)) if hasattr(X, 'words') else CH.nice(U)); pieces, squares = [], []; rooms = r.node('Rooms'); G = {}
+    for nm, mesh, mt, c, k in parts:
+        g = G.get(c) or G.setdefault(c, rooms.node(f'Square {c:02d}')); n = solid(g, nm, mesh, mt, shadow=int(k in ('lm', 'vc')), layer=WORLD); n.r.set(m_DynamicOccludee=0, m_ReflectionProbeUsage=3 if k in ('lm', 'vc') else 0); n.static = 0; pieces.append(n.r); squares.append(c)
+    q = r.node('Collision'); P = PF.A.pc['physics']
+    for su, clear, mesh in cols: n = q.node(LV.SURFACES[su] + (' See-through' if clear else ''), layer=CLEAR if clear else WORLD); n.comp('MeshCollider', m_Mesh=mesh, m_Material=P['Bouncy'] if su == 10 else None); n.comp('SurfaceTag', surface=su)
+    if h['water']:
+        q = r.node('Water'); low = float(L.col()[0][:, 1].min())
+        for i, w in enumerate(h['water']):
+            sx, sz = w['x1'] - w['x0'], w['z1'] - w['z0']; n = solid(q, f'{w["kind"].title()} {i + 1}', PF.A.sh['water'][name, i], PF.A.mt['water'][name, w['kind']], pos=((w['x0'] + w['x1']) / 2, w['y'], L.D - (w['z0'] + w['z1']) / 2), shadow=0, layer=4); d = max(.3, w['y'] - low)
+            n.comp('BoxCollider', m_IsTrigger=1, m_Center=V((0, -d / 2, 0)), m_Size=V((sx, d, sz))); n.comp('WaterVolume', surface=n.r); pieces.append(n.r); squares.append(-1)
+    k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
+    Z = [dict(id=int(i), name=z['name'], fog=z['fog'], fogColor=tuple(z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
+    r.comp('Level', lobby=name == 'lobby', map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
+
+def horror(name, o):
+    L, r = world(name); m = L.h['markers']['exit'][0]; dx, dz, _ = m['door']; p = L.pos((dx, m['pos'][1], dz)); e = L.pos(m['pos']); d = np.array(p) - np.array(e); turn = np.arctan2(-d[0], -d[2]); d = np.round(turn / (np.pi / 2)) * np.pi / 2
+    r.put(Instance(o['doors', name], pos=p, rot=tuple(yaw(d))))
+    if L.h['markers'].get('steam'):
+        g = r.node('Steam')
+        for i, s in enumerate(L.h['markers']['steam']): g.node(f'{"Haze" if s.get("soft") else "Burst Pipe"} {i + 1}', **at(L, s)).comp('SteamVent', index=i, soft=bool(s.get('soft')), lit=.5 if name == 'baths' else .28)
+    return scene(LEVELS[name], [r])
+EGGS = dict(gnome=('ui_good', 'The gnome was facing the other way a moment ago.'), cat=('ui_info', 'The cat is warm. It has been waiting for someone.'), bananas=('ui_good', 'Left here by someone who found the way out.'), tv=('fuse_buzz', 'For one frame, the static showed this room, empty.'))
+def lobby(o):
+    L, r = world('lobby'); M = L.h['markers']; g = r.node('Screens')
+    for k, f in dict(leaderboard='Troop Board', console='Mission Console', party='Party Board', shop='Shop Screen', wardrobe='Wardrobe Screen', settings='Settings Screen', welcome='Welcome Board').items():
+        m = M[k][0]; q = euler(*eul(np.degrees(m.get('tilt', 0)), np.degrees(m.get('yaw', 0)))); g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
+    g = r.node('Shop Plinths')
+    for m in M['display']: g.put(Instance(o['plinth'], f'Plinth {m["slot"] + 1}', change={o['plinth'].root.get('BeyondApe.Plinth'): dict(slot=m['slot'])}, **at(L, m)))
+    g = r.node('Portals')
+    for m in M['portal']: g.put(Instance(o['portal', MAPS.index(m['map'])], **at(L, m)))
+    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
+    for m in M['egg']: n = g.node(m['id'].title(), **at(L, m)); s = EGGS[m['id']]; n.comp('Secret', id=m['id'], says=s[1], sound=s[0], flash=(1, .8, .3, 1), spot=spot(n, (0, 0, 0), .36))
+    for i, m in enumerate(M['orb']): n = g.node(f'Orb {i + 1}', **at(L, m)); b = solid(n, 'Crystal', PF.A.mesh['shard']['body', 0], PF.A.m['orb'], scale=2.6, shadow=0); n.comp('Secret', id=f'orb{i}', says='', sound='secret', flash=(.3, 1, .8, 1), floats=b, spot=spot(n, (0, 0, 0), .42))
+    return scene('Lobby', [r])
+def boot(o):
+    a, n = Instance(o['app']), Instance(o['net']); a.set(o['app'].root.get('BeyondApe.App'), session=n.of(o['net'].root.get('BeyondApe.Session'))); return scene('Boot', [n, a])
+def build():
+    o = PF.build(); boot(o); lobby(o)
+    for m in MAPS: horror(m, o)
+    folders(); return o
+if __name__ == '__main__': build(); print('5 scenes,', len(written), 'files')

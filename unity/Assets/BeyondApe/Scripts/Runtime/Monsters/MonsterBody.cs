@@ -22,9 +22,9 @@ namespace BeyondApe
 
         protected virtual void Awake()
         {
-            clock = Random.value * 20; Collect(skeleton); all = GetComponentsInChildren<Renderer>(true); if (eyes) glow = eyes.material; look = transform.position + transform.forward * 3 + Vector3.up;
+            clock = Random.value * 20; Collect(skeleton); all = GetComponentsInChildren<Renderer>(true); if (eyes) { lighting.Take(eyes); glow = eyes.sharedMaterial; } // its own copy, shared by every level of detail
+            look = transform.position + transform.forward * 3 + Vector3.up;
         }
-        private void OnDestroy() { if (glow) Destroy(glow); }
         private void Collect(Transform t) { bone[t.name] = t; at[t.name] = transform.InverseTransformPoint(t.position); foreach (Transform c in t) Collect(c); }
         protected Limb MakeLimb(string up, string lo, string end, Vector3 pole) => new Limb(bone[up], bone[lo], bone[end], pole);
         protected void AddFoot(string b, int group) => feet.Add(new Foot { rest = at[b], group = group });

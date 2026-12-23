@@ -78,7 +78,7 @@ class Node:
         if parent is not None: parent.put(s)
     def put(s, c): c.parent = s; s.children.append(c); return c
     def node(s, name, *a, **k): return s.put(Node(name, *a, **k))
-    def comp(s, kind, **f):
+    def comp(s, kind, /, **f):
         c = Comp(s, kind, f); n = sum(q.short == c.short for q in s.comps); c.label += f'#{n}' if n else ''; s.comps.append(c)
         return c
     def get(s, *t):
