@@ -18,12 +18,12 @@ Shader "Beyond Ape/Character"
         [HideInInspector] _DstBlend("", Float) = 0
         [HideInInspector] _ZWrite("", Float) = 1
         [Header(Ambient light, normally set by ProbeLit)]
-        _AmbientXP("+X", Color) = (0.30, 0.30, 0.30, 1)
-        _AmbientXN("-X", Color) = (0.30, 0.30, 0.30, 1)
-        _AmbientYP("+Y", Color) = (0.42, 0.42, 0.42, 1)
-        _AmbientYN("-Y", Color) = (0.18, 0.18, 0.18, 1)
-        _AmbientZP("+Z", Color) = (0.30, 0.30, 0.30, 1)
-        _AmbientZN("-Z", Color) = (0.30, 0.30, 0.30, 1)
+        _AmbientXP("+X", Vector) = (0.30, 0.30, 0.30, 1)
+        _AmbientXN("-X", Vector) = (0.30, 0.30, 0.30, 1)
+        _AmbientYP("+Y", Vector) = (0.42, 0.42, 0.42, 1)
+        _AmbientYN("-Y", Vector) = (0.18, 0.18, 0.18, 1)
+        _AmbientZP("+Z", Vector) = (0.30, 0.30, 0.30, 1)
+        _AmbientZN("-Z", Vector) = (0.30, 0.30, 0.30, 1)
     }
     SubShader
     {

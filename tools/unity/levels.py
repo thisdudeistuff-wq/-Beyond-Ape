@@ -30,6 +30,7 @@ class Lvl:
         g = h['probes']; ny = len(g['ys']); B = s.a(g['o'], 'u1', g['nx'] * g['nz'] * ny * 18).reshape(ny, g['nz'], g['nx'], 6, 3)[:, ::-1].copy()[:, :, :, [0, 1, 2, 3, 5, 4]]   # +z and -z swap
         return o + struct.pack('<iifi', g['nx'], g['nz'], g['step'], ny) + struct.pack(f'<{ny}f', *g['ys']) + B.tobytes()
 
+def screen(t): return [12.92 * v if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055 for v in map(float, t)]   # linear light -> what Unity's colour picker shows
 def tex3(stem): return dict(_BaseMap=tex(X.find(stem + 'Color')), _BumpMap=tex(X.find(stem + 'Normal')), _MaskMap=tex(X.find(stem + 'Mask')))
 def surface_material(L, m):
     """Material asset for one mesh record; returns its reference."""
@@ -43,7 +44,7 @@ def surface_material(L, m):
     if k == 'dc': return material(f'{d}/Decals.mat', shader('Decal'), dict(_BaseMap=tex(T + '/Surfaces/Decals.png'), **{q: w for q, w in tex3(T + '/Surfaces/Plaster').items() if q != '_BaseMap'}, **baked), dict(**f, _BumpScale=.15))
     q = h['materials'][n]; u = 65535 / 1024 * (1.7 if q['tex'] == 'carpet' else 1); t = q.get('tint') or [1, 1, 1]
     if isinstance(t, (int, str)): raise ValueError(t)
-    return material(f'{d}/{X.pascal(n)}{"Baked" if k == "lm" else ""}.mat', shader('World'), {**tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'), **macro, **(baked if k == 'lm' else {})}, dict(**f, _RoughnessOffset=q.get('rough') or 0, _MetallicOffset=q.get('metal') or 0, _UVScale=u, _Grime=.8), dict(_BaseColor=list(t)), keywords=[] if k == 'lm' else ['_VERTEXLIT'])
+    return material(f'{d}/{X.pascal(n)}{"Baked" if k == "lm" else ""}.mat', shader('World'), {**tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'), **macro, **(baked if k == 'lm' else {})}, dict(**f, _RoughnessOffset=q.get('rough') or 0, _MetallicOffset=q.get('metal') or 0, _UVScale=u, _Grime=.8), dict(_BaseColor=screen(t)), keywords=[] if k == 'lm' else ['_VERTEXLIT'])
 
 def build(name):
     """Writes the map's assets and returns what the scene needs: [(object name, mesh, material, chunk, kind)], [(surface, clear, mesh)]."""

@@ -5,7 +5,7 @@ Shader "Beyond Ape/Water"
     {
         _Shallow("Shallow colour", Color) = (0.21, 0.65, 0.64, 1)
         _Deep("Deep colour", Color) = (0.03, 0.27, 0.30, 1)
-        _RoomLight("Average light in the map", Color) = (0.5, 0.5, 0.5, 1)
+        [HDR] _RoomLight("Average light in the map", Color) = (0.5, 0.5, 0.5, 1)
         _Waves("Wave height", Range(0, 2)) = 1
         _Body("Opacity looking straight down", Range(0, 1)) = 0.42
     }

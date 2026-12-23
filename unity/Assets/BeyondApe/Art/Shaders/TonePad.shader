@@ -1,7 +1,7 @@
 // The four singing tiles in the Drowned Baths. Each also shows one to four dots, so nobody needs colour vision.
 Shader "Beyond Ape/Tone Pad"
 {
-    Properties { _Tint("Colour", Color) = (1, 1, 1, 1) _Glow("Glow", Range(0, 1.5)) = 0.12 _Dots("Dots minus one", Float) = 0 }
+    Properties { [HDR] _Tint("Colour", Color) = (1, 1, 1, 1) _Glow("Glow", Range(0, 1.5)) = 0.12 _Dots("Dots minus one", Float) = 0 }
     SubShader
     {
         Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent-40" }

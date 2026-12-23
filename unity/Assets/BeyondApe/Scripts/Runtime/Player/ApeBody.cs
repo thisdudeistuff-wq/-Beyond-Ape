@@ -56,7 +56,8 @@ namespace BeyondApe
 
         public void Dress(Look l)
         {
-            Look = l; Color c = Catalog.FurColor(l.fur) * 1.35f; c.a = 1; foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetColor(BaseColor, c);
+            Look = l; Color c = (Catalog.FurColor(l.fur) * 1.35f).gamma; c.a = 1; // materials take colours the way a colour picker shows them
+            foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetColor(BaseColor, c);
             var keep = new HashSet<string>(); for (int i = 0; i < 4; i++) keep.Add(l[(Slot)i]);
             foreach (string k in new List<string>(worn.Keys)) if (!keep.Contains(k)) { Destroy(worn[k]); worn.Remove(k); }
             foreach (string id in keep)
@@ -70,7 +71,7 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Time.deltaTime; clock += dt; Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
-            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Shadows();
+            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows();
         }
 
         private void Torso(float dt)
@@ -146,7 +147,7 @@ namespace BeyondApe
         /// <summary>Strap the mission watch to the left forearm, face on the back of the wrist.</summary>
         private void Watch()
         {
-            bool on = watchOn && shown;             if (watch.gameObject.activeSelf != on) watch.gameObject.SetActive(on); if (!on) return;
+            bool on = watchOn && shown; if (watch.gameObject.activeSelf != on) watch.gameObject.SetActive(on); if (!on) return;
             Vector3 e = arms[1].position, c = arms[2].position, x = (c - e).normalized, z = handRots[0] * Vector3.left; z = (z - x * Vector3.Dot(x, z)).normalized; watch.SetPositionAndRotation(c - x * 0.072f + z * 0.0605f, Quaternion.LookRotation(-z, Vector3.Cross(-z, x)));
         }
     }

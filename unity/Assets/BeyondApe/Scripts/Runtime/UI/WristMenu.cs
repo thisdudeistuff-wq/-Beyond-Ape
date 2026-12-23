@@ -20,7 +20,7 @@ namespace BeyondApe
 
         private void Awake()
         {
-            canvas = GetComponent<Canvas>(); full = transform.localScale; tabs.Bind(i => { tab = i; sure = false; people.Reset(); Dirty(); }); close.Clicked += Close; mic.Clicked += MicCapture.Instance.Toggle; missionMic.Clicked += MicCapture.Instance.Toggle; ready.Clicked += () => { if (Room && Room.Me(out PlayerRow me)) Room.ReadyRpc(!me.ready); }; recentre.Clicked += () => PlayerRig.Instance.Recentre(); invite.Clicked += () => Room?.Answer(true); leave.Clicked += Leave; exit.Clicked += Leave;
+            canvas = GetComponent<Canvas>(); full = transform.localScale; tabs.Bind(i => { tab = i; sure = false; people.Reset(); Dirty(); }); close.Clicked += Close; mic.Clicked += () => MicCapture.Instance.Toggle(); missionMic.Clicked += () => MicCapture.Instance.Toggle(); ready.Clicked += () => { if (Room && Room.Me(out PlayerRow me)) Room.ReadyRpc(!me.ready); }; recentre.Clicked += () => PlayerRig.Instance.Recentre(); invite.Clicked += () => Room?.Answer(true); leave.Clicked += Leave; exit.Clicked += Leave;
             for (int i = 0; i < tapes.Length; i++) { Catalog.Tape t = Catalog.Tapes[i]; tapes[i].title.text = t.title; tapes[i].text.text = t.text; tapes[i].unknown.text = Catalog.Maps[(int)t.map].title.Replace("The ", ""); } gameObject.SetActive(false);
         }
         public void Toggle() { if (IsOpen) Close(); else Open(); }

@@ -55,6 +55,6 @@ Material:
     - _RoughnessOffset: 0
     - _UVScale: 63.99902
     m_Colors:
-    - _BaseColor: {r: 0.9, g: 0.93, b: 0.82, a: 1}
+    - _BaseColor: {r: 0.9546872, g: 0.9685766, b: 0.9162735, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
