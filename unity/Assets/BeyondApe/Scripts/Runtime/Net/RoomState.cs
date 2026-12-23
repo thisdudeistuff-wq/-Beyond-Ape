@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using BeyondApe.Core;
+using Unity.Collections;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace BeyondApe
+{
+    /// <summary>
+    /// The lobby everyone is in: who is here, who leads, what is picked, and whether an expedition is running.
+    /// The host's copy decides; everyone else's copy is kept in step by Netcode.
+    /// </summary>
+    public sealed class RoomState : NetworkBehaviour
+    {
+        public static RoomState Instance { get; private set; }
+        /// <summary>Anything about the room or its players changed.</summary>
+        public static event Action Changed;
+
+        [Tooltip("Spawned by the host in each map to run the expedition.")] public NetworkObject directorPrefab;
+
+        private readonly NetworkVariable<RoomInfo> info = new NetworkVariable<RoomInfo>(new RoomInfo { count = -1 });
+        private readonly NetworkList<PlayerRow> rows = new NetworkList<PlayerRow>();
+
+        public RoomInfo Info => info.Value;
+        public int Count => rows.Count;
+        public bool Leader => IsSpawned && info.Value.leader == NetworkManager.LocalClientId;
+        public ResultNet[] Results { get; private set; }
+        public bool Won { get; private set; }
+        public float ResultsUntil { get; private set; }
+        public float ExpeditionTime { get; private set; }
+        /// <summary>An invitation waiting for an answer.</summary>
+        public (string party, string from)? Invite { get; private set; }
+        public event Action<int> Counted;
+        public event Action ResultsIn;
+        public event Action<ulong, string> Emoted;
+
+        // ---- host only
+        private float countAt, homeAt, leaveAt, pingAt; private string destination;
+        private readonly Dictionary<string, int> strikes = new Dictionary<string, int>();
+        private readonly Dictionary<string, HashSet<string>> reports = new Dictionary<string, HashSet<string>>();
+        private readonly HashSet<ulong> arrived = new HashSet<ulong>();
+
+        // ================================================================================================ life
+        public override void OnNetworkSpawn()
+        {
+            Instance = this; DontDestroyOnLoad(gameObject); info.OnValueChanged += Info_; rows.OnListChanged += Rows_; Profile.Changed += Introduce;
+            if (IsServer) { NetworkManager.OnClientDisconnectCallback += Left; SceneManager.sceneLoaded += Loaded; }
+            Introduce(); Changed?.Invoke();
+        }
+        public override void OnNetworkDespawn()
+        {
+            Profile.Changed -= Introduce; SceneManager.sceneLoaded -= Loaded; if (NetworkManager) NetworkManager.OnClientDisconnectCallback -= Left; if (Instance == this) Instance = null; Changed?.Invoke();
+        }
+        private void Info_(RoomInfo was, RoomInfo now)
+        {
+            if (was.phase == Phase.Countdown && now.phase == Phase.Lobby) Counted?.Invoke(-1); else if (now.phase == Phase.Countdown && was.count != now.count) Counted?.Invoke(now.count);
+            if (IsServer && was.phase != now.phase) Session.Instance.PhaseChanged(); Changed?.Invoke();
+        }
+        private void Rows_(NetworkListEvent<PlayerRow> e) => Changed?.Invoke();
+        /// <summary>Called once by the host, right after opening the lobby.</summary>
+        public void Open(string code, bool open) => info.Value = new RoomInfo { code = new FixedString32Bytes(code), open = open, count = -1, leader = NetworkManager.ServerClientId };
+
+        // ================================================================================================ looking things up
+        public PlayerRow Row(int i) => rows[i];
+        public bool Find(ulong client, out PlayerRow r) { for (int i = 0; i < rows.Count; i++) if (rows[i].client == client) { r = rows[i]; return true; } r = default; return false; }
+        public bool Seat(int seat, out PlayerRow r) { for (int i = 0; i < rows.Count; i++) if (rows[i].seat == seat) { r = rows[i]; return true; } r = default; return false; }
+        public string NameOf(int seat) => Seat(seat, out PlayerRow r) ? r.name.ToString() : "Someone";
+        public bool Me(out PlayerRow r) { if (IsSpawned) return Find(NetworkManager.LocalClientId, out r); r = default; return false; }
+        public int MySeat => Me(out PlayerRow r) ? r.seat : 0;
+        /// <summary>Best explorers first: level, then escapes, then name.</summary>
+        public List<PlayerRow> Ranked()
+        {
+            var l = new List<PlayerRow>(); for (int i = 0; i < rows.Count; i++) l.Add(rows[i]);
+            l.Sort((a, b) => a.level != b.level ? b.level - a.level : a.escapes != b.escapes ? b.escapes - a.escapes : string.CompareOrdinal(a.name.ToString(), b.name.ToString())); return l;
+        }
+        private int Index(ulong client) { for (int i = 0; i < rows.Count; i++) if (rows[i].client == client) return i; return -1; }
+        private void Edit(ulong client, Func<PlayerRow, PlayerRow> f) { int i = Index(client); if (i < 0) return; PlayerRow r = f(rows[i]); if (!r.Equals(rows[i])) rows[i] = r; }
+        private void Room(Func<RoomInfo, RoomInfo> f) => info.Value = f(info.Value);
+
+        // ================================================================================================ coming and going
+        private void Introduce()
+        {
+            if (!IsSpawned) return; ProfileData p = Profile.Data;
+            IntroduceRpc(new Introduction { id = new FixedString64Bytes(p.id), name = new FixedString64Bytes(p.name), look = new FixedString128Bytes(p.look), level = (ushort)Profile.Level, escapes = (ushort)Mathf.Min(65535, p.escapes), party = new FixedString32Bytes(Party.Code) });
+        }
+        [Rpc(SendTo.Server)]
+        private void IntroduceRpc(Introduction w, RpcParams q = default)
+        {
+            ulong c = q.Receive.SenderClientId; string name = Words.Name(w.name.ToString()); int i = Index(c); PlayerRow r;
+            if (i < 0)
+            {
+                int seat = 1; while (Seat(seat, out _)) seat++; r = new PlayerRow { client = c, seat = (byte)seat, id = w.id, status = info.Value.phase == Phase.Game ? Status.Alive : Status.Lobby };
+                if (c != NetworkManager.ServerClientId) SayRpc(new FixedString128Bytes(name + " joined"), (byte)Tone.Dim, RpcTarget.ClientsAndHost);
+            }
+            else r = rows[i];
+            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
+        }
+        private void Left(ulong c)
+        {
+            if (!IsServer || !Find(c, out PlayerRow r)) return; rows.RemoveAt(Index(c)); arrived.Remove(c); if (GameDirector.Instance) { int s = GameDirector.Instance.StrikesOf(r.seat); if (s > 0) strikes[r.id.ToString()] = s; GameDirector.Instance.Remove(r.seat); }
+            SayRpc(new FixedString128Bytes(r.name + " left"), (byte)Tone.Dim, RpcTarget.ClientsAndHost); if (info.Value.leader == c) Room(v => { v.leader = NetworkManager.ServerClientId; return v; }); if (info.Value.phase == Phase.Countdown) Stop();
+        }
+
+        /// <summary>Tell the host this player is standing in the place it loaded.</summary>
+        [Rpc(SendTo.Server)]
+        public void ArrivedRpc(RpcParams q = default)
+        {
+            ulong c = q.Receive.SenderClientId; arrived.Add(c); if (info.Value.phase != Phase.Game || !Find(c, out PlayerRow r) || !GameDirector.Instance) return;
+            strikes.TryGetValue(r.id.ToString(), out int had); GameDirector.Instance.Admit(r.seat, r.name.ToString(), had);
+        }
+        public bool Here(ulong client) => arrived.Contains(client);
+        public void SetStatus(int seat, Status s) { if (Seat(seat, out PlayerRow r)) Edit(r.client, x => { x.status = s; return x; }); }
+
+        // ================================================================================================ requests from anyone, checked by the host
+        private bool FromLeader(RpcParams q, string what)
+        {
+            if (q.Receive.SenderClientId == info.Value.leader) return true; SayRpc(new FixedString128Bytes("Only the lobby leader can " + what + "."), (byte)Tone.Bad, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); return false;
+        }
+        [Rpc(SendTo.Server)] public void ReadyRpc(bool on, RpcParams q = default) => Edit(q.Receive.SenderClientId, r => { r.ready = on; r.status = info.Value.phase == Phase.Game ? r.status : on ? Status.Ready : Status.Lobby; return r; });
+        [Rpc(SendTo.Server)]
+        public void PickRpc(MapId map, byte difficulty, RpcParams q = default)
+        {
+            if (info.Value.phase != Phase.Lobby || !FromLeader(q, "pick the destination") || (int)map >= Catalog.Maps.Length) return;
+            Room(v => { v.map = map; v.difficulty = (byte)Mathf.Min(difficulty, 2); return v; }); ClearReady();
+        }
+        [Rpc(SendTo.Server)]
+        public void StartRpc(RpcParams q = default)
+        {
+            if (info.Value.phase != Phase.Lobby || !FromLeader(q, "start")) return; bool all = true; for (int i = 0; i < rows.Count; i++) all &= rows[i].ready || rows[i].client == q.Receive.SenderClientId;
+            countAt = Time.time; Room(v => { v.phase = Phase.Countdown; v.count = (sbyte)(all ? 5 : 10); return v; });
+        }
+        [Rpc(SendTo.Server)] public void CancelRpc(RpcParams q = default) { if (info.Value.phase == Phase.Countdown && q.Receive.SenderClientId == info.Value.leader) Stop(); }
+        [Rpc(SendTo.Server)] public void OpenRpc(bool on, RpcParams q = default) { if (FromLeader(q, "do that")) ShowOpen(on); }
+        /// <summary>Host only: list this lobby publicly, or stop listing it.</summary>
+        public void ShowOpen(bool on) { if (!IsServer) return; Room(v => { v.open = on; return v; }); Session.Instance.SetOpen(on); }
+        [Rpc(SendTo.Server)]
+        public void KickRpc(ulong who, RpcParams q = default)
+        {
+            if (!FromLeader(q, "do that") || who == q.Receive.SenderClientId || who == NetworkManager.ServerClientId || !Find(who, out PlayerRow r)) return; Session.Instance.Ban(r.id.ToString()); NetworkManager.DisconnectClient(who, "The lobby leader removed you.");
+        }
+        [Rpc(SendTo.Server)]
+        public void PromoteRpc(ulong who, RpcParams q = default)
+        {
+            if (!FromLeader(q, "do that") || !Find(who, out PlayerRow r)) return; Room(v => { v.leader = who; return v; }); SayRpc(new FixedString128Bytes(r.name + " is now the leader"), (byte)Tone.Good, RpcTarget.ClientsAndHost);
+        }
+        [Rpc(SendTo.ClientsAndHost)] public void EmoteRpc(FixedString32Bytes what, RpcParams q = default) => Emoted?.Invoke(q.Receive.SenderClientId, what.ToString());
+        [Rpc(SendTo.SpecifiedInParams)] private void SayRpc(FixedString128Bytes msg, byte tone, RpcParams to = default) => App.Say(msg.ToString(), (Tone)tone);
+        /// <summary>Host only: a line of text on everyone's view.</summary>
+        public void Announce(string msg, Tone tone) => SayRpc(new FixedString128Bytes(msg), (byte)tone, RpcTarget.ClientsAndHost);
+        private void ClearReady() { for (int i = 0; i < rows.Count; i++) if (rows[i].ready || rows[i].status == Status.Ready) { PlayerRow r = rows[i]; r.ready = false; r.status = Status.Lobby; rows[i] = r; } }
+
+        // ================================================================================================ reports
+        /// <summary>Something said into a microphone cannot be unsaid, so three separate reports from half the lobby switch it off at once.</summary>
+        [Rpc(SendTo.Server)]
+        public void ReportRpc(ulong who, byte reason, RpcParams q = default)
+        {
+            ulong from = q.Receive.SenderClientId; if (from == who || reason >= Catalog.ReportReasons.Length || !Find(who, out PlayerRow r) || !Find(from, out PlayerRow f)) return;
+            string key = r.id.ToString(); if (!reports.TryGetValue(key, out HashSet<string> by)) reports[key] = by = new HashSet<string>(); if (!by.Add(f.id.ToString())) return;
+            Reports.Record(new ReportRecord { reason = Catalog.ReportReasons[reason], room = info.Value.code.ToString(), place = SceneManager.GetActiveScene().name, from = f.id.ToString(), fromName = f.name.ToString(), target = key, targetName = r.name.ToString(), keptBy = "host" }, false);
+            if (reason == 3 && by.Count >= 3 && by.Count * 2 >= rows.Count - 1 && !r.silenced) { Edit(who, x => { x.silenced = true; return x; }); SayRpc(new FixedString128Bytes("Your microphone was switched off after several reports."), (byte)Tone.Bad, RpcTarget.Single(who, RpcTargetUse.Temp)); }
+        }
+
+        // ================================================================================================ parties
+        [Rpc(SendTo.Server)]
+        public void InviteRpc(ulong who, FixedString32Bytes party, RpcParams q = default) { if (Find(q.Receive.SenderClientId, out PlayerRow f)) InvitedRpc(party, f.name, RpcTarget.Single(who, RpcTargetUse.Temp)); }
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void InvitedRpc(FixedString32Bytes party, FixedString64Bytes from, RpcParams to = default)
+        {
+            Invite = (party.ToString(), from.ToString()); App.Say($"{from} invited you to a party. Open your menu to join.", Tone.Good); Sound.Ui("ui_info"); Changed?.Invoke();
+        }
+        public void Answer(bool yes) { if (Invite.HasValue && yes) Party.Join(Invite.Value.party, false); Invite = null; Changed?.Invoke(); }
+        [Rpc(SendTo.Server)] public void PartyKickRpc(ulong who, FixedString32Bytes party) { if (Find(who, out PlayerRow r) && r.party == party) PartyOutRpc(RpcTarget.Single(who, RpcTargetUse.Temp)); }
+        [Rpc(SendTo.SpecifiedInParams)] private void PartyOutRpc(RpcParams to = default) { Party.Leave(); App.Say("You were removed from the party.", Tone.Bad); }
+        /// <summary>The leader of a party is moving to another lobby: everyone in the party goes too.</summary>
+        [Rpc(SendTo.NotMe)]
+        public void FollowRpc(FixedString32Bytes party, FixedString32Bytes code) { if (Party.Code.Length > 0 && Party.Code == party.ToString() && !Party.Leading) Party.Follow(code.ToString()); }
+
+        // ================================================================================================ match flow, host only
+        private void Stop() => Room(v => { v.phase = Phase.Lobby; v.count = -1; return v; });
+        private void Update()
+        {
+            if (!IsServer || !IsSpawned) return; float t = Time.time;
+            if (info.Value.phase == Phase.Countdown && t - countAt >= 1) { countAt += 1; if (info.Value.count > 1) Room(v => { v.count--; return v; }); else Launch(); }
+            if (info.Value.phase == Phase.Results && t >= homeAt && destination == null) Depart(Catalog.LobbyScene);
+            if (destination != null && t >= leaveAt)
+            {
+                string to = destination; destination = null; arrived.Clear(); if (to == Catalog.LobbyScene) { Room(v => { v.phase = Phase.Lobby; v.count = -1; return v; }); for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; r.ready = false; r.status = Status.Lobby; rows[i] = r; } }
+                NetworkManager.SceneManager.LoadScene(to, LoadSceneMode.Single);
+            }
+            if (t > pingAt) { pingAt = t + 3; for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; ushort p = r.client == NetworkManager.ServerClientId ? (ushort)0 : (ushort)Mathf.Min(999, NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(r.client)); if (Mathf.Abs(p - r.ping) > 12) { r.ping = p; rows[i] = r; } } }
+        }
+        private void Launch()
+        {
+            strikes.Clear(); Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; r.ready = false; r.status = Status.Alive; rows[i] = r; }
+            Depart(Catalog.Maps[(int)info.Value.map].scene);
+        }
+        private void Depart(string scene) { destination = scene; leaveAt = Time.time + 1.1f; DepartRpc(new FixedString32Bytes(scene)); }
+        [Rpc(SendTo.ClientsAndHost)] private void DepartRpc(FixedString32Bytes scene) { if (scene.ToString() != Catalog.LobbyScene) { Results = null; Profile.Data.games++; } App.Instance.Depart(scene.ToString()); }
+        private void Loaded(Scene s, LoadSceneMode m)
+        {
+            if (!IsServer || info.Value.phase != Phase.Game || s.name != Catalog.Maps[(int)info.Value.map].scene) return;
+            NetworkObject d = Instantiate(directorPrefab); d.GetComponent<GameDirector>().Prepare(info.Value.map, info.Value.difficulty); d.Spawn(true);
+        }
+
+        /// <summary>Host only: the expedition is over.</summary>
+        public void Finish(bool win, List<ResultRow> list, Dictionary<int, List<string>> tapes, float seconds)
+        {
+            var o = new ResultNet[list.Count]; for (int i = 0; i < o.Length; i++) o[i] = new ResultNet(list[i]); homeAt = Time.time + 14; Room(v => { v.phase = Phase.Results; return v; }); ResultsRpc(o, win, seconds);
+            foreach (KeyValuePair<int, List<string>> t in tapes) if (t.Value.Count > 0 && Seat(t.Key, out PlayerRow r)) TapesRpc(new FixedString512Bytes(string.Join(",", t.Value)), RpcTarget.Single(r.client, RpcTargetUse.Temp));
+        }
+        [Rpc(SendTo.ClientsAndHost)]
+        private void ResultsRpc(ResultNet[] list, bool win, float seconds)
+        {
+            Results = list; Won = win; ResultsUntil = Time.time + 14; ExpeditionTime = seconds; int me = MySeat;
+            foreach (ResultNet r in list) if (r.seat == me && Profile.Reward(r.coins, r.xp, r.rescues, r.escaped)) App.Say($"Level {Profile.Level}!", Tone.Good, "level");
+            ResultsIn?.Invoke(); Changed?.Invoke();
+        }
+        [Rpc(SendTo.SpecifiedInParams)] private void TapesRpc(FixedString512Bytes ids, RpcParams to = default) { foreach (string id in ids.ToString().Split(',')) Profile.Tape(id); }
+        /// <summary>Host only: end the expedition early and take everybody home.</summary>
+        [Rpc(SendTo.Server)] public void AbandonRpc(RpcParams q = default) { if (info.Value.phase == Phase.Game && FromLeader(q, "end the expedition") && GameDirector.Instance) GameDirector.Instance.Abandon(); }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { Instance = null; Changed = null; }
+    }
+
+    /// <summary>
+    /// A party sticks together: when its leader goes to another lobby, everyone in it follows. It lives on each member's own device,
+    /// so it survives changing lobbies.
+    /// </summary>
+    public static class Party
+    {
+        public static string Code { get; private set; } = "";
+        public static bool Leading { get; private set; }
+        public static bool In => Code.Length > 0;
+        public static event Action Changed;
+        private static float followAt;
+
+        public static void Create() { if (In) return; Code = Words.NewCode(new Rng(Environment.TickCount), 5); Leading = true; Tell(); }
+        public static void Join(string code, bool leading) { Code = code; Leading = leading; Tell(); Sound.Ui("ui_good"); }
+        public static void Leave() { if (!In) return; Code = ""; Leading = false; Tell(); }
+        private static void Tell() { Changed?.Invoke(); Profile.Commit(); }
+        public static void Invite(PlayerRow who) { Create(); RoomState.Instance.InviteRpc(who.client, new FixedString32Bytes(Code)); App.Say($"Invited {who.name}", Tone.Good); }
+        /// <summary>Tell the party where its leader is going, just before leaving.</summary>
+        public static void Lead(string code) { if (In && Leading && RoomState.Instance && RoomState.Instance.IsSpawned) RoomState.Instance.FollowRpc(new FixedString32Bytes(Code), new FixedString32Bytes(code)); }
+        /// <summary>Give the leader a moment to open the new lobby, then join it.</summary>
+        public static async void Follow(string code)
+        {
+            if (Time.realtimeSinceStartup < followAt) return; followAt = Time.realtimeSinceStartup + 6; App.Say("Following your party", Tone.Dim); await System.Threading.Tasks.Task.Delay(4500); if (Session.Instance && Session.Instance.Code != code) Session.Instance.Join(code);
+        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { Code = ""; Leading = false; Changed = null; followAt = 0; }
+    }
+}

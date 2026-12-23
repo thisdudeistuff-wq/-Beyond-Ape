@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using BeyondApe.Core;
+using UnityEngine;
+
+namespace BeyondApe
+{
+    [Flags] public enum PoseFlags : byte { None = 0, TouchL = 1, TouchR = 2, LatchL = 4, LatchR = 8, Torch = 16, Water = 32, Speaking = 64 }
+
+    /// <summary>A dressed, animated ape driven only by a head and two hands. Everything else is worked out here.</summary>
+    [DefaultExecutionOrder(20)]
+    public sealed class ApeBody : MonoBehaviour
+    {
+        [Header("Bones")]
+        public Transform chest; public Transform belly, neck, head, jaw, eyeL, eyeR, lidL, lidR;
+        [Tooltip("Upper arm, forearm, hand; left then right.")] public Transform[] arms = new Transform[6];
+        [Tooltip("Index, middle, ring, pinky, thumb; two joints each; left then right.")] public Transform[] fingers = new Transform[20];
+        [Header("Looks")]
+        public Renderer[] fur = new Renderer[0]; public Renderer[] headParts = new Renderer[0];
+        public ProbeLit lighting; public Renderer lens; public Transform lamp, watch; public Light beam; public LODGroup lods; public Transform[] contactShadows = new Transform[0];
+
+        // ---- inputs, set before LateUpdate
+        [NonSerialized] public Vector3 headPos, velocity; [NonSerialized] public Quaternion headRot = Quaternion.identity;
+        [NonSerialized] public readonly Vector3[] hands = new Vector3[2]; [NonSerialized] public readonly Quaternion[] handRots = { Quaternion.identity, Quaternion.identity };
+        [NonSerialized] public readonly float[] curl = new float[4];
+        [NonSerialized] public PoseFlags flags; [NonSerialized] public float voice; [NonSerialized] public Vector3 aim = Vector3.forward; [NonSerialized] public Vector3? lookAt;
+        [NonSerialized] public bool own, watchOn, beamAllowed = true;
+        public Look Look { get; private set; }
+        public Vector3 Mouth => headPos + headRot * new Vector3(0, -0.05f, 0.12f);
+
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor");
+        private struct Grip { public Vector3 f, t, p, curl, thumb; }
+        private readonly Grip[] bind = new Grip[2]; private readonly Limb[] limb = new Limb[2];
+        private readonly Dictionary<string, GameObject> worn = new Dictionary<string, GameObject>();
+        private Vector3 neckAt, chestAt, headAt, lean, leanV, lastVel, gaze; private float bodyYaw, sway, swayV, blinkAt, blink, jawOpen, gazeAt, clock; private bool fresh = true, shown = true;
+
+        private void Awake()
+        {
+            clock = UnityEngine.Random.value * 10; blinkAt = 1 + UnityEngine.Random.value * 3;
+            Vector3 At(Transform t) => transform.InverseTransformPoint(t.position);
+            neckAt = At(neck); chestAt = At(chest); headAt = At(head);
+            for (int i = 0; i < 2; i++)
+            {
+                float s = i == 1 ? 1 : -1; var g = new Grip { f = new Vector3(s * 0.7071f, -0.7071f, 0), t = Vector3.forward, p = new Vector3(-s * 0.7071f, -0.7071f, 0) };
+                g.curl = Vector3.Cross(g.f, g.p).normalized; g.thumb = (Vector3.Cross(g.t, g.p) - g.f * 0.2f).normalized; bind[i] = g;
+                limb[i] = new Limb(arms[i * 3], arms[i * 3 + 1], arms[i * 3 + 2], (-g.p + new Vector3(0, 0, -0.6f)).normalized);
+            }
+        }
+
+        /// <summary>Forget how the body was moving, after a teleport.</summary>
+        public void Snap() => fresh = true;
+        public bool Shown { get => shown; set { if (shown == value) return; shown = value; foreach (Renderer r in GetComponentsInChildren<Renderer>(true)) r.enabled = value; } }
+
+        /// <summary>The player's own head is drawn in mirrors and shadows, but not around their eyes.</summary>
+        public void MakeOwn() { own = true; foreach (Renderer r in headParts) r.gameObject.layer = Layers.OwnHead; }
+
+        public void Dress(Look l)
+        {
+            Look = l; Color c = Catalog.FurColor(l.fur) * 1.35f; c.a = 1; foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetColor(BaseColor, c);
+            var keep = new HashSet<string>(); for (int i = 0; i < 4; i++) keep.Add(l[(Slot)i]);
+            foreach (string k in new List<string>(worn.Keys)) if (!keep.Contains(k)) { Destroy(worn[k]); worn.Remove(k); }
+            foreach (string id in keep)
+            {
+                Cosmetic item = Catalog.Find(id); GameObject prefab = item == null ? null : Library.Active.Wear(id); if (!prefab || worn.ContainsKey(id)) continue;
+                bool onHead = item.slot == Slot.Hat || item.slot == Slot.Face; Transform bone = onHead ? head : chest; GameObject g = Instantiate(prefab, bone, false); g.transform.localPosition = -(onHead ? headAt : chestAt); g.name = item.name; worn[id] = g;
+                foreach (Renderer r in g.GetComponentsInChildren<Renderer>()) { lighting.Take(r); if (own && onHead) r.gameObject.layer = Layers.OwnHead; r.enabled = shown; }
+            }
+        }
+
+        private void LateUpdate()
+        {
+            float dt = Time.deltaTime; clock += dt; Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
+            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Shadows();
+        }
+
+        private void Torso(float dt)
+        {
+            // The torso follows the head, turning towards wherever the hands are working.
+            Vector3 f = headRot * Vector3.forward, u = headRot * Vector3.up; float yaw = Mathf.Abs(f.y) < 0.85f ? Mathf.Atan2(f.x, f.z) : Mathf.Atan2(-u.x * Mathf.Sign(f.y), -u.z * Mathf.Sign(f.y));
+            Vector3 across = hands[1] - hands[0]; across.y = 0; if (across.sqrMagnitude > 0.02f) { float d = Angle.Wrap(Mathf.Atan2(-across.z, across.x) - yaw); if (Mathf.Abs(d) < 1.6f) yaw += Mathf.Clamp(d, -0.75f, 0.75f) * 0.45f; }
+            if (fresh) { bodyYaw = yaw; lean = leanV = Vector3.zero; lastVel = velocity; fresh = false; }
+            bodyYaw += Angle.Wrap(yaw - bodyYaw) * Turn.Ease(dt, 9); float over = Angle.Wrap(yaw - bodyYaw); if (Mathf.Abs(over) > 1.1f) bodyYaw += over - Mathf.Sign(over) * 1.1f;
+            // Swinging mass: the body lags behind sudden changes of speed.
+            if (dt > 0)
+            {
+                Vector3 acc = Vector3.ClampMagnitude((velocity - lastVel) / dt, 40); lastVel = velocity; Vector3 want = acc * -0.010f + velocity * -0.045f; want.y = 0; want = Vector3.ClampMagnitude(want, 0.55f);
+                leanV = (leanV + (want - lean) * (90 * dt)) * Mathf.Exp(-9 * dt); lean = Vector3.ClampMagnitude(lean + leanV * dt, 0.7f);
+            }
+            // Seen through your own eyes the body may trail behind but never swing up in front of the view.
+            if (own) { Vector3 fw = Angle.Forward(bodyYaw); float ahead = Vector3.Dot(lean, fw); if (ahead > 0.06f) lean += fw * (0.06f - ahead); }
+            Quaternion tilt = lean.sqrMagnitude > 1e-9f ? Quaternion.AngleAxis(-lean.magnitude * Mathf.Rad2Deg, new Vector3(lean.z, 0, -lean.x)) : Quaternion.identity;
+            Quaternion chestQ = tilt * Quaternion.Euler(0, bodyYaw * Mathf.Rad2Deg, 0) * Turn.X(-0.16f + Mathf.Min(0, Mathf.Asin(Mathf.Clamp(f.y, -1, 1))) * 0.22f + Mathf.Sin(clock * 1.7f) * 0.012f); float breath = 1 + Mathf.Sin(clock * 1.7f) * 0.012f; chest.localScale = new Vector3(breath, 1, breath);
+            // Hang the chest from the base of the skull.
+            Vector3 neckPos = headPos + Quaternion.Slerp(headRot, chestQ, 0.55f) * neckAt; chest.SetPositionAndRotation(neckPos + chestQ * (chestAt - neckAt), chestQ);
+            neck.rotation = Quaternion.Slerp(chestQ, headRot, 0.5f); head.SetPositionAndRotation(headPos + headRot * headAt, headRot);
+            // No legs: the round end of the body trails behind and swings back.
+            float trail = Mathf.Clamp((Quaternion.Inverse(chestQ) * velocity).z * 0.16f + Mathf.Max(0, -velocity.y) * 0.08f, -0.9f, 1.1f); swayV = (swayV + (trail - sway) * 60 * dt) * Mathf.Exp(-7 * dt); sway += swayV * dt; belly.localRotation = Turn.X(sway * 0.26f);
+        }
+
+        private void Arm(int i)
+        {
+            float s = i == 1 ? 1 : -1; Grip b = bind[i]; Vector3 f = handRots[i] * Vector3.forward, th = handRots[i] * Vector3.up;
+            Vector3 pole = chest.rotation * new Vector3(s * 0.75f, -0.25f, -0.65f) - th * 0.25f - f * 0.15f; limb[i].Reach(hands[i] - f * 0.05f, pole); arms[i * 3 + 2].rotation = Limb.Between(b.f, b.t, f, th);
+            bool touch = (flags & (i == 1 ? PoseFlags.TouchR : PoseFlags.TouchL)) != 0, latch = (flags & (i == 1 ? PoseFlags.LatchR : PoseFlags.LatchL)) != 0;
+            float ci = latch ? 0.75f : touch ? Mathf.Min(0.06f, curl[i * 2]) : curl[i * 2], cr = latch ? 0.85f : touch ? Mathf.Min(0.06f, curl[i * 2 + 1]) : curl[i * 2 + 1];
+            for (int j = 0; j < 4; j++)
+            {
+                float c = (j == 0 ? ci : cr) + (touch ? 0 : 0.10f + j * 0.03f), spread = (1.5f - j) * (touch ? 0.12f : 0.04f) * (1 - c); int o = i * 10 + j * 2;
+                fingers[o].localRotation = Turn.Axis(b.curl, c * 1.25f) * Turn.Axis(b.p, spread * (i == 1 ? -1 : 1)); fingers[o + 1].localRotation = Turn.Axis(b.curl, c * 1.45f);
+            }
+            fingers[i * 10 + 8].localRotation = Turn.Axis(b.thumb, cr * 0.6f); fingers[i * 10 + 9].localRotation = Turn.Axis(b.thumb, cr * 0.7f);
+        }
+
+        private void Face(float dt)
+        {
+            jawOpen += (Mathf.Min(1, voice * 2.4f) - jawOpen) * Turn.Ease(dt, 24); jaw.localRotation = Turn.X(-jawOpen * 0.34f);
+            if ((blinkAt -= dt) < 0) { blink = 1; blinkAt = 1.6f + UnityEngine.Random.value * 4.5f; }
+            blink = Mathf.Max(0, blink - dt * 6.5f); lidL.localRotation = lidR.localRotation = Turn.X(-(Mathf.Sin(Mathf.Min(1, blink) * Mathf.PI) * 1.35f + 0.04f));
+            if ((gazeAt -= dt) < 0)
+            {
+                gazeAt = 0.4f + UnityEngine.Random.value * 1.8f;
+                if (lookAt.HasValue) { Vector3 d = (Quaternion.Inverse(headRot) * (lookAt.Value - headPos)).normalized; gaze = d.z > 0.4f ? new Vector3(-Mathf.Asin(Mathf.Clamp(d.y, -0.4f, 0.4f)), Mathf.Clamp(Mathf.Atan2(d.x, d.z), -0.5f, 0.5f), 0) : Vector3.zero; }
+                else gaze = new Vector3((UnityEngine.Random.value - 0.5f) * 0.25f, (UnityEngine.Random.value - 0.5f) * 0.6f, 0);
+            }
+            Quaternion q = Quaternion.Euler(gaze * Mathf.Rad2Deg); eyeL.localRotation = Quaternion.Slerp(eyeL.localRotation, q, Turn.Ease(dt, 26)); eyeR.localRotation = Quaternion.Slerp(eyeR.localRotation, q, Turn.Ease(dt, 26));
+        }
+
+        /// <summary>A lamp clipped to the chest strap keeps both hands free for climbing.</summary>
+        private void Lamp()
+        {
+            bool on = (flags & PoseFlags.Torch) != 0 && shown; foreach (Material m in lens.sharedMaterials) m.SetColor(Emission, on ? new Color(6, 5.4f, 4.2f) : Color.black);
+            bool lit = on && beamAllowed; if (beam.enabled != lit) beam.enabled = lit; if (!lit) return;
+            beam.transform.SetPositionAndRotation(lamp.position + aim * 0.05f, Quaternion.LookRotation(aim)); beam.intensity = 4.4f * (1 + Mathf.Sin(Time.time * 41) * 0.012f);
+        }
+
+        private void Shadows()
+        {
+            for (int i = 0; i < contactShadows.Length; i++)
+            {
+                Vector3 p = i == 0 ? headPos : hands[i - 1]; float max = i == 0 ? 1.7f : 0.5f, r = i == 0 ? 0.24f : 0.075f; Transform t = contactShadows[i];
+                bool on = shown && Physics.Raycast(p, Vector3.down, out RaycastHit h, max, Layers.Solid, QueryTriggerInteraction.Ignore) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
+                Physics.Raycast(p, Vector3.down, out h, max, Layers.Solid, QueryTriggerInteraction.Ignore); float k = Mathf.Max(0, 1 - h.distance / max); t.SetPositionAndRotation(h.point + h.normal * 0.006f, Quaternion.FromToRotation(Vector3.up, h.normal)); t.localScale = Vector3.one * (r * 2 * (1 + h.distance * 0.5f) * (0.35f + 0.65f * k));
+            }
+        }
+
+        /// <summary>Strap the mission watch to the left forearm, face on the back of the wrist.</summary>
+        private void Watch()
+        {
+            bool on = watchOn && shown;             if (watch.gameObject.activeSelf != on) watch.gameObject.SetActive(on); if (!on) return;
+            Vector3 e = arms[1].position, c = arms[2].position, x = (c - e).normalized, z = handRots[0] * Vector3.left; z = (z - x * Vector3.Dot(x, z)).normalized; watch.SetPositionAndRotation(c - x * 0.072f + z * 0.0605f, Quaternion.LookRotation(-z, Vector3.Cross(-z, x)));
+        }
+    }
+}

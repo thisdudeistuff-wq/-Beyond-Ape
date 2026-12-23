@@ -17,6 +17,8 @@ namespace BeyondApe.Core
         public readonly float step;
         public readonly float bottom;
         private readonly byte[] nav;
+        /// <summary>Whether monsters can walk on a grid square.</summary>
+        public bool Walkable(int cell) => nav[cell] != 0;
         private readonly byte[] zones;
         private readonly int zoneNx, zoneNz;
         private readonly float zoneCell;

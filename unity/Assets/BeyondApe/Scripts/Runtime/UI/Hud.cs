@@ -1,0 +1,51 @@
+using System;
+using System.Collections.Generic;
+using BeyondApe.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BeyondApe
+{
+    [Serializable] public sealed class Pill { public CanvasGroup group; public RectTransform box; public TMP_Text text; public Image dot; }
+
+    /// <summary>Short messages that drift along in front of you, sound captions, titles, and the small prompts that hang over things you can use.</summary>
+    [DefaultExecutionOrder(60)]
+    public sealed class Hud : MonoBehaviour
+    {
+        private struct Note { public string text; public Tone tone; public float until; }
+        public Canvas view, prompt; public Pill[] notes = new Pill[4], captions = new Pill[3]; public TMP_Text big, small; public CanvasGroup title; public RectTransform hintBox; public TMP_Text hint;
+        private readonly List<Note> said = new List<Note>(), heard = new List<Note>(); private float titleUntil, hintAt = -9; private Vector3 at; private bool first = true, dirty = true;
+        private static readonly (string key, string text)[] Sounds =
+        {
+            ("lank_notice", "joints cracking"), ("lank_charge", "a rising shriek"), ("lank_step", "heavy footsteps"), ("hark_screech", "a tearing screech"), ("hark_listen", "wet clicking"), ("hark_step", "claws on metal"), ("bather_freeze", "porcelain clinking"), ("bather_step", "bare porcelain feet"), ("whisper", "a whisper behind you"), ("knock", "three knocks"), ("drag", "something being dragged"),
+            ("footsteps", "footsteps"), ("phone", "a phone ringing"), ("groan", "metal groaning"), ("tannoy", "an announcement"), ("arrive", "a distant cry"), ("blackout", "the power failing"), ("doors", "lift doors opening"), ("burst", "steam bursting"), ("shatter", "glass breaking"), ("tone", "a sung note"),
+        };
+        private void OnEnable() => Sound.Heard += Caption;
+        private void OnDisable() => Sound.Heard -= Caption;
+
+        public void Toast(string text, Tone tone)
+        {
+            if (string.IsNullOrEmpty(text)) return; int i = said.FindIndex(n => n.text == text); var note = new Note { text = text, tone = tone, until = Time.time + 3.4f + text.Length * 0.035f }; if (i >= 0) said[i] = note; else { said.Add(note); if (said.Count > notes.Length) said.RemoveAt(0); } dirty = true;
+        }
+        private void Caption(string id, Vector3? where)
+        {
+            if (!Settings.Data.captions || App.Instance.InLobby || where.HasValue && (where.Value - Sound.Ear).sqrMagnitude > 484) return; foreach (var s in Sounds) if (id.StartsWith(s.key, StringComparison.Ordinal)) { int i = heard.FindIndex(n => n.text == s.text); var note = new Note { text = s.text, until = Time.time + 2.2f }; if (i >= 0) heard[i] = note; else { heard.Add(note); if (heard.Count > captions.Length) heard.RemoveAt(0); } dirty = true; return; }
+        }
+        public void Title(string text, string under, float seconds) { big.text = text; small.text = under; big.fontSize = text.Length < 4 ? 190 : 82; titleUntil = Time.time + seconds; }
+        /// <summary>Show a prompt this frame. Stop calling and it goes away.</summary>
+        public void Hint(string text, Vector3 where) { if (string.IsNullOrEmpty(text)) return; hintAt = Time.time; if (hint.text != text) { hint.text = text; hintBox.sizeDelta = new Vector2(Mathf.Min(710, hint.GetPreferredValues(text).x + 56), hintBox.sizeDelta.y); } prompt.transform.position = where; }
+
+        private void LateUpdate()
+        {
+            PlayerRig p = PlayerRig.Instance; float t = Time.time, dt = Time.deltaTime; if (!p) return; if (said.RemoveAll(n => n.until < t) + heard.RemoveAll(n => n.until < t) > 0) dirty = true; if (dirty) { dirty = false; Fill(notes, said, true); Fill(captions, heard, false); }
+            bool show = t < titleUntil && big.text.Length > 0; title.alpha = Mathf.MoveTowards(title.alpha, show ? 1 : 0, dt * 3.5f); bool black = p.fade > 0.5f || !p.Placed; Quaternion q = p.HeadRot; float d = p.InHeadset ? 1.05f : 0.8f; Vector3 want = p.eyes.transform.position + p.eyes.transform.rotation * new Vector3(0, black ? 0 : -0.04f, d);
+            view.enabled = title.alpha > 0 || said.Count > 0 || heard.Count > 0; at = first || !p.InHeadset || (at - want).sqrMagnitude > 2.56f ? want : Vector3.Lerp(at, want, Turn.Ease(dt, black ? 20 : 5)); first = false; view.transform.position = at; Vector3 look = at - p.eyes.transform.position; if (look.sqrMagnitude > 1e-4f) view.transform.rotation = p.InHeadset ? Quaternion.LookRotation(look) : p.eyes.transform.rotation; _ = q;
+            bool h = t - hintAt < 0.2f; if (prompt.enabled != h) prompt.enabled = h; if (h) { Vector3 e = prompt.transform.position - p.eyes.transform.position; prompt.transform.rotation = Quaternion.LookRotation(e); prompt.transform.localScale = Vector3.one * (0.56f / 720 * Mathf.Clamp(e.magnitude * 0.9f, 0.55f, 1.5f)); }
+        }
+        private static void Fill(Pill[] pills, List<Note> list, bool dots)
+        {
+            for (int i = 0; i < pills.Length; i++) { Pill w = pills[i]; int k = list.Count - 1 - i; bool on = k >= 0; w.group.alpha = on ? 1 : 0; if (!on) continue; Note n = list[k]; w.text.text = n.text; float width = Mathf.Min(1060, w.text.GetPreferredValues(n.text).x + (dots ? 92 : 44)); w.box.sizeDelta = new Vector2(width, w.box.sizeDelta.y); if (dots) w.dot.color = n.tone == Tone.Good ? Palette.Good : n.tone == Tone.Bad ? Palette.Bad : Palette.Accent; }
+        }
+    }
+}

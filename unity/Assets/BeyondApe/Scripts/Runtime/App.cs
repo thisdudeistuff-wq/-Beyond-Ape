@@ -1,0 +1,167 @@
+using System.Collections;
+using BeyondApe.Core;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace BeyondApe
+{
+    /// <summary>
+    /// The one object that lives for the whole game. Starts everything, takes the player from place to place,
+    /// and turns buttons, movement and rooms into sound, light and messages.
+    /// </summary>
+    [DefaultExecutionOrder(30)]
+    public sealed class App : MonoBehaviour
+    {
+        public static App Instance { get; private set; }
+
+        [Tooltip("Everything the game can put in the world.")] public Library library;
+        [Tooltip("Optional. Player reports are sent here as JSON; without it they are only saved on the reporter's and the host's devices.")] public string moderationUrl = "";
+        [Header("Parts")]
+        public Session session; public PlayerRig rig; public MicCapture mic; public Hud hud; public LoadingRoom loading; public WristMenu wrist; public ResultsScreen results; public WatchFace watch;
+
+        private static readonly string[] Tips =
+        {
+            "Slap softly. Everything that lives here has ears, eyes or patience.", "Bottles make a better decoy than your friends do.", "Two hands down at once is a jump. Two hands on opposite walls is a ladder.",
+            "Your lamp is on your chest, so your hands stay free. It also gives you away.", "If someone is taken, find the cage. It opens from the outside.",
+        };
+        public static string Tip => Tips[Random.Range(0, Tips.Length)];
+        public bool InLobby => Level.Current && Level.Current.lobby;
+        /// <summary>Standing in a place, rather than on the way to one.</summary>
+        public bool There { get; private set; }
+
+        private Coroutine trip; private bool leaving, greeted; private float noiseAt, fiveAt, gloom; private int nudges; private Loop slide, wind; private readonly bool[] wet = new bool[2]; private bool under;
+
+        private void Awake()
+        {
+            if (Instance && Instance != this) { Destroy(gameObject); return; }
+            Instance = this; DontDestroyOnLoad(gameObject); Library.Active = library; SceneManager.sceneLoaded += Loaded; rig.Slapped += Slap; rig.Landed += Land; session.Leaving += Away; session.Refused += m => Say(m, Tone.Bad); RoomState.Changed += Results;
+        }
+        private void OnDestroy() { if (Instance != this) return; SceneManager.sceneLoaded -= Loaded; RoomState.Changed -= Results; Instance = null; }
+        private ResultNet[] seen;
+        /// <summary>The expedition ended: show how it went, once.</summary>
+        private void Results() { RoomState r = RoomState.Instance; if (!r || r.Results == null || r.Results == seen || r.Info.phase != Phase.Results) return; seen = r.Results; There = There && !leaving; wrist.Close(); results.Show(); }
+
+        private void Start()
+        {
+            rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
+        }
+        private static MapId RandomMap()
+        {
+            int n = Catalog.Maps.Length, k = Random.Range(0, n); if (k == Settings.Data.lastLoading) k = (k + 1 + Random.Range(0, n - 1)) % n; Settings.Set(s => s.lastLoading = k); return (MapId)k;
+        }
+
+        // ================================================================================================ words on the player's view
+        /// <summary>A short line of text, with a sound to match.</summary>
+        public static void Say(string text, Tone tone = Tone.Dim, string sound = null)
+        {
+            if (!Instance) return; Instance.hud.Toast(text, tone); if (sound != null) Sound.Ui(sound); else if (tone != Tone.Dim) Sound.Ui(tone == Tone.Good ? "ui_good" : "ui_bad", 0.8f);
+        }
+        public static void Title(string big, string small = "", float seconds = 4) { if (Instance) Instance.hud.Title(big, small, seconds); }
+        public static void Hint(string text, Vector3 at) { if (Instance) Instance.hud.Hint(text, at); }
+
+        // ================================================================================================ going places
+        /// <summary>Everyone is about to leave for another scene.</summary>
+        public void Depart(string scene)
+        {
+            MapInfo m = null; int id = 0; for (int i = 0; i < Catalog.Maps.Length; i++) if (Catalog.Maps[i].scene == scene) { m = Catalog.Maps[i]; id = i; }
+            if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
+        }
+        private void Away() => Travel(RandomMap(), "Beyond Ape");
+        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); wrist.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); }
+        private IEnumerator Leave(MapId show, string title)
+        {
+            There = false; leaving = true; rig.fadeRate = 3; rig.fadeTo = 1; yield return new WaitForSeconds(0.42f); hud.Title("", "", 0); loading.Open(show, title, Tip); rig.Lift(); NetPlayer.ForgetAll(); leaving = false; trip = null;
+        }
+        private void Loaded(Scene s, LoadSceneMode mode) { if (!FindAnyObjectByType<Level>()) return; if (trip != null) StopCoroutine(trip); trip = StartCoroutine(Arrive()); }
+
+        private IEnumerator Arrive()
+        {
+            There = false; if (!loading.On) { rig.fade = rig.fadeTo = 1; loading.Open(RandomMap(), "Beyond Ape", Tip); } rig.Lift(); NetPlayer.ForgetAll(); Level l = Level.Current; loading.Progress(0.6f); yield return null;
+            float give = Time.realtimeSinceStartup + 20; PlayerRow me = default; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out me))) { if (Time.realtimeSinceStartup > give) { session.Alone("That lobby didn't answer."); yield break; } yield return null; }
+            var spawns = l.Markers("spawn"); LevelMarker at = spawns[(me.seat - 1) % spawns.Count]; l.Jump(at.transform.position); ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at.transform.position + Vector3.up * 1.4f); loading.Progress(1);
+            yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; rig.held = false; rig.torch = false; rig.hurt = 0; rig.Spawn(at.transform.position, at.Yaw); RoomState.Instance.ArrivedRpc(); hud.Title("", "", 0); yield return loading.Close();
+            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; trip = null; Sound.Space(l.Here.reverb);
+            if (l.lobby && !greeted) { greeted = true; yield return new WaitForSeconds(2.6f); if (Profile.Data.games == 0) Say("The computer by the arch sets your name, color and lobby code."); }
+        }
+
+        // ================================================================================================ every frame
+        private void Update()
+        {
+            HandControls L = rig.controls[0], R = rig.controls[1], menu = Settings.Data.leftMenu ? L : R, other = Settings.Data.leftMenu ? R : L; DeskControls desk = rig.Desk; mic.pushed = other.low || desk.talk; if (!There) return;
+            if (L.highDown || R.highDown || desk.lampDown && !rig.InHeadset) { rig.torch = !rig.torch; gloom = -60; Sound.Ui("torch", 0.8f); } if (menu.lowDown || desk.menuDown && !rig.InHeadset) wrist.Toggle();
+        }
+
+        private void LateUpdate()
+        {
+            float dt = Time.deltaTime; Level l = Level.Current; if (l && There) { l.Follow(rig.Head, dt); Sound.Space(l.Here.reverb); Dark(dt); HighFive(); if (Effects.Instance && !l.lobby && Random.value < dt * 7) Effects.Instance.Mote(rig.Head, l.Shown(l.Here.id) + (rig.torch ? 0.7f : 0)); }
+            Motion(); Air(l);
+        }
+
+        /// <summary>Seconds spent in the dark with the lamp off; a nudge follows, a few times at most.</summary>
+        private void Dark(float dt)
+        {
+            if (InLobby || rig.torch || nudges > 2 || !NetPlayer.Mine || NetPlayer.Mine.Row.status != Status.Alive) return; gloom = NetPlayer.Mine.body.lighting.Brightness < 0.035f ? gloom + dt : Mathf.Max(Mathf.Min(gloom, 0), gloom - dt * 2);
+            if (gloom < 1.6f) return; gloom = -25; nudges++; Say($"Too dark? {ControlNames.Lamp(rig.controls[0].style)} for your chest lamp.");
+        }
+
+        private void Slap(Contact c)
+        {
+            Sound.Slap(c.surface, c.point, c.speed); if (c.speed > 1.6f && Effects.Instance) Effects.Instance.Dust(c.point, c.normal, Mathf.Min(4, c.speed * 0.6f), Effects.DustOf(c.surface));
+            if (GameDirector.Instance && c.speed > 1.1f && Time.time - noiseAt > 0.09f) { noiseAt = Time.time; GameDirector.Instance.NoiseRpc(c.point, Mathf.Min(0.75f, (c.speed - 0.7f) * 0.115f)); }
+        }
+        private void Land(float speed, Surface s)
+        {
+            Sound.Play(s == Surface.Bouncy ? "bounce" : "land", rig.Head + Vector3.down * 0.45f, Mathf.Min(1, speed * 0.1f)); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(rig.Head, Mathf.Min(0.6f, speed * 0.06f));
+        }
+        public static void Splash(Vector3 p, float s)
+        {
+            float y = WaterVolume.HeightAt(p); if (float.IsNegativeInfinity(y)) return; p.y = y; Sound.Play(s > 1.5f ? "splash_big" : "splash_small", p, Mathf.Min(1, 0.3f + s * 0.3f)); if (Effects.Instance) Effects.Instance.Splash(p, s); WaterVolume.Splash(p, s);
+        }
+
+        /// <summary>Hands sliding, wind in the ears, going in and out of water.</summary>
+        private void Motion()
+        {
+            ArmSolver s = rig.Solver; float sl = 0; int which = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                HandState h = s.hands[i]; if (h.inWater != wet[i]) { wet[i] = h.inWater; float v = h.velocity.magnitude; if (v > 0.8f && There) Splash(h.pos, Mathf.Min(2, v * 0.25f)); }
+                if (h.touching && h.slideSpeed > sl) { sl = h.slideSpeed; which = i; }
+            }
+            bool u = s.submerged > 0.35f; if (u != under) { under = u; if (There) Splash(rig.Head, Mathf.Min(3, 0.8f + Mathf.Abs(rig.Velocity.y) * 0.4f)); }
+            if (sl > 0.7f && slide == null) slide = Sound.Loop("slide", s.hands[which].pos, 0, 1.2f, 5); if (slide != null) { slide.gain = Mathf.Min(0.5f, Mathf.Max(0, sl - 0.5f) * 0.18f); slide.rate = 0.8f + sl * 0.08f; slide.pos = s.hands[which].pos; if (sl < 0.3f) { slide.Stop(0.1f); slide = null; } }
+            float fast = rig.Velocity.magnitude; if (fast > 5.5f && wind == null) wind = Sound.Loop("wind", rig.Head, 0, 1.2f, 5, 0); if (wind != null) { wind.pos = rig.Head; wind.gain = Mathf.Min(0.55f, Mathf.Max(0, fast - 5) * 0.07f); wind.rate = 0.8f + fast * 0.03f; if (fast < 4.2f) { wind.Stop(0.4f); wind = null; } }
+        }
+
+        private void HighFive()
+        {
+            if (Time.time - fiveAt < 0.45f) return;
+            foreach (NetPlayer f in NetPlayer.All)
+            {
+                if (f.IsOwner || !f.Seen || (f.Shown.head - rig.Head).sqrMagnitude > 5.8f) continue;
+                for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
+                {
+                    Vector3 a = rig.hands[i], b = j == 0 ? f.Shown.left : f.Shown.right; if ((a - b).sqrMagnitude > 0.0169f || rig.handVel[i].magnitude + f.handSpeed[j] < 1.5f) continue;
+                    fiveAt = Time.time; Vector3 m = (a + b) / 2; Sound.Play("slap_wall", m, 1, 1.35f); if (Effects.Instance) Effects.Instance.Sparkle(m, new Color(1, 0.8f, 0.35f)); rig.Buzz(i, 1, 0.06f); return;
+                }
+            }
+        }
+
+        // ================================================================================================ background sound
+        /// <summary>What each kind of room sounds like.</summary>
+        private static void Bed(string kind, float q)
+        {
+            switch (kind)
+            {
+                case "dark": Sound.Layer("a_dark", 0.8f * q); break; case "red": Sound.Layer("a_red", 0.8f * q); break; case "shaft": Sound.Layer("a_shaft", 0.8f * q); break; case "drip": Sound.Layer("a_drip", 0.7f * q); Sound.Layer("a_dark", 0.25f * q); break;
+                case "machine": Sound.Layer("a_machine", 0.6f * q); break; case "pipes": Sound.Layer("a_pipes", 0.7f * q); break; case "boiler": Sound.Layer("a_boiler", 0.8f * q); break; case "baths": Sound.Layer("a_baths", 0.75f * q); break; case "steam": Sound.Layer("a_steam", 0.5f * q); Sound.Layer("a_baths", 0.3f * q); break;
+                case "nook": Sound.Layer("a_nook", 0.55f * q); break; case "lobby": Sound.Layer("a_lobby", 0.6f * q); break; case "shop": Sound.Layer("a_lobby", 0.35f * q); break; case "portal": Sound.Layer("a_lobby", 0.35f * q); Sound.Layer("a_dark", 0.22f * q); break; default: Sound.Layer("a_hum", 0.55f * q); break;
+            }
+        }
+        private void Air(Level l)
+        {
+            if (loading.On) { Bed(loading.Bed, 0.8f); return; } if (!l || !There) return; float q = 1 - rig.fade; Zone z = l.Here; Bed(l.Power(z.id) < 0.4f && z.ambience == "hum" ? "dark" : z.ambience, q);
+            if (l.lobby) { bool shop = z.ambience == "shop", radio = Radio.Playing; Sound.Layer("m_lobby", radio ? 0.04f : shop ? 0 : 0.24f * q); Sound.Layer("m_shop", shop && !radio ? 0.26f * q : 0); }
+            else Expedition.Music(q);
+        }
+    }
+}

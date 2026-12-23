@@ -1,0 +1,55 @@
+using System;
+using BeyondApe.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BeyondApe
+{
+    [Serializable] public sealed class TapeCell { public Image icon; public TMP_Text title, text, unknown; }
+
+    /// <summary>The menu that floats over your hand: you or your mission, the players, tapes, settings.</summary>
+    public sealed class WristMenu : Panel
+    {
+        public UiChoice tabs = new UiChoice(); public UiButton close; public GameObject[] pages = new GameObject[5];
+        [Header("You")] public TMP_Text playerName; public TMP_Text level, toNext; public RectTransform xp; public TMP_Text[] facts = new TMP_Text[6]; public UiButton mic, ready, recentre, leave, invite;
+        [Header("Mission")] public TMP_Text goal; public TMP_Text hint, clock; public Image[] steps = new Image[8]; public GameObject code; public TMP_Text[] digits = new TMP_Text[4]; public UiButton missionMic, exit;
+        [Header("Lists")] public TroopList people; public TMP_Text tapeCount; public TapeCell[] tapes = new TapeCell[12]; public Sprite micOn, micOff;
+        private int tab; private bool sure; private float sureAt; private Vector3 opened; private Canvas canvas; private Vector3 full;
+        public bool IsOpen { get; private set; }
+
+        private void Awake()
+        {
+            canvas = GetComponent<Canvas>(); full = transform.localScale; tabs.Bind(i => { tab = i; sure = false; people.Reset(); Dirty(); }); close.Clicked += Close; mic.Clicked += MicCapture.Instance.Toggle; missionMic.Clicked += MicCapture.Instance.Toggle; ready.Clicked += () => { if (Room && Room.Me(out PlayerRow me)) Room.ReadyRpc(!me.ready); }; recentre.Clicked += () => PlayerRig.Instance.Recentre(); invite.Clicked += () => Room?.Answer(true); leave.Clicked += Leave; exit.Clicked += Leave;
+            for (int i = 0; i < tapes.Length; i++) { Catalog.Tape t = Catalog.Tapes[i]; tapes[i].title.text = t.title; tapes[i].text.text = t.text; tapes[i].unknown.text = Catalog.Maps[(int)t.map].title.Replace("The ", ""); } gameObject.SetActive(false);
+        }
+        public void Toggle() { if (IsOpen) Close(); else Open(); }
+        public void Open() { PlayerRig p = PlayerRig.Instance; if (p.held) return; IsOpen = true; tab = 0; sure = false; opened = p.Head; people.Reset(); gameObject.SetActive(true); Place(true); Sound.Ui("ui_open", 0.8f); Dirty(); }
+        public void Close() { if (!IsOpen) return; IsOpen = false; gameObject.SetActive(false); Sound.Ui("ui_close", 0.8f); }
+        /// <summary>Leaving takes two presses, so nobody abandons their friends by accident.</summary>
+        private void Leave() { if (!sure || Time.time - sureAt > 5) { sure = true; sureAt = Time.time; Dirty(); return; } sure = false; Close(); Session.Instance.Alone(); }
+
+        private void Place(bool now)
+        {
+            PlayerRig p = PlayerRig.Instance; if (p.InHeadset) { Vector3 at = p.hands[Settings.Data.leftMenu ? 0 : 1] + Vector3.up * 0.2f; transform.position = now || (transform.position - at).sqrMagnitude > 2.25f ? at : Vector3.Lerp(transform.position, at, Turn.Ease(Time.deltaTime, 14)); transform.rotation = Quaternion.LookRotation(transform.position - p.Head); transform.localScale = full; return; }
+            if ((p.Head - opened).magnitude > 0.9f || p.held) { Close(); return; } Fit(transform, canvas, 0.42f);
+        }
+        /// <summary>Hold a canvas in front of a flat-screen view so that it fills most of the height.</summary>
+        public static void Fit(Transform t, Canvas c, float distance) { Transform e = PlayerRig.Instance.eyes.transform; float h = 2 * distance * Mathf.Tan(PlayerRig.Instance.eyes.fieldOfView * Mathf.Deg2Rad / 2); Rect r = ((RectTransform)t).rect; float k = Mathf.Min(h * 0.86f / r.height, h * PlayerRig.Instance.eyes.aspect * 0.94f / r.width); t.SetPositionAndRotation(e.position + e.forward * distance, e.rotation); t.localScale = Vector3.one * k; }
+        protected override float Every => 0.5f;
+        protected override void LateUpdate() { if (!IsOpen) return; Place(false); if (IsOpen) base.LateUpdate(); }
+
+        protected override void Draw()
+        {
+            RoomState r = Room; if (!r) return; GameDirector g = GameDirector.Instance; bool mission = g && g.IsSpawned; if (sure && Time.time - sureAt > 5) sure = false; tabs.options[0].Text = mission ? "Mission" : "You"; tabs.Show(tab); pages[0].SetActive(tab == 0 && !mission); pages[1].SetActive(tab == 0 && mission); for (int i = 1; i < 4; i++) pages[i + 1].SetActive(tab == i);
+            bool on = MicCapture.Instance.State == MicState.On; foreach (UiButton b in new[] { mic, missionMic }) { b.Text = on ? "Mic on" : "Mic off"; b.Icon = on ? micOn : micOff; } ProfileData d = Profile.Data;
+            if (tab == 1) { people.Draw(); return; } if (tab == 2) { Put(tapeCount, $"{d.tapes.Count} of {Catalog.Tapes.Length} found"); for (int i = 0; i < tapes.Length; i++) { bool has = d.tapes.Contains(Catalog.Tapes[i].id); tapes[i].title.gameObject.SetActive(has); tapes[i].text.gameObject.SetActive(has); tapes[i].unknown.gameObject.SetActive(!has); tapes[i].icon.color = has ? Palette.Map[(int)Catalog.Tapes[i].map] : Palette.Hex(0x3f4034); } return; } if (tab == 3) return;
+            if (mission)
+            {
+                GoalNet o = g.Goal; Put(goal, o.title.ToString()); Put(hint, o.hint.ToString()); Put(clock, Palette.Clock(g.Limit - g.Elapsed)); for (int i = 0; i < steps.Length; i++) { steps[i].gameObject.SetActive(i < o.total); steps[i].color = i < o.done ? Palette.Accent : Palette.Off; } bool pad = g.Map == MapId.Yellow && o.stage == 1; code.SetActive(pad); if (pad) for (int i = 0; i < 4; i++) { int v = Expedition.Digits[i]; Put(digits[i], v < 0 ? "?" : v.ToString()); digits[i].color = v < 0 ? Palette.Faint : Palette.Text; } exit.Text = sure ? "Tap again to leave" : "Leave expedition"; return;
+            }
+            int L = Profile.Level, a = Catalog.XpFor(L), z = Catalog.XpFor(L + 1); Put(playerName, d.name); Put(level, "Level " + L); xp.anchorMax = new Vector2(Mathf.Clamp(Mathf.InverseLerp(a, z, d.xp), 0.03f, 1), 1); Put(toNext, $"{z - d.xp} XP to level {L + 1}"); int[] f = { d.games, d.escapes, d.rescues, d.caught, d.coins, d.eggs.Count }; for (int i = 0; i < 6; i++) Put(facts[i], f[i].ToString());
+            r.Me(out PlayerRow me); ready.Chosen = me.ready; ready.Text = me.ready ? "Ready" : "I\u2019m ready"; invite.gameObject.SetActive(r.Invite.HasValue); leave.gameObject.SetActive(!r.Invite.HasValue); if (r.Invite.HasValue) invite.Text = $"Join {r.Invite.Value.from}\u2019s party"; leave.Text = sure ? "Tap again to leave this lobby" : "Leave lobby " + r.Info.code;
+        }
+    }
+}

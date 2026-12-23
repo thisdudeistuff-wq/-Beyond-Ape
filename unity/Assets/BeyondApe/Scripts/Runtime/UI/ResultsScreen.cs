@@ -1,0 +1,32 @@
+using System;
+using System.Collections.Generic;
+using BeyondApe.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BeyondApe
+{
+    [Serializable] public sealed class ResultLine { public GameObject row; public Image back, icon; public TMP_Text name, shards, rescues, coins, xp; }
+
+    /// <summary>How it went: who got out, what they carried, what you earned.</summary>
+    public sealed class ResultsScreen : Panel
+    {
+        public TMP_Text title, place, level, toNext, home; public ResultLine[] lines = new ResultLine[12]; public GameObject tiles; public TMP_Text[] totals = new TMP_Text[4]; public RectTransform before, after; public Sprite door, skull; private Canvas canvas; private Vector3 full; private bool up;
+        private void Awake() { canvas = GetComponent<Canvas>(); full = transform.localScale; gameObject.SetActive(false); }
+        public void Show()
+        {
+            PlayerRig p = PlayerRig.Instance; up = true; gameObject.SetActive(true); Vector3 f = p.Forward; f.y = 0; f = f.sqrMagnitude < 1e-4f ? Vector3.forward : f.normalized; transform.position = p.Head + f * 1.25f; transform.rotation = Quaternion.LookRotation(f); transform.localScale = full; p.held = false; p.fadeTo = 0; p.fadeRate = 1.2f; bool win = RoomState.Instance.Won; Sound.Ui(win ? "win" : "lose"); Dirty();
+        }
+        public void Hide() { if (!up) return; up = false; gameObject.SetActive(false); }
+        protected override float Every => 0.5f;
+        protected override void LateUpdate() { if (!PlayerRig.Instance.InHeadset) WristMenu.Fit(transform, canvas, 0.5f); base.LateUpdate(); }
+        protected override void Draw()
+        {
+            RoomState r = Room; if (!r || r.Results == null) return; var l = new List<ResultNet>(r.Results); l.Sort((a, b) => b.coins - a.coins); int me = r.MySeat, outs = 0, amber = 0, freed = 0, mine = 0; foreach (ResultNet q in l) { if (q.escaped) outs++; amber += q.shards; freed += q.rescues; if (q.seat == me) mine = q.xp; }
+            Put(title, r.Won ? "You got out" : "Nobody got out"); title.color = r.Won ? Palette.Accent : Palette.Bad; Put(place, $"{Catalog.Maps[(int)r.Info.map].title}, {Catalog.Difficulty[r.Info.difficulty]}"); tiles.SetActive(l.Count <= 6);
+            for (int i = 0; i < lines.Length; i++) { ResultLine w = lines[i]; bool on = i < l.Count; w.row.SetActive(on); if (!on) continue; ResultNet q = l[i]; w.back.color = q.seat == me ? Palette.Hex(0x2c2a19) : Palette.Card; w.icon.sprite = q.escaped ? door : skull; w.icon.color = q.escaped ? Palette.Good : Palette.Bad; Put(w.name, q.name.ToString()); Put(w.shards, q.shards.ToString()); Put(w.rescues, q.rescues.ToString()); Put(w.coins, "+" + q.coins); Put(w.xp, "+" + q.xp); }
+            Put(totals[0], Palette.Clock(r.ExpeditionTime)); Put(totals[1], $"{outs} of {l.Count}"); Put(totals[2], amber.ToString()); Put(totals[3], freed.ToString()); int xp = Profile.Data.xp, L = Profile.Level, a = Catalog.XpFor(L), z = Catalog.XpFor(L + 1); Put(level, "Level " + L); Put(toNext, $"{z - xp} XP to level {L + 1}"); after.anchorMax = new Vector2(Mathf.InverseLerp(a, z, xp), 1); before.anchorMax = new Vector2(Mathf.InverseLerp(a, z, xp - mine), 1); Put(home, $"Back to the lobby in {Mathf.Max(0, Mathf.CeilToInt(r.ResultsUntil - Time.time))}");
+        }
+    }
+}

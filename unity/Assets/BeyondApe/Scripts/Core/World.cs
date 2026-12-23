@@ -57,7 +57,7 @@ namespace BeyondApe.Core
         public float fog;
         public Color fogColor;
         public string ambience;
-        public float reverb;
+        public string reverb;
         public bool dark;
         public string group;
     }

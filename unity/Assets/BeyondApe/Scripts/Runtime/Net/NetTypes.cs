@@ -1,0 +1,107 @@
+using System;
+using BeyondApe.Core;
+using Unity.Collections;
+using Unity.Netcode;
+using Unity.Netcode.Components;
+using UnityEngine;
+
+namespace BeyondApe
+{
+    public enum Phase : byte { Lobby, Countdown, Game, Results }
+    public enum Status : byte { Lobby, Ready, Alive, Caught, Escaped, Out }
+
+    /// <summary>A full body pose at one moment.</summary>
+    public struct BodyPose
+    {
+        public Vector3 head, left, right, velocity; public Quaternion headRot, leftRot, rightRot; public float c0, c1, c2, c3; public float voice; public PoseFlags flags;
+    }
+
+    /// <summary>One pose on the wire: 44 bytes, millimetre positions.</summary>
+    public struct PosePacket : INetworkSerializable
+    {
+        public ushort time, hx, hy, hz; public short lx, ly, lz, rx, ry, rz; public uint hq, lq, rq; public sbyte vx, vy, vz; public byte c0, c1, c2, c3, voice, flags;
+        private const float Span = 80f, Base = 8f, Arm = 4000f, Speed = 5f;
+
+        public PosePacket(in BodyPose p, ushort time)
+        {
+            this.time = time; hx = P(p.head.x); hy = P(p.head.y); hz = P(p.head.z); lx = A(p.left.x - p.head.x); ly = A(p.left.y - p.head.y); lz = A(p.left.z - p.head.z); rx = A(p.right.x - p.head.x); ry = A(p.right.y - p.head.y); rz = A(p.right.z - p.head.z);
+            Quaternion a = p.headRot, b = p.leftRot, c = p.rightRot; hq = QuaternionCompressor.CompressQuaternion(ref a); lq = QuaternionCompressor.CompressQuaternion(ref b); rq = QuaternionCompressor.CompressQuaternion(ref c);
+            vx = S(p.velocity.x); vy = S(p.velocity.y); vz = S(p.velocity.z); c0 = U(p.c0); c1 = U(p.c1); c2 = U(p.c2); c3 = U(p.c3); voice = U(p.voice); flags = (byte)p.flags;
+        }
+        private static ushort P(float v) => (ushort)Mathf.Clamp(Mathf.RoundToInt((v + Base) / Span * 65535f), 0, 65535);
+        private static float P(ushort v) => v / 65535f * Span - Base;
+        private static short A(float v) => (short)Mathf.Clamp(Mathf.RoundToInt(v * Arm), -32000, 32000);
+        private static sbyte S(float v) => (sbyte)Mathf.Clamp(Mathf.RoundToInt(v * Speed), -127, 127);
+        private static byte U(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp01(v) * 255);
+
+        public BodyPose Read()
+        {
+            var p = new BodyPose { head = new Vector3(P(hx), P(hy), P(hz)), velocity = new Vector3(vx, vy, vz) / Speed, c0 = c0 / 255f, c1 = c1 / 255f, c2 = c2 / 255f, c3 = c3 / 255f, voice = voice / 255f, flags = (PoseFlags)flags };
+            p.left = p.head + new Vector3(lx, ly, lz) / Arm; p.right = p.head + new Vector3(rx, ry, rz) / Arm; p.headRot = p.leftRot = p.rightRot = Quaternion.identity;
+            QuaternionCompressor.DecompressQuaternion(ref p.headRot, hq); QuaternionCompressor.DecompressQuaternion(ref p.leftRot, lq); QuaternionCompressor.DecompressQuaternion(ref p.rightRot, rq); return p;
+        }
+
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+        {
+            s.SerializeValue(ref time); s.SerializeValue(ref hx); s.SerializeValue(ref hy); s.SerializeValue(ref hz); s.SerializeValue(ref lx); s.SerializeValue(ref ly); s.SerializeValue(ref lz); s.SerializeValue(ref rx); s.SerializeValue(ref ry); s.SerializeValue(ref rz);
+            s.SerializeValue(ref hq); s.SerializeValue(ref lq); s.SerializeValue(ref rq); s.SerializeValue(ref vx); s.SerializeValue(ref vy); s.SerializeValue(ref vz); s.SerializeValue(ref c0); s.SerializeValue(ref c1); s.SerializeValue(ref c2); s.SerializeValue(ref c3); s.SerializeValue(ref voice); s.SerializeValue(ref flags);
+        }
+    }
+
+    /// <summary>One line of the troop board.</summary>
+    public struct PlayerRow : INetworkSerializable, IEquatable<PlayerRow>
+    {
+        public ulong client; public byte seat; public FixedString64Bytes id; public FixedString64Bytes name; public FixedString128Bytes look; public ushort level, escapes, ping; public Status status; public bool ready, silenced; public FixedString32Bytes party;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+        {
+            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party);
+        }
+        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party;
+    }
+
+    public struct RoomInfo : INetworkSerializable, IEquatable<RoomInfo>
+    {
+        public FixedString32Bytes code; public bool open; public Phase phase; public MapId map; public byte difficulty; public sbyte count; public ulong leader;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref code); s.SerializeValue(ref open); s.SerializeValue(ref phase); s.SerializeValue(ref map); s.SerializeValue(ref difficulty); s.SerializeValue(ref count); s.SerializeValue(ref leader); }
+        public bool Equals(RoomInfo o) => code == o.code && open == o.open && phase == o.phase && map == o.map && difficulty == o.difficulty && count == o.count && leader == o.leader;
+    }
+
+    /// <summary>What a player says about themselves when they arrive or change something.</summary>
+    public struct Introduction : INetworkSerializable
+    {
+        public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); }
+    }
+
+    public struct EntityNet : INetworkSerializable, IEquatable<EntityNet>
+    {
+        public ushort id; public EntityKind kind; public Vector3 pos, size; public float yaw, turn; public short state, index; public int value;
+        public EntityNet(Entity e) { id = (ushort)e.id; kind = e.kind; pos = e.pos; size = e.size; yaw = e.yaw; turn = e.turn; state = (short)e.state; index = (short)e.index; value = e.value; }
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref kind); s.SerializeValue(ref pos); s.SerializeValue(ref size); s.SerializeValue(ref yaw); s.SerializeValue(ref turn); s.SerializeValue(ref state); s.SerializeValue(ref index); s.SerializeValue(ref value); }
+        public bool Equals(EntityNet o) => id == o.id && kind == o.kind && pos == o.pos && size == o.size && yaw == o.yaw && turn == o.turn && state == o.state && index == o.index && value == o.value;
+    }
+
+    public struct ItemNet : INetworkSerializable, IEquatable<ItemNet>
+    {
+        public ushort id; public ItemKind kind; public ItemState state; public byte by, hand; public Vector3 pos, from, vel; public float yaw;
+        public ItemNet(Item i) { id = (ushort)i.id; kind = i.kind; state = i.state; by = (byte)i.by; hand = (byte)i.hand; pos = i.pos; from = i.from; vel = i.vel; yaw = i.yaw; }
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref kind); s.SerializeValue(ref state); s.SerializeValue(ref by); s.SerializeValue(ref hand); s.SerializeValue(ref pos); s.SerializeValue(ref from); s.SerializeValue(ref vel); s.SerializeValue(ref yaw); }
+        public bool Equals(ItemNet o) => id == o.id && kind == o.kind && state == o.state && by == o.by && hand == o.hand && pos == o.pos && from == o.from && vel == o.vel && yaw == o.yaw;
+    }
+
+    public struct GoalNet : INetworkSerializable, IEquatable<GoalNet>
+    {
+        public FixedString128Bytes title; public FixedString512Bytes hint; public byte done, total, stage;
+        public GoalNet(Objective o) { title = new FixedString128Bytes(o.title ?? ""); hint = new FixedString512Bytes(o.hint ?? ""); done = (byte)o.done; total = (byte)o.total; stage = (byte)o.stage; }
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref title); s.SerializeValue(ref hint); s.SerializeValue(ref done); s.SerializeValue(ref total); s.SerializeValue(ref stage); }
+        public bool Equals(GoalNet o) => title == o.title && hint == o.hint && done == o.done && total == o.total && stage == o.stage;
+    }
+
+    public struct ResultNet : INetworkSerializable
+    {
+        public byte seat; public FixedString64Bytes name; public bool escaped; public ushort coins, xp, rescues, shards;
+        public ResultNet(ResultRow r) { seat = (byte)r.pid; name = new FixedString64Bytes(r.name ?? ""); escaped = r.escaped; coins = (ushort)r.coins; xp = (ushort)r.xp; rescues = (ushort)r.rescues; shards = (ushort)r.shards; }
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref seat); s.SerializeValue(ref name); s.SerializeValue(ref escaped); s.SerializeValue(ref coins); s.SerializeValue(ref xp); s.SerializeValue(ref rescues); s.SerializeValue(ref shards); }
+    }
+}

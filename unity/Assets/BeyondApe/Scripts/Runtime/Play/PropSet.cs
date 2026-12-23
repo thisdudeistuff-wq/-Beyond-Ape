@@ -1,0 +1,60 @@
+using System.Collections.Generic;
+using BeyondApe.Core;
+using UnityEngine;
+
+namespace BeyondApe
+{
+    /// <summary>Puts this expedition's puzzle parts and items into the map, and passes the host's news on to them.</summary>
+    public sealed class PropSet : MonoBehaviour
+    {
+        private readonly Dictionary<int, PuzzlePart> parts = new Dictionary<int, PuzzlePart>(); private readonly List<Carryable> items = new List<Carryable>(); private GameDirector d; private LiftDoors lift; private CagePart cage; private KeypadPart keypad; private readonly TonePad[] pads = new TonePad[8];
+        public IReadOnlyList<Carryable> Items => items;
+        public Vector3 CageLatch => cage ? cage.latch.At : Vector3.zero;
+        public bool DoorsOpen => lift && lift.Open;
+
+        public void Build(GameDirector g)
+        {
+            d = g; lift = FindAnyObjectByType<LiftDoors>(); for (int i = 0; i < g.EntityCount; i++) Make(g.EntityAt(i)); for (int i = 0; i < g.ItemCount; i++) { ItemNet n = g.ItemAt(i); Carryable c = Instantiate(Library.Active.Prop(n.kind.ToString().ToLowerInvariant()), n.pos, Quaternion.identity, transform).GetComponent<Carryable>(); items.Add(c); c.Apply(n, true); } g.EntityUpdated += Entity; g.ItemUpdated += Item;
+        }
+        private void OnDestroy() { if (d) { d.EntityUpdated -= Entity; d.ItemUpdated -= Item; } }
+
+        private void Make(EntityNet e)
+        {
+            if (e.kind == EntityKind.Exit) { if (lift) lift.Set(e.state != 0, true); return; } if (e.kind == EntityKind.Steam) { SteamVent v = SteamVent.Find(e.index); if (v) v.On = e.state == 1; return; }
+            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Pipes ? "socket_canister" : "socket_idol" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponent<PuzzlePart>(); parts[e.id] = p; p.Bind(d, e); if (p is CagePart c) cage = c; else if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
+        }
+        private void Entity(EntityNet e)
+        {
+            if (e.kind == EntityKind.Exit) { if (lift) lift.Set(e.state != 0, false); return; } if (e.kind == EntityKind.Steam) { SteamVent v = SteamVent.Find(e.index); if (v) v.On = e.state == 1; return; } if (parts.TryGetValue(e.id, out PuzzlePart p)) p.Apply(e);
+        }
+        private void Item(ItemNet n) { if (n.id < items.Count) items[n.id].Apply(n); }
+        public void Keyed(int digit) { if (keypad) keypad.Keyed(digit); }
+        public void Tone(int n) { if (n >= 0 && n < pads.Length && pads[n]) pads[n].Glow(); }
+        public void DropAll() { if (HandsOn.Instance) for (int h = 0; h < 2; h++) HandsOn.Instance.Release(h, false); }
+
+        /// <summary>Is there an open place for this item here?</summary>
+        public bool SlotFor(ItemKind k, Vector3 p, float r)
+        {
+            int stage = d.Goal.stage; for (int i = 0; i < d.EntityCount; i++)
+            {
+                EntityNet e = d.EntityAt(i); if (e.kind == EntityKind.Breaker && k == ItemKind.Fuse && stage == 0 && e.value < 3 && (p - e.pos).magnitude < r + 0.14f) return true;
+                if (e.kind == EntityKind.Socket && e.state == 0 && (k == ItemKind.Canister && stage == 1 || k == ItemKind.Idol && stage == 0) && (p - e.pos - Vector3.up * 0.15f).magnitude < r + 0.08f) return true;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>One part of a puzzle, shown the way the host says it is.</summary>
+    public abstract class PuzzlePart : MonoBehaviour
+    {
+        protected GameDirector d; public EntityNet E { get; private set; }
+        protected int Stage => d ? d.Goal.stage : 0; protected static PlayerRig P => PlayerRig.Instance;
+        public void Bind(GameDirector g, EntityNet e) { d = g; E = e; Begin(); Changed(e, true); }
+        public void Apply(EntityNet e) { EntityNet was = E; E = e; Changed(was, false); }
+        protected virtual void Begin() { }
+        /// <summary>The host changed something. E is already the new state.</summary>
+        protected abstract void Changed(EntityNet was, bool first);
+        protected void Use(float v = 0) => d.UseRpc(E.id, v);
+        protected Vector3 Near(float x, float y, float z) => transform.TransformPoint(new Vector3(x, y, z));
+    }
+}
