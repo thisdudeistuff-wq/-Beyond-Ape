@@ -4,6 +4,7 @@
     "references": [
         "BeyondApe.Core",
         "BeyondApe",
+        "BeyondApe.Editor",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

@@ -1,0 +1,31 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
+
+namespace BeyondApe.EditorTools
+{
+    /// <summary>
+    /// The game is always started by the Boot scene. With this on, pressing Play in any of the game's scenes starts there, whatever is open.
+    /// Other scenes, including the ones Unity's Test Runner makes, play as they are.
+    /// </summary>
+    [InitializeOnLoad]
+    internal static class StartFromBoot
+    {
+        private const string Item = "Beyond Ape/Always Play From The Start", Key = "BeyondApe.StartFromBoot", Folder = "Assets/BeyondApe/Scenes/";
+
+        static StartFromBoot()
+        {
+            EditorSceneManager.activeSceneChangedInEditMode += (_, _) => Apply(); EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.ExitingEditMode) Apply(); }; EditorApplication.delayCall += Apply;
+        }
+
+        private static bool On { get => EditorPrefs.GetBool(Key, true); set => EditorPrefs.SetBool(Key, value); }
+        [MenuItem(Item, priority = 0)] private static void Toggle() { On = !On; Apply(); }
+        [MenuItem(Item, true)] private static bool Tick() { Menu.SetChecked(Item, On); return true; }
+
+        private static void Apply()
+        {
+            SceneAsset boot = On && SceneManager.GetActiveScene().path.StartsWith(Folder) ? AssetDatabase.LoadAssetAtPath<SceneAsset>(Folder + "Boot.unity") : null;
+            if (EditorSceneManager.playModeStartScene != boot) EditorSceneManager.playModeStartScene = boot;
+        }
+    }
+}

@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/Boot.unity
+    guid: 4376bb0a4e3f0027ed95b8b1166736f5
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/Lobby.unity
+    guid: e201b656a7eed91bdb8e17253d19d69f
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/YellowHalls.unity
+    guid: 0ca89d4b8bbae0737199bf8b9730606a
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/Pipeworks.unity
+    guid: a64dcc6375c0c2f8179f85a994bc038e
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/DrownedBaths.unity
+    guid: 99314ab6b4dce3e1e3f979e4863e00db
+  m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e3aee76b9372917449aef639e2f74814, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 87b413c5a910b15498a98200731b1754, type: 2}
+  m_UseUCBPForAssetBundles: 0

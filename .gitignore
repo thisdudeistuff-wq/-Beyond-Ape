@@ -7,3 +7,25 @@ __pycache__/
 .art-cache/
 dist-solo/
 dist-test/
+
+# Unity: everything the Editor makes for itself
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/[Mm]emoryCaptures/
+unity/[Rr]ecordings/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/.vs/
+unity/.vscode/
+unity/.idea/
+unity/*.csproj
+unity/*.sln
+unity/*.slnx
+unity/*.user
+unity/*.apk
+unity/*.aab
+unity/crashlytics-build.properties
+unity/Assets/StreamingAssets/aa*
