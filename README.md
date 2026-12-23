@@ -2,7 +2,10 @@
 
 A VR horror game for up to 12 players. You have no legs. You push, swing, climb and throw yourself through the Backrooms with your arms, and something in there is listening.
 
-It runs in the browser, so there is nothing to install: open the link and press **Enter VR**.
+There are two complete versions in this repository:
+
+- **[Unity](unity/README.md):** a Unity 6.3 project in the `unity` folder, for Quest 2, 3, 3S and PC VR. Open that folder in Unity Hub and press Play. [Set-up guide](unity/README.md).
+- **Browser:** described below. There is nothing to install: open the link and press **Enter VR**.
 
 **Plays on:** Quest 2, Quest 3S, Quest 3, and SteamVR headsets on a Windows PC (Chrome or Edge). It is VR only. On a phone, a tablet, a Mac or any other headset, the page explains how to open the game on one that works.
 

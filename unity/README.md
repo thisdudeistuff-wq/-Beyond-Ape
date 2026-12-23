@@ -1,0 +1,115 @@
+# Beyond Ape for Unity
+
+The whole game as a Unity project: scenes, prefabs, C# scripts, URP shaders, Unity physics, OpenXR, and Netcode for GameObjects for up to 12 players. It does not use the browser version in any way.
+
+## 1. Install
+
+| What | Version | Where |
+|---|---|---|
+| Unity Hub | latest | unity.com/download |
+| Unity Editor | **6000.3.31f1** (Unity 6.3) | Hub > Installs > Install Editor |
+| Android Build Support, with **OpenJDK** and **Android SDK & NDK Tools** | same version | tick it while installing the Editor, or later with the gear > Add modules |
+| Windows Build Support (Mono) | same version | only needed if your computer is a Mac |
+
+A newer 6000.3 release should also open it. Unity will ask first; say yes.
+
+Every package installs by itself when the project opens. `Packages/manifest.json` and `packages-lock.json` pin the versions:
+
+| Package | Version | Used for |
+|---|---|---|
+| Universal Render Pipeline | 17.3.0 | drawing |
+| XR Plug-in Management / OpenXR | 4.5.4 / 1.17.1 | headsets |
+| XR Interaction Toolkit / XR Core Utilities | 3.5.1 / 2.6.0 | pointing at menus, the player's rig |
+| Input System | 1.20.0 | controllers |
+| Netcode for GameObjects / Unity Transport | 2.13.1 / 2.7.3 | multiplayer |
+| Multiplayer Services / Authentication | 2.3.0 / 3.7.3 | lobby codes over the internet |
+| Unity UI (with TextMesh Pro) | 2.0.0 | menus |
+| Multiplayer Play Mode / Test Framework | 2.0.2 / 1.6.0 | testing |
+
+## 2. Open and play
+
+1. Download the repository (**Code > Download ZIP** on GitHub, about 400 MB, then unzip it) or clone it.
+2. In Unity Hub choose **Add > Add project from disk** and pick the **`unity`** folder inside it, not the folder above.
+3. Open it. The first time, Unity imports every texture, sound and shader, which takes a while.
+4. Open `Assets/BeyondApe/Scenes/Boot` and press **Play**. Play always starts from Boot, whichever of the game's scenes is open.
+
+**With a headset in the Editor (Windows):** start Quest Link or SteamVR *before* pressing Play, and make it the active OpenXR runtime in its own settings.
+
+**Without a headset:** the keyboard moves a pair of simulated arms through the same physics. There is still no walking.
+
+| Key | |
+|---|---|
+| W A S D | paddle with your arms (Shift: harder) |
+| Space | push down with both hands |
+| Right mouse button | look |
+| Left mouse button, Q, E | reach and grab |
+| M or Tab / F / V | menu / chest lamp / talk |
+
+These keys work in the Editor and in development builds, not in a finished build.
+
+## 3. Build it
+
+The **Beyond Ape** menu at the top of the Editor:
+
+- **Build And Run On Connected Quest:** needs developer mode on the headset (Meta Horizon phone app > your headset > Developer mode) and a USB cable.
+- **Build For Quest:** makes `Builds/Quest/BeyondApe.apk`, for Quest 2, 3 and 3S.
+- **Build For PC VR (Windows):** makes `Builds/PC/BeyondApe.exe`. Start SteamVR first, with SteamVR as the active OpenXR runtime.
+- **Check Project:** looks for missing scripts, broken references, shader errors and wrong settings, and lists what it finds in the Console.
+
+## 4. Turn on internet play
+
+Without this step, lobby codes work between headsets on the same Wi-Fi, and nothing else is missing.
+
+1. **Edit > Project Settings > Services**: sign in and link the project to a Unity Cloud project (create one if you have none).
+2. In the Unity Cloud dashboard, open that project and make sure **Lobby**, **Relay** and **Authentication** are on.
+
+Codes, public lobbies and joining from anywhere then work, with no server to rent. Unity's free allowance has limits; its pricing page has the current ones.
+
+One player's headset runs each lobby. If that player leaves, the lobby closes and everyone else gets a new one of their own.
+
+**Player reports** are saved on the reporter's and the host's devices. To collect them yourself, put the address of a web service that accepts JSON into **Moderation Url** on the `App` prefab.
+
+**Two players on one computer:** Window > Multiplayer > Multiplayer Play Mode, tick a second player, press Play, and type one player's code on the other's lobby computer.
+
+## 5. Tests
+
+**Window > General > Test Runner**
+
+- **EditMode:** the project check, plus the arm-movement, monster, puzzle and lobby rules played against the real maps.
+- **PlayMode:** starts the game, moves by pushing with the arms, then opens every map, waits for its monster and returns to the lobby.
+
+### Test it in the cloud
+
+`.github/workflows/unity.yml` runs those tests in the real Editor on GitHub's machines, then builds the Quest and Windows versions for you to download. It needs your Unity licence:
+
+1. Sign in to Unity Hub on a computer. That creates a licence file: `C:\ProgramData\Unity\Unity_lic.ulf` on Windows, `/Library/Application Support/Unity/Unity_lic.ulf` on a Mac.
+2. On GitHub, open the repository's **Settings > Secrets and variables > Actions** and add three secrets: `UNITY_LICENSE` (everything in that file), `UNITY_EMAIL` and `UNITY_PASSWORD`. Never put them anywhere else.
+3. Open **Actions > Unity > Run workflow**. The finished builds appear at the bottom of the run's page.
+
+## How it is set up
+
+You should not need to change any of this. **Check Project** tells you if something is off.
+
+| Setting | Value |
+|---|---|
+| XR Plug-in Management | OpenXR on for Windows and Android, started with the game, single-pass instanced |
+| OpenXR controllers | Oculus Touch, Quest Touch Pro and Plus; on Windows also Valve Index, HTC Vive, Windows Mixed Reality and HP Reverb G2 |
+| OpenXR on Android | Meta Quest Support (Quest 2, 3, 3S) and Foveated Rendering |
+| Android player | IL2CPP, ARM64, Vulkan, Android 12L (API 32) or newer |
+| Rendering | URP Forward, linear colour, 4x MSAA. `Settings/Rendering/Quest` and `PC` hold the two quality levels |
+| Physics | simulated once per drawn frame, so hands never lag behind the headset |
+| Input | Input System only; every binding is in `Settings/Controls` |
+
+| Folder in `Assets/BeyondApe` | |
+|---|---|
+| `Scenes` | Boot, Lobby, YellowHalls, Pipeworks, DrownedBaths |
+| `Scripts/Core` | arm movement, monster thinking, puzzles and prices, with no scene code |
+| `Scripts/Runtime` | everything that lives in a scene: player, networking, voice, monsters, UI, sound |
+| `Scripts/Editor` | the Beyond Ape menu |
+| `Prefabs` | the player rig, network objects, monsters, props, clothes, screens |
+| `Art`, `Levels`, `Settings` | meshes, textures, materials, shaders, sounds; walk grids and baked light; project assets |
+| `Tests` | EditMode and PlayMode tests |
+
+**To change how movement feels**, open `Prefabs/App`, select the Player Rig, unfold **Feel**, and try values while playing.
+
+The scenes, prefabs and materials were first written by the Python scripts in `tools/unity`. You don't need those scripts: edit everything in Unity as usual. Running them again would overwrite your changes.
