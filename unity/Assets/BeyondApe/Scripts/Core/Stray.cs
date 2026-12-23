@@ -58,7 +58,7 @@ namespace BeyondApe.Core
             if (game.mode != GameMode.Infection && !game.LiftCalled)
             {
                 Entity e = chore >= 0 ? game.entities[chore] : null; if (e == null || e.state != 0) { chore = Pick(); if (chore < 0) return Roam() + 0.6f; e = game.entities[chore]; }
-                goal = e.pos; if (Angle.Flat(e.pos, pos) < 1.2f || path.Count == 0 && Near(goal, 2.2f)) { hands[1] = e.pos; lift[1] = 0; Tell(0); game.Use(pid, e.id); chore = -1; rest = 5 + rand.Next() * 9; return 0; } if (think < -14) { think = 3; chore = -1; } return 2.3f;
+                goal = e.pos; if (Angle.Flat(e.pos, pos) < 1.2f || path.Count == 0 && Near(goal, 2.2f)) { hands[1] = e.pos; lift[1] = 0; Tell(0); game.Use(pid, e.id); chore = -1; rest = 12 + rand.Next() * 18; return 0; } if (think < -14) { think = 3; chore = -1; } return 2.3f;
             }
             if (game.LiftCalled && !Near(exit.pos, 9)) { goal = exit.pos; return 2.8f; }
             return Roam();
@@ -90,12 +90,12 @@ namespace BeyondApe.Core
         // ---- hunting ----------------------------------------------------------------------------------------------------
         private float Hunt(GamePlayer me, float dt)
         {
-            GamePlayer best = null; float bs = 1e9f; foreach (GamePlayer q in game.players.Values) { if (q.beast || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; bool see = d < 20 && nav.Sees(head, q.prey.head); float s = d * (see ? 1 : 2.4f) - (q.pid == prey ? 4 : 0); if (see && s < bs) { bs = s; best = q; } }
+            GamePlayer best = null; float bs = 1e9f; foreach (GamePlayer q in game.players.Values) { if (q.beast || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; bool see = d < (me.first ? 20 : 11) && nav.Sees(head, q.prey.head); float s = d * (see ? 1 : 2.4f) - (q.pid == prey ? 4 : 0); if (see && s < bs) { bs = s; best = q; } }
             if (me.masked) return Prowl(me, best); if (best != null) { prey = best.pid; seen = best.prey.head; lost = 0; } else lost += dt;
             if (best != null)
             {
                 float d = (best.prey.head - head).magnitude; goal = seen + best.prey.vel * Mathf.Min(0.7f, d / 8); if (d < 1.9f && acted < clock) { acted = clock + 0.4f; hands[1] = best.prey.head; lift[1] = 0; Tell(0); if (game.Seize(pid, best.pid)) return 0; }
-                if (d > 3.5f && d < 8 && rand.Next() < dt * 0.7f && game.Use(pid, Power.Leap)) wait = clock + 0.6f; if (d < 9 && rand.Next() < dt * 0.12f) game.Use(pid, Power.Dread); return wait > clock ? 7.5f : (me.first ? 3.6f : 2.5f) + game.Difficulty * 0.3f;
+                if (d > 3.5f && d < 8 && rand.Next() < dt * 0.7f && game.Use(pid, Power.Leap)) wait = clock + 0.6f; if (d < 9 && rand.Next() < dt * 0.12f) game.Use(pid, Power.Dread); return wait > clock ? 7.5f : (me.first ? 3.6f : 2.2f) + game.Difficulty * 0.3f;
             }
             if (lost < 4 && prey != 0) { goal = seen; return 3.5f; } if (rand.Next() < dt * 0.05f && game.Use(pid, Power.Howl)) { GamePlayer q = Anyone(); if (q != null) { seen = q.prey.head; spot = nav.Spot(rand, seen, 0, 9); } }
             if (!spot.HasValue || Near(spot.Value, 1) || think < -9) { think = 0; GamePlayer q = rand.Next() < (me.first ? 0.3f : 0.12f) ? Anyone() : null; spot = nav.Spot(rand, q != null ? q.prey.head : pos, 4, 20); } if (spot.HasValue) goal = spot.Value; return me.first ? 2.4f : 1.9f;

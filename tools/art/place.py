@@ -119,13 +119,10 @@ def stock(L, shelf, items, n, rng, top=2.0, tries=500):
         got.append((t, a0, a1)); L.props.append(q)
     return len(got)
 
-_glass = None
+GLASS = (-.2545, .1155, .377, .287, .197)   # left, bottom, width and height of the glass in the set, and how far forward its middle comes
 def television(L, pos, yaw, zone, color=(.7, .85, 1), strength=1.0, power=0, R=None, lit=True):
-    """The old set, with its picture fitted to the glass: the same place and the same turn as the set itself, however it stands."""
-    global _glass
-    M = roty(yaw) if R is None else R; pos = A(*pos); L.prop('Television_01', pos, yaw, R=R)
-    if _glass is None:
-        q = dict(name='Television_01', pos=A(0, 0, 0), M=np.eye(3)); t = tree(q); z = [h[0][2] for x in np.linspace(-.22, .11, 7) for y in np.linspace(.09, .30, 5) for h in [t.ray_cast(V((x, y, 1)), V((0, 0, -1)), 2)] if h[0] is not None]; _glass = max(z) + .004
+    """The old set, with its picture fitted to the glass: the same place and the same turn as the set itself, however it stands. The Unity maps also give the picture the curve of the tube."""
+    M = roty(yaw) if R is None else R; pos = A(*pos); L.prop('Television_01', pos, yaw, R=R); x, y, w, h, _glass = GLASS
     if not lit: return
-    L.emit(pos + M @ A(-.243, .070, _glass), M @ A(.374, 0, 0), M @ A(0, .252, 0), 'crt', zone, strength, color)
+    L.emit(pos + M @ A(x, y, _glass), M @ A(w, 0, 0), M @ A(0, h, 0), 'crt', zone, strength, color)
     if power: L.light(pos + M @ A(-.055, .20, _glass + .22), (.3, .24), power, color, zone, dir=tuple(M @ A(0, -.1, 1)))

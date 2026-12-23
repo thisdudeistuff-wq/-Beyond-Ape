@@ -90,6 +90,17 @@ def _corners(g, off, P, T, pr, near, least, closed, light, coo_matrix, connected
                 m.setdefault('more', []).append(add); made += 1
     return made
 
+TUBE = np.array([[-3,-3,-2,-1,0,-1,-2,-2,-3],[-2,0,3,6,7,5,3,1,-2],[-1,4,11,15,14,12,9,3,-1],[0,6,12,18,20,18,13,6,1],[-1,3,9,13,16,14,11,4,-1],[-2,1,3,5,7,6,3,0,-2],[-3,-2,-2,-1,0,-1,-2,-3,-3]], 'f8') * .001 - .0165   # how far the glass of the old television lies behind its middle, bottom row first
+def tube(ch, I):
+    """A flat picture becomes a sheet that follows the glass, a hair in front of it."""
+    P, R, uv, C = (ch[k][1] for k in (POS, NRM, UV0, COL)); ny, nx = TUBE.shape; x, y = (g.reshape(-1, 1) for g in np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, ny))); o = {k: [] for k in (POS, NRM, UV0, COL)}; T = []
+    n = np.arange(nx * ny).reshape(ny, nx); quad = np.concatenate([np.stack([n[:-1, :-1], n[1:, 1:], n[:-1, 1:]], -1).reshape(-1, 3), np.stack([n[:-1, :-1], n[1:, :-1], n[1:, 1:]], -1).reshape(-1, 3)])
+    for q in range(0, len(P), 4):
+        a, u, v = P[q].astype('f8'), P[q + 1] - P[q].astype('f8'), P[q + 3] - P[q].astype('f8'); f = R[q, :3].astype('f8'); f /= np.linalg.norm(f); T.append(quad + len(o[POS]) * nx * ny)
+        o[POS].append(a + x * u + y * v + TUBE.reshape(-1, 1) * f); o[NRM].append(np.repeat(R[q:q + 1], nx * ny, 0)); o[COL].append(np.repeat(C[q:q + 1], nx * ny, 0)); b = uv[q].astype('f8'); o[UV0].append(b + x * (uv[q + 1] - b) + y * (uv[q + 3] - b))
+    T = np.concatenate(T); W = np.concatenate(o[POS]); g = np.cross(W[T[0, 1]] - W[T[0, 0]], W[T[0, 2]] - W[T[0, 0]]); w = P[I[0]].astype('f8'); T = T if g @ np.cross(w[1] - w[0], w[2] - w[0]) > 0 else T[:, ::-1]
+    return {k: (ch[k][0], np.concatenate(o[k]).astype(ch[k][1].dtype), ch[k][2]) for k in o}, T
+
 def build(name):
     """Writes the map's assets and returns what the scene needs: [(object name, mesh, material, chunk, kind)], [(surface, clear, mesh)]."""
     L = Lvl(name); h = L.h; U = LEVELS[name]; F = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}.asset'); parts = []; mats = {}; seen = {}; ms = []
@@ -105,6 +116,7 @@ def build(name):
         I = L.a(m['idx'], '<u4' if m['w'] else '<u2', m['i']).reshape(-1, 3)[:, ::-1]; c = L.chunk(m['c']); base = f'{c:02d} {X.pascal(m["m"])}'; seen[base] = seen.get(base, 0) + 1; nm = base + (f' {seen[base]}' if seen[base] > 1 else '')
         key = (m['k'], m['m'])
         if key not in mats: mats[key] = surface_material(L, m)
+        if m['m'] == 'crt': ch, I = tube(ch, I)
         ms.append(dict(name=nm, ch=ch, I=I, key=key, chunk=c))
     from PIL import Image; pic = np.asarray(Image.open(full(X.find(f'{X.T}/Levels/{X.pascal(name)}Light'))).convert('RGB')).astype('f8').sum(2); s = pic.shape
     n = corners(ms, lambda q: pic[min(int((1 - q[1] / 65535) * s[0]), s[0] - 1), min(int(q[0] / 65535 * s[1]), s[1] - 1)]); print(f'{name}: closed {n} box corners')
