@@ -80,14 +80,15 @@ There is no thumbstick walking anywhere.
 
 ## What is in it
 
-- **The lobby.** A concrete atrium around a climbing tree, with a gym of things to swing on, a lounge, a shop, a mirror hall, settings, a leaderboard with a Report button beside every player, a party board and three portals. It also has secrets.
+- **The lobby.** A concrete atrium around a climbing tree, with a gym of things to swing on, a lounge, a shop, a mirror hall, settings, a leaderboard with a Report button beside every player, a party board, three portals and, in Unity, the Den behind a red mouth. It also has secrets.
 - **Lobbies and parties.** Public and private lobbies of up to 12, codes you choose yourself, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty (in Unity the whole lobby votes on both), and removing or muting players. Latecomers can follow a running expedition, and a dropped connection keeps your seat for a minute.
 - **Voice.** Proximity chat that fades with distance, echoes in the room you are in and is muffled by walls.
 - **Three expeditions**, each with its own puzzles, tapes, amber to collect and hidden rooms:
   - *The Yellow Halls*: restore the power, read the walls, punch in the code. The **Lank** watches from around corners, creeps in from outside your view, cuts off your escape and, in a group, goes for whoever strayed.
   - *The Pipeworks*: bleed the valves in order, fuel the generators, pull two levers together. The **Hark** is blind. Every slap of your hands tells it where you are, and it stops falling for the same decoy twice.
   - *The Drowned Baths*: return the idols and sing back the floor. The **Bather** only moves when nobody is looking. Count who is looking.
-- **Being caught** puts you in a cage. Friends can let you out. The third time you stay.
+- **Being caught.** In Unity the monster drags you to its face and kills you in front of everyone, and a friend can call you back by touching what is left. In the browser version it puts you in a cage that friends can open. The third time you stay.
+- **Be the Monster** (Unity): a hunt in a lobby of its own, in which players are the monsters. Four modes: One Player, Two Players, Infection and Shapeshifter.
 - **Loading rooms.** While the game or a map loads you stand inside one of the horror maps, and the lights do not stay on.
 - **Amber and cosmetics.** Hats, glasses, scarves and backpacks to buy, wear and admire in the mirror. Fur can be any color, free.
 - **Tuned per headset.** Quest 2 runs at 72 frames a second and Quest 3 and 3S at 90, with detail that steps down by itself if a headset falls behind.

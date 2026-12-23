@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
 using BeyondApe.Core;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Services.Authentication;
@@ -13,7 +14,7 @@ using UnityEngine;
 namespace BeyondApe
 {
     /// <summary>A public lobby somebody could join.</summary>
-    public struct OpenLobby { public string code; public int count; public bool busy; }
+    public struct OpenLobby { public string code; public int count; public bool busy; public GameMode mode; public MapId map; }
 
     /// <summary>
     /// Getting into a lobby together. Every player is always in one: alone in their own private lobby until somebody types the same code.
@@ -26,7 +27,9 @@ namespace BeyondApe
         public static Session Instance { get; private set; }
 
         [Tooltip("Spawned by the host: the player list, leader controls and match flow.")] public NetworkObject roomPrefab;
-        public const string Version = "1";
+        public const string Version = "2";
+        /// <summary>This player would like to be the monster in the hunt they are going to.</summary>
+        public static bool WantsBeast { get; set; }
 
         /// <summary>Reaches the internet, not just this Wi-Fi.</summary>
         public bool Online { get; private set; }
@@ -82,6 +85,33 @@ namespace BeyondApe
         /// <summary>Open a new lobby and go there.</summary>
         public void Fresh(bool open) => Queue(() => Go(Words.NewCode(rng), open, true));
 
+        /// <summary>
+        /// Leave for a hunt in a lobby of its own: one that is waiting for players if there is one, or a new one.
+        /// A monster always opens a new lobby, because a hunt that is waiting already has its monster.
+        /// </summary>
+        public void Hunt(HuntPlan plan, bool beast)
+        {
+            WantsBeast = beast; Queue(async () =>
+            {
+                Busy = true; Changed?.Invoke(); string code = null, id = null; Lan.Found? near = null;
+                if (!beast) try
+                {
+                    if (Online) { foreach (ISessionInfo s in await Listing(plan.mode)) if (Mode(s) == plan.mode && s.Properties["code"].Value != Code) { id = s.Id; code = s.Properties["code"].Value; break; } }
+                    else foreach (Lan.Found f in await lan.Seek("*")) if (f.mode == plan.mode && f.code != Code) { near = f; code = f.code; break; }
+                }
+                catch (Exception e) when (e is SessionException || e is RequestFailedException) { Debug.LogWarning("Hunts could not be listed: " + e.Message); }
+                if (code != null) { await Go(code, true, true, id, near); return; }
+                code = Words.NewCode(rng); RoomState r = RoomState.Instance; bool along = net.IsServer && net.ConnectedClientsIds.Count > 1, friends = along && !open; if (r && r.IsSpawned) r.HuntRpc(new FixedString32Bytes(code), plan.mode, plan.map, new FixedString64Bytes(Profile.Data.name), along); going = plan; try { await Go(code, !friends, true); /* a private lobby that moves together stays private */ } finally { going = null; }
+            });
+        }
+        /// <summary>Join a hunt somebody from this lobby just left for.</summary>
+        public void Hunt(string code, bool beast) { WantsBeast = beast; Queue(() => Go(code, false, true)); }
+        private HuntPlan? going;
+        /// <summary>The hunt this player is on the way to open.</summary>
+        public HuntPlan? Going => going;
+        private static GameMode Mode(ISessionInfo s) => s.Properties.TryGetValue("mode", out SessionProperty p) && Enum.TryParse(p.Value, out GameMode m) ? m : GameMode.Expedition;
+        private static MapId MapOf(ISessionInfo s) => s.Properties.TryGetValue("map", out SessionProperty p) && Enum.TryParse(p.Value, out MapId m) ? m : MapId.Yellow;
+
         private readonly List<OpenLobby> found = new List<OpenLobby>(); private bool looking;
         /// <summary>Public lobbies as of the last look, fullest first.</summary>
         public IReadOnlyList<OpenLobby> Lobbies => found;
@@ -89,15 +119,15 @@ namespace BeyondApe
         public async void Look()
         {
             if (looking || Busy) return; looking = true; var l = new List<OpenLobby>();
-            try { if (Online) { foreach (ISessionInfo i in await Listing()) l.Add(new OpenLobby { code = i.Properties["code"].Value, count = i.MaxPlayers - i.AvailableSlots }); } else foreach (Lan.Found f in await lan.Seek("*")) l.Add(new OpenLobby { code = f.code, count = f.count, busy = f.busy }); }
+            try { if (Online) { foreach (ISessionInfo i in await Listing()) l.Add(new OpenLobby { code = i.Properties["code"].Value, count = i.MaxPlayers - i.AvailableSlots, mode = Mode(i), map = MapOf(i) }); } else foreach (Lan.Found f in await lan.Seek("*")) l.Add(new OpenLobby { code = f.code, count = f.count, busy = f.busy, mode = f.mode, map = f.map }); }
             catch (Exception e) when (e is SessionException || e is RequestFailedException) { Debug.LogWarning("Public lobbies could not be listed: " + e.Message); }
             finally { looking = false; }
             l.RemoveAll(x => x.code == Code); l.Sort((a, b) => b.count - a.count); found.Clear(); found.AddRange(l); Changed?.Invoke();
         }
         /// <summary>Public lobbies of this version with room in them, from Unity's service.</summary>
-        private static async Task<List<ISessionInfo>> Listing()
+        private static async Task<List<ISessionInfo>> Listing(GameMode? only = null)
         {
-            var q = new QuerySessionsOptions { Count = 20 }; q.FilterOptions.Add(new FilterOption(FilterField.StringIndex1, "yes", FilterOperation.Equal)); q.FilterOptions.Add(new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater)); q.SortOptions.Add(new SortOption(SortOrder.Ascending, SortField.AvailableSlots));
+            var q = new QuerySessionsOptions { Count = 20 }; q.FilterOptions.Add(new FilterOption(FilterField.StringIndex1, "yes", FilterOperation.Equal)); if (only.HasValue) q.FilterOptions.Add(new FilterOption(FilterField.StringIndex2, only.Value.ToString(), FilterOperation.Equal)); q.FilterOptions.Add(new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater)); q.SortOptions.Add(new SortOption(SortOrder.Ascending, SortField.AvailableSlots));
             var l = new List<ISessionInfo>(); foreach (ISessionInfo s in (await MultiplayerService.Instance.QuerySessionsAsync(q)).Sessions) if (s.Properties != null && s.Properties.TryGetValue("version", out SessionProperty v) && v.Value == Version && s.Properties.ContainsKey("code")) l.Add(s); return l;
         }
         /// <summary>Move everyone's shared code to a public listing, or take it off.</summary>
@@ -107,10 +137,10 @@ namespace BeyondApe
         }
         private async Task Publish()
         {
-            try { IHostSession h = session.AsHost(); h.IsPrivate = !open; h.SetProperty("open", new SessionProperty(Listed ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1)); await h.SavePropertiesAsync(); }
+            try { IHostSession h = session.AsHost(); h.IsPrivate = !open; h.SetProperty("open", new SessionProperty(Listed ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1)); h.SetProperty("mode", new SessionProperty((RoomState.Instance ? RoomState.Instance.Info.mode : GameMode.Expedition).ToString(), VisibilityPropertyOptions.Public, PropertyIndex.String2)); await h.SavePropertiesAsync(); }
             catch (SessionException e) { Debug.LogWarning("The public listing could not be updated: " + e.Message); }
         }
-        private bool Listed => open && RoomState.Instance && RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote;
+        private bool Listed => open && RoomState.Instance && RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather;
         /// <summary>The match started or ended, so the public listing should stop or start showing this lobby.</summary>
         public void PhaseChanged() { if (open && session is { IsHost: true }) _ = Publish(); }
         public void Ban(string id) => banned.Add(id);
@@ -132,11 +162,11 @@ namespace BeyondApe
             {
                 try
                 {
-                    foreach (ISessionInfo s in await Listing()) if (s.Properties["code"].Value != Code) { id = s.Id; code = s.Properties["code"].Value; break; }
+                    foreach (ISessionInfo s in await Listing(GameMode.Expedition)) if (s.Properties["code"].Value != Code) { id = s.Id; code = s.Properties["code"].Value; break; }
                 }
                 catch (SessionException e) { Debug.LogWarning("Public lobbies could not be listed: " + e.Message); }
             }
-            else { List<Lan.Found> l = await lan.Seek("*"); l.RemoveAll(f => f.code == Code); l.Sort((a, b) => b.count - a.count); if (l.Count > 0) { near = l[0]; code = near.code; local = true; } }
+            else { List<Lan.Found> l = await lan.Seek("*"); l.RemoveAll(f => f.code == Code || f.mode != GameMode.Expedition); l.Sort((a, b) => b.count - a.count); if (l.Count > 0) { near = l[0]; code = near.code; local = true; } }
             if (code == null && InRoom && net.IsServer) { Busy = false; if (open) Refused?.Invoke("No other public lobby yet. Yours is open to everyone."); else { SetOpen(true); if (RoomState.Instance) RoomState.Instance.ShowOpen(true); } Changed?.Invoke(); return; } // nobody else is waiting: be the one they find
             await Go(code ?? Words.NewCode(rng), true, true, id, local ? near : (Lan.Found?)null);
         }
@@ -151,7 +181,7 @@ namespace BeyondApe
                 Lan.Found? f = known; if (f == null && announce) { List<Lan.Found> l = await lan.Seek(code); if (l.Count > 0) f = l[0]; }
                 if (f != null) { ok = await Connect(f.Value); if (!ok) { Refused?.Invoke(denied ?? "That lobby didn't answer."); code = Words.NewCode(rng); } }
             }
-            if (!ok) await Host(code, openNew, false); else { Code = code; Busy = false; Changed?.Invoke(); }
+            if (!ok) { await Host(code, openNew, false); return; } Code = code; Busy = false; Changed?.Invoke(); if (!net.IsServer) App.Instance.Joined();
         }
 
         private async Task<bool> GoOnline(string code, bool openNew, string id)
@@ -161,10 +191,11 @@ namespace BeyondApe
                 try
                 {
                     open = openNew; net.NetworkConfig.ConnectionData = Payload(); var o = new SessionOptions { Name = "Beyond Ape " + code, MaxPlayers = Catalog.MaxPlayers, IsPrivate = !openNew }.WithRelayNetwork();
-                    o.SessionProperties["code"] = new SessionProperty(code); o.SessionProperties["version"] = new SessionProperty(Version); o.SessionProperties["open"] = new SessionProperty(openNew ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1);
+                    o.SessionProperties["code"] = new SessionProperty(code); o.SessionProperties["version"] = new SessionProperty(Version); o.SessionProperties["mode"] = new SessionProperty((going?.mode ?? GameMode.Expedition).ToString(), VisibilityPropertyOptions.Public, PropertyIndex.String2); o.SessionProperties["map"] = new SessionProperty((going?.map ?? MapId.Yellow).ToString());
+                    o.SessionProperties["open"] = new SessionProperty(openNew ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1);
                     session = id != null && attempt == 0 ? await MultiplayerService.Instance.JoinSessionByIdAsync(id) : await MultiplayerService.Instance.CreateOrJoinSessionAsync("beyond-ape-" + Version + "-" + code, o);
                     session.RemovedFromSession += Dropped; session.Deleted += Dropped;
-                    if (net.IsServer) Ready(code); else if (!await Wait(() => net.IsConnectedClient, 10)) throw new TimeoutException(denied ?? "That lobby didn't answer.");
+                    if (net.IsServer) Ready(code); else if (!await Admitted()) throw new TimeoutException(denied ?? "That lobby didn't answer.");
                     return true;
                 }
                 catch (Exception e) when (e is SessionException || e is RequestFailedException || e is TimeoutException || e is InvalidOperationException)
@@ -186,14 +217,22 @@ namespace BeyondApe
         }
         private void Ready(string code)
         {
-            Code = code; banned.Clear(); NetworkObject r = Instantiate(roomPrefab); r.Spawn(false); r.GetComponent<RoomState>().Open(code, open); Busy = false; Changed?.Invoke();
-            net.SceneManager.LoadScene(Catalog.LobbyScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+            Code = code; banned.Clear(); NetworkObject r = Instantiate(roomPrefab); r.Spawn(false); r.GetComponent<RoomState>().Open(code, open, going); Busy = false; Changed?.Invoke();
+            net.SceneManager.LoadScene(going.HasValue ? Catalog.Maps[(int)going.Value.map].scene : Catalog.LobbyScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
 
         private async Task<bool> Connect(Lan.Found f)
         {
             open = f.open; net.NetworkConfig.ConnectionData = Payload(); wire.SetConnectionData(f.address, f.port); if (!net.StartClient()) return false;
-            if (await Wait(() => net.IsConnectedClient || !net.IsListening, 8) && net.IsConnectedClient) return true; await Stop(); return false;
+            if (await Admitted()) return true; await Stop(); return false;
+        }
+
+        /// <summary>
+        /// Let in, and standing in the same scene as everybody else. The host answers within seconds, but it can be a whole map that has to be read from disk before Netcode calls this device connected.
+        /// </summary>
+        private async Task<bool> Admitted()
+        {
+            if (!await Wait(() => net.LocalClientId != 0 || net.IsConnectedClient || !net.IsListening, 9)) return false; await Wait(() => net.IsConnectedClient || !net.IsListening, 75); return net.IsConnectedClient;
         }
 
         private async Task Stop()
@@ -223,7 +262,7 @@ namespace BeyondApe
         private Lan.Found? Describe()
         {
             if (!net || !net.IsServer || !net.IsListening || Online && session != null || !RoomState.Instance) return null;
-            return new Lan.Found { code = Code, port = port, count = net.ConnectedClientsIds.Count, open = open, busy = !(RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote) };
+            return new Lan.Found { code = Code, port = port, count = net.ConnectedClientsIds.Count, open = open, busy = !(RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather), mode = RoomState.Instance.Info.mode, map = RoomState.Instance.Info.map };
         }
     }
 }

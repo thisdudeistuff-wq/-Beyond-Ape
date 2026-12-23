@@ -1,0 +1,98 @@
+using BeyondApe.Core;
+using UnityEngine;
+
+namespace BeyondApe
+{
+    /// <summary>
+    /// This player as the monster: bigger, faster, with hands that seize whoever they close on and powers on buttons that otherwise do small things.
+    /// It asks; the host decides, and tells everyone what they see and hear.
+    /// </summary>
+    [DefaultExecutionOrder(6)]
+    public sealed class Hunter : MonoBehaviour
+    {
+        public static Hunter Instance { get; private set; }
+        public PlayerRig rig; [Tooltip("Marks people through walls while the howl lasts.")] public Material sense; [Tooltip("A faint red light around a monster's own head, so that it can see in the dark.")] public Light night;
+        private readonly float[] readyAt = new float[4], waits = { 1, 1, 1, 1 }; private float seizeAt, slapAt, senseUntil, sight; private bool was; private readonly Transform[] marks = new Transform[14]; private Mesh ball;
+
+        private void Awake() => Instance = this;
+        private void OnDestroy() { if (Instance == this) Instance = null; if (ball) Destroy(ball); }
+
+        public static bool Me(out PlayerRow r) { r = default; return RoomState.Instance && RoomState.Instance.Me(out r); }
+        /// <summary>One of the monsters, disguised or not.</summary>
+        public static bool Is => Me(out PlayerRow r) && r.beast;
+        /// <summary>A monster that looks like one.</summary>
+        public static bool Shows => Me(out PlayerRow r) && r.Shows;
+        public static bool Hunting => GameDirector.Instance && GameDirector.Instance.IsSpawned && GameDirector.Instance.Mode != GameMode.Expedition;
+        /// <summary>Seconds until the monsters are let loose.</summary>
+        public static float Until { get { GameDirector g = GameDirector.Instance; if (!g || loose == g || g.Elapsed > Game.Head + 3) return 0; return Mathf.Max(0.1f, Game.Head - g.Elapsed); } }
+        private static GameDirector loose;
+        /// <summary>The host has said so. Its clock decides, because it is the one that says no.</summary>
+        public static void Loose(GameDirector g) => loose = g;
+        public bool Has(Power k) => Hunting && Me(out PlayerRow r) && r.beast && (k == Power.Mask ? GameDirector.Instance.Mode == GameMode.Shapeshifter : !r.masked);
+        /// <summary>0 just used, 1 ready.</summary>
+        public float Charge(Power k) => Mathf.Clamp01(1 - (readyAt[(int)k] - Time.time) / Mathf.Max(0.1f, waits[(int)k]));
+        public float Left(Power k) => Mathf.Max(0, readyAt[(int)k] - Time.time);
+
+        public void Waits(Power k, float s) { readyAt[(int)k] = Time.time + s; waits[(int)k] = s; }
+        public void Sense(float s) => senseUntil = Time.time + s;
+        /// <summary>The leap has been allowed: go where you are looking.</summary>
+        public void Leap() { Vector3 f = rig.Aim; f.y = Mathf.Clamp(f.y, -0.2f, 0.7f); rig.Throw(f.normalized * 8.6f + Vector3.up * 3.1f); rig.Buzz(0.9f, 0.14f); }
+        public void Use(Power k)
+        {
+            if (!Has(k)) return; if (Left(k) > 0.05f || Until > 0) { Sound.Ui("ui_bad", 0.5f); return; } if (k == Power.Mask && Me(out PlayerRow r) && r.masked && !rig.Room(Beast.Size)) { App.Say("There is no room to change here.", Tone.Bad); return; } readyAt[(int)k] = Time.time + 0.6f; waits[(int)k] = 0.6f; GameDirector.Instance.PowerRpc(k); // the real wait follows when it has worked, for the host before this line is over
+        }
+
+        private void LateUpdate()
+        {
+            bool shows = Hunting && Shows, here = App.Instance && App.Instance.There; rig.Resize(shows ? Beast.Size : 1, Time.deltaTime); if (shows != was) { was = shows; if (shows) rig.torch = false; } See(shows && here); Marks(shows && here); if (!Hunting || !here || !Me(out PlayerRow me) || me.status != Status.Alive || rig.held) return;
+            if (me.beast) { Buttons(); if (shows) Seize(); } else Slaps();
+        }
+        /// <summary>A monster has no lamp and does not need one.</summary>
+        private void See(bool on)
+        {
+            sight = Mathf.MoveTowards(sight, on ? 1 : 0, Time.deltaTime * 1.4f); Level.Sight = sight * 0.55f; if (!night) return; night.enabled = sight > 0.01f; night.intensity = sight * 1.5f; if (sight > 0) night.transform.position = rig.Head + Vector3.up * 0.1f;
+        }
+        private void OnDisable() { Level.Sight = 0; if (night) night.enabled = false; sight = 0; }
+        private void Buttons()
+        {
+            HandControls L = rig.controls[0], R = rig.controls[1]; DeskControls d = rig.Desk; bool desk = !rig.InHeadset;
+            if (R.highDown || desk && d.power == 1) Use(Power.Leap); if (L.highDown || desk && d.power == 2) Use(Power.Howl); if (L.clickDown || desk && d.power == 3) Use(Power.Dread); if (R.clickDown || desk && d.power == 4) Use(Power.Mask);
+        }
+        /// <summary>A hand on somebody is enough. Everybody you can reach is prey.</summary>
+        private void Seize()
+        {
+            if (Until > 0 || Time.time - seizeAt < 0.3f || Killing.By(RoomState.Instance.MySeat, out _, out _)) return; float reach = rig.InHeadset ? 0.5f : 1.15f;
+            foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p.Local || !p.Seen || p.Row.beast || p.Row.status != Status.Alive) continue; Vector3 h = p.Shown.head, c = h + Vector3.down * 0.35f; bool got = false; for (int i = 0; i < 2 && !got; i++) got = (rig.hands[i] - h).sqrMagnitude < reach * reach || (rig.hands[i] - c).sqrMagnitude < reach * reach; got |= (rig.Head - h).sqrMagnitude < 0.9f * 0.9f; if (!got) continue;
+                seizeAt = Time.time; GameDirector.Instance.SeizeRpc((byte)p.Seat); rig.Buzz(1, 0.1f); return;
+            }
+        }
+        /// <summary>Hitting one works, and it is how you save a friend.</summary>
+        private void Slaps()
+        {
+            if (Time.time - slapAt < 0.4f) return; foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p.Local || !p.Seen || !p.Row.beast) continue; float s = p.Row.Shows ? Beast.Size : 1; Vector3 h = p.Shown.head, c = h + Vector3.down * (0.4f * s); for (int i = 0; i < 2; i++) { float v = rig.handVel[i].magnitude; if (v < 1.8f || (rig.hands[i] - h).magnitude > 0.38f * s && (rig.hands[i] - c).magnitude > 0.45f * s) continue; slapAt = Time.time; GameDirector.Instance.SlapRpc((byte)p.Seat, v); rig.Buzz(i, 1, 0.1f); return; }
+            }
+        }
+
+        // ---- seeing through walls
+        private void Marks(bool on)
+        {
+            int n = 0; if (on && sense) foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p.Local || !p.HasShown || n >= marks.Length) continue; bool mate = p.Row.beast; if (p.Row.status != Status.Alive || !mate && Time.time > senseUntil) continue; Transform m = marks[n] ? marks[n] : marks[n] = Make(); n++; Vector3 at = p.Shown.head + Vector3.down * (mate ? 0.4f : 0.25f); float d = (at - rig.Head).magnitude, beat = 1 + 0.18f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(Time.time * 7.4f + p.Seat)), 6);
+                m.gameObject.SetActive(true); m.SetPositionAndRotation(at, Quaternion.LookRotation(at - rig.eyes.transform.position)); m.localScale = Vector3.one * ((mate ? 0.5f : 0.75f) * beat * Mathf.Max(1, d * 0.09f)); tint.SetColor(ColorId, mate ? new Color(0.9f, 0.45f, 0.05f, 0.35f) : new Color(1.4f, 0.05f, 0.02f, Mathf.Clamp01((senseUntil - Time.time) * 1.5f))); m.GetComponent<MeshRenderer>().SetPropertyBlock(tint);
+            }
+            for (; n < marks.Length; n++) if (marks[n] && marks[n].gameObject.activeSelf) marks[n].gameObject.SetActive(false);
+        }
+        private MaterialPropertyBlock tint; private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private Transform Make()
+        {
+            tint ??= new MaterialPropertyBlock(); if (!ball) { ball = new Mesh { name = "Mark", vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f) }, uv = new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one }, triangles = new[] { 0, 2, 1, 2, 3, 1 } }; ball.RecalculateBounds(); }
+            var g = new GameObject("Mark", typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(null, false); DontDestroyOnLoad(g); g.GetComponent<MeshFilter>().sharedMesh = ball; MeshRenderer r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = sense; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; return g.transform;
+        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { Instance = null; loose = null; }
+    }
+}

@@ -1,6 +1,7 @@
 """The Yellow Halls: 64 x 64 m of wrong office."""
 from build import *
 from dress import *
+from place import tidy, stock, television
 
 def make():
     L = Level('yellow', UVS); P = Plan(32, 32); rng = np.random.default_rng(20)
@@ -90,23 +91,23 @@ def make():
     for z0 in (51, 53.4, 55.8, 58.2):
         for k in range(6):
             if rng.random() < .82: pr('SchoolChair_01', (24.4 + k * 1.05 + rng.normal(0, .04), 0, z0 + rng.normal(0, .05)), math.pi + rng.normal(0, .12))
-    pr('metal_office_desk', (29.5, 0, 48.9), 0); pr('Television_01', (29.4, .78, 48.8), .1); L.emit((29.2, .92, 49.075), (.36, 0, 0), (0, .27, 0), 'crt', WT, 1.2, (.7, .85, 1)); L.light((29.4, 1.05, 49.3), (.3, .3), 7, (.6, .8, 1), WT, dir=(0, -.1, 1))
-    pr('SchoolChair_01', (34.6, .62, 60.6), .4, R=roty(.4) @ rotx(1.52)); pr('potted_plant_02', (36.9, 0, 61.2), 1); pr('wall_clock', (30.0, 2.35, 61.86), math.pi)
+    pr('metal_office_desk', (29.5, 0, 48.9), 0); television(L, (29.4, .79, 48.8), .1, WT, (.65, .82, 1), 1.2, 7)
+    pr('SchoolChair_01', (34.6, .4, 60.4), .4, R=roty(.4) @ rotx(1.52)); pr('potted_plant_02', (36.9, 0, 61.2), 1); pr('wall_clock', (30.0, 2.35, 61.86), math.pi)
     for x, z in ((23, 2), (26, 2), (29, 2), (23, 5), (26, 5), (29, 5), (23, 8), (26, 8)):
         cx, cz = x * 2 + 1.5, z * 2 + .75; pr('metal_office_desk', (cx, 0, cz), 0); a = rng.uniform(-.7, .7); pr('SchoolChair_01', (cx + rng.uniform(-.3, .3), 0, cz + 1.0 + rng.uniform(0, .5)), a)
         k = rng.integers(4)
-        if k == 0: pr('Television_01', (cx - .5, .79, cz), .2)
+        if k == 0: television(L, (cx - .5, .79, cz), .2, OF, lit=False)
         elif k == 1: pr('cardboard_box_01', (cx + .5, .79, cz), rng.uniform(0, 3))
-        elif k == 2: pr('Television_01', (cx + .4, .79, cz - .05), -.3); L.emit((cx + .22, .93, cz + .23), (.35, 0, -.1), (0, .27, 0), 'crt', OF, .8, (.6, .9, .7))
+        elif k == 2: television(L, (cx + .4, .79, cz - .05), -.3, OF, (.6, .9, .7), .8, 3)
     for p, a in (((46.6, 0, 20.9), math.pi), ((60.9, 0, 3), -math.pi / 2), ((60.9, 0, 4.3), -math.pi / 2), ((45.0, 0, 2.6), 0)): pr('drawer_cabinet', p, a)
     pr('drawer_cabinet', (57.3, .27, 20.2), 0, R=roty(.5) @ rotx(-1.5)); pr('trashbag', (61.2, 0, 21.2), 1); pr('trashbag', (60.6, 0, 21.4), 2.4); pr('metal_trash_can', (45.0, 0, 9.0), 0)
-    pr('wheelchair_01', (9.0, 0, 9.4), 2.2); pr('ArmChair_01', (3.2, 0, 3.4), .8); pr('Television_01', (4.7, 0, 5.2), -2.3); pr('ArmChair_01', (31, 0, 7.6), math.pi); pr('Television_01', (31, .0, 4.2), 0); L.emit((30.78, .13, 4.48), (.36, 0, 0), (0, .27, 0), 'crt', RD, 1.0, (1, .25, .2))
+    pr('wheelchair_01', (9.0, 0, 9.4), 2.2); pr('ArmChair_01', (3.2, 0, 3.4), .8); television(L, (4.7, 0, 5.2), -2.3, DK, (.55, .7, .8), .35, 2); pr('ArmChair_01', (31, 0, 7.6), math.pi); television(L, (31, 0, 4.2), 0, RD, (1, .25, .2), 1.0, 5)
     for x, z, a in ((5, 51.6, .1), (5.55, 51.5, .5), (5.2, 51.55, 1.2)): pr('cardboard_box_01', (x, 0 if a < 1 else .28, z), a)
-    pr('ArmChair_01', (14.4, 0, 60.4), math.pi + .6); pr('potted_plant_02', (4.8, 0, 61.0), 0); pr('SchoolChair_01', (33, 0, 33), 0); pr('SchoolChair_01', (33.2, .52, 33.0), 0, R=roty(1.0) @ rotz(math.pi)); pr('WetFloorSign_01', (16.8, 0, 32.6), 1.2); pr('WetFloorSign_01', (51, 0, 48.2), .3)
+    pr('ArmChair_01', (14.4, 0, 60.4), math.pi + .6); pr('potted_plant_02', (4.8, 0, 61.0), 0); pr('SchoolChair_01', (33, 0, 33), 0); pr('SchoolChair_01', (34.1, .3, 33.4), 0, R=roty(1.0) @ rotz(math.pi / 2)); pr('WetFloorSign_01', (16.8, 0, 32.6), 1.2); pr('WetFloorSign_01', (51, 0, 48.2), .3)
     for x, z in ((27, 27), (38, 38), (39.4, 23.6)): pr('SchoolChair_01', (x, 0, z), rng.uniform(0, 6))
     pr('steel_frame_shelves_01', (59.9, 0, 47.2), math.pi) if False else None
     for x, z, n in ((61.2, 50, 0), (61.2, 51, 1), (60.4, 50.3, 2)): pr('Barrel_01', (x, 0, z), n)
-    pr('steel_frame_shelves_03', (52.4, 0, 46.9), 0); pr('cardboard_box_01', (52.0, .48, 46.9), .2); pr('cardboard_box_01', (52.9, 1.1, 46.8), 1.8); pr('metal_tool_chest', (51.5, 1.1, 46.9), 0); pr('metal_trash_can', (48.8, 0, 57.2), 0); pr('power_box_01', (49.0, 1.4, 46.17), 0)
+    pr('steel_frame_shelves_03', (52.4, 0, 46.62), 0); stock(L, L.props[-1], (('cardboard_box_01', .8), ('cardboard_box_01', .62), ('metal_jerrycan', .9), ('medical_box', .8)), 6, np.random.default_rng(52)); pr('metal_trash_can', (48.8, 0, 57.2), 0); pr('power_box_01', (49.0, 1.4, 46.17), 0)
     for i, j in ((9, 23), (21, 9), (10, 10), (30, 21), (9, 30), (20, 22), (31, 31)):
         x, z = C2(min(i, 31), min(j, 31)); pr('cardboard_box_01', (x + .5, 0, z + .4), rng.uniform(0, 3)); 
         if rng.random() < .6: pr('trashbag', (x - .2, 0, z + .5), rng.uniform(0, 3))
@@ -148,6 +149,28 @@ def make():
     for _ in range(5):
         r = W.pick(.3, .5, 2.3, (MZ, PI, OF, EX), .8)
         if r: pr('security_camera_01', r[0] - A(0, .12, 0), math.atan2(r[2][0], r[2][2]))
+    # Rooms that go on for too long still have furniture in them. Never enough of it, and never quite right.
+    vr = np.random.default_rng(77); spots = [(i, j) for j in range(1, 31) for i in range(1, 31) if P.z[j, i] in (MZ, DK, FL)]; vr.shuffle(spots); used = []; marks = [m['pos'] for ms in L.markers.values() for m in ms]
+    def fy(z): return Z[z].get('floor_y', 0)
+    for kind in ('row', 'boxes', 'tv', 'facing', 'plant', 'cabinet', 'boxes', 'tv', 'shrine', 'facing', 'bins', 'row', 'boxes', 'cabinet', 'facing', 'plant', 'bins', 'tv', 'boxes', 'chair', 'chair', 'ottoman'):
+        for i, j in spots:
+            x, z = C2(i, j)
+            if all((x - a) ** 2 + (z - b) ** 2 > 64 for a, b in used) and all((x - m[0]) ** 2 + (z - m[2]) ** 2 > 9 for m in marks): break
+        else: continue
+        used.append((x, z)); y = fy(P.z[j, i]); a = vr.integers(4) * math.pi / 2; q = lambda u, v: (x + math.cos(a) * u + math.sin(a) * v, y, z - math.sin(a) * u + math.cos(a) * v)
+        if kind == 'row': [pr('SchoolChair_01', q(u, .45), a + math.pi + vr.normal(0, .05)) for u in (-.55, .05, .65)]
+        elif kind == 'boxes': pr('cardboard_box_01', q(.4, .4), a + .2); pr('cardboard_box_01', q(-.2, .55), a - .3, .85); pr('cardboard_box_01', A(*q(.38, .42)) + A(0, .62, 0), a + .6, .8)
+        elif kind == 'tv': p = q(0, .4); television(L, p, a + math.pi, P.z[j, i], (.75, .85, 1), .9, 4); pr('SchoolChair_01', q(.1, -.55), a)
+        elif kind == 'facing': pr('ArmChair_01', q(0, .3), a)
+        elif kind == 'plant': pr('potted_plant_02', q(.4, .4), a); pr('Ottoman_01', q(-.4, .4), a)
+        elif kind == 'cabinet': pr('drawer_cabinet', q(0, .5), a + math.pi); pr('cardboard_box_01', A(*q(0, .5)) + A(0, 1.5, 0), a, .7)
+        elif kind == 'shrine': television(L, q(0, .5), a + math.pi, P.z[j, i], (1, .25, .2), .9, 5); [pr('SchoolChair_01', q(u, v), a + math.pi + math.atan2(-u, -(v - .5)) + math.pi) for u, v in ((-.7, -.5), (0, -.8), (.7, -.5))]
+        elif kind == 'bins': pr('metal_trash_can', q(.3, .5), a); pr('trashbag', q(-.55, .45), a + 1); pr('trashbag', q(-.25, -.35), a + 2.2)
+        elif kind == 'ottoman': pr('Ottoman_01', q(0, 0), a)
+        else: pr('SchoolChair_01', q(vr.uniform(-.5, .5), vr.uniform(-.5, .5)), vr.uniform(0, 6))
+    for n, p, a in (('metal_office_desk', (12.6, 0, 51.4), 0), ('SchoolChair_01', (12.6, 0, 52.5), math.pi), ('cardboard_box_01', (15.2, 0, 55.6), .3), ('wheelchair_01', (5.6, 0, 58.6), 1.0), ('ArmChair_01', (50.4, 0, 28.4), 1.6), ('potted_plant_02', (58.6, 0, 27.4), 0), ('metal_office_desk', (57.4, 0, 36.4), math.pi)): pr(n, p, a)
+    television(L, (12.4, .79, 51.4), .15, TH, (.7, .85, 1), 1.0, 5)
+    tidy(L)
     for c, w, h, y, zs in (('t_quiet', 3.2, .8, 1.5, (MZ,)), ('t_up', 3.0, .75, 1.6, (HI,)), ('t_real', 2.6, .65, 1.5, (HI,)), ('t_door', 2.8, .7, 1.5, (MZ, DK)), ('t_count', 2.8, .7, 1.6, (WT, PI, MZ)), ('t_blink', 2.4, .6, 1.5, (RD,)), ('eye', .9, .9, 1.4, (DK, RD)), ('eye', .7, .7, 1.2, (MZ,)), ('tally', .8, .8, 1.1, (MZ, DK)), ('tally', .7, .7, .9, (RD,)), ('ape', .55, .55, .8, (TH, MZ)), ('ape', .4, .4, .5, (MZ, DK, FL)), ('t_banana', 1.4, .35, .5, (MZ,))): W.decal(c, w, h, y, zs)
     for _ in range(9): W.decal('arrow', .5, .5, W.rng.uniform(.7, 1.5), (MZ, DK, FL))
     for _ in range(17): W.decal(W.rng.choice(['hand0', 'hand1']), .26, .26, W.rng.uniform(.4, 1.6), (MZ, DK, RD, WT, HI, FL))
@@ -162,9 +185,10 @@ def make():
         if z and z not in (LF, NK): w = rng.uniform(.6, 1.7); floor_decal(L, i * 2 + 1, j * 2 + 1, w, str(rng.choice(['stain0', 'stain1', 'stain2', 'puddle'])), rng.integers(4) * math.pi / 2, Z[z].get('floor_y', 0), rng.uniform(.4, .95))
         if z and z not in (LF, NK, HI): w = rng.uniform(.5, 1.5); ceil_decal(L, i * 2 + 2 - (i % 2) * 1.0 if False else i * 2 + 1 + (.0 if i % 2 else .0), j * 2 + 1 if (i % 2 or j % 2) else j * 2 + 1, w if (i % 2 or j % 2) else .01, str(rng.choice(['stain0', 'stain1', 'mold0'])), Z[z]['h'], rng.uniform(.5, 1))
 
+    for k, (a, b) in enumerate((((6.0, 14.4), (6.2, 8.0)), ((31.0, 7.4), (31.2, 3.2)), ((27, 25.0), (27.2, 21.6)), ((56.4, 52.6), (56.2, 47.4)), ((44.2, 17.6), (47.4, 17.8)), ((9.0, 38.0), (9.2, 34.0)))): dragged(L, a, b, Z[P.zone(*a)].get('floor_y', 0), k)
     # --- gameplay markers
     for k in range(12): L.mark('spawn', (5.4 + (k % 4) * 2.6, 0, 53.0 + (k // 4) * 3.0), -math.pi / 2)
-    L.mark('monster', (17, 0, 5)) ; L.mark('monster', (5, 0, 5)); L.mark('monster', (47, 0, 25)); L.mark('cage', (31, 0, 6.6), 0)
+    L.mark('monster', (17, 0, 5)) ; L.mark('monster', (7.75, 0, 5.75)); L.mark('monster', (47, 0, 25))
     ok = [(i, j) for j in range(1, 31) for i in range(1, 31) if P.z[j, i] in (MZ, PI, OF, DK, WT, FL)]; rng.shuffle(ok); taken = []
     def spread(kind, n, zs, d, y=.0, **kw):
         c = 0

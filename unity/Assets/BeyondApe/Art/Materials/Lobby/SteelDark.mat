@@ -43,7 +43,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Grime: 0.8
-    - _LightScale: 1.823932
+    - _LightScale: 1.825463
     - _MetallicOffset: 0.7
     - _RoughnessOffset: -0.2
     - _UVScale: 63.99902

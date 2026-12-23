@@ -48,13 +48,13 @@ def horror(name, o):
 EGGS = dict(gnome=('ui_good', 'The gnome was facing the other way a moment ago.'), cat=('ui_info', 'The cat is warm. It has been waiting for someone.'), bananas=('ui_good', 'Left here by someone who found the way out.'), tv=('fuse_buzz', 'For one frame, the static showed this room, empty.'))
 def lobby(o):
     L, r = world('lobby'); M = L.h['markers']; g = r.node('Screens')
-    for k, f in dict(leaderboard='Troop Board', party='Party Board', shop='Shop Screen', wardrobe='Wardrobe Screen', settings='Settings Screen', welcome='Welcome Board').items():
+    for k, f in dict(leaderboard='Troop Board', party='Party Board', shop='Shop Screen', wardrobe='Wardrobe Screen', settings='Settings Screen', welcome='Welcome Board', hunt='Hunt Screen').items():
         m = M[k][0]; q = euler(*eul(np.degrees(m.get('tilt', 0)), np.degrees(m.get('yaw', 0)))); g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012)) + (0, .4 if k == 'shop' else 0, 0)), rot=tuple(q)))   # the shop's screen hangs above the low way through to the mirrors
     g = r.node('Shop Plinths')
     for m in M['display']: g.put(Instance(o['plinth'], f'Plinth {m["slot"] + 1}', change={o['plinth'].root.get('BeyondApe.Plinth'): dict(slot=m['slot'])}, **at(L, m)))
     g = r.node('Portals')
     for m in M['portal']: g.put(Instance(o['portal', MAPS.index(m['map'])], **at(L, m)))
-    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
+    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['den'], **at(L, M['den'][0]))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
     for m in M['egg']: n = g.node(m['id'].title(), **at(L, m)); s = EGGS[m['id']]; n.comp('Secret', id=m['id'], says=s[1], sound=s[0], flash=(1, .8, .3, 1), spot=spot(n, (0, 0, 0), .36))
     for i, m in enumerate(M['orb']): n = g.node(f'Orb {i + 1}', **at(L, m)); b = solid(n, 'Crystal', PF.A.mesh['shard']['body', 0], PF.A.m['orb'], scale=2.6, shadow=0); n.comp('Secret', id=f'orb{i}', says='', sound='secret', flash=(.3, 1, .8, 1), floats=b, spot=spot(n, (0, 0, 0), .42))
     return scene('Lobby', [r])

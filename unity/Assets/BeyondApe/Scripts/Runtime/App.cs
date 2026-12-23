@@ -22,7 +22,7 @@ namespace BeyondApe
         private static readonly string[] Tips =
         {
             "Slap softly. Everything that lives here has ears, eyes or patience.", "Bottles make a better decoy than your friends do.", "Two hands down at once is a jump. Two hands on opposite walls is a ladder.",
-            "Your lamp is on your chest, so your hands stay free. It also gives you away.", "If someone is taken, find the cage. It opens from the outside.",
+            "Your lamp is on your chest, so your hands stay free. It also gives you away.", "If something grabs a friend, hit it. You only have a moment.", "Touch what is left of a friend and they come back sooner.", "Whatever it is doing to somebody, it is not looking at you.",
         };
         /// <summary>Shown while loading and when asking for help, so nobody has to guess which copy of the game is running.</summary>
         public static string Version => "Version " + Application.version;
@@ -31,7 +31,7 @@ namespace BeyondApe
         /// <summary>Standing in a place, rather than on the way to one.</summary>
         public bool There { get; private set; }
 
-        private Coroutine trip, slow; private bool leaving, arriving, greeted; private float stuck; private float noiseAt, fiveAt, gloom; private int nudges; private Loop slide, wind; private readonly bool[] wet = new bool[2]; private bool under;
+        private Coroutine trip, slow; private bool leaving, arriving, greeted; private float stuck; private float noiseAt, fiveAt, gloom; private int nudges; private Loop slide, wind, pant; private float pushed = -9, jumped = -9, rose; private readonly float[] swished = new float[2]; private Surface on; private readonly bool[] wet = new bool[2]; private bool under;
 
         private void Awake()
         {
@@ -50,7 +50,7 @@ namespace BeyondApe
             RoomState r = RoomState.Instance; if (!r || !r.IsSpawned) { phase = Phase.Lobby; count = -1; vote.Close(); return; }
             RoomInfo q = r.Info; if (q.phase == phase && q.count == count) return; Phase was = phase; phase = q.phase; count = q.count; bool turned = phase != was;
             if (phase == Phase.Vote) { if (turned) Ask(); else if (count <= 5) Sound.Ui("count", 0.5f); return; }
-            vote.Close(); if (phase == Phase.Countdown) { Sound.Ui(count <= 3 ? "count_last" : "count", 0.8f); if (count <= 3) Title(count.ToString(), Catalog.Maps[(int)q.map].title, 1.1f); } else if (was == Phase.Countdown && phase == Phase.Lobby) hud.Title("", "", 0);
+            vote.Close(); if (phase == Phase.Gather) { if (count <= 3 && There) { Sound.Ui("count_last", 0.8f); Title(count.ToString(), Catalog.Modes[(int)q.mode].title, 1.1f); } return; } if (phase == Phase.Countdown) { Sound.Ui(count <= 3 ? "count_last" : "count", 0.8f); if (count <= 3) Title(count.ToString(), Catalog.Maps[(int)q.map].title, 1.1f); } else if (was == Phase.Countdown && phase == Phase.Lobby) hud.Title("", "", 0);
         }
         /// <summary>A vote is running: put it in front of this player, unless they are still on their way in.</summary>
         private void Ask() { if (!There || !InLobby) return; wrist.Close(); vote.Open(); Sound.Ui("ui_info"); }
@@ -108,23 +108,26 @@ namespace BeyondApe
             MapInfo m = null; int id = 0; for (int i = 0; i < Catalog.Maps.Length; i++) if (Catalog.Maps[i].scene == scene) { m = Catalog.Maps[i]; id = i; }
             if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
         }
-        private void Away() => Travel(RandomMap(), "Beyond Ape");
-        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); arriving = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
+        private void Away() { HuntPlan? h = session.Going; if (h.HasValue) { Sound.Ui("depart", 0.9f); Travel(h.Value.map, Catalog.Modes[(int)h.Value.mode].title); } else Travel(RandomMap(), "Beyond Ape"); }
+        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
         private IEnumerator Leave(MapId show, string title)
         {
             There = false; leaving = true; rig.fadeRate = 3; rig.fadeTo = 1; yield return new WaitForSeconds(0.42f); hud.Title("", "", 0); loading.Open(show, title, Tip); rig.Lift(); NetPlayer.ForgetAll(); leaving = false; trip = null;
         }
-        private void Loaded(Scene s, LoadSceneMode mode) { if (FindAnyObjectByType<Level>()) Stay(); }
+        private bool opened;
+        private void Loaded(Scene s, LoadSceneMode mode) { if (!FindAnyObjectByType<Level>()) return; opened = true; Stay(); }
+        /// <summary>In somebody else's lobby now. Going from one lobby to another opens no new scene, because this one is already there: arrive in it all the same.</summary>
+        public void Joined() { if (!opened && Level.Current) { opened = true; Stay(); } }
         /// <summary>Arrive in the place that is open now, whether it is new or could not be left.</summary>
         public void Stay() { if (trip != null) StopCoroutine(trip); leaving = false; trip = StartCoroutine(Arrive()); }
 
         /// <summary>One step of arriving. If it goes wrong, the Console says which one, and the rest still happens: a missing reflection is no reason to leave somebody in the loading room.</summary>
         private static void Step(string what, System.Action a) { try { a(); } catch (System.Exception e) { Debug.LogError($"Beyond Ape: {what} went wrong while arriving, so it was skipped. The next message says why."); Debug.LogException(e); } }
         private static LevelMarker Spot(Level l) { var s = l.Markers("spawn"); return s[Mathf.Max(0, RoomState.Instance.MySeat - 1) % s.Count]; }
-        private void Stand(Level l) { LevelMarker at = Spot(l); rig.held = false; rig.torch = false; rig.hurt = 0; rig.Spawn(at.transform.position, at.Yaw); Step("telling the host", () => RoomState.Instance.ArrivedRpc()); hud.Title("", "", 0); }
+        private void Stand(Level l) { LevelMarker at = Spot(l); rig.held = false; rig.torch = false; rig.hurt = rig.spirit = rig.dazed = 0; rig.Spawn(at.transform.position, at.Yaw); Step("telling the host", () => RoomState.Instance.ArrivedRpc()); hud.Title("", "", 0); }
         private void Enter(Level l)
         {
-            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; arriving = false; stuck = 0; trip = null; Step("the sound of the place", () => Sound.Space(l.Here.reverb)); if (phase == Phase.Vote) Step("opening the vote", Ask);
+            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; arriving = false; stuck = 0; trip = null; Step("the sound of the place", () => { Sound.Space(l.Here.reverb); Sound.Moved(); }); if (phase == Phase.Vote) Step("opening the vote", Ask);
         }
 
         private IEnumerator Arrive()
@@ -147,8 +150,8 @@ namespace BeyondApe
         {
             RoomState r = RoomState.Instance; Level l = Level.Current; if (!l || leaving || !NetPlayer.Mine || !r || !r.Me(out PlayerRow me)) { stuck = 0; return; }
             string why = There ? rig.Blocked : arriving ? "arriving stopped halfway" : ""; bool meant = There && (me.status == Status.Escaped || r.Info.phase == Phase.Results); if (why.Length == 0 || meant) { stuck = 0; return; }
-            stuck += Mathf.Min(0.1f, dt); if (stuck < (There ? 6 : 15)) return; stuck = 0; Debug.LogWarning($"Beyond Ape: you could not move because {why}, so you have been freed. " + Report());
-            if (!There || !rig.Placed) { if (trip != null) StopCoroutine(trip); Step("closing the loading room", loading.Shut); Stand(l); Enter(l); } else { rig.held = false; rig.fadeTo = 0; rig.fade = Mathf.Min(rig.fade, 0.9f); }
+            stuck += Mathf.Min(0.1f, dt); if (stuck < (There ? 9 : 15)) return; stuck = 0; Debug.LogWarning($"Beyond Ape: you could not move because {why}, so you have been freed. " + Report());
+            if (!There || !rig.Placed) { if (trip != null) StopCoroutine(trip); Step("closing the loading room", loading.Shut); Stand(l); Enter(l); } else { rig.held = false; rig.dazed = 0; Killing.Let(me.seat); rig.fadeTo = 0; rig.fade = Mathf.Min(rig.fade, 0.9f); }
             Say("You were stuck. You can move now.", Tone.Good);
         }
 
@@ -169,7 +172,7 @@ namespace BeyondApe
             b.Append($"Free to move: {(rig.Blocked.Length == 0 ? "yes" : "no, " + rig.Blocked)}; fade {rig.fade:0.00} to {rig.fadeTo:0}, {(rig.Grounded ? "standing" : "in the air")}, head at {rig.Head}, speed {rig.Velocity.magnitude:0.0}, moved {rig.Travelled:0.0} m for {rig.Worked:0.0} m of pushing, put back {rig.PutBack} times, floor {Floor(rig.Head)}. ");
             b.Append($"Floors and walls: {(PhysicsWorld.Backup ? "the game's own" : "Unity's")}, {PhysicsWorld.Verdict}. Clock {Time.timeScale:0.##}, last frame {Time.deltaTime * 1000:0.0} ms. ");
             for (int i = 0; i < 2; i++) b.Append($"{(i == 0 ? "Left" : "Right")} hand {(rig.controls[i].tracked ? "tracked" : "not tracked")}, {(rig.hands[i] - rig.Head).y:0.00} from the head{(s.hands[i].touching ? ", touching" : "")}{(s.hands[i].buried > 0 ? $", {s.hands[i].buried:0.00} m under the surface" : "")}{(rig.carrying[i] ? ", carrying" : "")}. ");
-            return b.Append($"Frames {1 / Mathf.Max(0.001f, Time.smoothDeltaTime):0} a second. Errors: {Faults.Text}]").ToString();
+            return b.Append($"Sounds like a {Sound.Room.Kind}, {Sound.Room.tail:0.0} s. Frames {1 / Mathf.Max(0.001f, Time.smoothDeltaTime):0} a second. Errors: {Faults.Text}]").ToString();
         }
 
         // ================================================================================================ every frame
@@ -177,13 +180,14 @@ namespace BeyondApe
         {
             Rescue(Time.unscaledDeltaTime);
             HandControls L = rig.controls[0], R = rig.controls[1], menu = Settings.Data.leftMenu ? L : R, other = Settings.Data.leftMenu ? R : L; DeskControls desk = rig.Desk; mic.pushed = other.low || desk.talk; if (!There) return;
+            Expedition.Tick(Time.deltaTime); if (Hunter.Shows) { if (menu.lowDown || desk.menuDown && !rig.InHeadset) wrist.Toggle(); return; } // a beast has no lamp: those buttons are its powers
             if (L.highDown || R.highDown || desk.lampDown && !rig.InHeadset) { rig.torch = !rig.torch; gloom = -60; Sound.Ui("torch", 0.8f); } if (menu.lowDown || desk.menuDown && !rig.InHeadset) { if (!rig.InHeadset) vote.Close(); wrist.Toggle(); }
         }
 
         private void LateUpdate()
         {
             float dt = Time.deltaTime; Level l = Level.Current; if (l && There) { l.Follow(rig.Head, dt); Sound.Space(l.Here.reverb); Dark(dt); HighFive(); if (Effects.Instance && !l.lobby && Random.value < dt * 7) Effects.Instance.Mote(rig.Head, l.Shown(l.Here.id) + (rig.torch ? 0.7f : 0)); }
-            Motion(); Air(l);
+            Motion(); Air(l); if (l && There) Haunting.Tick(l, rig.Head, Sound.Room, dt);
         }
 
         /// <summary>Seconds spent in the dark with the lamp off; a nudge follows, a few times at most.</summary>
@@ -195,12 +199,12 @@ namespace BeyondApe
 
         private void Slap(Contact c)
         {
-            Sound.Slap(c.surface, c.point, c.speed); if (c.speed > 1.6f && Effects.Instance) Effects.Instance.Dust(c.point, c.normal, Mathf.Min(4, c.speed * 0.6f), Effects.DustOf(c.surface));
+            on = c.surface; float body = rig.Velocity.magnitude; Footfall.Step(c.surface, c.point, c.speed, body, rig.Size, true); if (c.speed > 1.6f && Effects.Instance) Effects.Instance.Dust(c.point, c.normal, Mathf.Min(4, c.speed * 0.6f), Effects.DustOf(c.surface));
             if (GameDirector.Instance && c.speed > 1.1f && Time.time - noiseAt > 0.09f) { noiseAt = Time.time; GameDirector.Instance.NoiseRpc(c.point, Mathf.Min(0.75f, (c.speed - 0.7f) * 0.115f)); }
         }
         private void Land(float speed, Surface s)
         {
-            Sound.Play(s == Surface.Bouncy ? "bounce" : "land", rig.Head + Vector3.down * 0.45f, Mathf.Min(1, speed * 0.1f)); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(rig.Head, Mathf.Min(0.6f, speed * 0.06f));
+            Footfall.Land(s, rig.Head + Vector3.down * (0.45f * rig.Size), speed, rig.Size); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(rig.Head, Mathf.Min(0.6f, speed * 0.06f));
         }
         public static void Splash(Vector3 p, float s)
         {
@@ -216,6 +220,9 @@ namespace BeyondApe
                 HandState h = s.hands[i]; if (h.inWater != wet[i]) { wet[i] = h.inWater; float v = h.velocity.magnitude; if (v > 0.8f && There) Splash(h.pos, Mathf.Min(2, v * 0.25f)); }
                 if (h.touching && h.slideSpeed > sl) { sl = h.slideSpeed; which = i; }
             }
+            bool pushing = s.hands[0].touching || s.hands[1].touching; if (pushing) pushed = Time.time; float up = rig.Velocity.y; if (There && !pushing && Time.time - pushed < 0.09f && up > 2.3f && up - rose > -0.6f && Time.time - jumped > 0.35f) { jumped = Time.time; Footfall.Jump(on, rig.Head + Vector3.down * (0.6f * rig.Size), up, rig.Size); } rose = up;
+            for (int i = 0; i < 2; i++) { float v = rig.handVel[i].magnitude; if (There && v > 5.2f && !s.hands[i].touching && Time.time - swished[i] > 0.4f) { swished[i] = Time.time; Sound.Play("swish", rig.hands[i], Mathf.Min(0.5f, (v - 4) * 0.08f), rig.Size > 1.2f ? 0.7f : 1, 1, 8, 0.2f); } }
+            if (rig.Size > 1.3f && pant == null) pant = Sound.Loop("beast_breath", rig.Head, 0, 1.2f, 6); if (pant != null) { pant.pos = rig.Head + rig.Forward * 0.2f; pant.gain = There ? 0.22f + Mathf.Clamp01(rig.Velocity.magnitude / 7) * 0.2f : 0; if (rig.Size < 1.3f) { pant.Stop(0.5f); pant = null; } }
             bool u = s.submerged > 0.35f; if (u != under) { under = u; if (There) Splash(rig.Head, Mathf.Min(3, 0.8f + Mathf.Abs(rig.Velocity.y) * 0.4f)); }
             if (sl > 0.7f && slide == null) slide = Sound.Loop("slide", s.hands[which].pos, 0, 1.2f, 5); if (slide != null) { slide.gain = Mathf.Min(0.5f, Mathf.Max(0, sl - 0.5f) * 0.18f); slide.rate = 0.8f + sl * 0.08f; slide.pos = s.hands[which].pos; if (sl < 0.3f) { slide.Stop(0.1f); slide = null; } }
             float fast = rig.Velocity.magnitude; if (fast > 5.5f && wind == null) wind = Sound.Loop("wind", rig.Head, 0, 1.2f, 5, 0); if (wind != null) { wind.pos = rig.Head; wind.gain = Mathf.Min(0.55f, Mathf.Max(0, fast - 5) * 0.07f); wind.rate = 0.8f + fast * 0.03f; if (fast < 4.2f) { wind.Stop(0.4f); wind = null; } }
@@ -226,7 +233,7 @@ namespace BeyondApe
             if (Time.time - fiveAt < 0.45f) return;
             foreach (NetPlayer f in NetPlayer.All)
             {
-                if (f.IsOwner || !f.Seen || (f.Shown.head - rig.Head).sqrMagnitude > 5.8f) continue;
+                if (f.Local || f.Row.beast || !f.Seen || (f.Shown.head - rig.Head).sqrMagnitude > 5.8f) continue;
                 for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++)
                 {
                     Vector3 a = rig.hands[i], b = j == 0 ? f.Shown.left : f.Shown.right; if ((a - b).sqrMagnitude > 0.0169f || rig.handVel[i].magnitude + f.handSpeed[j] < 1.5f) continue;
@@ -241,8 +248,8 @@ namespace BeyondApe
         {
             switch (kind)
             {
-                case "dark": Sound.Layer("a_dark", 0.8f * q); break; case "red": Sound.Layer("a_red", 0.8f * q); break; case "shaft": Sound.Layer("a_shaft", 0.8f * q); break; case "drip": Sound.Layer("a_drip", 0.7f * q); Sound.Layer("a_dark", 0.25f * q); break;
-                case "machine": Sound.Layer("a_machine", 0.6f * q); break; case "pipes": Sound.Layer("a_pipes", 0.7f * q); break; case "boiler": Sound.Layer("a_boiler", 0.8f * q); break; case "baths": Sound.Layer("a_baths", 0.75f * q); break; case "steam": Sound.Layer("a_steam", 0.5f * q); Sound.Layer("a_baths", 0.3f * q); break;
+                case "dark": Sound.Layer("a_dark", 0.8f * q); break; case "red": Sound.Layer("a_red", 0.8f * q); break; case "den": Sound.Layer("a_red", 0.55f * q); Sound.Layer("a_dark", 0.35f * q); break; case "shaft": Sound.Layer("a_shaft", 0.8f * q); break; case "drip": Sound.Layer("a_drip", 0.7f * q); Sound.Layer("a_dark", 0.25f * q); break;
+                case "machine": Sound.Layer("a_machine", 0.6f * q); break; case "pipes": Sound.Layer("a_pipes", 0.7f * q); break; case "boiler": Sound.Layer("a_boiler", 0.8f * q); break; case "baths": { float vast = Mathf.InverseLerp(150, 1500, Sound.Room.volume); Sound.Layer("a_pool", (0.55f + 0.35f * vast) * q); Sound.Layer("a_baths", 0.30f * q); Sound.Layer("a_vast", 0.75f * vast * q); break; } case "steam": Sound.Layer("a_steam", 0.5f * q); Sound.Layer("a_pool", 0.35f * q); break;
                 case "nook": Sound.Layer("a_nook", 0.55f * q); break; case "lobby": Sound.Layer("a_lobby", 0.6f * q); break; case "shop": Sound.Layer("a_lobby", 0.35f * q); break; case "portal": Sound.Layer("a_lobby", 0.35f * q); Sound.Layer("a_dark", 0.22f * q); break; default: Sound.Layer("a_hum", 0.55f * q); break;
             }
         }

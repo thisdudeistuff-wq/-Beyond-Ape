@@ -22,11 +22,13 @@ namespace BeyondApe
         /// <summary>Lower face button: menu on one hand, push-to-talk on the other. Upper face button: lamp.</summary>
         public bool low, high;
         public bool lowDown, highDown, triggerDown, gripDown, gripUp;
+        /// <summary>The stick was pressed in. A Vive pad has no stick to press, so there the grip buttons do it.</summary>
+        public bool clickDown;
         public float curlIndex, curlRest;
         public PadStyle style;
 
         private readonly InputAction gripPos, gripRot, aimRot, state, triggerAxis, gripAxis, gripClick, primary, secondary, stickAxis, stickClick;
-        private bool wasLow, wasHigh, wasTrigger, wasGrip;
+        private bool wasLow, wasHigh, wasTrigger, wasGrip, click, wasClick;
         private string zone = "";
 
         public HandControls(InputActionAsset a, bool right)
@@ -41,17 +43,17 @@ namespace BeyondApe
         public void Read()
         {
             var flags = (InputTrackingState)state.ReadValue<int>(); tracked = (flags & (InputTrackingState.Position | InputTrackingState.Rotation)) == (InputTrackingState.Position | InputTrackingState.Rotation);
-            if (!tracked) { grip = trigger = 0; stick = Vector2.zero; low = high = false; zone = ""; Edges(); return; }
+            if (!tracked) { grip = trigger = 0; stick = Vector2.zero; low = high = click = false; zone = ""; Edges(); return; }
             Quaternion g = gripRot.ReadValue<Quaternion>(), a = aimRot.ReadValue<Quaternion>(); if (a.x * a.x + a.y * a.y + a.z * a.z + a.w * a.w < 0.5f) a = g;
             // Fingers follow the aiming direction, tipped down a little so a natural hold lays the palm flat when the wrist turns over.
             Vector3 x = g * Vector3.right, f = Quaternion.AngleAxis(0.32f * Mathf.Rad2Deg, x) * (a * Vector3.forward); x = (x - f * Vector3.Dot(x, f)).normalized;
             rot = Quaternion.LookRotation(f, Vector3.Cross(f, x)); pos = gripPos.ReadValue<Vector3>() + rot * new Vector3(0, 0, 0.03f);
 
             style = Style(state.activeControl?.device ?? gripPos.activeControl?.device);
-            trigger = triggerAxis.ReadValue<float>(); float squeeze = gripAxis.ReadValue<float>(); bool click = gripClick.IsPressed(); Vector2 s = stickAxis.ReadValue<Vector2>();
+            trigger = triggerAxis.ReadValue<float>(); float squeeze = gripAxis.ReadValue<float>(); bool squeezed = gripClick.IsPressed(); Vector2 s = stickAxis.ReadValue<Vector2>();
             // An Index grip senses fingers resting on it, so it only counts as a grab once it is really squeezed.
-            grip = style == PadStyle.Index ? (squeeze > (grip > 0.5f ? 0.62f : 0.8f) ? 1 : 0) : style == PadStyle.Pad ? (click ? 1 : squeeze) : squeeze;
-            low = primary.IsPressed(); high = secondary.IsPressed(); stick = style == PadStyle.Pad ? Vector2.zero : s;
+            grip = style == PadStyle.Index ? (squeeze > (grip > 0.5f ? 0.62f : 0.8f) ? 1 : 0) : style == PadStyle.Pad ? (squeezed ? 1 : squeeze) : squeeze;
+            click = style == PadStyle.Pad ? squeezed : stickClick.IsPressed(); low = primary.IsPressed(); high = secondary.IsPressed(); stick = style == PadStyle.Pad ? Vector2.zero : s;
             if (style == PadStyle.Pad)
             {
                 // A press belongs to the part of the pad where it began: sides turn, top is the lamp, bottom is menu or talk.
@@ -66,7 +68,7 @@ namespace BeyondApe
         public void Edges()
         {
             lowDown = low && !wasLow; highDown = high && !wasHigh; bool t = trigger > (wasTrigger ? 0.35f : 0.6f), g = grip > (wasGrip ? 0.35f : 0.6f);
-            triggerDown = t && !wasTrigger; gripDown = g && !wasGrip; gripUp = !g && wasGrip; wasLow = low; wasHigh = high; wasTrigger = t; wasGrip = g;
+            triggerDown = t && !wasTrigger; gripDown = g && !wasGrip; gripUp = !g && wasGrip; clickDown = click && !wasClick; wasClick = click; wasLow = low; wasHigh = high; wasTrigger = t; wasGrip = g;
         }
 
         private static PadStyle Style(UnityEngine.InputSystem.InputDevice d)
@@ -82,7 +84,7 @@ namespace BeyondApe
             UnityEngine.XR.InputDevice d = InputDevices.GetDeviceAtXRNode(right ? XRNode.RightHand : XRNode.LeftHand); if (d.isValid) d.SendHapticImpulse(0, Mathf.Clamp01(strength), seconds);
         }
 
-        public HandInput ToSolver(bool carrying) => new HandInput { pos = pos, tracked = tracked, grip = carrying ? Mathf.Min(grip, 0.5f) : grip };
+        public HandInput ToSolver(bool carrying, float size = 1) => new HandInput { pos = pos * size, tracked = tracked, grip = carrying ? Mathf.Min(grip, 0.5f) : grip };
     }
 
     /// <summary>What to call each control, for the controllers in the player's hands.</summary>
@@ -91,6 +93,8 @@ namespace BeyondApe
         public static string Lamp(PadStyle s) => s == PadStyle.Desk ? "Press F" : s == PadStyle.Pad ? "Press the top of either pad" : s == PadStyle.Index ? "Press B" : "Press Y or B";
         public static string Menu(PadStyle s) { bool l = Settings.Data.leftMenu; return s == PadStyle.Desk ? "Press M" : s == PadStyle.Pad ? $"Press the bottom of the {(l ? "left" : "right")} pad" : s == PadStyle.Index ? $"Press A on the {(l ? "left" : "right")} controller" : l ? "Press X" : "Press A"; }
         public static string Talk(PadStyle s) { bool l = Settings.Data.leftMenu; return s == PadStyle.Desk ? "Hold V to talk" : s == PadStyle.Pad ? $"Hold the bottom of the {(l ? "right" : "left")} pad to talk" : s == PadStyle.Index ? $"Hold A on the {(l ? "right" : "left")} controller to talk" : l ? "Hold A to talk" : "Hold X to talk"; }
+        /// <summary>What a beast presses for each of its powers.</summary>
+        public static string Of(Core.Power k, PadStyle s) => s == PadStyle.Desk ? ((int)k + 1).ToString() : k == Core.Power.Leap ? s == PadStyle.Pad ? "Top of right pad" : "B" : k == Core.Power.Howl ? s == PadStyle.Pad ? "Top of left pad" : s == PadStyle.Index ? "Left B" : "Y" : s == PadStyle.Pad ? k == Core.Power.Dread ? "Left grip" : "Right grip" : k == Core.Power.Dread ? "Left stick" : "Right stick";
         public static string Turn(PadStyle s) => s == PadStyle.Desk ? "Hold the right mouse button to look" : s == PadStyle.Pad ? "Press the sides of the right pad to turn" : "Push the right stick sideways to turn";
     }
 }

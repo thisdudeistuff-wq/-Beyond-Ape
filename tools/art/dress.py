@@ -109,8 +109,15 @@ class Walls:
         r = s.pick(w, h, y, zones, clear)
         if r: c, u, n, z = r; s.L.decal(c - u * w / 2 - A(0, h / 2, 0), u * w, A(0, h, 0), cell, zone=z, alpha=alpha, tint=tint)
         return r
-def floor_decal(L, x, z, w, cell, yaw=0, y=0.0, alpha=1.0, h=None):
-    R = roty(yaw); u = R @ A(w, 0, 0); v = R @ A(0, 0, -(h or w)); L.decal(A(x, y, z) - u / 2 - v / 2, u, v, cell, alpha=alpha)
+def floor_decal(L, x, z, w, cell, yaw=0, y=0.0, alpha=1.0, h=None, tint=(1, 1, 1)):
+    R = roty(yaw); u = R @ A(w, 0, 0); v = R @ A(0, 0, -(h or w)); L.decal(A(x, y, z) - u / 2 - v / 2, u, v, cell, alpha=alpha, tint=tint)
+OLD = (.30, .035, .025)      # blood that dried a long time ago
+def dragged(L, a, b, y=0.0, seed=0):
+    """Something was hurt at a and pulled away to b: a pool, a smear and the hands that tried to hold on."""
+    r = np.random.default_rng(seed); a, b = np.array(a, 'f8'), np.array(b, 'f8'); d = b - a; l = np.linalg.norm(d); d /= l; yaw = math.atan2(d[0], d[1])
+    floor_decal(L, a[0], a[1], 1.25, 'stain0', r.uniform(0, 6), y, .95, tint=OLD)
+    for k, t in enumerate(np.arange(.5, l, .62)): p = a + d * t + np.array([-d[1], d[0]]) * r.normal(0, .05); floor_decal(L, p[0], p[1], .62, ('smear0', 'smear1')[k % 2], yaw, y, max(.25, .95 - t / l * .6), .86, OLD)
+    for k in range(int(l / .9)): t = r.uniform(.5, l); s = r.choice([-1, 1]); p = a + d * t + np.array([-d[1], d[0]]) * s * r.uniform(.28, .5); floor_decal(L, p[0], p[1], .24, ('hand0', 'hand1')[k % 2], yaw + math.pi + r.uniform(-.5, .5), y, .8, tint=OLD)
 def ceil_decal(L, x, z, w, cell, y, alpha=1.0): L.decal(A(x - w / 2, y, z - w / 2), A(w, 0, 0), A(0, 0, w), cell, alpha=alpha)
 def connected(plan, start, passable=('door', 'wide', 'arch', 'half_', None)):
     seen = {start}; q = [start]

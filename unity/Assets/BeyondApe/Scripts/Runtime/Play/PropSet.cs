@@ -7,9 +7,8 @@ namespace BeyondApe
     /// <summary>Puts this expedition's puzzle parts and items into the map, and passes the host's news on to them.</summary>
     public sealed class PropSet : MonoBehaviour
     {
-        private readonly Dictionary<int, PuzzlePart> parts = new Dictionary<int, PuzzlePart>(); private readonly List<Carryable> items = new List<Carryable>(); private GameDirector d; private LiftDoors lift; private CagePart cage; private KeypadPart keypad; private readonly TonePad[] pads = new TonePad[8];
+        private readonly Dictionary<int, PuzzlePart> parts = new Dictionary<int, PuzzlePart>(); private readonly List<Carryable> items = new List<Carryable>(); private GameDirector d; private LiftDoors lift; private KeypadPart keypad; private readonly TonePad[] pads = new TonePad[8];
         public IReadOnlyList<Carryable> Items => items;
-        public Vector3 CageLatch => cage ? cage.latch.At : Vector3.zero;
         public bool DoorsOpen => lift && lift.Open;
 
         public void Build(GameDirector g)
@@ -26,8 +25,10 @@ namespace BeyondApe
         private void Make(EntityNet e)
         {
             if (e.kind == EntityKind.Exit) { if (lift) lift.Set(e.state != 0, true); return; } if (e.kind == EntityKind.Steam) { SteamVent v = SteamVent.Find(e.index); if (v) v.On = e.state == 1; return; }
-            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Pipes ? "socket_canister" : "socket_idol" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponentInChildren<PuzzlePart>(true); parts[e.id] = p; p.Bind(d, e); if (p is CagePart c) cage = c; else if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
+            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Pipes ? "socket_canister" : "socket_idol" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponentInChildren<PuzzlePart>(true); parts[e.id] = p; p.Bind(d, e); if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
         }
+        /// <summary>Something that was not here when the round began.</summary>
+        public void Add(EntityNet e) { if (!parts.ContainsKey(e.id)) Make(e); }
         private void Entity(EntityNet e)
         {
             if (e.kind == EntityKind.Exit) { if (lift) lift.Set(e.state != 0, false); return; } if (e.kind == EntityKind.Steam) { SteamVent v = SteamVent.Find(e.index); if (v) v.On = e.state == 1; return; } if (parts.TryGetValue(e.id, out PuzzlePart p)) p.Apply(e);

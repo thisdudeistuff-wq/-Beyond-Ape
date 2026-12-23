@@ -39,9 +39,18 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Time.deltaTime; if (hidden || dt <= 0) return; clock += dt; since += dt; if (fresh) last = pos; Vector3 v = (pos - last) / dt; v.y = 0; vel = Vector3.Lerp(vel, Vector3.ClampMagnitude(v, 9), Mathf.Min(1, dt * 12)); last = pos; Q = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0);
-            Animate(dt); fresh = false; lighting.At(pos + Vector3.up * 1.3f); contactShadow.SetPositionAndRotation(pos + Vector3.up * 0.012f, Quaternion.identity);
+            Animate(dt); Chew(dt); fresh = false; lighting.At(pos + Vector3.up * 1.3f); contactShadow.SetPositionAndRotation(pos + Vector3.up * 0.012f, Quaternion.identity);
         }
         protected abstract void Animate(float dt);
+        /// <summary>Where its mouth is and which way it points.</summary>
+        public void Jaws(out Vector3 p, out Vector3 way) { Transform h = bone.TryGetValue("head", out Transform b) ? b : skeleton; Vector3 v = Q * Vector3.forward; way = v; p = h.position + v * 0.12f; }
+        /// <summary>In the middle of killing somebody: how hard it is striking right now, 0 to 1.</summary>
+        protected float Blow => state == MonsterState.Maul ? Killing.Blow(since) : 0;
+        /// <summary>Holding somebody, whether or not there is still hope for them.</summary>
+        protected bool Holds => state == MonsterState.Grab || state == MonsterState.Maul;
+        private float chewAt;
+        /// <summary>The sound of it eating.</summary>
+        protected void Chew(float dt) { if (state != MonsterState.Feed || (chewAt -= dt) > 0) return; chewAt = 0.35f + Random.value * 0.5f; Sound.Play("chew" + Random.Range(0, 3), look, 0.75f, 0.9f + Random.value * 0.2f, 1.6f, 16); if (Effects.Instance && Random.value < 0.6f) Effects.Instance.Blood(look + Vector3.up * 0.15f, Vector3.up * 0.8f, 3); }
 
         // ---- shared moves
         protected static Vector3? Victim(int seat) { NetPlayer p = seat > 0 ? NetPlayer.BySeat(seat) : null; return p && p.Seen ? p.Shown.head : (Vector3?)null; }

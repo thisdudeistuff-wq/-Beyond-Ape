@@ -4,6 +4,7 @@ from multiprocessing import Pool
 import numpy as np
 from uy import *
 spec = importlib.util.spec_from_file_location('make', os.path.join(ROOT, 'tools', 'audio', 'make.py')); M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
+with open(os.path.join(ROOT, 'tools', 'audio', 'horror.py')) as fh: exec(compile(fh.read(), 'horror.py', 'exec'), M.__dict__)      # sounds only this version has
 A = BASE + '/Art/Audio'
 def job(q):
     kind, name = q; M.R = np.random.default_rng(zlib.crc32(name.encode()))
@@ -17,7 +18,14 @@ def job(q):
     if kind == 's': meta_audio(p, load=0, fmt=2 if len(x) < 3 * M.SR else 1, quality=.75)
     else: meta_audio(p, load=1, fmt=1, quality=.6)
     return p
+def tidy():
+    """Sounds that no longer exist must not stay behind."""
+    for d, e, names in (('Effects', '.wav', M.SFX), ('Loops', '.ogg', M.LOOPS)):
+        for f in os.listdir(full(f'{A}/{d}')):
+            b = f[:-5] if f.endswith('.meta') else f
+            if b.endswith(e) and b[:-4] not in names: os.remove(full(f'{A}/{d}/{f}'))
 def run():
+    tidy()
     with Pool(3) as p: return sorted(p.imap_unordered(job, [('s', n) for n in M.SFX] + [('l', n) for n in M.LOOPS], chunksize=2))
 def clips():
     out = []

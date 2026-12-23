@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 1.7". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 1.8". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -69,6 +69,40 @@ There is no level board. Everyone in the lobby votes on the map and on how scary
 3. **Most votes win.** Luck settles a tie. If nobody votes, everyone stays in the lobby. Then it counts down from 5 and the whole lobby leaves together.
 
 Closed the screen by accident? Open your menu and press **Vote now**. The leader can call off a vote or a countdown.
+
+### Be the Monster
+
+The red mouth in the lobby, next to the door of the Drowned Baths, leads to the Den. The screen on its wall starts a hunt: a round in which some of the players **are** the monsters.
+
+1. **Pick a mode.**
+
+| Mode | Monsters | What makes it different |
+|---|---|---|
+| One Player | 1 | One monster at full strength. Survivors have one life, find amber to call the lift, and get in. |
+| Two Players | 2 | Slower powers, but a howl shows the prey to both. Survivors have two lives. |
+| Infection | 1, then more | Whoever dies gets up as a monster. There is no lift: the last apes have to last three minutes. |
+| Shapeshifter | 1 | The monster looks and sounds like one of the others until it drops the disguise. A lamp held on its eyes for a moment makes them shine, and a slap then forces it out. |
+
+2. **Pick a map and how scary it is**, then **Become the monster** or **Survive one instead**.
+3. **You leave for a lobby of its own**, standing in that map. Friends you left behind see the hunt on the Den's screen and on their own, and can join it. If you lead a lobby with others in it, they come along, and a private lobby stays private. After a short wait the hunt begins; simulated apes fill empty places.
+4. **The survivors get a 9 second head start.** Then the monster can use its hands: close one on somebody and hold on. Friends can slap it off before the first bite, and a thrown bottle stuns it.
+
+| Power | Quest, Index | Keyboard | |
+|---|---|---|---|
+| Pounce | B | 1 | a leap where you look |
+| Howl | Y (Index: left B) | 2 | shows you everybody through the walls for a few seconds |
+| Lights out | press the left stick | 3 | the lights and lamps around you die |
+| Disguise | press the right stick | 4 | Shapeshifter only |
+
+When the round is over everyone returns to a lobby together, as apes.
+
+### When a monster gets you
+
+Nobody is put in a cage any more. The monster drags you to its face, and everyone near sees and hears what follows. In a normal game you come back after a while, or at once if a friend puts a hand on what is left of you. The third death is final. **Settings > Gentler scares** turns the blood, the shaking and the volume of all this down.
+
+### Sound
+
+Hands and bodies sound different on carpet, tile, wood, metal, concrete, glass and in water, and running, jumping and landing have sounds of their own. The room around every sound, and around every voice, is measured from the map while you play: a small room answers a little, a hall answers late, a corridor answers from its far end, and the big pool of the Drowned Baths answers longest of all. If footsteps are too quiet, raise **Effects** in the settings.
 
 ## 3. Build it
 

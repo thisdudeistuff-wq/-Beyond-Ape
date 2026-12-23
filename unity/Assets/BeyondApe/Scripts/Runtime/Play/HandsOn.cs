@@ -21,8 +21,8 @@ namespace BeyondApe
         private void LateUpdate()
         {
             RoomState room = RoomState.Instance; if (!room || !rig.Placed || !room.Me(out PlayerRow me)) { active[0] = active[1] = null; held[0] = held[1] = null; return; }
-            PropSet props = Expedition.Props; float t = Time.time, dt = Time.deltaTime; bool xr = rig.InHeadset, able = me.status == Status.Alive || me.status == Status.Lobby || me.status == Status.Ready;
-            if (!able) { active[0] = active[1] = null; if (me.status == Status.Caught && props) App.Hint("Someone has to open it from outside", props.CageLatch); if (props) for (int h = 0; h < 2; h++) if (held[h]) Release(h, false); Carrying(); return; }
+            PropSet props = Expedition.Props; float t = Time.time, dt = Time.deltaTime; bool xr = rig.InHeadset, able = me.status == Status.Alive && !me.Shows && !rig.held || me.status == Status.Lobby || me.status == Status.Ready;
+            if (!able) { active[0] = active[1] = null; if (props) for (int h = 0; h < 2; h++) if (held[h]) Release(h, false); Carrying(); return; }
 
             HandSpot hint = null; float hintAt = 1.15f;
             for (int h = 0; h < 2; h++)

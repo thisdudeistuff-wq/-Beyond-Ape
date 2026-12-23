@@ -60,8 +60,8 @@ MonoBehaviour:
     prefab: {fileID: 3624462129059862541, guid: 7dd5e8160d046d2f213dc373f5be34e3, type: 3}
   - id: pad
     prefab: {fileID: 2007135848573742508, guid: 7f909aaa7602ca48b1e606632e01aaee, type: 3}
-  - id: cage
-    prefab: {fileID: 1567100890553093321, guid: dce9f2430e8e5cfe15889331c693223d, type: 3}
+  - id: remains
+    prefab: {fileID: 4364905014092724044, guid: 80b143336a13ddf4a8be737f6f8f5520, type: 3}
   - id: tape
     prefab: {fileID: 1330488968884003892, guid: a40f24fc86fc459aebd66ab32fc8f15c, type: 3}
   - id: shard

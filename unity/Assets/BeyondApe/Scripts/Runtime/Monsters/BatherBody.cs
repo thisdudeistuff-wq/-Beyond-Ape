@@ -24,8 +24,8 @@ namespace BeyondApe
 
         protected override void Animate(float dt)
         {
-            bool grab = state == MonsterState.Grab; if (state == MonsterState.Frozen && !fresh) return; // porcelain
-            Attitude P = Attitudes[grab ? 4 : Mathf.Clamp(pose, 0, 4)]; float k = fresh ? 1 : Turn.Ease(dt, grab ? 14 : 20); bow += (P.bow - bow) * k; tilt += (P.tilt - tilt) * k; curl += (P.curl - curl) * k; split += (P.split - split) * (fresh ? 1 : Turn.Ease(dt, 9)); float jitter = state == MonsterState.Stunned ? 1 : 0;
+            bool grab = Holds, feed = state == MonsterState.Feed; if (state == MonsterState.Frozen && !fresh) return; // porcelain
+            Attitude P = Attitudes[grab || feed ? 4 : Mathf.Clamp(pose, 0, 4)]; float k = fresh ? 1 : Turn.Ease(dt, grab ? 14 : 20); bow += (P.bow + Blow * 0.45f + (feed ? 0.85f + Mathf.Sin(clock * 6) * 0.1f : 0) - bow) * k; tilt += (P.tilt - tilt) * k; curl += (P.curl - curl) * k; split += (P.split + Blow * 0.5f + (feed ? Mathf.Max(0, Mathf.Sin(clock * 7)) * 0.35f : 0) - split) * (fresh ? 1 : Turn.Ease(dt, 9)); float jitter = state == MonsterState.Stunned ? 1 : 0;
             // Taking someone, she glides the last step, sinks into her gown and bows over them, so her arms reach without stretching.
             Vector3? prey = grab ? Victim(target) : null; lunge += ((prey.HasValue ? 1 : 0) - lunge) * Turn.Ease(dt, 11); if (prey.HasValue) { Vector3 d = prey.Value - pos; d.y = 0; float l = d.magnitude; step = l > 1e-3f ? d * (Mathf.Min(0.6f, Mathf.Max(0, l - 0.62f)) / l) : Vector3.zero; }
             hips.SetPositionAndRotation(World(new Vector3(Mathf.Sin(clock * 37) * 0.012f * jitter, 1.05f - 0.42f * lunge, 0)) + step * lunge, Q * Turn.X(-bow * 0.25f + jitter * 0.3f)); bone["spine"].localRotation = Turn.X(-bow * 0.4f); bone["chest"].localRotation = Turn.X(-bow * 0.35f);

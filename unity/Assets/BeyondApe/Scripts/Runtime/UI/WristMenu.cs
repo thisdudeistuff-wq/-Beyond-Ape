@@ -27,12 +27,12 @@ namespace BeyondApe
         private void Go()
         {
             RoomState r = Room; if (!r || !r.Me(out PlayerRow me)) return;
-            switch (r.Info.phase) { case Phase.Vote: Close(); App.Instance.vote.Open(); return; case Phase.Countdown: r.CancelRpc(); return; case Phase.Lobby: if (r.Leader) r.StartRpc(); else r.ReadyRpc(!me.ready); return; }
+            switch (r.Info.phase) { case Phase.Vote: Close(); App.Instance.vote.Open(); return; case Phase.Countdown: r.CancelRpc(); return; case Phase.Gather: if (r.Leader) { r.StartRpc(); Close(); } return; case Phase.Lobby: if (r.Leader) r.StartRpc(); else r.ReadyRpc(!me.ready); return; }
         }
         private void ShowGo(RoomState r)
         {
             r.Me(out PlayerRow me); Phase p = r.Info.phase; int n = 0; for (int i = 0; i < r.Count; i++) if (r.Row(i).ready) n++; ready.Usable = p != Phase.Countdown || r.Leader; ready.Chosen = p == Phase.Lobby && me.ready;
-            ready.Text = p == Phase.Vote ? "Vote now" : p == Phase.Countdown ? r.Leader ? "Call it off" : "Leaving" : r.Leader ? "Start a vote" : me.ready ? "Ready" : "I\u2019m ready"; ready.Sub = p == Phase.Vote ? $"{r.Info.count} seconds left" : p == Phase.Countdown ? $"in {r.Info.count}" : $"{n} of {r.Count} ready";
+            if (p == Phase.Gather) { ready.Usable = r.Leader && r.Info.count > 3; ready.Text = r.Leader ? "Start the hunt" : "Waiting"; ready.Sub = $"begins in {r.Info.count}"; return; } ready.Text = p == Phase.Vote ? "Vote now" : p == Phase.Countdown ? r.Leader ? "Call it off" : "Leaving" : r.Leader ? "Start a vote" : me.ready ? "Ready" : "I\u2019m ready"; ready.Sub = p == Phase.Vote ? $"{r.Info.count} seconds left" : p == Phase.Countdown ? $"in {r.Info.count}" : $"{n} of {r.Count} ready";
         }
         public void Toggle() { if (IsOpen) Close(); else Open(); }
         public void Open() { PlayerRig p = PlayerRig.Instance; if (p.held) return; IsOpen = true; tab = 0; sure = false; opened = p.Head; people.Reset(); gameObject.SetActive(true); Place(true); Sound.Ui("ui_open", 0.8f); Dirty(); }
@@ -42,7 +42,7 @@ namespace BeyondApe
 
         private void Place(bool now)
         {
-            PlayerRig p = PlayerRig.Instance; if (p.InHeadset) { Vector3 at = p.hands[Settings.Data.leftMenu ? 0 : 1] + Vector3.up * 0.2f; transform.position = now || (transform.position - at).sqrMagnitude > 2.25f ? at : Vector3.Lerp(transform.position, at, Turn.Ease(Time.deltaTime, 14)); transform.rotation = Quaternion.LookRotation(transform.position - p.Head); transform.localScale = full; return; }
+            PlayerRig p = PlayerRig.Instance; if (p.InHeadset) { Vector3 at = p.hands[Settings.Data.leftMenu ? 0 : 1] + Vector3.up * (0.2f * p.Size); transform.position = now || (transform.position - at).sqrMagnitude > 2.25f ? at : Vector3.Lerp(transform.position, at, Turn.Ease(Time.deltaTime, 14)); transform.rotation = Quaternion.LookRotation(transform.position - p.Head); transform.localScale = full * p.Size; return; }
             if ((p.Head - opened).magnitude > 0.9f || p.held) { Close(); return; } Fit(transform, canvas, 0.42f);
         }
         /// <summary>Hold a canvas in front of a flat-screen view so that it fills most of the height.</summary>
@@ -57,7 +57,7 @@ namespace BeyondApe
             if (tab == 1) { people.Draw(); return; } if (tab == 2) { Put(tapeCount, $"{d.tapes.Count} of {Catalog.Tapes.Length} found"); for (int i = 0; i < tapes.Length; i++) { bool has = d.tapes.Contains(Catalog.Tapes[i].id); tapes[i].title.gameObject.SetActive(has); tapes[i].text.gameObject.SetActive(has); tapes[i].unknown.gameObject.SetActive(!has); tapes[i].icon.color = has ? Palette.Map[(int)Catalog.Tapes[i].map] : Palette.Hex(0x3f4034); } return; } if (tab == 3) return;
             if (mission)
             {
-                GoalNet o = g.Goal; Put(goal, o.title.ToString()); Put(hint, o.hint.ToString()); Put(clock, Palette.Clock(g.Limit - g.Elapsed)); for (int i = 0; i < steps.Length; i++) { steps[i].gameObject.SetActive(i < o.total); steps[i].color = i < o.done ? Palette.Accent : Palette.Off; } bool pad = g.Map == MapId.Yellow && o.stage == 1; code.SetActive(pad); if (pad) for (int i = 0; i < 4; i++) { int v = Expedition.Digits[i]; Put(digits[i], v < 0 ? "?" : v.ToString()); digits[i].color = v < 0 ? Palette.Faint : Palette.Text; } exit.Text = sure ? "Tap again to leave" : "Leave expedition"; return;
+                GoalNet o = g.Goal; Expedition.Goal(out string big, out string small); Put(goal, big); Put(hint, small); Put(clock, Palette.Clock(g.Limit - g.Elapsed)); for (int i = 0; i < steps.Length; i++) { steps[i].gameObject.SetActive(i < o.total); steps[i].color = i < o.done ? Palette.Accent : Palette.Off; } bool pad = g.Mode == GameMode.Expedition && g.Map == MapId.Yellow && o.stage == 1; code.SetActive(pad); if (pad) for (int i = 0; i < 4; i++) { int v = Expedition.Digits[i]; Put(digits[i], v < 0 ? "?" : v.ToString()); digits[i].color = v < 0 ? Palette.Faint : Palette.Text; } exit.Text = sure ? "Tap again to leave" : g.Mode == GameMode.Expedition ? "Leave expedition" : "Leave the hunt"; return;
             }
             int L = Profile.Level, a = Catalog.XpFor(L), z = Catalog.XpFor(L + 1); Put(playerName, d.name); Put(level, "Level " + L); xp.anchorMax = new Vector2(Mathf.Clamp(Mathf.InverseLerp(a, z, d.xp), 0.03f, 1), 1); Put(toNext, $"{z - d.xp} XP to level {L + 1}"); int[] f = { d.games, d.escapes, d.rescues, d.caught, d.coins, d.eggs.Count }; for (int i = 0; i < 6; i++) Put(facts[i], f[i].ToString());
             ShowGo(r); invite.gameObject.SetActive(r.Invite.HasValue); leave.gameObject.SetActive(!r.Invite.HasValue); if (r.Invite.HasValue) invite.Text = $"Join {r.Invite.Value.from}\u2019s party"; leave.Text = sure ? "Tap again to leave this lobby" : "Leave lobby " + r.Info.code;

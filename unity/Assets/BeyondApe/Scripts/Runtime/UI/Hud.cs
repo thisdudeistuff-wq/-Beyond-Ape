@@ -20,6 +20,8 @@ namespace BeyondApe
         {
             ("lank_notice", "joints cracking"), ("lank_charge", "a rising shriek"), ("lank_step", "heavy footsteps"), ("hark_screech", "a tearing screech"), ("hark_listen", "wet clicking"), ("hark_step", "claws on metal"), ("bather_freeze", "porcelain clinking"), ("bather_step", "bare porcelain feet"), ("whisper", "a whisper behind you"), ("knock", "three knocks"), ("drag", "something being dragged"),
             ("footsteps", "footsteps"), ("phone", "a phone ringing"), ("groan", "metal groaning"), ("tannoy", "an announcement"), ("arrive", "a distant cry"), ("blackout", "the power failing"), ("doors", "lift doors opening"), ("burst", "steam bursting"), ("shatter", "glass breaking"), ("tone", "a sung note"),
+            ("maul", "somebody being torn apart"), ("scream", "a scream"), ("flesh", "something wet tearing"), ("bones", "bones breaking"), ("bite", "a bite"), ("chew", "chewing"), ("howl", "a howl"), ("leap", "something leaping"), ("dread", "the lights dying"), ("turn", "bones shifting"), ("reveal", "skin tearing open"), ("rise", "something getting up"), ("beast_roar", "a roar"), ("beast_step", "heavy hands"), ("loose", "a door being torn open"),
+            ("yellow_scratch", "scratching inside a wall"), ("yellow_step", "footsteps upstairs"), ("yellow_door", "a door closing"), ("pipes_bang", "a pipe being struck"), ("pipes_scrape", "metal scraping"), ("pipes_moan", "a low moan"), ("pool_moan", "a moan across the water"), ("pool_far", "a splash far away"), ("pool_song", "somebody humming"), ("pool_tile", "a tile falling"), ("pool_gurgle", "a drain swallowing"),
         };
         private void OnEnable() => Sound.Heard += Caption;
         private void OnDisable() => Sound.Heard -= Caption;
@@ -39,12 +41,12 @@ namespace BeyondApe
         private void LateUpdate()
         {
             PlayerRig p = PlayerRig.Instance; float t = Time.time, dt = Time.deltaTime; if (!p) return; if (said.RemoveAll(n => n.until < t) + heard.RemoveAll(n => n.until < t) > 0) dirty = true; if (dirty) { dirty = false; Fill(notes, said, true, noteFoot); Fill(captions, heard, false, captionFoot); }
-            bool show = t < titleUntil && big.text.Length > 0; title.alpha = Mathf.MoveTowards(title.alpha, show ? 1 : 0, dt * 3.5f); bool black = p.fade > 0.5f || !p.Placed; Quaternion q = p.HeadRot; float d = p.InHeadset ? 1.05f : 0.8f; Vector3 want = p.eyes.transform.position + p.eyes.transform.rotation * new Vector3(0, black ? 0 : -0.04f, d);
-            view.enabled = title.alpha > 0 || said.Count > 0 || heard.Count > 0; at = first || !p.InHeadset || (at - want).sqrMagnitude > 2.56f ? want : Vector3.Lerp(at, want, Turn.Ease(dt, black ? 20 : 5)); first = false; view.transform.position = at; Vector3 look = at - p.eyes.transform.position; if (look.sqrMagnitude > 1e-4f) view.transform.rotation = p.InHeadset ? Quaternion.LookRotation(look) : p.eyes.transform.rotation; _ = q;
+            bool show = t < titleUntil && big.text.Length > 0; title.alpha = Mathf.MoveTowards(title.alpha, show ? 1 : 0, dt * 3.5f); bool black = p.fade > 0.5f || !p.Placed; Quaternion q = p.HeadRot; float d = (p.InHeadset ? 1.05f : 0.8f) * p.Size; view.transform.localScale = full * p.Size; Vector3 want = p.eyes.transform.position + p.eyes.transform.rotation * new Vector3(0, black ? 0 : -0.04f * p.Size, d);
+            view.enabled = title.alpha > 0 || said.Count > 0 || heard.Count > 0; at = first || !p.InHeadset || (at - want).sqrMagnitude > 2.56f * p.Size * p.Size ? want : Vector3.Lerp(at, want, Turn.Ease(dt, black ? 20 : 5)); first = false; view.transform.position = at; Vector3 look = at - p.eyes.transform.position; if (look.sqrMagnitude > 1e-4f) view.transform.rotation = p.InHeadset ? Quaternion.LookRotation(look) : p.eyes.transform.rotation; _ = q;
             bool h = t - hintAt < 0.2f; if (prompt.enabled != h) prompt.enabled = h; if (h) { Vector3 e = prompt.transform.position - p.eyes.transform.position; prompt.transform.rotation = Quaternion.LookRotation(e); prompt.transform.localScale = Vector3.one * (0.56f / 720 * Mathf.Clamp(e.magnitude * 0.9f, 0.55f, 1.5f)); }
         }
-        private const float Wide = 760; private float noteFoot, captionFoot;
-        private void Awake() { noteFoot = notes[0].box.anchoredPosition.y - 30; captionFoot = captions[0].box.anchoredPosition.y - 21; }
+        private Vector3 full; private const float Wide = 760; private float noteFoot, captionFoot;
+        private void Awake() { full = view.transform.localScale; noteFoot = notes[0].box.anchoredPosition.y - 30; captionFoot = captions[0].box.anchoredPosition.y - 21; }
         /// <summary>The newest message is at the bottom and older ones stack up from its top edge. Long ones take several lines, because a wide one would leave the view.</summary>
         private static void Fill(Pill[] pills, List<Note> list, bool dots, float foot)
         {

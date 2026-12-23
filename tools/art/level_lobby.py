@@ -2,19 +2,21 @@
 from build import *
 from dress import *
 from level_pipes import railing
-TUNG = (1.0, .76, .48); MOON = (.62, .78, 1.0); PINK = (1.0, .36, .55); AMB = (1.0, .62, .22)
+import lobby_extra as LX
+TUNG = (1.0, .76, .48); MOON = (.50, .70, 1.0); PINK = (1.0, .36, .55); AMB = (1.0, .62, .22)
 
 def make():
     L = Level('lobby', UVS); P = Plan(24, 20); rng = np.random.default_rng(8)
-    ATR, SHP, MIR, LNG, GYM, DEP, ENT, SEC, VNT = range(1, 10)
-    t = dict(wall='plaster_warm', wsurf='default', floor='terrazzo', fsurf='tile', ceil='plaster', trim='brass', base=(.14, 'paint_brown'), casing=False, fog=.006, fogColor=(.16, .13, .10), ambience='lobby', reverb='hall')
+    ATR, SHP, MIR, LNG, GYM, DEP, ENT, SEC, VNT, DEN = range(1, 11)
+    t = dict(wall='plaster_warm', wsurf='default', floor='terrazzo_fine', fsurf='tile', ceil='plaster', trim='brass', base=(.14, 'paint_brown'), casing=False, fog=.006, fogColor=(.16, .13, .10), ambience='lobby', reverb='hall')
     Z = {ATR: dict(t, name='The Canopy', h=11.0, dado=(4.15, 'woodslat', 'brass'), wsurf='wood'), SHP: dict(t, name='Oddities', h=3.9, wall='velour', floor='parquet', fsurf='wood', dado=(1.1, 'woodslat', 'brass'), ceil='paint_brown', reverb='room', ambience='shop', crown=(.1, 'brass')), MIR: dict(t, name='Mirror Hall', h=4.4, floor='parquet', fsurf='wood', dado=(1.1, 'woodslat', 'brass'), reverb='room', crown=(.08, 'brass')),
          LNG: dict(t, name='The Lounge', h=3.9, floor='carpet', fsurf='carpet', dado=(1.1, 'woodslat', 'brass'), reverb='room', ambience='shop'), GYM: dict(t, name='The Jungle Gym', h=7.5, wall='concrete', wsurf='concrete', floor='rubber', fsurf='fabric', ceil='concrete_dark'), DEP: dict(t, name='Departures', h=6.2, wall='concrete', wsurf='concrete', ceil='concrete_dark', ambience='portal', fog=.012),
-         ENT: dict(t, name='Arrivals', h=3.9, dado=(1.1, 'woodslat', 'brass'), reverb='room'), SEC: dict(t, name='???', h=2.4, wall='wallpaper', wsurf='wallpaper', floor='carpet', fsurf='carpet', ceil='ceiltile', base=(.1, 'paint_brown'), fog=.03, fogColor=(.42, .36, .17), ambience='hum', reverb='room'), VNT: dict(t, name='A vent', h=1.2, wall='steel_dark', wsurf='metal', floor='steel_dark', fsurf='metal', ceil='steel_dark', base=None, reverb='metal')}
+         ENT: dict(t, name='Arrivals', h=3.9, dado=(1.1, 'woodslat', 'brass'), reverb='room'), SEC: dict(t, name='???', h=2.4, wall='wallpaper', wsurf='wallpaper', floor='carpet', fsurf='carpet', ceil='ceiltile', base=(.1, 'paint_brown'), fog=.03, fogColor=(.42, .36, .17), ambience='hum', reverb='room'), VNT: dict(t, name='A vent', h=1.2, wall='steel_dark', wsurf='metal', floor='steel_dark', fsurf='metal', ceil='steel_dark', base=None, reverb='metal'), DEN: LX.DEN}
     L.zdefs = Z
-    P.room(6, 5, 17, 15, ATR); P.room(17, 5, 23, 10, SHP); P.room(17, 10, 23, 15, MIR); P.room(1, 10, 6, 15, LNG); P.room(1, 3, 6, 10, GYM); P.room(6, 1, 17, 5, DEP); P.room(8, 15, 15, 19, ENT); P.room(18, 16, 21, 19, SEC); P.room(16, 16, 18, 17, VNT); P.z[15:16, 16:17] = 0
+    P.room(6, 5, 17, 15, ATR); P.room(17, 5, 23, 10, SHP); P.room(17, 10, 23, 15, MIR); P.room(1, 10, 6, 15, LNG); P.room(1, 3, 6, 10, GYM); P.room(6, 1, 17, 5, DEP); P.room(17, 1, 23, 5, DEN); P.room(8, 15, 15, 19, ENT); P.room(18, 16, 21, 19, SEC); P.room(16, 16, 18, 17, VNT); P.z[15:16, 16:17] = 0
     D = lambda x0, z0, x1, z1, k: P.wall(x0, z0, x1, z1, k)
     for z in (6, 7, 8): D(17, z, 17, z + 1, None)
+    for z in (2, 3): D(17, z, 17, z + 1, None)
     for z in (11, 12, 13): D(17, z, 17, z + 1, None); D(6, z, 6, z + 1, None)
     for z in (6, 7, 8): D(6, z, 6, z + 1, None)
     for x in range(7, 16): D(x, 5, x + 1, 5, None)
@@ -37,7 +39,7 @@ def make():
     # skylight: deep coffers with moonlight
     for i in range(5):
         for j in range(4):
-            x, z = 14.9 + i * 4.05, 12.4 + j * 5.05; L.emit((x - 1.65, 10.97, z - 2.1), (3.3, 0, 0), (0, 0, 4.2), 'sky', ATR, .55, MOON); L.light((x, 10.9, z), (3.3, 4.2), 62, MOON, ATR)
+            x, z = 14.9 + i * 4.05, 12.4 + j * 5.05; L.emit((x - 1.65, 10.97, z - 2.1), (3.3, 0, 0), (0, 0, 4.2), 'sky', ATR, .34, MOON); L.light((x, 10.9, z), (3.3, 4.2), 36, MOON, ATR)
             for e in (-1, 1): L.box((x + e * 1.8 - .16, 10.45, z - 2.5), (x + e * 1.8 + .16, 11.0, z + 2.5), 'plaster_warm', skip='y+', bevel=.02, density=.5); L.box((x - 1.66, 10.45, z + e * 2.3 - .16), (x + 1.66, 11, z + e * 2.3 + .16), 'plaster_warm', skip='y+', bevel=.02, density=.5)
     # ------------- the tree
     L.lathe((cx, 0, cz), [(2.75, 0), (2.8, .12), (2.72, .52), (2.6, .58), (2.35, .58), (2.3, .42)], 'concrete', seg=40, surf='concrete'); L.disc((cx, .44, cz), (0, 1, 0), 2.32, 'moss', 32, 'foliage'); L.lathe((cx, .58, cz), [(2.72, 0), (2.72, .06), (2.2, .06), (2.2, 0)], 'woodslat', seg=40, surf='wood', density=.7)
@@ -92,15 +94,13 @@ def make():
         z = 12.4 + k * 1.75; stand(45.40, z, -math.pi / 2, 6 + k); L.light((44.6, 3.6, z), (.10,), 150, TUNG, SHP, 'spot', dir=(.18, -1, 0), angle=.75)
     L.emit((36.7, 3.05, 19.835), (0.0001, 0, 0), (0, .01, 0), 'plain', SHP, .01); L.emit((33.835, 3.98, 16.9), (0, 0, -3.8), (0, .66, 0), 'sign_shop', ATR, 1.8) if False else L.emit((33.83, 2.9 + 1.5, 13.1), (0, 0, 0.0001), (0, .01, 0), 'plain', ATR, .01)
     L.box((33.72, 3.98 + .42, 12.9), (33.84, 5.15, 17.1), 'steel_dark', 'metal', bevel=.02); L.emit((33.71, 4.47, 13.1), (0, 0, 3.8), (0, .62, 0), 'sign_shop', ATR, 1.9); L.light((33.4, 4.7, 15), (.4, 3.6), 24, PINK, ATR, dir=(-1, -.3, 0))
-    L.mark('shop', (40.6, 1.80, 19.80), math.pi, w=3.4, h=1.9); pr('wooden_display_shelves_01', (35.0, 0, 19.64), math.pi / 2); pr('Chandelier_03', (40, 2.95, 14.2), 0, 1.1); L.light((40, 2.70, 14.2), (.3,), 120, TUNG, SHP, 'point')
+    L.mark('shop', (40.6, 1.80, 19.80), math.pi, w=3.4, h=1.9); pr('wooden_display_shelves_01', (35.0, 0, 19.64), math.pi / 2); pr('Chandelier_03', (40, 2.95, 14.2), 0, 1.1); LX.chain(L, 40, 14.2, 2.93, 3.9, .03, 'brass'); L.lathe((40, 3.84, 14.2), [(.12, 0), (.14, .03), (.14, .06)], 'brass', seg=16); L.light((40, 2.70, 14.2), (.3,), 120, TUNG, SHP, 'point')
     for x, z in ((36.6, 13.6), (43.4, 13.6), (36.6, 17.6), (43.4, 17.6), (40, 18.4)): L.box((x - .5, 3.84, z - .5), (x + .5, 3.9, z + .5), 'brass', skip='y+', bevel=.01); L.emit((x - .44, 3.838, z - .44), (.88, 0, 0), (0, 0, .88), 'plain', SHP, 1.8, TUNG); L.light((x, 3.82, z), (.9, .9), 130, TUNG, SHP)
     for p, a in (((44.9, 0, 19.2), -2.2), ((35.4, 0, 12.6), .4)): pr('vintage_grandfather_clock_01' if a < 0 else 'standing_chalkboard_01', p, a)
-    pr('Shelf_01', (36.6, 0, 19.65), math.pi); pr('marble_bust_01', (39.1, 1.05, 16.95), .2, .7); pr('vintage_suitcase', (43.4, 0, 15.9), .3); pr('boombox', (36.6, 1.33, 19.6), math.pi, .8) if False else None; pr('concrete_cat_statue', (45.2, 0, 18.9), -2, 1.3); L.mark('egg', (45.2, .3, 18.9), 0, id='cat'); pr('dartboard', (34.18, 1.75, 18.6), 0, R=roty(math.pi / 2))
-    # stock on the shelves: (item, x along the board, scale, turn)
-    for y, row in ((.42, (('rubber_duck_toy', -.34, .9, 2.8), ('rubber_duck_toy', -.06, .9, 3.3), ('vintage_flashlight', .28, 1.1, .9))), (.80, (('binoculars', -.26, 1.2, 1.9), ('Megaphone_01', .20, 1.0, 2.6))), (1.17, (('boombox', .0, .62, 3.14),)), (1.55, (('Lantern_01', -.28, .9, .4), ('vintage_oil_lamp', .26, .55, 0)))):
-        for n, dx, sc, a in row: pr(n, (35.0 + dx, y + (.18 if n == 'Megaphone_01' else 0), 19.60), a, sc)
-    for y, row in ((.15, (('vintage_suitcase', .0, .42, 1.6),)), (.39, (('rubber_duck_toy', -.30, .72, 3.0), ('binoculars', .05, 1.0, 1.4), ('rubber_duck_toy', .33, .72, 2.5))), (.67, (('vintage_flashlight', -.28, 1.0, 2.2), ('vintage_flashlight', .0, 1.0, 2.6), ('binoculars', .32, 1.0, 1.7))), (.95, (('Megaphone_01', -.22, .8, 2.9), ('concrete_cat_statue', .26, .55, 3.0))), (1.23, (('concrete_cat_statue', -.30, .55, 3.2), ('rubber_duck_toy', .0, .72, 3.1), ('concrete_cat_statue', .30, .55, 2.9))), (1.52, (('rubber_duck_toy', -.2, .72, 2.6), ('vintage_flashlight', .24, 1.0, 3.0)))):
-        for n, dx, sc, a in row: pr(n, (36.6 + dx, y + (.15 if n == 'Megaphone_01' else 0), 19.53), a, sc)
+    pr('Shelf_01', (36.6, 0, 19.65), math.pi); pr('marble_bust_01', (39.1, .57, 16.95), .2, .7); pr('vintage_suitcase', (43.4, 0, 15.9), .3); pr('boombox', (36.6, 1.33, 19.6), math.pi, .8) if False else None; pr('concrete_cat_statue', (45.2, 0, 18.9), -2, 1.3); L.mark('egg', (45.2, .3, 18.9), 0, id='cat'); pr('dartboard', (34.18, 1.75, 18.6), 0, R=roty(math.pi / 2))
+    # stock on the shelves
+    goods = [('rubber_duck_toy', .9), ('rubber_duck_toy', .8), ('vintage_flashlight', 1.0), ('binoculars', 1.0), ('Megaphone_01', .8), ('brass_vase_01', .6), ('metal_jerrycan', .5), ('medical_box', .6)]
+    for name in ('wooden_display_shelves_01', 'Shelf_01'): LX.stock(L, next(q for q in L.props if q['name'] == name), goods, 11, rng, 1.9)
     # ------------- mirror hall  x 34..46, z 20..30: mirror on the east wall
     L.mark('mirror', (45.81, 1.87, 25.0), -math.pi / 2, w=7.0, h=3.46)
     for a, b in (((45.74, .0, 21.32), (45.86, .14, 28.68)), ((45.72, 3.60, 21.32), (45.86, 3.72, 28.68)), ((45.72, .0, 21.32), (45.86, 3.72, 21.5)), ((45.72, .0, 28.5), (45.86, 3.72, 28.68))): L.box(a, b, 'brass', 'metal', bevel=.02)
@@ -109,8 +109,8 @@ def make():
     for x, z in ((37, 23), (37, 27), (41.5, 23), (41.5, 27)): glow_globe(L, (x, 3.45, z), .17, MIR, TUNG, 2.6); L.lathe((x, 3.60, z), [(.075, 0), (.085, .02), (.05, .05), (.012, .07), (.012, .80)], 'brass', seg=12); L.light((x, 3.2, z), (.16,), 64, TUNG, MIR, 'point')
     L.mark('wardrobe', (40.0, 1.6, 29.80), math.pi, w=3.4, h=1.9); L.emit((44.4, 3.7, 29.83), (-2.6, 0, 0), (0, .32, 0), 'sign_mirror', MIR, 1.5); L.box((36.2, 0, 20.4), (39.4, .44, 21.0), 'velour', 'fabric', bevel=.06); pr('calathea_solo', (35.0, .35, 29.1), 0, 1.7); pr('planter_box_01', (35.0, 0, 29.1), 0)
     # ------------- lounge  x 2..12, z 20..30
-    pr('Sofa_01', (4.0, 0, 21.2), 0); pr('Sofa_01', (2.95, 0, 24.0), math.pi / 2); pr('mid_century_lounge_chair', (6.7, 0, 21.8), -.7); pr('coffee_table_round_01', (4.9, 0, 23.4), 0); pr('bananas', (4.8, .45, 23.3), .5, 1.3); L.mark('egg', (4.8, .55, 23.3), 0, id='bananas'); pr('ClassicConsole_01', (8.6, 0, 29.4), math.pi); pr('Television_01', (8.4, .86, 29.4), math.pi); L.emit((8.58, .99, 29.13), (-.36, 0, 0), (0, .27, 0), 'crt', LNG, 1.0, (.7, .9, 1)); pr('boombox', (9.05, .86, 29.4), math.pi - .2, .7); L.mark('radio', (9.05, 1.0, 29.3), math.pi)
-    pr('CoffeeCart_01', (10.4, 0, 21.3), 0); pr('hanging_industrial_lamp', (4.9, 3.35, 23.4), 0); L.tube([(4.9, 2.66, 23.4), (4.9, 3.9, 23.4)], .008, 'steel_dark', None, seg=5); glow_globe(L, (4.9, 2.10, 23.4), .07, LNG, TUNG, 4); L.light((4.9, 1.94, 23.4), (.12,), 85, TUNG, LNG, 'point'); pr('hanging_industrial_lamp', (8.4, 3.35, 27), 0); L.tube([(8.4, 2.66, 27), (8.4, 3.9, 27)], .008, 'steel_dark', None, seg=5); glow_globe(L, (8.4, 2.10, 27), .07, LNG, TUNG, 4); L.light((8.4, 1.94, 27), (.12,), 85, TUNG, LNG, 'point'); L.lathe((2.9, 0, 28.9), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((2.9, .52, 28.9), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (2.9, .5, 28.9), 1, 1.0); pr('vintage_suitcase', (6.4, 0, 20.7), .2)
+    pr('Sofa_01', (4.0, 0, 21.2), 0); pr('Sofa_01', (7.6, 0, 24.0), -math.pi / 2); pr('mid_century_lounge_chair', (6.7, 0, 21.8), -.7); pr('coffee_table_round_01', (4.9, 0, 23.4), 0); pr('bananas', (4.8, .45, 23.3), .5, 1.3); L.mark('egg', (4.8, .55, 23.3), 0, id='bananas'); pr('ClassicConsole_01', (8.6, 0, 29.4), math.pi); LX.television(L, (8.4, .90, 29.4), math.pi, LNG, (.7, .9, 1), 1.0, 5); pr('boombox', (9.05, .86, 29.4), math.pi - .2, .7); L.mark('radio', (9.05, 1.0, 29.3), math.pi)
+    pr('CoffeeCart_01', (10.4, 0, 21.3), 0); pr('hanging_industrial_lamp', (4.9, 3.05, 23.4), 0); L.tube([(4.9, 2.36, 23.4), (4.9, 3.9, 23.4)], .008, 'steel_dark', None, seg=5); glow_globe(L, (4.9, 1.80, 23.4), .07, LNG, TUNG, 4); L.light((4.9, 1.64, 23.4), (.12,), 85, TUNG, LNG, 'point'); pr('hanging_industrial_lamp', (8.4, 3.05, 27), 0); L.tube([(8.4, 2.36, 27), (8.4, 3.9, 27)], .008, 'steel_dark', None, seg=5); glow_globe(L, (8.4, 1.80, 27), .07, LNG, TUNG, 4); L.light((8.4, 1.64, 27), (.12,), 85, TUNG, LNG, 'point'); L.lathe((2.9, 0, 28.9), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((2.9, .52, 28.9), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (2.9, .5, 28.9), 1, 1.0); pr('vintage_suitcase', (6.4, 0, 20.7), .2)
     L.box((3.6, 1.0, 29.72), (6.2, 2.5, 29.84), 'steel_dark', 'metal', bevel=.03); L.mark('settings', (4.9, 1.75, 29.71), math.pi, w=2.4, h=1.34); L.emit((5.7, 2.6, 29.83), (-1.6, 0, 0), (0, .27, 0), 'sign_settings', LNG, 1.3)
     # ------------- jungle gym  x 2..12, z 6..20
     for z0, z1, y, x0, x1 in ((6.2, 8.4, 1.4, 2.15, 6.0), (6.2, 8.0, 2.9, 7.6, 11.85), (12, 14.2, 4.2, 2.15, 5.2), (16.2, 19.85, 2.2, 2.15, 5.4)): L.box((x0, y - .22, z0), (x1, y, z1), 'woodslat', 'wood', bevel=.04)
@@ -135,13 +135,13 @@ def make():
     L.box((12.15, .75, 17.95 + .1), (12.28, 3.35, 21.95), 'steel_dark', 'metal', bevel=.03); L.mark('leaderboard', (12.29, 2.05, 20.0), math.pi / 2, w=3.7, h=2.42)
     L.box((33.72, .75, 18.35), (33.85, 3.35, 21.65), 'steel_dark', 'metal', bevel=.03); L.mark('party', (33.71, 2.05, 20.0), -math.pi / 2, w=3.1, h=2.42)
     for x, z, a in ((17.2, 24.6, .4), (28.8, 15.4, 3.5), (28.6, 25.0, 2.6), (17.0, 15.2, -.6)): pr('mid_century_lounge_chair', (x, 0, z), a)
-    for x, z in ((13.4, 11.3), (32.6, 11.3), (13.3, 28.9), (32.6, 28.8)): L.lathe((x, 0, z), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((x, .52, z), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (x, .5, z), x, 1.05)
+    for x, z in ((13.4, 11.3), (13.3, 28.9), (32.6, 28.8)): L.lathe((x, 0, z), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((x, .52, z), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (x, .5, z), x, 1.05)
     for x, z in ((12.9, 15.6), (12.9, 24.4), (33.1, 24.6), (33.1, 13.4 + 9.2)): L.light((x, 4.1 - .28, z), (.3, .3), 26, TUNG, ATR)
     for x in (16.5, 20.5, 25.5, 29.5): L.lathe((x, 3.80, 28.7), [(.10, 0), (.14, .03), (.14, .17)], 'brass', seg=14); L.emit((x - .08, 3.797, 28.62), (.16, 0, 0), (0, 0, .16), 'plain', ATR, 3, TUNG); L.light((x, 3.78, 28.7), (.16, .16), 26, TUNG, ATR)
     for z in (12.4, 16.2, 20.0, 23.8, 27.4):
         for x in (13.2, 32.8): L.lathe((x, 3.80, z), [(.10, 0), (.14, .03), (.14, .17)], 'brass', seg=14); L.emit((x - .08, 3.797, z - .08), (.16, 0, 0), (0, 0, .16), 'plain', ATR, 3, TUNG); L.light((x, 3.78, z), (.16, .16), 24, TUNG, ATR)
     for a in range(9):   # lanterns in the branches
-        q = a * 2.4; r = 1.7 + (a % 3) * 1.0; y = 3.4 + a * .55; x, z = cx + math.cos(q) * r, cz + math.sin(q) * r; pr('Lantern_01', (x, y, z), q, 1.5); L.tube([(x, y + .45, z), (x, y + 1.5, z)], .006, 'steel_dark', None, seg=4); L.light((x, y + .16, z), (.06,), 13, AMB, ATR, 'point'); L.emit((x - .03, y + .08, z), (.06, 0, 0), (0, .12, 0), 'plain', ATR, 4, AMB); L.emit((x + .03, y + .08, z), (-.06, 0, 0), (0, .12, 0), 'plain', ATR, 4, AMB)
+        q = a * 2.4; r = 1.7 + (a % 3) * 1.0; y = 3.4 + a * .55; x, z = cx + math.cos(q) * r, cz + math.sin(q) * r; pr('lantern_far', (x, y, z), q, 1.5); L.tube([(x, y + .45, z), (x, y + 1.5, z)], .006, 'steel_dark', None, seg=4); L.light((x, y + .16, z), (.06,), 13, AMB, ATR, 'point'); L.emit((x - .03, y + .08, z), (.06, 0, 0), (0, .12, 0), 'plain', ATR, 4, AMB); L.emit((x + .03, y + .08, z), (-.06, 0, 0), (0, .12, 0), 'plain', ATR, 4, AMB)
     # ------------- finishing touches: things to look at on every wall
     for x0, z0, x1, z1, h in ((34, 22, 34, 28, 4.4), (34, 12, 34, 18, 3.9), (12, 22, 12, 28, 3.9), (18, 30, 28, 30, 3.9), (12, 12, 12, 18, 7.5), (14, 10, 32, 10, 6.2)):    # lintels, so no sky shows between a ceiling and the gallery floor
         n = A(.17, 0, 0) if x0 == x1 else A(0, 0, .17); lo, hi = A(x0, min(h, 4.3) - .52, z0) - n, A(x1, max(h, 4.42), z1) + n
@@ -157,28 +157,29 @@ def make():
     for z in (15.2, 24.9): banner((12.15, 9.9, z), (1, 0, 0)); banner((33.85, 9.9, z), (-1, 0, 0))
     for x in (17.6, 28.4): banner((x, 9.9, 29.85), (0, 0, -1))
     # departures: a travel poster for every line, with somewhere to sit
-    for x, n, z, k, g in ((12.15, 1, 7.9, 'poster_yellow', (1, .85, .5)), (12.15, 1, 4.9, 'poster_pipes', (1, .55, .28)), (33.85, -1, 4.9, 'poster_baths', (.5, .95, 1)), (33.85, -1, 7.9, 'poster_map', (1, .93, .82))): lightbox(L, (x, 2.35, z), (n, 0, 0), 1.7, 2.55, k, DEP, 26, g)
-    bench(L, 12.5, 5.3, 12.95, 7.5); bench(L, 33.05, 5.3, 33.5, 7.5); pr('vintage_suitcase', (12.75, 0, 8.6), 1.2); pr('metal_trash_can', (33.4, 0, 9.4), 0)
+    for z, k, g in ((3.25, 'poster_yellow', (1, .85, .5)), (5.72, 'poster_pipes', (1, .55, .28)), (8.19, 'poster_baths', (.5, .95, 1))): lightbox(L, (12.15, 2.35, z), (1, 0, 0), 1.7, 2.55, k, DEP, 26, g)
+    bench(L, 12.5, 4.62, 12.95, 6.82); pr('vintage_suitcase', (12.75, 0, 7.5), 1.2); pr('metal_trash_can', (33.4, 0, 9.55), 0)
     for x in (12.15, 33.85):
-        for z in (3.4, 6.4, 9.4): q = .10 if x < 20 else -.10; L.box((min(x, x + q), 0, z - .09), (max(x, x + q), 6.2, z + .09), 'steel_dark', 'metal', bevel=.012, density=.5)
+        for z in ((4.48, 6.95, 9.4) if x < 20 else (2.5, 9.3)): q = .10 if x < 20 else -.10; L.box((min(x, x + q), 0, z - .09), (max(x, x + q), 6.2, z + .09), 'steel_dark', 'metal', bevel=.012, density=.5)
     # arrivals: pilasters, beams, a directory and places to wait
     for x in (16.3, 20.55, 25.45, 29.7): L.box((x - .16, 0, 37.68), (x + .16, 3.9, 37.86), 'woodslat', 'wood', bevel=.015); L.box((x - .175, 1.06, 37.665), (x + .175, 1.12, 37.86), 'brass', 'metal', bevel=.008)
     for z in (31.4, 36.6): L.box((16.15, 3.68, z - .12), (29.85, 3.9, z + .12), 'paint_brown', 'wood', skip='y+', bevel=.02, density=.7)
-    lightbox(L, (16.15, 2.05, 32.7), (1, 0, 0), 1.6, 1.6, 'directory', ENT, 16); lightbox(L, (29.85, 2.3, 35.6), (-1, 0, 0), 1.1, 1.65, 'poster_yellow', ENT, 12, (1, .85, .5)); bench(L, 29.2, 34.6, 29.65, 36.6); pr('vintage_suitcase', (29.4, 0, 34.2), .2); pr('painted_wooden_bench', (27.2, 0, 37.35), math.pi, .9)
+    lightbox(L, (16.15, 2.05, 32.7), (1, 0, 0), 1.6, 1.6, 'directory', ENT, 16); lightbox(L, (29.85, 2.3, 35.6), (-1, 0, 0), 1.1, 1.65, 'poster_map', ENT, 12, (1, .93, .82)); bench(L, 29.2, 34.6, 29.65, 36.6); pr('vintage_suitcase', (29.3, 0, 33.9), 1.5); pr('painted_wooden_bench', (27.2, 0, 37.35), math.pi, .9)
     hang(L, 'art_founder', (18.4, 2.35, 37.84), math.pi, 1.5); hang(L, 'art_canopy', (27.6, 2.35, 37.84), math.pi, 1.5); L.lathe((17.0, 0, 31.0), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((17.0, .52, 31.0), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (17.0, .5, 31.0), 1.2, 1.0)
     # mirror hall: a dais to pose on, a dressing corner, pictures
     L.lathe((42.4, 0, 25.0), [(1.75, 0), (1.75, .10), (1.70, .13), (1.55, .13)], 'paint_brown', seg=40, surf='wood', density=.8); L.disc((42.4, .131, 25.0), (0, 1, 0), 1.56, 'velour', 40, 'fabric', density=.8); L.lathe((42.4, 0, 25.0), [(1.77, .04), (1.77, .07), (1.74, .07)], 'brass', seg=40)
     pr('vintage_cabinet_01', (44.0, 0, 20.55), 0, .95); pr('chinese_screen_panels', (36.4, 0, 29.0), 2.7, 1.15); pr('Ottoman_01', (37.6, 0, 28.6), .5, .8); pr('Ottoman_01', (37.9, 0, 21.9), 1.3, .8); hang(L, 'art_guest', (36.0, 2.35, 20.17), 0, 1.4); hang(L, 'art_doorway', (37.6, 2.3, 20.17), 0, 1.7); hang(L, 'art_founder', (39.1, 2.4, 20.17), 0, 1.2); pr('brass_vase_01', (35.0, 0, 20.7), .3, 1.1); hang(L, 'art_canopy', (43.4, 2.2, 29.84), math.pi, 1.3)
     # lounge: rug, books, stools by the coffee cart
     L.box((3.3, 0, 22.1), (6.7, .016, 24.9), 'velour', 'carpet', skip='y-', bevel=.006); L.box((3.42, .016, 22.22), (6.58, .0175, 24.78), 'screen', None, skip='y-,x-,x+,z-,z+')
-    pr('wooden_bookshelf_worn', (2.48, 0, 27.0), math.pi / 2, .9); pr('bar_chair_round_01', (10.0, 0, 22.4), .4, .8); pr('bar_chair_round_01', (10.9, 0, 22.5), 2, .8); hang(L, 'art_doorway', (2.17, 2.15, 24.0), math.pi / 2, 2.2); hang(L, 'art_guest', (2.17, 2.05, 22.1), math.pi / 2, 1.3); hang(L, 'art_bananas', (10.2, 2.25, 20.17), 0, 2.0); pr('Ottoman_01', (6.6, 0, 24.4), .9, .75)
+    pr('wooden_bookshelf_worn', (2.48, 0, 27.0), math.pi / 2, .9); pr('bar_chair_round_01', (10.0, 0, 22.4), .4, .8); pr('bar_chair_round_01', (10.9, 0, 22.5), 2, .8);  hang(L, 'art_guest', (2.17, 2.05, 22.1), math.pi / 2, 1.3); hang(L, 'art_bananas', (10.2, 2.25, 20.17), 0, 2.0); pr('Ottoman_01', (4.1, 0, 25.9), .9, .75)
     # ------------- the room that should not be here
-    troffer(L, 39, 35, 2.4, False, 30, (1, .9, .62)); pr('SchoolChair_01', (39, 0, 35.6), math.pi); pr('Television_01', (39, .0, 37.2), math.pi); L.emit((39.18, .13, 36.93), (-.36, 0, 0), (0, .27, 0), 'crt', SEC, 1, (.8, .9, 1)); L.mark('egg', (39, .4, 37.0), 0, id='tv'); L.light((33.6, 1.15, 33), (.15, .1), 3, AMB, VNT)
+    troffer(L, 39, 35, 2.4, False, 30, (1, .9, .62)); pr('SchoolChair_01', (39, 0, 35.6), math.pi); LX.television(L, (39, .0, 37.2), math.pi, SEC, (.8, .9, 1), 1.0, 4); L.mark('egg', (39, .4, 37.0), 0, id='tv'); L.light((33.6, 1.15, 33), (.15, .1), 3, AMB, VNT)
     W = Walls(L, ('wallpaper',), 2); W.decal('t_banana', 1.6, .4, 1.4, (SEC,)); W.decal('ape', .6, .6, 1.2, (SEC,)); W.decal('t_real', 1.8, .45, 1.6, (SEC,))
     V = Walls(L, ('concrete',), 6)
     for c, w, zs in (('ape', .8, (DEP, GYM)), ('ape', .6, (GYM,)), ('t_count', 2.8, (DEP, GYM)), ('poster0', .7, (DEP,)), ('poster1', .7, (DEP,)), ('arrow', .5, (GYM,)), ('tally', .8, (GYM,))): V.decal(c, w, w if not c.startswith('t_') else w / 4, 1.5, zs)
     for _ in range(26): i, j = rng.integers(6, 17), rng.integers(1, 15); floor_decal(L, i * 2 + 1, j * 2 + 1, rng.uniform(.7, 1.4), str(rng.choice(['stain0', 'stain2', 'ring', 'puddle'])), 0, 0, rng.uniform(.15, .4))
     for k in (2, 3, 1, 4, 8, 9, 7, 10, 0, 5, 6, 11): L.mark('spawn', (18.0 + (k % 6) * 2.0, 0, 32.4 + (k // 6) * 2.4), math.atan2(-(23 - (18.0 + (k % 6) * 2.0)), 32.4 + (k // 6) * 2.4 - 25.5))
+    LX.den(L, DEN, DEP); LX.finish(L, ATR, SHP, MIR, LNG, GYM, DEP, ENT); LX.tidy(L)
     for p in ((23, 9.0, 20.3), (13.0, 4.35, 28.8), (3.6, 4.25, 13.2), (32.8, 4.35, 11)): L.mark('orb', p)
     return L, P, Z, dict(title='The Canopy', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn',), probe_y=[.6, 2.4, 5.2, 8.6], spp=32)
 if __name__ == '__main__':

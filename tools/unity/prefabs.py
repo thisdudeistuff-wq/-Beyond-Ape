@@ -18,7 +18,7 @@ class Art:
         s.pc = PC.build(); s.sh, s.mt, s.fx = s.pc['shapes'], s.pc['mats'], s.pc['particles']; s.msh = {}; s.mesh = {}
         for n in CH.ALL: s.msh[n], s.mesh[n] = CH.build(n)
         c = CH.character_material; em = lambda n: tex(X.find(f'{X.T}/Characters/{X.pascal(n)}Color'))
-        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
+        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1), beast=c('beast', tint=1, _Rim=.35, _TintMask=1), statue=c('beast', 'BeastStatue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055)), beasteyes=c('beast', 'BeastEyes', _Rim=0, emission=lin(0xff5a1c), glow=em('beast')), remains=c('remains', tint=1, _Rim=.3, _TintMask=1), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
             lank=c('lank', _Rim=.35), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71))), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
@@ -76,11 +76,11 @@ def socket(pipes):
     r.comp('SocketPart', filled=f, flash=C(lin(0xff8a30) if pipes else lin(0x60e0ff))); lit(r, (0, .3, -.1), renderers=k.all); k.close(.5, (0, .2, 0), [3.5]); return r
 def pad():
     r = Node('Tone Pad'); q = solid(r, 'Ring', A.sh['floor'], A.mt['tone'], (0, .02, 0), scale=(1.5, 1, 1.5), shadow=0); r.comp('TonePad', ring=q.r, spot=spot(r, (0, .05, 0), .62, 'Slap the tile', 1), colors=[C(lin(c)) for c in (0xff5a4a, 0x4aa8ff, 0x6ae07a, 0xffd04a)]); return r
-def cage():
-    r = Node('Cage'); k = Kit(r); k.part(r, 'cage', name='Bars'); R, a0 = .62, np.pi / 2 + .5; h = (np.cos(a0) * R, 0, -np.sin(a0) * R); hinge = r.node('Hinge', pos=h); k.part(hinge, 'cage_door', tuple(-v for v in h), name='Door'); metal, climb = 4, 9
-    f = r.node('Floor', layer=WORLD); box(f, (0, .01, 0), (1.2, .05, 1.2), metal); t = r.node('Roof', layer=CLEAR); box(t, (0, 1.62, 0), (1, .3, 1), climb)
-    for i in range(12): a = a0 + (i + .5) / 12 * (2 * np.pi - 1); b = r.node(f'Bar {i + 1}', pos=(np.cos(a) * R, .74, -np.sin(a) * R), rot=yaw(-(np.pi / 2 - a)), layer=CLEAR); box(b, (0, 0, 0), (.30, 1.48, .04), climb)
-    g = r.node('Gate', pos=(0, .74, -R), layer=CLEAR); gate = box(g, (0, 0, 0), (.62, 1.48, .04), climb); r.comp('CagePart', hinge=hinge, gate=gate, latch=spot(r, (.14, .76, -.68), .36, 'Open the cage', name='Latch')); lit(r, (0, .9, -.9), renderers=k.all); k.close(2, (0, .9, 0), [6]); return r
+def remains():
+    """What is left of somebody. The shape only shows once the monster has let go."""
+    r = Node('Remains'); k = Kit(r, 'remains'); b = k.part(r, 'body', name='Body'); pool = r.node('Pool', pos=(0, .008, 0)); solid(pool, 'Blood', A.sh['pool'], A.mt['splat'], scale=(2.5, 1, 2.5), shadow=0)
+    w = r.node('Warmth', pos=(0, .55, 0)); w.comp('Light', m_Type=2, m_Range=2.6, m_Intensity=.9, m_Color=C((1, .52, .2, 1)), m_Shadows=dict(m_Type=0)); w.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); solid(w, 'Glow', A.sh['warm'], A.fx['glow'], (0, -.52, 0), scale=(1.7, 1, 1.7), shadow=0)
+    r.comp('RemainsPart', fur=b.rs, warmth=w, pool=pool, spot=spot(r, (0, .3, 0), .55, 'Call them back')); lit(r, (0, .35, 0), renderers=k.all); k.close(1.7, (0, .15, 0), [4, 9], 45); return r
 def tape():
     r = Node('Tape'); k = Kit(r); k.part(r, 'tape', rot=yaw(-.5), scale=1.25, name='Cassette'); r.comp('TapePart', spot=spot(r, (0, .03, 0), .17, 'Pick up the tape')); lit(r, (0, .25, 0)); k.close(.2, (0, 0, 0), [1.6], 40); return r
 def shard(): r = Node('Amber'); b = solid(r, 'Crystal', A.mesh['shard']['body', 1], A.m['shard'], scale=1.35, shadow=0); r.comp('ShardPart', body=b.r); return r
@@ -115,9 +115,39 @@ def ape(root):
     s = A.msh['ape']; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, 'ape', dict(body='ape', head='ape'), (0, 0, 0, 1.3, 1.3, 1.3)); at = {n: a for n, _, a in s.bones}
     k = Kit(root); chest = np.array(at['chest']); p = tuple(map(float, np.array([.07, -.205, .092]) - chest)); L = k.part(N['chest'], 'lamp', p, eul(np.degrees(-.08), np.degrees(-.12)), .82, name='Lamp'); G = k.part(L, 'lamp_lens', mat='lens', name='Lens'); w = k.part(root, 'watch', name='Watch'); w.active = False
     beam = root.node('Beam').comp('Light', m_Type=0, m_Range=17, m_SpotAngle=61.4, m_InnerSpotAngle=34.5, m_Intensity=4.4, m_Color=C((1, .9, .72, 1)), m_Enabled=0, m_Shadows=dict(m_Type=1, m_Resolution=-1, m_CustomResolution=-1, m_Strength=1, m_Bias=.02, m_NormalBias=.35, m_NearPlane=.12, m_CullingMatrixOverride=MTX, m_UseCullingMatrixOverride=0)); beam.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=0, m_AdditionalLightsShadowResolutionTier=2)
-    lod = lods(N['chest'], [(4.5, [R['body', 0], R['head', 0]] + k.lod[0]), (11, [R['body', 1], R['head', 1]] + k.lod[1]), (70, [R['body', 2], R['head', 2]])], 1.4); light = lit(root, (0, 0, 0), every=.066); fingers = [N[f'{f}{j}{h}'] for h in 'LR' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for j in (1, 2)]
-    sh = [shadow(root, n, .3) for n in ('Head Shadow', 'Left Hand Shadow', 'Right Hand Shadow')]
-    return root.comp('ApeBody', **{n: N[n] for n in ('chest', 'belly', 'neck', 'head', 'jaw', 'eyeL', 'eyeR', 'lidL', 'lidR')}, arms=[N[a + h] for h in 'LR' for a in ('up', 'fore', 'hand')], fingers=fingers, fur=list(R.values()), headParts=[R['head', l] for l in range(3)], lighting=light, lens=G.rs[0], lamp=L, watch=w, beam=beam, lods=lod, contactShadows=sh)
+    lod = lods(N['chest'], [(4.5, [R['body', 0], R['head', 0]] + k.lod[0]), (11, [R['body', 1], R['head', 1]] + k.lod[1]), (70, [R['body', 2], R['head', 2]])], 1.4); return posed(root, N, R, lens=G.rs[0], lamp=L, watch=w, beam=beam, lods=lod)
+def beast(root):
+    """The monster a player turns into: the same bones, one and three fifths the size, eyes that burn by themselves."""
+    s = A.msh['beast']; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, 'beast', dict(body='beast', head='beast', eyes='beasteyes'), (0, 0, 0, 2.1, 2.1, 2.1)); lod = lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((7, 16, 90))], 2.3)
+    return posed(root, N, R, lods=lod, size=1.62, beast=1)
+def posed(root, N, R, **more):
+    fingers = [N[f'{f}{j}{h}'] for h in 'LR' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for j in (1, 2)]; sh = [shadow(root, n, .3) for n in ('Head Shadow', 'Left Hand Shadow', 'Right Hand Shadow')]
+    return root.comp('ApeBody', **{n: N[n] for n in ('chest', 'belly', 'neck', 'head', 'jaw', 'eyeL', 'eyeR', 'lidL', 'lidR')}, arms=[N[a + h] for h in 'LR' for a in ('up', 'fore', 'hand')], fingers=fingers, fur=[r for (g, _), r in R.items() if g != 'eyes'], headParts=[r for (g, _), r in R.items() if g != 'body'], lighting=lit(root, (0, 0, 0), every=.066), contactShadows=sh, **more)
+def unity(R):
+    """A web rotation matrix as a Unity quaternion."""
+    M = np.array(R, 'f8') * np.array([[1, 1, -1], [1, 1, -1], [-1, -1, 1]]); K = np.array([[M[0, 0] - M[1, 1] - M[2, 2], 0, 0, 0], [M[1, 0] + M[0, 1], M[1, 1] - M[0, 0] - M[2, 2], 0, 0], [M[2, 0] + M[0, 2], M[2, 1] + M[1, 2], M[2, 2] - M[0, 0] - M[1, 1], 0], [M[2, 1] - M[1, 2], M[0, 2] - M[2, 0], M[1, 0] - M[0, 1], M[0, 0] + M[1, 1] + M[2, 2]]]) / 3
+    w, v = np.linalg.eigh(K); q = v[:, np.argmax(w)]; q = q if q[3] >= 0 else -q; return tuple(map(float, q))
+def turned(a, b):
+    """The shortest turn that takes direction a to direction b."""
+    a, b = (np.array(v, 'f8') / np.linalg.norm(v) for v in (a, b)); v = np.cross(a, b); K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + float(a @ b))
+def about(axis, deg): a = np.radians(deg); u = np.array(axis, 'f8') / np.linalg.norm(axis); K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+def stand(s, N, arms, turns):
+    """Poses a skeleton for good. arms = {'L': (where the hand goes, where the elbow points, finger direction, palm direction, curl)} in web space, from the head."""
+    at = {n: np.array(a, 'f8') * (1, 1, -1) for n, _, a in s.bones}
+    for n, R in turns.items(): N[n].rot = unity(R)
+    for h, (to, out, along, palm, curl) in arms.items():
+        a, b, c = at['up' + h], at['fore' + h], at['hand' + h]; l, m = np.linalg.norm(b - a), np.linalg.norm(c - b); d = np.array(to, 'f8') - a; k = min(np.linalg.norm(d), (l + m) * .995); d /= np.linalg.norm(d); x = (l * l - m * m + k * k) / (2 * k); o = np.array(out, 'f8'); o -= d * (o @ d); o /= np.linalg.norm(o); e = a + d * x + o * np.sqrt(max(0, l * l - x * x)); w = a + d * k
+        U, F = turned(b - a, e - a), turned(c - b, w - e); B = np.array(s.h['hands'][h], 'f8').T; f = np.array(along, 'f8'); f /= np.linalg.norm(f); q = np.array(palm, 'f8'); q -= f * (q @ f); q /= np.linalg.norm(q); g = np.cross(q, f) if np.linalg.det(B) > 0 else np.cross(f, q); H = np.stack([f, g, q], 1) @ B.T
+        N['up' + h].rot, N['fore' + h].rot, N['hand' + h].rot = unity(U), unity(U.T @ F), unity(F.T @ H); hinge = np.cross(B[:, 0], B[:, 2])
+        for t in ('index', 'middle', 'ring', 'pinky', 'thumb'):
+            for j in (1, 2): N[f'{t}{j}{h}'].rot = unity(about(hinge, curl * (.6 if t == 'thumb' else 1) * (1.15 if j == 2 else .8)))
+def den():
+    """What moves in the Den: the thing on the plinth, and two lights that breathe with the room."""
+    r = Node('Den'); z = 1.62; q = r.node('Watcher', pos=(4.30, .56 + 1.052 * z, 0), rot=tuple(yaw(-np.pi / 2)), scale=z); s = A.msh['beast']; B = skeleton(s, q.node('Skeleton')); N = {n: b for (n, _, _), b in zip(s.bones, B)}; R = skins(q, B, 'beast', dict(body='statue', head='statue', eyes='beasteyes'), (0, 0, 0, 1.4, 1.4, 1.4)); rx = lambda a: about((1, 0, 0), a)
+    stand(s, N, dict(L=((-.46, -.745, -.30), (-1, .30, .6), (-.25, -.12, -1), (.05, -1, .1), 8), R=((.62, -.02, -.80), (1, -.5, .45), (-.12, .22, -1), (-.25, -.95, -.2), 26)), dict(chest=rx(-10), neck=rx(4), head=rx(2), jaw=rx(-24)))
+    lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((6, 13, 60))], 2.3); lit(q, (0, 0, -.5), renderers=[c for (g, _), c in R.items() if g != 'eyes']); shadow(r, 'Shadow', 2.4, (4.15, .572, 0))
+    def glow(n, p, reach, power): l = r.node(n, pos=p).comp('Light', m_Type=2, m_Range=reach, m_Intensity=power, m_Color=C((1, .14, .06, 1)), m_Shadows=dict(m_Type=0)); l.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); return l
+    r.comp('Den', glow=[glow('Glow Behind', (5.3, 1.9, 0), 4.2, 2.6), glow('Glow Below', (2.4, .7, 0), 3.4, 1.5)], mouth=r.node('Mouth', pos=(-6.0, 1.9, 0)), watcher=N['head'], turn=38, eyes=R['eyes', 0]); return r
 def light_all(root, comp): comp.set(renderers=[c for n in root.walk() for c in n.comps if c.short in ('MeshRenderer', 'SkinnedMeshRenderer') and not n.name.endswith('Shadow')])
 BODY_OF = dict(lank=('LankBody', 'The Lank', 2.31, 1.15), hark=('HarkBody', 'The Hark', 1.04, 1.5), bather=('BatherBody', 'The Bather', 1.72, .95))
 def monster(k, real):
@@ -148,7 +178,7 @@ def save_net(name, root):
     """Netcode finds a prefab on every device by a hash of its asset id; the Editor would compute the same one."""
     f = File(f'{P}/{name}.prefab', [root]); c = root.get('Unity.Netcode.NetworkObject'); c.set(GlobalObjectIdHash=xxh32(f'GlobalObjectId_V1-1-{guid(f.path)}-{f.idof(c)}-0'.encode())); return f.save()
 def player():
-    r = Node('Ape Player'); network(r, 0); b = r.node('Body'); body = ape(b); light_all(b, body.f['lighting']); t = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); m = r.node('Mouth'); m.comp('AudioSource', m_PlayOnAwake=0, Loop=1, m_Volume=0); v = m.comp('VoiceOut'); v.set(muffle=m.comp('AudioLowPassFilter')); r.comp('NetPlayer', body=body, tag=t, mouth=v); return r
+    r = Node('Ape Player'); network(r, 0); b = r.node('Body'); body = ape(b); light_all(b, body.f['lighting']); g = r.node('Beast'); big = beast(g); light_all(g, big.f['lighting']); eyes = solid(r, 'Eyeshine', A.sh['eyes'], A.fx['glow'], shadow=0); t = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); m = r.node('Mouth'); m.comp('AudioSource', m_PlayOnAwake=0, Loop=1, m_Volume=0); v = m.comp('VoiceOut'); v.set(muffle=m.comp('AudioLowPassFilter')); r.comp('NetPlayer', ape=body, beast=big, tag=t, mouth=v, glare=eyes); return r
 def room(director): r = Node('Room State'); network(r, 0); r.comp('RoomState', directorPrefab=director); return r
 def director(monsters): r = Node('Game Director'); network(r, 0); r.comp('GameDirector', monsterPrefabs=monsters); return r
 
@@ -180,7 +210,7 @@ def rig():
     r = Node('Player Rig', layer=BODY); r.comp('Rigidbody', m_Mass=60, m_LinearDamping=0, m_AngularDamping=0, m_UseGravity=0, m_IsKinematic=1, m_Interpolate=0, m_Constraints=112, m_CollisionDetection=2); slick = A.pc['physics']['Slick']; head = r.comp('SphereCollider', m_Radius=.13, m_Center=V((0, .75, 0)), m_Material=slick); body = r.comp('CapsuleCollider', m_Radius=.17, m_Height=.34, m_Center=V((0, .41, 0)), m_Material=slick)
     o = r.node('Camera Offset'); e = o.node('Main Camera', tag='MainCamera', layer=0); cam = e.comp('Camera', m_ClearFlags=2, m_BackGroundColor=C((0, 0, 0, 1)), **{'near clip plane': .04, 'far clip plane': 140, 'field of view': 75}, m_CullingMask=bits(0xffffffff & ~(1 << 9 | 1 << LOADING))); e.comp('UniversalAdditionalCameraData', m_RenderShadows=1, m_RenderPostProcessing=0, m_Antialiasing=0, m_AllowXRRendering=1, m_AllowHDROutput=0); e.comp('AudioListener')
     e.comp('UnityEngine.InputSystem.XR.TrackedPoseDriver', m_TrackingType=0, m_UpdateType=0, m_PositionInput=action('Head Position', 'Vector3', '<XRHMD>/centerEyePosition', 'hp'), m_RotationInput=action('Head Rotation', 'Quaternion', '<XRHMD>/centerEyeRotation', 'hr'), m_TrackingStateInput=action('Head Tracking State', 'Integer', '<XRHMD>/trackingState', 'ht'))
-    veil = solid(e, 'Veil', A.sh['ball'], A.mt['veil'], shadow=0, layer=FRONT); r.comp('XROrigin', m_Camera=cam, m_OriginBaseGameObject=r, m_CameraFloorOffsetObject=o, m_RequestedTrackingOriginMode=2, m_CameraYOffset=0); pr = r.comp('PlayerRig', actions=Ref(-944628639613478452, guid(ACTIONS), 3), eyes=cam, headBall=head, torso=body, veil=veil.r); r.comp('HandsOn', rig=pr); pointer(r, 0); pointer(r, 1); return r, pr
+    veil = solid(e, 'Veil', A.sh['ball'], A.mt['veil'], shadow=0, layer=FRONT); r.comp('XROrigin', m_Camera=cam, m_OriginBaseGameObject=r, m_CameraFloorOffsetObject=o, m_RequestedTrackingOriginMode=2, m_CameraYOffset=0); pr = r.comp('PlayerRig', actions=Ref(-944628639613478452, guid(ACTIONS), 3), eyes=cam, headBall=head, torso=body, veil=veil.r); r.comp('HandsOn', rig=pr); night = r.node('Night Sight').comp('Light', m_Enabled=0, m_Type=2, m_Range=13, m_Intensity=0, m_Color=C((1, .30, .20, 1)), m_Shadows=dict(m_Type=0)); night.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); r.comp('Hunter', rig=pr, sense=A.mt['sense'], night=night); pointer(r, 0); pointer(r, 1); return r, pr
 
 # ================================================================================================ standing in a horror map while the game loads
 def loading_room():
@@ -198,17 +228,17 @@ def networking(room_p, player_p, nets):
     """Netcode insists on a NetworkManager that is not a child of anything, so this stands next to the App in the Boot scene."""
     g = Node('Networking'); nl = asset(BASE + '/Settings/NetworkPrefabs.asset', 'NetworkPrefabsList', IsDefault=0, List=[dict(Override=0, Prefab=p, SourcePrefabToOverride=None, SourceHashToOverride=0, OverridingTargetPrefab=None) for p in nets])
     tr = g.comp('UnityTransport', m_ProtocolType=0, m_UseWebSockets=0, m_UseEncryption=0, m_MaxPacketQueueSize=512, m_MaxPayloadSize=6144, m_HeartbeatTimeoutMS=500, m_ConnectTimeoutMS=1000, m_MaxConnectAttempts=10, m_DisconnectTimeoutMS=12000, ConnectionData=dict(Address='127.0.0.1', Port=7777, ServerListenAddress='0.0.0.0'))
-    g.comp('NetworkManager', RunInBackground=1, LogLevel=1, NetworkConfig=dict(ProtocolVersion=1, NetworkTransport=tr, PlayerPrefab=player_p, Prefabs=dict(NetworkPrefabsLists=[nl]), TickRate=30, ClientConnectionBufferTimeout=12, ConnectionApproval=1, ConnectionData=[], EnableTimeResync=1, TimeResyncInterval=30, EnsureNetworkVariableLengthSafety=0, EnableSceneManagement=1, ForceSamePrefabs=1, RecycleNetworkIds=1, NetworkIdRecycleDelay=120, RpcHashSize=0, LoadSceneTimeOut=60, SpawnTimeout=10, EnableNetworkLogs=1, NetworkTopology=0))
+    g.comp('NetworkManager', RunInBackground=1, LogLevel=1, NetworkConfig=dict(ProtocolVersion=1, NetworkTransport=tr, PlayerPrefab=player_p, Prefabs=dict(NetworkPrefabsLists=[nl]), TickRate=30, ClientConnectionBufferTimeout=12, ConnectionApproval=1, ConnectionData=[], EnableTimeResync=1, TimeResyncInterval=30, EnsureNetworkVariableLengthSafety=0, EnableSceneManagement=1, ForceSamePrefabs=1, RecycleNetworkIds=1, NetworkIdRecycleDelay=120, RpcHashSize=0, LoadSceneTimeOut=60, SpawnTimeout=120, EnableNetworkLogs=1, NetworkTopology=0))
     g.comp('Session', roomPrefab=room_p); return g
 def app(L, S):
-    r = Node('App'); a = r.node('Audio'); echo = a.comp('AudioReverbZone', m_MinDistance=5000, m_MaxDistance=5001, m_ReverbPreset=27); a.comp('Sound', bank=S, echo=echo, voices=28); mic = a.comp('MicCapture'); r.node('Effects').comp('Effects', **{k: A.fx[k] for k in ('puff', 'spark', 'drop', 'chip', 'glow')})
-    r.node('Quality').comp('Quality', standalone=Ref(11400000, guid(BASE + '/Settings/Rendering/Quest.asset'), 2), pc=Ref(11400000, guid(BASE + '/Settings/Rendering/PC.asset'), 2)); rn, pr = rig(); r.put(rn); ln, lr = loading_room(); r.put(ln); at = lambda n: Instance(File.all[f'{UI.FOLDER}/{n}.prefab'], parent=r); hud, wrist, vote, res, watch = at('Hud'), at('Wrist Menu'), at('Vote Screen'), at('Results'), at('Watch Face')
+    r = Node('App'); a = r.node('Audio'); echo = a.comp('AudioReverbZone', m_MinDistance=5000, m_MaxDistance=5001, m_ReverbPreset=27); a.comp('Sound', bank=S, echo=echo, voices=28); mic = a.comp('MicCapture'); r.node('Effects').comp('Effects', splat=A.mt['splat'], **{k: A.fx[k] for k in ('puff', 'spark', 'drop', 'chip', 'glow')})
+    r.node('Quality').comp('Quality', standalone=Ref(11400000, guid(BASE + '/Settings/Rendering/Quest.asset'), 2), pc=Ref(11400000, guid(BASE + '/Settings/Rendering/PC.asset'), 2)); rn, pr = rig(); r.put(rn); ln, lr = loading_room(); r.put(ln); at = lambda n: Instance(File.all[f'{UI.FOLDER}/{n}.prefab'], parent=r); hud, wrist, vote, res, watch = at('Hud'), at('Wrist Menu'), at('Vote Screen'), at('Results'), at('Watch Face'); at('Hunt Hud')
     e = r.node('Event System'); e.comp('EventSystem', m_FirstSelected=None, m_sendNavigationEvents=0, m_DragThreshold=10); e.comp('XRUIInputModule', m_ActiveInputMode=1, m_EnableXRInput=1, m_EnableMouseInput=1, m_EnableTouchInput=0, m_EnableGamepadInput=0, m_EnableJoystickInput=0, m_EnableBuiltinActionsAsFallback=1, m_TrackedDeviceDragThresholdMultiplier=2); e.comp('XRInteractionManager'); r.comp('App', library=L, moderationUrl='', rig=pr, mic=mic, hud=hud, loading=lr, wrist=wrist, vote=vote, results=res, watch=watch); return r
 
 def build():
     """Writes every prefab and returns the ones the scenes place."""
     global A; A = Art(); UI.build(); o = {}
-    for k, f in dict(breaker=breaker, keypad=keypad, digit=digit, valve=valve, board=board, lever=lever, socket_canister=lambda: socket(1), socket_idol=lambda: socket(0), pad=pad, cage=cage, tape=tape, shard=shard,
+    for k, f in dict(breaker=breaker, keypad=keypad, digit=digit, valve=valve, board=board, lever=lever, socket_canister=lambda: socket(1), socket_idol=lambda: socket(0), pad=pad, remains=remains, tape=tape, shard=shard,
         fuse=lambda: carry('Fuse', 'Fuse', .035, 0, 1, -.018, 'Fuse: grip to carry', size=.14), canister=lambda: carry('Canister', 'Canister', .075, -.31, 0, -.05, 'Fuel: grip to carry', size=.35), idol=lambda: carry('Idol', 'Idol', .045, -.12, 0, -.05, 'Idol: grip to carry', 'idol', 'body', .25), bottle=lambda: carry('Bottle', 'Bottle', .035, -.10, 1, -.012, 'Bottle: grip, then throw it as a decoy', size=.25),
         phantom_lank=lambda: monster('lank', 0), phantom_hark=lambda: monster('hark', 0), phantom_bather=lambda: monster('bather', 0)).items(): r = f(); o[k] = save('Props/' + r.name, r)
     W = {i: save('Wear/' + i.title(), wear(i)) for i in WEAR}
@@ -216,7 +246,7 @@ def build():
     L = asset(BASE + '/Settings/Library.asset', 'Library', wear=[dict(id=k, prefab=v) for k, v in W.items()], props=[dict(id=k, prefab=v) for k, v in o.items()], pictures=[dict(id=k, sprite=v) for k, v in pics.items()]); S = asset(BASE + '/Settings/SoundBank.asset', 'SoundBank', clips=[audio(p) for p in AU.clips()])
     mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for m in ('yellow', 'pipes', 'baths'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
-    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
+    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', i] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))
     return o
 if __name__ == '__main__': r = build(); print(len(r), 'prefabs;', len(written), 'files')

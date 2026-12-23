@@ -1,6 +1,7 @@
 """The Drowned Baths: a municipal swimming pool that goes on for much too long."""
 from build import *
 from dress import *
+from place import tidy
 DAY = (.86, .97, 1.0); AQ = (.45, .95, 1.0); WARM = (1.0, .80, .55)
 
 def make():
@@ -80,7 +81,7 @@ def make():
     hel = [(9 + math.cos(a) * 2.4, 3.6 - 3.5 * (a / (2 * math.pi * 1.35)), 9 + math.sin(a) * 2.4) for a in np.linspace(0, 2 * math.pi * 1.35, 44)]; channel(L, hel, .55, 'metal_blue', 'wet'); column(L, 9, 9, -.5, 5.4, .22, 'plaster'); L.box((10.6, 3.35, 7.2), (12.4, 3.45, 9.2), 'metal_blue', 'metal', bevel=.02); shaft_ladder(L, (11.5, -.5, 7.2), 4.4, (0, 0, -1), mat='metal_red')
     for q in (0, 1.35 * math.pi * .7, 1.35 * math.pi * 1.4): L.tube([(9, 3.0 - q * .4, 9), (9 + math.cos(q) * 2.4, 3.0 - q * .41, 9 + math.sin(q) * 2.4)], .05, 'steel_dark', 'climb', seg=8)
     for k in range(7): L.prop('rubber_duck_toy', (rng.uniform(3, 15), -.17, rng.uniform(3, 15)), rng.uniform(0, 6), 1.0 if k else 3.2)
-    for x, z, a in ((20.5, 17.4, 1), (21.6, 17.3, .6), (42.6, 38.4, 2.2), (17.6, 22.0, 1.4), (47.0, 30.4, -1.6), (19.0, 38.9, 2.6)): L.prop('plastic_monobloc_chair_01', (x, 0, z), a)
+    for x, z, a in ((20.5, 17.4, 1), (21.6, 17.3, .6), (42.6, 38.4, 2.2), (18.9, 22.4, 1.4), (47.0, 30.4, -1.6), (19.0, 38.9, 2.6)): L.prop('plastic_monobloc_chair_01', (x, 0, z), a)
     for p, y in (((18.18, 1.7, 30), math.pi / 2), ((45.82, 1.7, 28), -math.pi / 2)): L.prop('lifebuoy', p, y) if False else L.prop('lifebuoy', p, 0, R=roty(y))
     for x, z in ((19, 19.4), (44.6, 36.6), (4, 60.6)): L.prop('potted_plant_04', (x, 0, z), 1, 2.2)
     # -------- changing rooms: lockers, benches
@@ -91,13 +92,13 @@ def make():
             for y in (1.62, 1.68, 1.74): L.box((x + .1, y, min(zf, zf + .006 * sg)), (x + .31, y + .02, max(zf, zf + .006 * sg)), 'rubber', density=.3)
             L.box((x + .34, .95, min(zf, zf + .03 * sg)), (x + .365, 1.08, max(zf, zf + .03 * sg)), 'steel_dark', density=.3)
     for z in (53, 57): L.box((4, .42, z - .2), (10.4, .48, z + .2), 'woodslat', 'wood', bevel=.012); [L.box((x - .04, 0, z - .16), (x + .04, .42, z + .16), 'steel_dark', 'metal', density=.5) for x in (4.5, 7.2, 9.9)]
-    L.prop('trashbag', (12.9, 0, 49), 0); L.prop('WetFloorSign_01', (16.6, 0, 54), 1.7); L.prop('WetFloorSign_01', (44, 0, 44.6), .4); L.prop('life_jacket', (2.4, 1.0, 55), 0, R=roty(math.pi / 2)); L.emit((9, 2.55, 48.165), (1.8, 0, 0), (0, .24, 0), 'sign_nodive', CHG, .5)
+    L.prop('trashbag', (12.9, 0, 49), 0); L.prop('WetFloorSign_01', (16.6, 0, 54), 1.7); L.prop('WetFloorSign_01', (44.6, 0, 43.0), .4); L.prop('life_jacket', (2.4, 1.0, 55), 0, R=roty(math.pi / 2)); L.emit((9, 2.55, 48.165), (1.8, 0, 0), (0, .24, 0), 'sign_nodive', CHG, .5)
     for n, p, a in (('painted_wooden_bench', (13.3, 0, 51.6), -math.pi / 2), ('wicker_basket_01', (5.2, .48, 53.0), .3), ('wicker_basket_01', (9.0, .48, 57.0), 1.4), ('wicker_basket_01', (12.9, 0, 60.4), .8), ('potted_plant_04', (13.2, 0, 49.6), .4), ('metal_trash_can', (2.7, 0, 56.0), 0)): L.prop(n, p, a, 2.2 if n == 'potted_plant_04' else 1.0)
     for z0, z1 in ((48.17, 48.62),):     # a second bank of lockers and a mirror-tiled wash shelf
         for k in range(7): x = 7.6 + k * .42; L.box((x, .08, z0), (x + .41, 1.95, z1), 'metal_blue', 'metal', bevel=.012, density=.7); [L.box((x + .1, y, z1), (x + .31, y + .02, z1 + .006), 'rubber', density=.3) for y in (1.62, 1.68, 1.74)]; L.box((x + .34, .95, z1), (x + .365, 1.08, z1 + .03), 'steel_dark', density=.3)
     # -------- plant passage: the machinery that still filters the water
     for x in (43.6, 45.3): L.lathe((x, 0, 57.0), [(.62, 0), (.62, .08), (.55, .12), (.55, 1.45), (.40, 1.72), (.12, 1.80), (.12, 1.92)], 'metal_blue', seg=22, surf='metal'); L.tube([(x, 1.9, 57.0), (x, 2.72, 57.0), (x, 2.72, 50.3)], .09, 'metal_green', 'climb', seg=12, bend=.2); [L.tube([(x, y, 57.0), (x, y + .06, 57.0)], .57, 'steel_dark', None, seg=22, caps=True, density=.6) for y in (.42, 1.12)]; L.tube([(x, .9, 56.45), (x, .9, 56.38)], .10, 'brass', None, seg=16, caps=True); L.disc((x, .9, 56.378), (0, 0, -1), .085, 'paint_white', 16)
-    for n, p, a in (('utility_box_02', (46.9, 0, 57.4), math.pi), ('industrial_storage_cart', (48.6, 0, 51.2), 1.57), ('barrel_03', (42.8, 0, 51.0), 0), ('barrel_03', (43.4, 0, 51.3), 1), ('plastic_crate_01', (44.4, 0, 51.0), .4), ('plastic_crate_01', (44.4, .33, 51.0), .7), ('tool_cart', (47.6, 0, 51.0), .1), ('portable_welding_cart', (42.7, 0, 57.5), 2.4)): L.prop(n, p, a)
+    for n, p, a in (('utility_box_02', (46.9, 0, 57.4), math.pi), ('industrial_storage_cart', (48.6, 0, 51.2), 1.57), ('barrel_03', (42.8, 0, 51.0), 0), ('barrel_03', (43.4, 0, 51.3), 1), ('plastic_crate_01', (44.4, 0, 51.0), .4), ('plastic_crate_01', (44.4, .27, 51.0), .7), ('tool_cart', (47.6, 0, 51.0), .1), ('portable_welding_cart', (42.7, 0, 54.6), 1.5)): L.prop(n, p, a)
     # -------- steam room benches
     for y, d in ((.45, 1.3), (.9, .65)): L.box((50.15, y - .08, 28.15), (50.15 + d, y, 37.85), 'woodslat', 'wood', bevel=.01); L.box((50.15, 0, 28.15), (50.15 + d - .08, y - .08, 37.85), 'woodslat', 'wood')
     L.box((54.3, 0, 28.3), (55.7, .8, 29.5), 'rust', 'metal', bevel=.03); [L.mark('steam', p, 0, soft=1) for p in ((55, .9, 28.9), (52.4, .2, 33))]
@@ -122,10 +123,19 @@ def make():
     for _ in range(8): W.decal('arrow', .5, .5, W.rng.uniform(.8, 1.4), (COR, CAN))
     for _ in range(70):
         w = W.rng.uniform(.6, 1.6); r = W.pick(w, .9, None, None, .1)
-        if r and r[3] not in (POOL, BLD, NCH): h = Z[r[3]]['h']; hh = W.rng.uniform(.8, 1.8); c = r[0].copy(); c[1] = W.rng.uniform(min(1.9, h), h) - hh / 2 - .003; L.decal(c - r[1] * w / 2 - A(0, hh / 2, 0), r[1] * w, A(0, hh, 0), str(W.rng.choice(['drip1', 'rust0', 'drip0'])), zone=r[3], alpha=W.rng.uniform(.18, .55))
+        if r and r[3] not in (POOL, BLD, NCH): h = Z[r[3]]['h']; hh = W.rng.uniform(.8, 1.8); c = r[0].copy(); hh = min(hh, h * .6); c[1] = h - hh / 2 - .003; k = str(W.rng.choice(['drip1', 'rust0', 'drip0'])); L.decal(c - r[1] * w / 2 - A(0, hh / 2, 0), r[1] * w, A(0, hh, 0), k, zone=r[3], alpha=W.rng.uniform(.18, .55), tint=(.55, .46, .40) if k == 'rust0' else (1, 1, 1))
     for _ in range(26): W.decal(str(W.rng.choice(['mold0', 'mold1', 'crack0', 'crack1'])), *(2 * [W.rng.uniform(.4, 1.0)]), alpha=.7)
     for k in range(12): L.mark('spawn', (3.6 + (k % 6) * 1.5, 0, 54.1 + (k // 6) * 1.7), -math.pi / 2)
-    L.mark('monster', (32, 0, 14)); L.mark('monster', (47.8, 0, 38)); L.mark('monster', (20, 0, 26)); L.mark('cage', (52.4, 0, 36), 0)
+    L.mark('monster', (32, 0, 14)); L.mark('monster', (47.8, 0, 38)); L.mark('monster', (20, 0, 26))
+    # The pool still has its lane ropes, and somebody lined the chairs up to watch it.
+    for k in range(1, 6):
+        z = 20 + k * 16 / 6; n = 34; pts = [(24.1 + 15.8 * i / n, -.19 + .018 * math.sin(i * 1.7 + k), z + .07 * math.sin(i * .5 + k * 2)) for i in range(n + 1)]; L.tube(pts, .012, 'steel_dark', None, seg=5, density=.4)
+        for i in range(0, n, 1): a, b = A(*pts[i]), A(*pts[i + 1]); m = (a + b) / 2; d = norm(b - a) * .13; L.tube([m - d, m + d], .055, ('metal_red', 'paint_white')[(i // 3) % 2], None, seg=8, caps=True, density=.4)
+    for i in range(7): L.prop('plastic_monobloc_chair_01', (42.6, 0, 22.4 + i * 1.5), -math.pi / 2 + rng.normal(0, .05))
+    for n, p, a in (('plastic_monobloc_chair_01', (57.0, 0, 3.2), 0), ('wheelchair_01', (30.4, 0, 14.2), .5), ('metal_trash_can', (18.7, 0, 28.6), 0), ('cardboard_box_01', (17.1, 0, 41.0), .4), ('painted_wooden_bench', (28.0, 0, 13.0), 0), ('painted_wooden_bench', (38.0, 0, 13.0), 0), ('wicker_basket_01', (47.2, 0, 26.2), 0), ('lifebuoy', (31.0, 1.7, 39.83), 0), ('wall_clock', (18.17, 2.9, 24), 0)):
+        L.prop(n, p, a, R=roty(math.pi) if n == 'lifebuoy' else roty(math.pi / 2) if n == 'wall_clock' else None)
+    dragged(L, (44.4, 33.4), (40.7, 30.2), seed=5); dragged(L, (58.2, 4.2), (57.6, 6.0), seed=6); dragged(L, (17.0, 50.6), (17.0, 45.4), seed=7); dragged(L, (47.0, 21.6), (47.2, 14.6), seed=8)
+    tidy(L)
     for p in ((56, -4.4, 12), (58.4, -4.4, 8), (3.6, -.45, 3.6), (14.6, -.45, 14.4), (3, -.45, 31), (3, -.45, 41), (60.6, .05, 40.8), (54.6, .05, 36.4), (32, -2.3, 28), (22, 4.3, 17), (44, 4.3, 38.6)): L.mark('item', p, rng.uniform(0, 6))
     for p in ((32, 3.75, 21.4), (11.5, 3.5, 8.4), (12.8, .1, 60.4), (61.2, .1, 25.2), (32, 2.3, 61.0) if False else (38, .1, 60), (15.9, .1, 35.0), (28, -2.3, 34)): L.mark('tape', p)
     for k in range(300):

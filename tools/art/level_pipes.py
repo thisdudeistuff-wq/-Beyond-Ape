@@ -1,6 +1,7 @@
 """The Pipeworks: service tunnels around a boiler hall that should not still be running."""
 from build import *
 from dress import *
+from place import tidy, stock
 
 SOD = (1.0, .56, .22); COLD = (.80, .93, 1.0); RED = (1.0, .10, .05)
 VALVE = [('red', 'metal_red'), ('yellow', 'paint_yellow'), ('green', 'metal_green'), ('blue', 'metal_blue')]
@@ -53,7 +54,7 @@ def make():
     for r in ((14, 22, 15, 24), (8, 22, 9, 26), (19, 15, 22, 16)): P.z[r[1]:r[3], r[0]:r[2]] = CRL
     D = lambda x0, z0, x1, z1, k: P.wall(x0, z0, x1, z1, k)
     D(2, 26, 2, 27, 'wall'); D(4, 12, 4, 14, None); D(6, 27, 6, 28, 'wide'); D(12, 7, 12, 8, 'wide'); D(12, 10, 12, 11, 'wide'); D(22, 9, 22, 10, 'wide'); D(22, 5, 22, 6, 'wide'); D(16, 3, 17, 3, 'wide'); D(15, 13, 17, 13, 'window'); D(9, 8, 10, 8, None); D(9, 7, 9, 8, 'wide'); P.z[7:8, 9:10] = TUN; D(5, 10, 6, 10, 'wide')
-    D(24, 6, 24, 7, 'wide'); D(24, 9, 24, 10, 'wide'); D(28, 12, 29, 12, 'door'); P.z[12:13, 28:29] = TUN; D(13, 16, 13, 17, 'door'); P.z[16:17, 12:13] = TUN; D(19, 16, 19, 17, 'door'); P.z[16:17, 19:22] = TUN; D(24, 18, 24, 19, 'wide'); D(24, 21, 24, 22, 'wide'); D(28, 23, 29, 23, 'wide'); P.z[23:24, 28:29] = TUN; D(24, 26, 24, 27, 'wide'); P.z[26:27, 24:25] = TUN
+    D(24, 6, 24, 7, 'wide'); D(24, 9, 24, 10, 'wide'); D(28, 12, 29, 12, 'door'); P.z[12:13, 28:29] = TUN; D(13, 16, 13, 17, 'door'); P.z[16:17, 12:13] = TUN; D(19, 16, 19, 17, 'door'); P.z[16:17, 19:22] = TUN; D(24, 18, 24, 19, 'wide'); D(24, 21, 24, 22, 'wide'); D(28, 23, 29, 23, 'wide'); P.z[23:24, 28:29] = TUN; D(24, 26, 24, 27, 'wide'); P.z[26:27, 24:25] = TUN; D(25, 26, 25, 27, None); D(28, 24, 29, 24, None)     # both ways into the Blast Door room: without these the room's own wall stands behind each doorway
     D(28, 15, 29, 15, 'arch'); D(28, 16, 29, 16, 'wide'); P.z[15:16, 28:29] = TUN; D(28, 28, 29, 28, None); D(27, 28, 28, 28, None)
     for i, j in ((14, 22), (14, 24), (8, 22), (8, 26)): D(i, j, i + 1, j, 'vent')
     D(19, 15, 19, 16, 'vent'); D(22, 15, 22, 16, 'vent')
@@ -132,10 +133,7 @@ def make():
     # ---------------- storage aisles x 48..62, z 2..24
     for x in (50.6, 54.6, 58.6):
         for z in (6.5, 9.1, 11.7, 16.4, 19.0): L.prop('steel_frame_shelves_03', (x, 0, z), math.pi / 2)
-        for z in (6.2, 9.6, 12.2, 16.0, 19.4):
-            for y in (.48, 1.12, 1.76):
-                q = rng.random(); n = 'cardboard_box_01' if q < .42 else 'plastic_crate_01' if q < .6 else 'metal_tool_chest' if q < .68 else 'metal_jerrycan' if q < .8 else None
-                if n: L.prop(n, (x + rng.uniform(-.2, .2), y - (.0 if y < 1 else .02), z + rng.uniform(-.5, .5)), rng.uniform(0, 6.28))
+        for q in L.props[-5:]: stock(L, q, (('cardboard_box_01', .8), ('cardboard_box_01', .62), ('plastic_crate_01', .8), ('metal_jerrycan', .85), ('medical_box', .8), ('vintage_oil_lamp', .9)), int(rng.integers(3, 7)), rng)
     for x, z, a in ((61.3, 3.2, 0), (61.0, 4.4, .4), (49, 23, .2), (50.4, 23.1, 1.5)): L.prop('wooden_crate_02', (x, 0, z), a)
     L.prop('hand_truck', (56.6, 0, 22.8), 2.2); L.prop('wheelchair_01', (52.8, 0, 14.0), 1)
     # ---------------- generator hall x 48..62, z 32..46
@@ -175,11 +173,14 @@ def make():
     for p, a in (((23.5, 0, 30.6), -math.pi / 2), ((44.7, 0, 38), math.pi / 2), ((13, 0, 24.5), 0)): L.prop('utility_box_01', p, a)
     for x, z in ((7.2, 36), (7.1, 37), (47.3, 20), (21, 26.6), (25, 51.4), (45.3, 60.9), (26.9, 60)): L.prop(rng.choice(['Barrel_01', 'barrel_03']), (x, 0, z), rng.uniform(0, 6))
     for x, z in ((41, 50.9), (6.6, 25.2), (47.2, 47)): L.prop('trashbag', (x, 0, z), rng.uniform(0, 6))
-    L.prop('old_military_compressor', (12.6, 0, 18.6), math.pi / 2); L.prop('propane_tank', (15.8, 0, 18.9), 0); L.prop('propane_tank', (16.3, 0, 18.7), 1); L.prop('old_tyre', (3.0, 0, 13.4), 0, R=rotz(.3)); L.prop('WetFloorSign_01', (17.2, 0, 41.2), .6); L.prop('korean_public_payphone_01', (3.0, 0, 61.4), math.pi); L.prop('metal_trash_can', (11.2, 0, 61.2), 0); L.prop('metal_tool_chest', (4.4, 0, 55.0), 0)
+    L.prop('old_military_compressor', (12.6, 0, 18.6), math.pi / 2); L.prop('propane_tank', (15.8, 0, 18.9), 0); L.prop('propane_tank', (16.3, 0, 18.7), 1); L.prop('old_tyre', (3.0, .1, 13.4), 0, R=rotx(math.pi / 2)); L.prop('WetFloorSign_01', (17.2, 0, 41.2), .6); L.prop('korean_public_payphone_01', (3.0, 0, 61.4), math.pi); L.prop('metal_trash_can', (11.2, 0, 61.2), 0); L.prop('metal_tool_chest', (4.4, 0, 55.0), 0)
     for x in (4.2, 6, 7.8): L.prop('SchoolChair_01', (x, 0, 54.7), 0)
     for i, (x, z) in enumerate(((29, 24.9), (30.2, 25.1), (28.6, 7.2))): L.prop('barrel_03', (x, 0, z), i)
     # ---------------- somebody worked here once
-    for n, p, a in (('tool_cart', (7.4, 0, 45.6), 1.2), ('industrial_storage_cart', (45.0, 0, 27.0), .15), ('industrial_storage_cart', (23.0, 0, 44.2), 1.62), ('portable_welding_cart', (40.9, 0, 8.6), 2.6), ('drill_press_01', (14.6, 0, 19.4), math.pi), ('tool_cart', (12.6, 0, 3.1), 0), ('tool_cart', (50.0, 0, 21.6), .3), ('industrial_storage_cart', (60.3, 0, 22.8), 1.5), ('metal_tool_chest', (3.2, 0, 27.4), 1.5), ('wooden_crate_01', (3.3, 0, 45.0), .2), ('wooden_crate_01', (3.4, .9, 45.0), .6), ('barrel_03', (4.4, 0, 45.7), 1), ('wooden_crate_01', (34.6, 0, 61.2), .1), ('tool_cart', (51.2, 0, 53.9), .2), ('medical_box', (11.3, .9, 54.8), .3)): L.prop(n, p, a)
+    for n, p, a in (('tool_cart', (7.4, 0, 45.6), 1.2), ('industrial_storage_cart', (45.0, 0, 27.0), .15), ('industrial_storage_cart', (23.0, 0, 44.2), 1.62), ('portable_welding_cart', (40.9, 0, 8.6), 2.6), ('drill_press_01', (14.6, 0, 19.4), math.pi), ('tool_cart', (12.6, 0, 3.1), 0), ('tool_cart', (50.0, 0, 21.6), .3), ('industrial_storage_cart', (60.3, 0, 22.8), 1.5), ('metal_tool_chest', (4.75, 0, 29.4), 1.5), ('wooden_crate_01', (5.0, 0, 45.6), .2), ('wooden_crate_01', (4.95, 0, 44.4), .5), ('barrel_03', (4.9, 0, 46.6), 1), ('wooden_crate_01', (34.6, 0, 61.2), .1), ('tool_cart', (51.2, 0, 53.9), .2), ('medical_box', (6.9, 0, 55.5), .3)): L.prop(n, p, a)
+    for n, p, a in (('metal_trash_can', (61.2, 0, 49.4), 0), ('industrial_storage_cart', (60.6, 0, 52.4), 1.6), ('korean_fire_extinguisher_01', (50.9, 0, 48.7), .4), ('wheelchair_01', (53.8, 0, 50.6), 2.6), ('plastic_crate_01', (33.0, 0, 61.0), .3), ('drawer_cabinet', (45.2, 0, 57.4), math.pi / 2), ('Barrel_01', (5.0, 0, 34.2), 0), ('propane_tank', (5.0, 0, 34.9), 0),
+                    ('metal_jerrycan', (22.7, 0, 9.2), .6), ('cardboard_box_01', (22.8, 0, 20.4), 1), ('cardboard_box_01', (22.9, 0, 21.0), 1.8), ('trashbag', (45.2, 0, 13.4), 0), ('old_tyre', (45.0, .1, 34.4), 0)): L.prop(n, p, a, R=rotx(math.pi / 2) if n == 'old_tyre' else None)
+    tidy(L)
     # ---------------- decals
     W = Walls(L, ('concrete', 'concrete_rough', 'brick', 'brick_cream', 'plaster_worn', 'metal_green', 'metal_cream'), 9)
     for c, w, h, y, zs in (('t_quiet', 3.2, .8, 1.6, (TUN,)), ('t_quiet', 2.6, .65, 1.6, (AIR,)), ('t_door', 2.8, .7, 1.5, (TUN,)), ('t_count', 2.8, .7, 1.6, (STO, GEN)), ('eye', .9, .9, 1.4, (TUN,)), ('tally', .8, .8, 1.1, (STO,)), ('ape', .5, .5, .8, (AIR, TUN)), ('t_real', 2.6, .65, 1.6, (BOI,)), ('poster1', .62, .62, 1.55, (AIR,)), ('poster1', .62, .62, 1.55, (CTL, PMP)), ('poster2', .62, .62, 1.55, (CTL,))): W.decal(c, w, h, y, zs)
@@ -187,15 +188,16 @@ def make():
     for _ in range(12): W.decal(str(W.rng.choice(['hand0', 'hand1'])), .26, .26, W.rng.uniform(.4, 1.6), (TUN, STO, GEN, BOI))
     for _ in range(120):
         w = W.rng.uniform(.6, 1.8); r = W.pick(w, .9, None, None, .1)
-        if r and r[3] in Z: h = Z[r[3]]['h']; hh = min(W.rng.uniform(.8, 2.2), h * .6); c = r[0].copy(); c[1] = min(h, W.rng.uniform(1.8, h)) - hh / 2 - .003; L.decal(c - r[1] * w / 2 - A(0, hh / 2, 0), r[1] * w, A(0, hh, 0), str(W.rng.choice(['drip0', 'drip1', 'rust0', 'rust0'])), zone=r[3], alpha=W.rng.uniform(.4, .9))
+        if r and r[3] in Z: h = Z[r[3]]['h']; hh = min(W.rng.uniform(.8, 2.2), h * .6); c = r[0].copy(); c[1] = h - hh / 2 - .003; k = str(W.rng.choice(['drip0', 'drip1', 'rust0', 'rust0'])); L.decal(c - r[1] * w / 2 - A(0, hh / 2, 0), r[1] * w, A(0, hh, 0), k, zone=r[3], alpha=W.rng.uniform(.4, .8), tint=(.50, .42, .36) if k == 'rust0' else (1, 1, 1))     # always from the ceiling down, and the colour of old iron
     for _ in range(40): W.decal(str(W.rng.choice(['crack0', 'crack1', 'mold0', 'mold1'])), *(2 * [W.rng.uniform(.5, 1.3)]), alpha=.9)
     for _ in range(110):
         i, j = rng.integers(0, 32, 2); z = P.z[j, i]
         if z and z not in (LF, CRL, FLD): floor_decal(L, i * 2 + 1, j * 2 + 1, rng.uniform(.8, 1.8), str(rng.choice(['stain1', 'scorch', 'puddle', 'stain2', 'crack1'])), rng.integers(4) * math.pi / 2, Z[z].get('floor_y', 0), rng.uniform(.4, .9))
     floor_decal(L, 56, 54.9, 3.6, 'stripes', 0, 0, 1, .7)
+    dragged(L, (54.6, 52.6), (51.0, 46.9), seed=1) if False else dragged(L, (56.6, 51.0), (56.4, 48.6), seed=1); dragged(L, (50.2, 37.2), (50.0, 44.4), seed=2); dragged(L, (46.0, 26.0), (46.2, 30.4), seed=3); dragged(L, (5.8, 40.6), (5.9, 36.6), seed=4)
     # ---------------- markers
     for k in range(12): L.mark('spawn', (3.6 + (k % 6) * 1.3, 0, 57.6 + (k // 6) * 1.9), -math.pi / 2)
-    L.mark('monster', (46, 0, 10)); L.mark('monster', (28.5, 0, 16)); L.mark('monster', (30, 0, 60)); L.mark('cage', (60.6, 0, 5.8), 0)
+    L.mark('monster', (46, 0, 10)); L.mark('monster', (28.5, 0, 16)); L.mark('monster', (30, 0, 60))
     for p in ((60.6, .05, 11), (49.4, .05, 9.5), (61, .05, 21), (25.2, 4.25, 8), (42.9, 4.25, 20), (16.6, .05, 12.8), (3.2, .05, 3.4), (31.5, .05, 61), (58, .05, 28.8), (30, 6.15, 12.8)): L.mark('item', p, rng.uniform(0, 6))
     for p in ((25, 7.5, 24.2), (28.9, .1, 46.2), (17, .1, 48), (27.2, 8.3, 23.4), (3.4, .1, 18.6), (61.3, .1, 62) if False else (61.2, .1, 32.8), (37.4, .1, 35.2)): L.mark('tape', p)
     for k in range(200):

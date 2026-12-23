@@ -62,7 +62,7 @@ namespace BeyondApe
         private void OnDestroy()
         {
             if (Current != this) return;
-            Current = null; Shader.SetGlobalVectorArray(ZoneDim, new Vector4[Zones]); Shader.SetGlobalVector(AirColor, Vector4.zero); Shader.SetGlobalFloat(Exposure, 0);
+            Current = null; Shader.SetGlobalVectorArray(ZoneDim, new Vector4[Zones]); Shader.SetGlobalVector(AirColor, Vector4.zero); Shader.SetGlobalFloat(Exposure, 0); Sight = 0;
         }
 
         public IReadOnlyList<LevelMarker> Markers(string kind) => markers.TryGetValue(kind, out var l) ? l : None;
@@ -114,8 +114,10 @@ namespace BeyondApe
         private void Push()
         {
             for (int i = 0; i < Zones; i++) { float d = 1 - shown[i]; dim[i] = new Vector4(d, d, d, 0); }
-            Shader.SetGlobalVectorArray(ZoneDim, dim); Shader.SetGlobalVector(AirColor, new Vector4(air.r, air.g, air.b, thick)); Shader.SetGlobalFloat(Exposure, Settings.Data.brightness - 1);
+            Shader.SetGlobalVectorArray(ZoneDim, dim); Shader.SetGlobalVector(AirColor, new Vector4(air.r, air.g, air.b, thick)); Shader.SetGlobalFloat(Exposure, Settings.Data.brightness - 1 + Sight);
         }
+        /// <summary>Extra brightness for eyes that are used to the dark.</summary>
+        public static float Sight;
         private void Cull(Vector3 head)
         {
             int c = File.Cell(head); if (c == cell) return; cell = c;

@@ -11,7 +11,7 @@ namespace BeyondApe.EditorTools
     [InitializeOnLoad]
     internal static class Retired
     {
-        private static readonly string[] Files = { "Assets/BeyondApe/Prefabs/UI/Mission Console.prefab", "Assets/BeyondApe/Scripts/Runtime/UI/MissionConsole.cs" };
+        private static readonly string[] Files = { "Assets/BeyondApe/Prefabs/UI/Mission Console.prefab", "Assets/BeyondApe/Scripts/Runtime/UI/MissionConsole.cs", "Assets/BeyondApe/Prefabs/Props/Cage.prefab", "Assets/BeyondApe/Scripts/Runtime/Play/CagePart.cs" };
         static Retired() => EditorApplication.delayCall += () =>
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return; string[] old = Files.Where(f => AssetDatabase.AssetPathExists(f)).ToArray(); if (old.Length == 0) return;

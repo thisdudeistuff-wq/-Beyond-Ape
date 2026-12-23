@@ -614,6 +614,111 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
+      name: IconClaw
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1a799a8ecf1e3157e4adef91db8c3e98
+      internalID: 1570993397
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconDark
+      rect:
+        serializedVersion: 2
+        x: 180
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1172273032df4db40383c52e50922942
+      internalID: 1854067885
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconHowl
+      rect:
+        serializedVersion: 2
+        x: 344
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5b5cfa267d1cbaad41cc071035563499
+      internalID: 854228515
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconLeap
+      rect:
+        serializedVersion: 2
+        x: 508
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 81b531d2a32f1ae3c0205cdd176ec0d8
+      internalID: 1021205911
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconMask
+      rect:
+        serializedVersion: 2
+        x: 672
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5aa20a2ef5ee8a62a8583b51ca782e27
+      internalID: 891789351
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
       name: WearHardhat
       rect:
         serializedVersion: 2
@@ -924,13 +1029,18 @@ TextureImporter:
       IconAmber: 1481036045
       IconBack: 367336943
       IconCheck: 154328351
+      IconClaw: 1570993397
       IconCross: 62251183
       IconCrown: 1903019529
+      IconDark: 1854067885
       IconDoor: 1574344279
       IconDot: 1901547635
       IconFlag: 301013719
       IconGear: 1916395061
+      IconHowl: 854228515
+      IconLeap: 1021205911
       IconLock: 1756438609
+      IconMask: 891789351
       IconMic: 926146953
       IconMuted: 2103796233
       IconPeople: 1738298739

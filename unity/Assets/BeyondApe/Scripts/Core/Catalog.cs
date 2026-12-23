@@ -28,6 +28,8 @@ namespace BeyondApe.Core
         public bool Equals(Look o) => fur == o.fur && this[Slot.Hat] == o[Slot.Hat] && this[Slot.Face] == o[Slot.Face] && this[Slot.Neck] == o[Slot.Neck] && this[Slot.Back] == o[Slot.Back];
         public override bool Equals(object o) => o is Look l && Equals(l);
         public override int GetHashCode() => fur;
+        /// <summary>Somebody who got dressed in the dark: any fur, and now and then something from the shop.</summary>
+        public static Look Random(Rng r) { var l = new Look { fur = r.Range(Catalog.Furs.Length) }; foreach (Cosmetic c in Catalog.Cosmetics) if (r.Next() < 0.09f && l[c.slot].Length == 0) l[c.slot] = c.id; return l; }
         /// <summary>Compact text form for the network.</summary>
         public string Pack() => $"{fur}|{hat}|{face}|{neck}|{back}";
         public static Look Unpack(string s)
@@ -44,6 +46,18 @@ namespace BeyondApe.Core
         public MapInfo(string title, string blurb, string monster, string scene, int minutes) { this.title = title; this.blurb = blurb; this.monster = monster; this.scene = scene; this.minutes = minutes; }
     }
 
+    /// <summary>What kind of round is being played. Everything but an expedition is a hunt, in which players are the monsters.</summary>
+    public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter }
+    /// <summary>What a beast can do besides grabbing people.</summary>
+    public enum Power : byte { Leap, Howl, Dread, Mask }
+
+    public sealed class ModeInfo
+    {
+        public readonly string title, line; public readonly string[] rules; public readonly int minutes, beasts, crowd;
+        /// <param name="crowd">How many survivors there should be at least. Strays fill the empty places.</param>
+        public ModeInfo(string title, string line, int minutes, int beasts, int crowd, params string[] rules) { this.title = title; this.line = line; this.minutes = minutes; this.beasts = beasts; this.crowd = crowd; this.rules = rules; }
+    }
+
     /// <summary>Everything that is data rather than code: shop stock, fur colours, maps, tapes, levels.</summary>
     public static class Catalog
     {
@@ -56,6 +70,17 @@ namespace BeyondApe.Core
             new MapInfo("The Pipeworks", "It has no eyes. Every slap of your hands tells it where you are.", "The Hark", "Pipeworks", 15),
             new MapInfo("The Drowned Baths", "She only moves when nobody is looking. Count who is looking.", "The Bather", "DrownedBaths", 15),
         };
+        /// <summary>One for each GameMode, in the same order.</summary>
+        public static readonly ModeInfo[] Modes =
+        {
+            new ModeInfo("Expedition", "Everyone explores together.", 15, 0, 0),
+            new ModeInfo("One Player", "You against everybody.", 7, 1, 5, "One monster, at full strength", "Nobody you kill comes back", "They need amber to call the lift"),
+            new ModeInfo("Two Players", "Hunt as a pair.", 7, 2, 6, "Two monsters see each other through walls", "Everyone gets one second chance", "Friends can call back the dead"),
+            new ModeInfo("Infection", "Everyone you catch joins you.", 3, 1, 7, "The dead rise as monsters", "There is no lift", "They win if one lasts three minutes"),
+            new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "Lamplight in your eyes gives you away"),
+        };
+        /// <summary>Two hunters share what one has alone, so each is a little weaker.</summary>
+        public static readonly string[] Powers = { "Pounce", "Howl", "Lights out", "Disguise" };
         public static readonly string[] Difficulty = { "Uneasy", "Dreadful", "Nightmare" };
         public static readonly string[] ReportReasons = { "Harassment", "Cheating or exploiting", "Inappropriate behaviour", "Voice chat abuse", "Something else" };
         public static readonly string[] Eggs = { "gnome", "cat", "bananas", "tv", "orb0", "orb1", "orb2", "orb3" };

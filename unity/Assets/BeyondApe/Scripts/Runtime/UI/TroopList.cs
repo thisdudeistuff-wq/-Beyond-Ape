@@ -25,7 +25,7 @@ namespace BeyondApe
         [Header("Manage")] public TMP_Text who; public TMP_Text facts; public UiButton invite, muteMe, reportMe, promote, remove, manageBack;
         [Header("Icons")] public Sprite mic; public Sprite muted, flag, check;
 
-        private static readonly string[] Names = { "In the lobby", "Ready", "Exploring", "Caught", "Escaped", "A ghost now" };
+        private static readonly string[] Names = { "In the lobby", "Ready", "Exploring", "Dead", "Escaped", "A ghost now" };
         private static readonly Color[] Colors = { Palette.Dim, Palette.Good, Palette.Accent, Palette.Bad, Palette.Good, Palette.Dim };
         private Page page; private ulong target; private int reason; private readonly ulong[] shown = new ulong[12]; private float blink; private List<PlayerRow> order = new List<PlayerRow>();
         /// <summary>Something other than the list itself is open.</summary>
@@ -61,7 +61,7 @@ namespace BeyondApe
             {
                 TroopRow w = rows[i]; bool on = i < order.Count; w.filled.SetActive(on); w.rank.text = (i + 1).ToString(); w.rank.color = !on ? Palette.Faint : i < 3 ? Palette.Accent : Palette.Dim; if (!on) { shown[i] = ulong.MaxValue; w.back.color = Palette.Empty; w.edge.enabled = w.voice.enabled = false; w.leader.gameObject.SetActive(false); w.mate.gameObject.SetActive(false); w.name.text = "Open spot"; w.name.color = Palette.Faint; continue; }
                 PlayerRow p = order[i]; shown[i] = p.client; bool mine = p.client == me, done = Reports.Already(p.id.ToString()); w.back.color = mine ? Palette.Hex(0x2c2a19) : i % 2 == 1 ? Palette.Hex(0x1b1c16) : Palette.Hex(0x1f2019); w.name.text = p.name.ToString(); w.name.color = Palette.Text; w.leader.gameObject.SetActive(p.client == lead); w.mate.gameObject.SetActive(Party.In && p.party == Party.Code);
-                w.level.text = p.level.ToString(); if (w.escapes) w.escapes.text = p.escapes.ToString(); bool voting = r.Info.phase == Phase.Vote, voted = p.mapVote > 0 && p.levelVote > 0; w.status.text = voting ? voted ? "Voted" : "Voting" : Names[(int)p.status]; w.status.color = w.dot.color = voting ? voted ? Palette.Good : Palette.Accent : Colors[(int)p.status]; w.you.gameObject.SetActive(mine); w.buttons.SetActive(!mine); if (mine) continue; w.mute.Icon = Profile.Muted(p.id.ToString()) ? muted : mic; w.report.Usable = !done; w.report.Text = done ? "Sent" : "Report"; w.report.Icon = done ? check : flag;
+                w.level.text = p.level.ToString(); if (w.escapes) w.escapes.text = p.escapes.ToString(); bool voting = r.Info.phase == Phase.Vote, voted = p.mapVote > 0 && p.levelVote > 0; w.status.text = voting ? voted ? "Voted" : "Voting" : Names[(int)p.status]; w.status.color = w.dot.color = voting ? voted ? Palette.Good : Palette.Accent : Colors[(int)p.status]; if (p.beast && p.Shows && p.status == Status.Alive) { w.status.text = "A monster"; w.status.color = w.dot.color = Palette.Bad; } else if (r.Info.Hunt && p.status == Status.Alive) w.status.text = "Alive"; w.you.gameObject.SetActive(mine); w.buttons.SetActive(!mine && !p.stray); if (p.stray) w.level.text = "-"; if (mine || p.stray) continue; w.mute.Icon = Profile.Muted(p.id.ToString()) ? muted : mic; w.report.Usable = !done; w.report.Text = done ? "Sent" : "Report"; w.report.Icon = done ? check : flag;
             }
             Voices();
         }
@@ -69,9 +69,9 @@ namespace BeyondApe
         /// <summary>Who is speaking right now.</summary>
         private void Voices()
         {
-            for (int i = 0; i < rows.Length && i < order.Count; i++)
+            if (!RoomState.Instance) return; ulong me = RoomState.Instance.NetworkManager.LocalClientId; for (int i = 0; i < rows.Length && i < order.Count; i++)
             {
-                TroopRow w = rows[i]; PlayerRow p = order[i]; bool quiet = p.silenced || Profile.Muted(p.id.ToString()), talk = false; if (!quiet) foreach (NetPlayer n in NetPlayer.All) if (n.OwnerClientId == p.client) talk = n.Talking; w.voice.enabled = quiet || talk; w.voice.sprite = quiet ? muted : mic; w.voice.color = quiet ? Palette.Dim : Palette.Good; w.edge.enabled = talk || p.client == RoomState.Instance.NetworkManager.LocalClientId; w.edge.color = talk ? Palette.Good : Palette.Hex(0x5a5025);
+                TroopRow w = rows[i]; PlayerRow p = order[i]; bool quiet = p.silenced || Profile.Muted(p.id.ToString()), talk = false; if (!quiet) foreach (NetPlayer n in NetPlayer.All) if (n.Seat == p.seat) talk = n.Talking; w.voice.enabled = quiet || talk; w.voice.sprite = quiet ? muted : mic; w.voice.color = quiet ? Palette.Dim : Palette.Good; w.edge.enabled = talk || p.client == me; w.edge.color = talk ? Palette.Good : Palette.Hex(0x5a5025);
             }
         }
     }

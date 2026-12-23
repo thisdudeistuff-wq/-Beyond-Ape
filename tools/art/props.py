@@ -38,10 +38,11 @@ def _pick(first, *rest):
         return None
     return f
 _end = lambda *e: (lambda n: n.endswith(e))
-SOURCE = {'calathea_solo': 'calathea_orbifolia_01'}
+SOURCE = {'calathea_solo': 'calathea_orbifolia_01', 'fern_far': 'fern_02', 'lantern_far': 'Lantern_01'}
+SPEC['fern_far'] = (1000, *SPEC['fern_02'][1:]); SPEC['lantern_far'] = (900, *SPEC['Lantern_01'][1:])      # for places nobody can get close to
 # Framed pictures: a scanned frame around one of our own paintings (paintings.py). name: (frame, picture)
 # Clear panes would come out solid here and hide what is behind them, so they are left out.
-PANES = {'wall_clock': (1,), 'vintage_grandfather_clock_01': (1,), 'vintage_cabinet_01': (2,), 'Lantern_01': (1,), 'CashRegister_01': (1,)}
+PANES = {'wall_clock': (1,), 'vintage_grandfather_clock_01': (1,), 'vintage_cabinet_01': (2,), 'Lantern_01': (1,), 'lantern_far': (1,), 'CashRegister_01': (1,)}
 OPAL = (0.4678, 0.1416)
 FRAMED = {'art_founder': ('fancy_picture_frame_02', 'founder'), 'art_guest': ('fancy_picture_frame_02', 'guest'), 'art_canopy': ('fancy_picture_frame_02', 'canopy'), 'art_doorway': ('fancy_picture_frame_01', 'doorway'), 'art_bananas': ('fancy_picture_frame_01', 'bananas'), 'print_hallway': ('hanging_picture_frame_01', 'hallway'), 'print_guest': ('hanging_picture_frame_01', 'guest'), 'print_canopy': ('hanging_picture_frame_01', 'canopy')}
 for k, (f, _) in FRAMED.items(): SPEC[k] = SPEC[f]; SOURCE[k] = f

@@ -7,8 +7,9 @@ using UnityEngine;
 
 namespace BeyondApe
 {
-    public enum Phase : byte { Lobby, Countdown, Game, Results, Vote }
-    public enum Status : byte { Lobby, Ready, Alive, Caught, Escaped, Out }
+    /// <summary>Gather: standing in the map a hunt will be played in, while others can still join.</summary>
+    public enum Phase : byte { Lobby, Countdown, Game, Results, Vote, Gather }
+    public enum Status : byte { Lobby, Ready, Alive, Dead, Escaped, Out }
 
     /// <summary>A full body pose at one moment.</summary>
     public struct BodyPose
@@ -54,26 +55,34 @@ namespace BeyondApe
         public ulong client; public byte seat; public FixedString64Bytes id; public FixedString64Bytes name; public FixedString128Bytes look; public ushort level, escapes, ping; public Status status; public bool ready, silenced; public FixedString32Bytes party;
         /// <summary>What this player voted for: 1 to 3, or 0 for nothing yet.</summary>
         public byte mapVote, levelVote;
+        /// <summary>A monster in a hunt; one that looks like the player in seat <see cref="face"/>; an ape nobody controls; somebody who would like to be the monster.</summary>
+        public bool beast, masked, stray, wants; public byte face;
+        /// <summary>A monster, and looking like one.</summary>
+        public bool Shows => beast && !masked;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
-            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party); s.SerializeValue(ref mapVote); s.SerializeValue(ref levelVote);
+            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party); s.SerializeValue(ref mapVote); s.SerializeValue(ref levelVote); s.SerializeValue(ref beast); s.SerializeValue(ref masked); s.SerializeValue(ref stray); s.SerializeValue(ref wants); s.SerializeValue(ref face);
         }
-        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party && mapVote == o.mapVote && levelVote == o.levelVote;
+        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party && mapVote == o.mapVote && levelVote == o.levelVote && beast == o.beast && masked == o.masked && stray == o.stray && wants == o.wants && face == o.face;
     }
 
     public struct RoomInfo : INetworkSerializable, IEquatable<RoomInfo>
     {
-        public FixedString32Bytes code; public bool open; public Phase phase; public MapId map; public byte difficulty; public sbyte count; public ulong leader;
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref code); s.SerializeValue(ref open); s.SerializeValue(ref phase); s.SerializeValue(ref map); s.SerializeValue(ref difficulty); s.SerializeValue(ref count); s.SerializeValue(ref leader); }
-        public bool Equals(RoomInfo o) => code == o.code && open == o.open && phase == o.phase && map == o.map && difficulty == o.difficulty && count == o.count && leader == o.leader;
+        public FixedString32Bytes code; public bool open; public Phase phase; public MapId map; public byte difficulty; public sbyte count; public ulong leader; public GameMode mode;
+        public bool Hunt => mode != GameMode.Expedition;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref code); s.SerializeValue(ref open); s.SerializeValue(ref phase); s.SerializeValue(ref map); s.SerializeValue(ref difficulty); s.SerializeValue(ref count); s.SerializeValue(ref leader); s.SerializeValue(ref mode); }
+        public bool Equals(RoomInfo o) => code == o.code && open == o.open && phase == o.phase && map == o.map && difficulty == o.difficulty && count == o.count && leader == o.leader && mode == o.mode;
     }
+
+    /// <summary>What kind of hunt a new lobby is for.</summary>
+    public struct HuntPlan { public GameMode mode; public MapId map; public byte difficulty; }
 
     /// <summary>What a player says about themselves when they arrive or change something.</summary>
     public struct Introduction : INetworkSerializable
     {
-        public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party;
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); }
+        public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party; public bool wants;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); s.SerializeValue(ref wants); }
     }
 
     public struct EntityNet : INetworkSerializable, IEquatable<EntityNet>
@@ -102,8 +111,8 @@ namespace BeyondApe
 
     public struct ResultNet : INetworkSerializable
     {
-        public byte seat; public FixedString64Bytes name; public bool escaped; public ushort coins, xp, rescues, shards;
-        public ResultNet(ResultRow r) { seat = (byte)r.pid; name = new FixedString64Bytes(r.name ?? ""); escaped = r.escaped; coins = (ushort)r.coins; xp = (ushort)r.xp; rescues = (ushort)r.rescues; shards = (ushort)r.shards; }
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref seat); s.SerializeValue(ref name); s.SerializeValue(ref escaped); s.SerializeValue(ref coins); s.SerializeValue(ref xp); s.SerializeValue(ref rescues); s.SerializeValue(ref shards); }
+        public byte seat; public FixedString64Bytes name; public bool escaped, beast; public ushort coins, xp, rescues, shards, kills;
+        public ResultNet(ResultRow r) { seat = (byte)r.pid; name = new FixedString64Bytes(r.name ?? ""); escaped = r.escaped; coins = (ushort)r.coins; xp = (ushort)r.xp; rescues = (ushort)r.rescues; shards = (ushort)r.shards; beast = r.beast; kills = (ushort)r.kills; }
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref seat); s.SerializeValue(ref name); s.SerializeValue(ref escaped); s.SerializeValue(ref coins); s.SerializeValue(ref xp); s.SerializeValue(ref rescues); s.SerializeValue(ref shards); s.SerializeValue(ref beast); s.SerializeValue(ref kills); }
     }
 }

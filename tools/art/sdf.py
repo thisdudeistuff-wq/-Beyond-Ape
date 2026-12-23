@@ -173,7 +173,7 @@ def ao_sdf(sc, P, N, scale):
         for h in (.18, .5, 1.0): r = scale * h; o += np.clip(field(Q, P + dirs * r + N * .001) / r, 0, 1); tot += 1
     return np.clip(o / tot * 1.25, 0, 1)
 
-def build(name, parts, bones, extras, size=2048, lods=(1, .38, .13), tau=.012, ao=.05, enc=None, out='chars', heights=True):
+def build(name, parts, bones, extras, size=2048, lods=(1, .38, .13), tau=.012, ao=.05, enc=None, out='chars', heights=True, scale=1.0):
     """Pack parts into one atlas, bake textures, skin and write <out>/<name>.msh + textures."""
     ns = [normals(p.P, p.I) for p in parts]
     co = xatlas.ChartOptions(); co.max_cost = 5.0; co.normal_deviation_weight = 1.4
@@ -235,6 +235,7 @@ def build(name, parts, bones, extras, size=2048, lods=(1, .38, .13), tau=.012, a
         while len(blob) % 4: blob.append(0)
         o = len(blob); blob.extend(np.ascontiguousarray(a).tobytes()); return o
     tr = [int(sum(v[1] for v in r.values()) // 3) for r in ranges]
+    if scale != 1: P = P * scale; bones = [[b[0], b[1], tuple(np.asarray(b[2], 'f8') * scale)] for b in bones]; extras = {**extras, **{k: v * scale for k, v in extras.items() if isinstance(v, float)}}
     head = dict(name=name, n=len(P), bones=[dict(n=b[0], p=b[1], at=[round(float(x), 5) for x in b[2]]) for b in bones], lods=ranges, tris=tr, box=[*P.min(0).round(4).tolist(), *P.max(0).round(4).tolist()], p=put(P.astype('f4')), nr=put(np.c_[np.round(N * 127), np.zeros(len(N))].astype('i1')), uv=put(np.round(UV * 65535).clip(0, 65535).astype('u2')), si=put(top.astype('u1')), sw=put(q8.astype('u1')), idx=put(idx.astype('u4' if len(P) > 65535 else 'u2')), wide=len(P) > 65535, i=len(idx), **extras)
     js = json.dumps(head, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4)
     with open(f'{d}/{name}.msh', 'wb') as fh: fh.write(struct.pack('<4sI', b'BAM1', len(js)) + js + bytes(blob))

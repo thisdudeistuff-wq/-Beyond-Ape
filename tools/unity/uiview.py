@@ -74,7 +74,7 @@ def draw(im, n, box, a, log, st):
         P = [pref(c) for c in kids]; sp = H.f['m_Spacing']; tot = sum(P) + sp * (len(P) - 1); mn = sum(p for p, c in zip(P, kids) if c.get('UnityEngine.UI.LayoutElement')) + sp * (len(P) - 1)
         if tot > R[2]: P = [p if c.get('UnityEngine.UI.LayoutElement') else max(0, R[2] - mn) for p, c in zip(P, kids)]; tot = R[2]
         x = R[0] + (R[2] - tot) / 2 if H.f['m_ChildAlignment'] == 4 else R[0]
-        for p, c in zip(P, kids): e = c.get('UnityEngine.UI.LayoutElement'); hh = e.f['m_PreferredHeight'] if e else c.get('TMPro.TMP_Text').f['m_fontSize'] * LINEH[c.kind]; forced(im, c, (x, R[1] + (R[3] - hh) / 2, p, hh), a, log, st); x += p + sp
+        for p, c in zip(P, kids): e = c.get('UnityEngine.UI.LayoutElement'); hh = e.f.get('m_PreferredHeight', c.rect[3] if getattr(c,'rect',None) else 160) if e else c.get('TMPro.TMP_Text').f['m_fontSize'] * LINEH[c.kind]; forced(im, c, (x, R[1] + (R[3] - hh) / 2, p, hh), a, log, st); x += p + sp
         return
     if VG and kids:
         E = [c.get('UnityEngine.UI.LayoutElement').f for c in kids]; sp = VG.f['m_Spacing']; av = R[3] - sp * (len(kids) - 1); lo, hi = sum(e['m_MinHeight'] for e in E), sum(e['m_PreferredHeight'] for e in E); k = np.clip((av - lo) / max(1e-6, hi - lo), 0, 1); y = R[1]

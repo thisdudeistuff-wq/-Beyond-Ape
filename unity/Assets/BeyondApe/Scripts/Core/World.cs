@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BeyondApe.Core
@@ -68,6 +69,8 @@ namespace BeyondApe.Core
     {
         public static float Wrap(float a) => Mathf.Atan2(Mathf.Sin(a), Mathf.Cos(a));
         public static Vector3 Forward(float yaw) => new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
+        /// <summary>A direction seen from somebody facing this way, in the world's terms.</summary>
+        public static Vector3 Turned(float yaw, Vector3 v) { Vector3 f = Forward(yaw); return new Vector3(f.z * v.x + f.x * v.z, v.y, -f.x * v.x + f.z * v.z); }
         public static float Towards(Vector3 from, Vector3 to) => Mathf.Atan2(to.x - from.x, to.z - from.z);
         public static float Flat(Vector3 a, Vector3 b) { float x = a.x - b.x, z = a.z - b.z; return Mathf.Sqrt(x * x + z * z); }
     }
@@ -87,6 +90,7 @@ namespace BeyondApe.Core
                 return (float)((t ^ (t >> 14)) / 4294967296.0) * 0.9999999f;
             }
         }
+        public void Shuffle<T>(List<T> a) { for (int i = a.Count - 1; i > 0; i--) { int j = Range(i + 1); (a[i], a[j]) = (a[j], a[i]); } }
         public int Range(int n) => Math.Min(n - 1, (int)(Next() * n));
     }
 }

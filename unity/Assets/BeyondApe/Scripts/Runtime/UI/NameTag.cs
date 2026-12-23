@@ -10,7 +10,7 @@ namespace BeyondApe
         public Canvas canvas; public CanvasGroup group; public RectTransform box; public Image edge, crown, voice; public TMP_Text level, label; public Sprite mic, muted; private bool talk, quiet, mate; private float wide = 330;
         public void Set(PlayerRow p)
         {
-            label.text = p.name.ToString(); label.color = p.status == Status.Caught ? Palette.Hex(0xffb09e) : Palette.Text; level.text = p.level.ToString(); crown.gameObject.SetActive(RoomState.Instance.Info.leader == p.client); mate = Party.In && p.party == Party.Code; wide = Mathf.Min(330, label.GetPreferredValues(label.text).x); label.rectTransform.sizeDelta = new Vector2(wide + 4, label.rectTransform.sizeDelta.y); Lay();
+            label.text = p.name.ToString(); label.color = p.status == Status.Dead ? Palette.Hex(0xffb09e) : Palette.Text; level.text = p.level.ToString(); crown.gameObject.SetActive(RoomState.Instance.Info.leader == p.client); mate = Party.In && p.party == Party.Code; wide = Mathf.Min(330, label.GetPreferredValues(label.text).x); label.rectTransform.sizeDelta = new Vector2(wide + 4, label.rectTransform.sizeDelta.y); Lay();
         }
         private void Lay()
         {

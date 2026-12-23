@@ -18,13 +18,29 @@ def put(im, path, quality=92, **k):
 
 def signs():
     for f in sorted(os.listdir(PICS + '/signs')): put(Image.open(f'{PICS}/signs/{f}'), f'{T}/Signs/{X.pascal(f[:-4])}', png=True, wrap=1, aniso=8, android=48)
+    import signs as SG
+    for n, im in SG.draw().items(): put(im, f'{T}/Signs/{X.pascal(n)}', png=True, wrap=1, aniso=8, android=48)
+def drawn():
+    """The icons of the hunts, drawn here: they never were in the browser game. White on nothing, 128 px."""
+    from PIL import ImageDraw; o = {}; Q = 8; S_ = 128 * Q
+    def new(): im = Image.new('L', (S_, S_), 0); return im, ImageDraw.Draw(im)
+    def done(n, im): a = im.resize((128, 128), Image.LANCZOS); o[n] = Image.merge('RGBA', [Image.new('L', (128, 128), 255)] * 3 + [a])
+    def sweep(d, pts, w, fill=255):     # a stroke whose width changes along a curve
+        p = np.array(pts, 'f8'); n = 90; t = np.linspace(0, 1, n)[:, None]; c = (1 - t) ** 2 * p[0] + 2 * (1 - t) * t * p[1] + t ** 2 * p[2]
+        for k in range(n): v = np.interp(k / (n - 1), np.linspace(0, 1, len(w)), w) * Q; x, y = c[k] * Q; d.ellipse((x - v, y - v, x + v, y + v), fill=fill)
+    im, d = new(); [sweep(d, [(34 + 27 * i, 12 + 5 * abs(i - 1)), (52 + 23 * i, 60), (22 + 27 * i, 118 - 7 * abs(i - 1))], (1, 7.5, 8, 5, .8)) for i in range(3)]; done('IconClaw', im)
+    im, d = new(); sweep(d, [(16, 92), (44, -22), (92, 74)], (3, 6, 8, 8)); d.polygon([(q[0] * Q, q[1] * Q) for q in ((70, 72), (118, 62), (100, 106))], fill=255); [d.rounded_rectangle([v * Q for v in b], 4 * Q, fill=255) for b in ((8, 110, 50, 118), (62, 110, 120, 118))]; done('IconLeap', im)
+    im, d = new(); d.polygon([(q[0] * Q, q[1] * Q) for q in ((8, 48), (28, 48), (58, 20), (58, 108), (28, 80), (8, 80))], fill=255); [d.arc([v * Q for v in (52 - r_, 64 - r_, 52 + r_, 64 + r_)], -42, 42, fill=255, width=9 * Q) for r_ in (28, 46, 64)]; done('IconHowl', im)
+    im, d = new(); d.ellipse([v * Q for v in (30, 8, 98, 76)], fill=255); d.polygon([(q[0] * Q, q[1] * Q) for q in ((42, 66), (86, 66), (80, 92), (48, 92))], fill=255); [d.rounded_rectangle([v * Q for v in b], 3 * Q, fill=255) for b in ((48, 97, 80, 104), (52, 109, 76, 116))]; sweep(d, [(16, 112), (64, 64), (112, 12)], (9, 9, 9), 0); sweep(d, [(16, 112), (64, 64), (112, 12)], (4.5, 4.5, 4.5)); done('IconDark', im)
+    im, d = new(); d.pieslice([v * Q for v in (16, -34, 112, 62)], 0, 180, fill=255); d.pieslice([v * Q for v in (16, -34, 112, 118)], 0, 180, fill=255); d.rectangle([v * Q for v in (0, 0, 128, 14)], fill=0); [d.ellipse([v * Q for v in b], fill=0) for b in ((30, 34, 56, 54), (72, 34, 98, 54))]; [sweep(d, q, (1, 5, 1), 0) for q in ([(44, 84), (64, 100), (84, 84)], )]; d.line([(q[0] * Q, q[1] * Q) for q in ((84, 12), (74, 30), (90, 58), (78, 76), (88, 104))], fill=0, width=5 * Q, joint='curve'); done('IconMask', im)
+    return o
 def sprites():
     """Icons and nine-slice boxes, then the photographs the menus show."""
     # One picture for everything small, so a whole screen costs a handful of draw calls: icons on the left, shop pictures on the right.
     A = Image.new('RGBA', (2048, 1024)); cuts = []
     def cell(n, im, x, y, border=0, solid=0): A.paste(im, (x, y)); cuts.append((n, x + solid, 1024 - y - im.height + solid, im.width - 2 * solid, im.height - 2 * solid, border))
-    for i, f in enumerate(sorted(os.listdir(PICS + '/ui'))):
-        n, im = X.pascal(f[:-4]), Image.open(f'{PICS}/ui/{f}').convert('RGBA'); x, y = 16 + i % 6 * 164, 16 + i // 6 * 164
+    for i, (n, im) in enumerate([(X.pascal(f[:-4]), Image.open(f'{PICS}/ui/{f}').convert('RGBA')) for f in sorted(os.listdir(PICS + '/ui'))] + sorted(drawn().items())):
+        x, y = 16 + i % 6 * 164, 16 + i // 6 * 164
         if n == 'White': im = Image.new('RGBA', (64, 64), 'white')
         cell(n, im, x, y, 34 if n[:3] in ('Box', 'Edg') else 0, 24 if n == 'White' else 0)
     w = Image.open(WEB + '/ui/wear.webp').convert('RGBA'); s = w.width // 5
@@ -33,7 +49,8 @@ def sprites():
     for f, names in (('maps', ['MapYellowHalls', 'MapPipeworks', 'MapDrownedBaths']), ('moves', ['MovePush', 'MoveJump', 'MoveClimb', 'MoveLamp'])):
         w = Image.open(f'{WEB}/ui/{f}.webp'); s = w.width // len(names)
         for i, n in enumerate(names): put(w.crop((i * s, 0, i * s + s, w.height)), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
-    put(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lobby.jpg')), f'{UI}/Pictures/MapLobby', wrap=1, aniso=2, android=49, sprite=True)
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f, n in (('lobby', 'MapLobby'), ('hunt1', 'HuntOne'), ('hunt2', 'HuntTwo'), ('hunt3', 'HuntInfection'), ('hunt4', 'HuntShapeshifter')): put(Image.open(f'{here}/{f}.jpg'), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
 SHEET, CUT = UI + '/Interface.png', set()
 def icon(n):
     n = X.pascal(n); assert n in CUT, n; return cut(SHEET, n)
@@ -59,6 +76,10 @@ def shapes():
     r['wall'] = flat(F, 'Wall Quad', q, [[0, 0, -1]] * 4, u, [0, 2, 1, 1, 2, 3], readable=1)                                     # seen from -Z, like Unity's UI
     r['floor'] = flat(F, 'Floor Quad', [[a, 0, b] for a, b, _ in q], [[0, 1, 0]] * 4, u, [0, 2, 1, 1, 2, 3])                    # seen from above
     r['foot'] = flat(F, 'Standing Quad', [[a, b + .5, 0] for a, b, _ in q], [[0, 0, -1]] * 4, u, [0, 2, 1, 1, 2, 3])            # pivot at its feet
+    red = [255, 70, 14, 255]; e = np.array([[c + a * .085, b * .085, .03] for c in (-.0407, .0407) for a, b, _ in q])
+    r['eyes'] = F.add('Eyeshine', {POS: (F32, e, 0), NRM: (F32, np.tile([0, 0, 1.], (8, 1)), 0), COL: (UN8, np.tile(red, (8, 1)), 0), UV0: (F32, np.array(u * 2, 'f8'), 0)}, [0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6])          # two points of light, seen from the front
+    r['warm'] = F.add('Warm Quad', {POS: (F32, np.array([[a, 0, b] for a, b, _ in q], 'f8'), 0), NRM: (F32, np.tile([0, 1., 0], (4, 1)), 0), COL: (UN8, np.tile([255, 120, 34, 120], (4, 1)), 0), UV0: (F32, np.array(u, 'f8'), 0)}, [0, 2, 1, 1, 2, 3])
+    r['pool'] = F.add('Pool', {POS: (F32, np.array([[a, 0, b] for a, b, _ in q], 'f8'), 0), NRM: (F32, np.tile([0, 1., 0], (4, 1)), 0), COL: (UN8, np.full((4, 4), 255), 0), UV0: (F32, np.array(u, 'f8') * [.25, .5] + [.75, .5], 0)}, [0, 2, 1, 1, 2, 3])           # the last of the eight stains, lying down
     n, m = 24, 16; P, I = [], []                                                                                                 # a ball seen from inside
     for j in range(m + 1):
         for i in range(n): a, b = np.pi * j / m, 2 * np.pi * i / n; P.append([.6 * np.sin(a) * np.cos(b), .6 * np.cos(a), .6 * np.sin(a) * np.sin(b)])
@@ -97,11 +118,42 @@ def particles():
     for k, a, add in (('Puff', puff, 0), ('Spark', spark, 1), ('Drop', drop, .3), ('Chip', chip, 0), ('Glow', glow, 1)): r[k.lower()] = material(f'{M}/Effects/{k}.mat', shader('Particle'), dict(_BaseMap=tex(put(shape(a), f'{T}/Effects/{k}', wrap=1, aniso=1, android=48, png=True))), dict(_Additive=add, _Gain=1))
     return r
 
+def stains():
+    """Eight stains, four across and two down, as one mask: how much is there (edge at a quarter), then how thick it lies."""
+    n = 512; g = np.mgrid[0:n, 0:n].astype('f8'); y, x = g[0] / n * 2 - 1, g[1] / n * 2 - 1; r = np.random.default_rng(23); cells = []
+    def noise(f, seed): q = np.random.default_rng(seed).random((f + 3, f + 3)); im = Image.fromarray((q * 255).astype('u1')).resize((n + 200, n + 200), Image.BICUBIC); return np.asarray(im)[60:60 + n, 60:60 + n] / 255.0 - .5
+    wob = [(noise(5, 40 + k) * .5 + noise(11, 60 + k) * .3 + noise(31, 80 + k) * .13, noise(5, 140 + k) * .5 + noise(11, 160 + k) * .3 + noise(31, 180 + k) * .13) for k in range(8)]
+    def blob(f, cx, cy, a, b=None, turn=0, k=0, w=.16): dx, dy = x - cx + wob[k][0] * w, y - cy + wob[k][1] * w; c, s_ = np.cos(turn), np.sin(turn); u, v = (dx * c + dy * s_) / a, (-dx * s_ + dy * c) / (b or a); return np.maximum(f, 1 - np.sqrt(u * u + v * v))
+    def drops(f, m, r0, r1, size, k, cone=None):       # flung outwards: longer the further they went
+        for _ in range(m): a = r.random() * 6.283 if cone is None else cone[0] + r.normal() * cone[1]; d = r0 + (r1 - r0) * r.random() ** .7; s_ = size * (.35 + r.random() ** 2) * (1.15 - d * .7); f = blob(f, np.cos(a) * d, np.sin(a) * d, s_ * (1 + d * 1.6), s_, a, k, .035)
+        return f
+    z = np.full((n, n), -9.0)
+    f = blob(z, 0, 0, .44, k=0, w=.5); f = drops(f, 90, .3, .93, .075, 0); cells.append(f)
+    f = blob(z, -.62, .02, .30, .2, 0, 1, .3); f = drops(f, 130, .05, 1.45, .06, 1, (0, .2)) if False else f
+    for _ in range(120): d = r.random() ** .8 * 1.5; a = r.normal() * .19; s_ = .062 * (.3 + r.random() ** 2) * (1.2 - d * .45); f = blob(f, -.68 + np.cos(a) * d, np.sin(a) * d, s_ * (1.4 + d * 1.8), s_, a, 1, .03)
+    cells.append(f)
+    f = blob(z, 0, -.55, .5, .27, 0, 2, .4)             # it runs down a wall
+    for _ in range(11): cx = r.uniform(-.40, .40); l = r.uniform(.3, 1.25) * (1 - abs(cx) * .8); w = r.uniform(.016, .042); f = np.maximum(f, np.where((y > -.6) & (y < -.55 + l), 1 - np.abs(x - cx + wob[2][0] * .05) / (w * 1.35), -9)); f = blob(f, cx, -.55 + l, w * 1.7, w * 2.6, 0, 2, .02)
+    f = drops(f, 30, .3, .8, .045, 2); cells.append(f)
+    f = z                                              # dragged by a hand
+    for i in range(5): cx = -.42 + i * .2; e = np.clip((x + .85) / 1.7, 0, 1); c = cx + .16 * np.sin(e * 2.2 + i * .3); f = np.maximum(f, np.where(np.abs(x) < .88 - .07 * abs(i - 2), 1 - np.abs(y - c + wob[3][1] * .05) / (.088 * (1 - e * .72)) - (noise(47, 300 + i) + .12) * e * 1.5, -9))
+    f = blob(f, -.76, 0, .2, .46, 0, 3, .2); cells.append(f)
+    f = blob(z, -.1, .1, .30, k=4, w=.5); f = blob(f, .28, -.22, .22, k=4, w=.4); f = drops(f, 150, .2, .97, .052, 4); cells.append(f)
+    f = drops(z, 210, .0, .95, .05, 5); cells.append(f)
+    f = z                                              # four claws
+    for i in range(4): c = -.5 + i * .33 + .14 * np.sin((x + 1) * 1.3); w = .075 * np.clip(1 - np.abs(x + .05 * i) / (.9 - .08 * abs(i - 1.5)), 0, 1) ** .6 + 1e-4; f = np.maximum(f, 1 - np.abs(y - c - x * .25 + wob[6][0] * .035) / (w * 1.4))
+    f = drops(f, 40, .2, .9, .03, 6); cells.append(f)
+    f = blob(z, 0, 0, .74, .66, .4, 7, .55); f = blob(f, .52, .34, .24, k=7, w=.3); f = blob(f, -.55, -.38, .2, k=7, w=.3); f = drops(f, 26, .72, .93, .05, 7); cells.append(f)
+    out = np.zeros((n * 2, n * 4))
+    for i, f in enumerate(cells):
+        edge = np.clip(.25 + f * 5.5, 0, .5); thick = np.clip(f * 1.5 + noise(23, 500 + i) * .55 + noise(9, 520 + i) * .4, 0, 1); a = edge + (edge >= .5) * thick * .5; rim = np.clip((1 - np.maximum(np.abs(x), np.abs(y))) * 14, 0, 1); row, col = 1 - i // 4, i % 4; out[row * n:(row + 1) * n, col * n:(col + 1) * n] = a * rim
+    return shape(out)
 def materials():
     """Single materials. Colours marked [HDR] in a shader are plain light; all others go through screen()."""
     r = {}; E = M + '/Effects/'
-    r['shadow'] = material(E + 'ContactShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.55)); r['deskshadow'] = material(E + 'DeskShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.62)); r['veil'] = material(E + 'Veil.mat', shader('Veil'), floats=dict(_Vignette=0, _Fade=0, _Hurt=0)); r['overlay'] = material(f'{M}/UI/Overlay.mat', shader('Overlay')); r['mirror'] = material(f'{M}/Lobby/Mirror.mat', shader('Mirror'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Live=0)); r['tone'] = material(E + 'TonePad.mat', shader('TonePad'), floats=dict(_Glow=.12, _Dots=1), colors=dict(_Tint=(1, 1, 1, 1)))
+    r['shadow'] = material(E + 'ContactShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.55)); r['deskshadow'] = material(E + 'DeskShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.62)); r['veil'] = material(E + 'Veil.mat', shader('Veil'), floats=dict(_Vignette=0, _Fade=0, _Hurt=0, _Spirit=0, _Beast=0)); r['overlay'] = material(f'{M}/UI/Overlay.mat', shader('Overlay')); r['mirror'] = material(f'{M}/Lobby/Mirror.mat', shader('Mirror'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Live=0)); r['tone'] = material(E + 'TonePad.mat', shader('TonePad'), floats=dict(_Glow=.12, _Dots=1), colors=dict(_Tint=(1, 1, 1, 1)))
     leg = tex(put(Image.open(PICS + '/legends.png'), f'{T}/Characters/Keycaps', wrap=1, aniso=8, android=48)); r['caps'] = material(f'{M}/Characters/Keycaps.mat', shader('Character'), dict(_BaseMap=leg), dict(_RoughnessOffset=-.537, _MetallicOffset=-1), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)))
+    r['splat'] = material(E + 'Splat.mat', shader('Splat'), dict(_BaseMap=tex(put(stains(), f'{T}/Effects/Stains', wrap=1, aniso=4, android=50, png=True))), dict(_Fade=1), dict(_Color=(.40, .045, .035, 1))); r['sense'] = material(E + 'Sense.mat', shader('Sense'), colors=dict(_Color=(1.4, .05, .02, 1)))
     s = tex(put(Image.open(PICS + '/scrawls.png'), f'{T}/Characters/Scrawls', wrap=1, aniso=6, android=48)); r['scrawl'] = material(f'{M}/Props/Scrawl.mat', shader('Character'), dict(_BaseMap=s), dict(_MetallicOffset=-1, _AlphaBlend=1, _SrcBlend=5, _DstBlend=10, _ZWrite=0), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)), keywords=['_ALPHABLEND'], queue=2960)
     r['door'] = material(f'{M}/Props/LiftDoor.mat', shader('Character'), tex3(T + '/Surfaces/PaintMetal'), dict(_RoughnessOffset=-.1, _MetallicOffset=.35), dict(_BaseColor=screen((.78, .8, .79)), _EmissionColor=(0, 0, 0, 1)))
     look = dict(puddle=('3a3216', '14110a', .25, .32), dark=('05161a', '010607', .7, .8)); r['water'] = {}

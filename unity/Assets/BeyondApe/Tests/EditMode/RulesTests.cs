@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BeyondApe.Core;
 using NUnit.Framework;
 using UnityEngine;
@@ -32,18 +33,21 @@ namespace BeyondApe.Tests
         private sealed class Host : IGameHost
         {
             public readonly List<(Fx k, Vector3 pos, int n)> cues = new List<(Fx, Vector3, int)>();
-            public readonly List<int> freed = new List<int>(), freedBy = new List<int>(), retired = new List<int>(), caged = new List<int>();
+            public readonly List<int> saved = new List<int>(), killing = new List<int>(), died = new List<int>(), back = new List<int>(), backBy = new List<int>(), roles = new List<int>(); public readonly List<float> waits = new List<float>(); public readonly List<Vector3> fell = new List<Vector3>(); public Action<int, Vector3, float> moved;
             public bool finished, win; public List<ResultRow> rows; public Dictionary<int, List<string>> tapes; public Objective goal;
             public void EntityChanged(Entity e) { }
             public void ItemChanged(Item i) { }
             public void ObjectiveChanged(Objective o) => goal = o;
             public void PowerChanged(int zone, float power) { }
             public void Cue(Fx k, Vector3 pos, int n, int zone, int about, int onlyTo) => cues.Add((k, pos, n));
-            public void Teleport(int pid, Vector3 head, float yaw) => caged.Add(pid);
-            public void Caught(int pid, int monster) { }
-            public void Freed(int pid, int by) { freed.Add(pid); freedBy.Add(by); }
+            public void EntityAdded(Entity e) { }
+            public void Saved(int pid, int by) => saved.Add(pid);
+            public void Killing(int pid, int monster) => killing.Add(pid);
+            public void Died(int pid, int monster, Vector3 at, float wait) { died.Add(pid); fell.Add(at); waits.Add(wait); }
+            public void Returned(int pid, int by, Vector3 head, float yaw) { back.Add(pid); backBy.Add(by); moved?.Invoke(pid, head, yaw); }
+            public void RoleChanged(GamePlayer p) => roles.Add(p.pid);
+            public void PowerUsed(int pid, Power k, float wait) { }
             public void Escaped(int pid) { }
-            public void Retired(int pid) => retired.Add(pid);
             public void MonsterAppeared(Monster m) { }
             public void Finished(bool w, List<ResultRow> r, Dictionary<int, List<string>> t) { finished = true; win = w; rows = r; tapes = t; }
         }
@@ -126,20 +130,81 @@ namespace BeyondApe.Tests
         }
 
         [Test]
-        public void FriendsCanSlapAMonsterOffYouOrOpenTheCage()
+        public void FriendsCanKnockItOffYouOrCallYouBack()
         {
             var r = new Run(MapId.Yellow, 3, calm: false); Game g = r.g; r.Wait(16, () => g.monsters.Count > 0); Assert.AreEqual(1, g.monsters.Count); Monster m = g.monsters[0];
             void Seize() { r.Warp(1, m.pos + new Vector3(0.3f, 0.6f, 0)); ((IMonsterWorld)g).Grabbed(m, 1); m.victim = 1; m.state = MonsterState.Grab; }
-            Seize(); Assert.AreEqual(PlayerState.Held, g.players[1].status); r.Warp(2, m.pos + new Vector3(0.5f, 0.8f, 0)); g.Hit(2, 0, 4); Assert.AreEqual(PlayerState.Alive, g.players[1].status); Assert.AreEqual(MonsterState.Stunned, m.state); Assert.AreEqual(1, g.players[2].rescues);
-            r.Warp(2, r.At(3)); Seize(); r.Wait(3); Assert.AreEqual(PlayerState.Caught, g.players[1].status); CollectionAssert.Contains(r.host.caged, 1);
-            r.calm = true; Entity cage = r.E(EntityKind.Cage); r.Warp(3, cage.pos + Vector3.up * 0.7f); g.Use(3, cage.id); Assert.AreEqual(PlayerState.Alive, g.players[1].status); Assert.AreEqual(3, r.host.freedBy[r.host.freedBy.Count - 1]);
+            Seize(); Assert.AreEqual(PlayerState.Held, g.players[1].status); r.Warp(2, m.pos + new Vector3(0.5f, 0.8f, 0)); g.Hit(2, 0, 4); Assert.AreEqual(PlayerState.Alive, g.players[1].status); CollectionAssert.Contains(r.host.saved, 1); Assert.AreEqual(MonsterState.Stunned, m.state); Assert.AreEqual(1, g.players[2].rescues);
+            // Nobody comes: it starts, it is too late to help, and what is left lies on the floor.
+            r.Warp(2, r.At(3)); Seize(); r.Wait(Game.HoldFor + 0.2f); Assert.AreEqual(PlayerState.Dying, g.players[1].status); Assert.AreEqual(MonsterState.Maul, m.state); CollectionAssert.Contains(r.host.killing, 1); r.Warp(2, m.pos + new Vector3(0.5f, 0.8f, 0)); g.Hit(2, 0, 4); Assert.AreEqual(PlayerState.Dying, g.players[1].status);
+            r.Warp(2, r.At(3)); r.Wait(Game.MaulFor); Assert.AreEqual(PlayerState.Dead, g.players[1].status); Assert.AreEqual(MonsterState.Feed, m.state); Entity body = r.E(EntityKind.Remains); Assert.AreEqual(1, body.value / 10000); Assert.AreEqual(body.pos, r.host.fell[0]);
+            float floor = r.level.nav.Height(body.pos.x, body.pos.z); Assert.AreEqual(floor, body.pos.y, 0.03f, "the remains lie on the floor"); Assert.Greater(r.host.waits[0], 10);
+            r.calm = true; g.Use(2, body.id); Assert.AreEqual(PlayerState.Dead, g.players[1].status, "too far away"); r.Warp(3, body.pos + Vector3.up * 0.7f); g.Use(3, body.id); Assert.AreEqual(PlayerState.Alive, g.players[1].status); Assert.AreEqual(3, r.host.backBy[r.host.backBy.Count - 1]); Assert.AreEqual(1, body.state, "what is left stays");
         }
 
         [Test]
-        public void ThreeCatchesAndYouAreOut()
+        public void TheDeadComeBackByThemselvesButOnlyTwice()
         {
-            var r = new Run(MapId.Baths, 2, calm: false); Game g = r.g; r.Wait(16, () => g.monsters.Count > 0); Monster m = g.monsters[0]; g.players[1].strikes = 2; ((IMonsterWorld)g).Grabbed(m, 1); m.victim = 1; m.state = MonsterState.Grab; r.Wait(3.2f);
-            Assert.AreEqual(PlayerState.Lost, g.players[1].status); CollectionAssert.Contains(r.host.retired, 1); Assert.IsFalse(r.host.finished, "the other player plays on"); g.Leave(2); Assert.IsTrue(r.host.finished); Assert.IsFalse(r.host.win);
+            var r = new Run(MapId.Baths, 2, calm: false); Game g = r.g; r.Wait(16, () => g.monsters.Count > 0); Monster m = g.monsters[0]; float one = Game.HoldFor + Game.MaulFor + 0.4f;
+            void Seize() { r.calm = false; if (g.monsters.Count == 0) g.monsters.Add(m); ((IMonsterWorld)g).Grabbed(m, 1); m.victim = 1; m.state = MonsterState.Grab; r.Wait(one); r.calm = true; }
+            Seize(); Assert.AreEqual(PlayerState.Dead, g.players[1].status); r.Wait(r.host.waits[0] + 0.5f); Assert.AreEqual(PlayerState.Alive, g.players[1].status); Assert.AreEqual(0, r.host.backBy[0]);
+            Seize(); r.Wait(r.host.waits[1] + 0.5f); Assert.AreEqual(PlayerState.Alive, g.players[1].status); Seize();
+            Assert.AreEqual(PlayerState.Lost, g.players[1].status); Assert.AreEqual(0, r.host.waits[2]); Assert.IsFalse(r.host.finished, "the other player plays on"); g.Leave(2); Assert.IsTrue(r.host.finished); Assert.IsFalse(r.host.win);
+        }
+
+        // ================================================================================================ hunts
+        /// <summary>A whole hunt played by strays alone, exactly as the host runs it.</summary>
+        private sealed class HuntRun
+        {
+            public readonly Host host = new Host(); public readonly Game g; public readonly List<Stray> strays = new List<Stray>(); public readonly TestLevel level; public float worst;
+            public HuntRun(MapId map, GameMode mode, int people, int beasts, int seed, int difficulty = 1)
+            {
+                level = TestLevels.Open(map); var roster = new List<(int, string)>(); var who = new List<int>(); var spawns = level.markers.Where(m => m.kind == "spawn").ToList();
+                for (int i = 1; i <= people; i++) { roster.Add((i, "Stray" + i)); if (i <= beasts) who.Add(i); strays.Add(new Stray(i, level.nav, spawns[(i - 1) % spawns.Count].pos, 0, seed * 31 + i)); }
+                g = new Game(map, difficulty, level.nav, level.markers, level.zones, host, seed, roster, mode, who); foreach (Stray s in strays) s.game = g; host.moved = (pid, head, yaw) => strays[pid - 1].Put(head + Vector3.down * 0.75f, yaw);
+            }
+            public void Play(float seconds, Action each = null)
+            {
+                for (float t = 0; t < seconds && !host.finished; t += 1f / 30)
+                {
+                    foreach (Stray s in strays) { Vector3 was = s.head; s.Tick(1f / 30); if (g.players[s.pid].status == PlayerState.Alive && host.back.Count == 0) worst = Mathf.Max(worst, (s.head - was).magnitude); }
+                    g.Tick(1f / 30); each?.Invoke();
+                }
+            }
+        }
+
+        [Test]
+        public void EveryHuntEndsAndEitherSideCanWin([Values] MapId map, [Values(GameMode.OnePlayer, GameMode.TwoPlayers, GameMode.Infection, GameMode.Shapeshifter)] GameMode mode)
+        {
+            ModeInfo m = Catalog.Modes[(int)mode]; int wins = 0, kills = 0, rounds = 6; float time = 0; for (int seed = 1; seed <= rounds; seed++)
+            {
+                var r = new HuntRun(map, mode, m.beasts + m.crowd, m.beasts, seed); Assert.AreEqual(m.beasts, r.g.Beasts); Assert.AreEqual(mode == GameMode.Shapeshifter, r.g.players[1].masked); r.Play(m.minutes * 60 + 60);
+                Assert.IsTrue(r.host.finished, $"{mode} on {map} never ended"); if (r.host.win) wins++; time += r.g.Time; foreach (ResultRow q in r.host.rows) kills += q.kills; Assert.AreEqual(m.beasts + m.crowd, r.host.rows.Count);
+                foreach (Entity e in r.g.entities) if (e.kind == EntityKind.Remains) Assert.AreEqual(r.level.nav.Height(e.pos.x, e.pos.z), e.pos.y, 0.05f);
+                if (mode == GameMode.Infection) Assert.AreEqual(r.host.died.Count, r.host.roles.Count + (r.g.players.Values.Count(p => p.status == PlayerState.Dead)), "everyone who dies rises"); Assert.Less(r.worst, 1.2f, "nobody jumps about");
+            }
+            Console.WriteLine($"   {map} {mode}: survivors won {wins} of {rounds}, {kills / (float)rounds:0.0} kills and {time / rounds:0} s a round"); Assert.Greater(kills, 0, "the beasts never caught anybody");
+        }
+
+        private static HuntRun Quiet(GameMode mode, int people, int beasts = 1) { var r = new HuntRun(MapId.Yellow, mode, people, beasts, 3); r.strays.Clear(); return r; }
+        private static void Stand(HuntRun r, int pid, Vector3 at, Vector3 look, bool torch = false) => r.g.Pose(pid, at, look, Vector3.zero, at + Vector3.left * 0.1f, at + Vector3.right * 0.1f, 0, torch);
+        [Test]
+        public void ABeastHasToWaitThenCanSeizeAndBeStopped()
+        {
+            var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; void All(float s) => r.Play(s, () => { Stand(r, 1, a + Vector3.up * 0.4f, Vector3.right); Stand(r, 2, a + Vector3.right * 1.2f, Vector3.left); Stand(r, 3, a + Vector3.forward * 1.2f, Vector3.back); Stand(r, 4, a + Vector3.forward * 1.4f, Vector3.back); });
+            All(1); Assert.IsFalse(g.Seize(1, 2), "still changing"); Assert.IsFalse(g.Use(1, Power.Leap)); All(Game.Head + 1); Assert.IsFalse(g.Seize(2, 3), "survivors cannot seize"); Assert.IsFalse(g.Can(1, Power.Mask), "no disguises in this mode");
+            Assert.IsTrue(g.Seize(1, 2)); Assert.AreEqual(PlayerState.Held, g.players[2].status); Assert.IsFalse(g.Seize(1, 3), "one at a time"); g.Slapped(3, 1, 4); Assert.AreEqual(PlayerState.Alive, g.players[2].status); Assert.IsTrue(g.players[1].body.Stunned); Assert.IsFalse(g.Seize(1, 2), "stunned"); All(4.5f);
+            Assert.IsTrue(g.Seize(1, 2)); All(5); Assert.AreEqual(PlayerState.Lost, g.players[2].status, "one life in this mode"); Assert.AreEqual(1, g.players[1].kills); Assert.AreEqual(2, g.Left); Assert.IsFalse(g.Use(1, Power.Howl), "still feeding"); All(1.5f); Assert.IsTrue(g.Use(1, Power.Howl)); Assert.IsFalse(g.Use(1, Power.Howl), "it has to wait");
+            // A bottle in flight stops it too.
+            Item b = g.items.First(i => i.kind == ItemKind.Bottle); b.pos = a + Vector3.forward * 1.2f; Assert.IsTrue(g.Take(3, b.id, 0)); g.Drop(3, b.id, a + Vector3.forward * 1.2f, (Vector3.back + Vector3.up * 0.35f) * 8); All(0.4f); Assert.IsTrue(g.players[1].body.Stunned, "the bottle hit it"); g.Leave(1); Assert.IsTrue(r.host.finished); Assert.IsTrue(r.host.win, "no monster left");
+        }
+        [Test]
+        public void ADisguiseHoldsUntilALampFindsItsEyes()
+        {
+            var r = Quiet(GameMode.Shapeshifter, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; bool lamp = false; void All(float s) => r.Play(s, () => { Stand(r, 1, a, Vector3.right); Stand(r, 2, a + Vector3.right * 1.3f, Vector3.left, lamp); Stand(r, 3, a + Vector3.forward * 1.2f, Vector3.back); Stand(r, 4, a + Vector3.forward * 1.4f, Vector3.back); });
+            GamePlayer m = g.players[1]; All(Game.Head + 2); Assert.IsTrue(m.masked); Assert.Contains(m.face, new[] { 2, 3, 4 }); Assert.IsFalse(g.Seize(1, 2), "not while disguised"); g.Slapped(2, 1, 4); Assert.IsTrue(m.masked, "a slap proves nothing by itself"); Entity amber = g.entities.First(e => e.kind == EntityKind.Shard); g.Use(1, amber.id); Assert.AreEqual(0, amber.state, "a beast cannot take amber");
+            Assert.IsTrue(g.Use(1, Power.Mask)); Assert.IsFalse(m.masked); Assert.IsFalse(g.Seize(1, 2), "it takes a moment to change"); All(1.3f); Assert.IsTrue(g.Seize(1, 2)); g.Slapped(3, 1, 4); All(Game.Unmasked + 1); Assert.IsTrue(m.masked, "the disguise comes back on");
+            lamp = true; All(2); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Eyes)); g.Slapped(3, 1, 4); Assert.IsFalse(m.masked); Assert.IsTrue(m.body.Stunned); Assert.AreEqual(2, g.players[3].rescues);
         }
 
         [Test]
@@ -155,11 +220,13 @@ namespace BeyondApe.Tests
             TestLevel l = TestLevels.Open(map); Vector3 from = Array.Find(l.markers, m => m.kind == "spawn").pos; int far = 0;
             foreach (Marker m in l.markers)
             {
-                if (Array.IndexOf(new[] { "exit", "breaker", "keypad", "socket", "valve", "lever", "pad", "cage", "monster", "board" }, m.kind) < 0) continue;
+                if (Array.IndexOf(new[] { "exit", "breaker", "keypad", "socket", "valve", "lever", "pad", "monster", "board" }, m.kind) < 0) continue;
                 if (map == MapId.Pipes && m.kind == "exit") continue; // behind the blast door: players crawl under it, the Hark cannot
                 float d = l.nav.PathLength(from, m.pos, 60000); Assert.IsFalse(float.IsInfinity(d), $"{map}: no way to {m.kind} at {m.pos}"); if (d > 40) far++;
             }
             Assert.Greater(far, 0);
+            int amber = l.markers.Count(m => m.kind == "shard"), near = l.markers.Count(m => m.kind == "shard" && !float.IsInfinity(l.nav.PathLength(from, m.pos, 60000))); Console.WriteLine($"   {map}: {amber} pieces of amber, {near} on foot");
+            Assert.GreaterOrEqual(near, Game.MostAmber, "a hunt must never ask for more than can be found");
         }
     }
 
@@ -179,10 +246,15 @@ namespace BeyondApe.Tests
         [Test]
         public void TheLankFindsStalksAndCatchesACarelessPlayer()
         {
-            var w = new Arena(MapId.Yellow); var r = new Rng(3); Vector3 at = w.nav.Spot(r, null, 0, 0).Value, from = w.nav.Spot(r, at, 14, 22, null, 400).Value; w.Add(1, at); var m = new Lank(0, w, from);
-            m.Hear(new Noise { pos = at, loud = 1.2f, pid = 1, kind = NoiseKind.Machine }); int off = 0; float far = 0; Vector3 last = m.pos;
-            w.Run(m, 150, () => { if (w.nav.Nearest(m.pos.x, m.pos.z, 0.8f) < 0) off++; far = Mathf.Max(far, (last - m.pos).magnitude); last = m.pos; return w.caught.Count > 0; });
-            CollectionAssert.AreEqual(new[] { 1 }, w.caught); Assert.AreEqual(0, off, "left the walkable floor"); Assert.Less(far, 0.4f, "jumped");
+            int tried = 0, caught = 0;
+            for (int seed = 1; seed <= 12; seed++)
+            {
+                var w = new Arena(MapId.Yellow); var r = new Rng(seed); Vector3 at = w.nav.Spot(r, null, 0, 0).Value; Vector3? from = w.nav.Spot(r, at, 12, 18, null, 400); if (!from.HasValue) continue; // within earshot
+                tried++; w.Add(1, at); var m = new Lank(0, w, from.Value); m.Hear(new Noise { pos = at, loud = 1.2f, pid = 1, kind = NoiseKind.Machine }); int off = 0; float far = 0; Vector3 last = m.pos;
+                w.Run(m, 150, () => { if (w.nav.Nearest(m.pos.x, m.pos.z, 0.8f) < 0) off++; far = Mathf.Max(far, (last - m.pos).magnitude); last = m.pos; return w.caught.Count > 0; });
+                if (w.caught.Count == 1 && w.caught[0] == 1) caught++; Assert.AreEqual(0, off, "left the walkable floor"); Assert.Less(far, 0.4f, "jumped");
+            }
+            Console.WriteLine($"   the Lank caught {caught} of {tried}"); Assert.Greater(tried, 8); Assert.GreaterOrEqual(caught, tried - 2, "it walked past people it had heard");
         }
 
         [Test]

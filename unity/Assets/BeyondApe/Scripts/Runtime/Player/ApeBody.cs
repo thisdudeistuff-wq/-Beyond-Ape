@@ -16,6 +16,8 @@ namespace BeyondApe
         [Tooltip("Upper arm, forearm, hand; left then right.")] public Transform[] arms = new Transform[6];
         [Tooltip("Index, middle, ring, pinky, thumb; two joints each; left then right.")] public Transform[] fingers = new Transform[20];
         [Header("Looks")]
+        [Tooltip("How much bigger than an ape this one was modelled.")] public float size = 1;
+        [Tooltip("The monster a player turns into. It wears no hats, and its fur is a dark memory of the player's own.")] public bool beast;
         public Renderer[] fur = new Renderer[0]; public Renderer[] headParts = new Renderer[0];
         public ProbeLit lighting; public Renderer lens; public Transform lamp, watch; public Light beam; public LODGroup lods; public Transform[] contactShadows = new Transform[0];
 
@@ -25,6 +27,8 @@ namespace BeyondApe
         [NonSerialized] public readonly float[] curl = new float[4];
         [NonSerialized] public PoseFlags flags; [NonSerialized] public float voice; [NonSerialized] public Vector3 aim = Vector3.forward; [NonSerialized] public Vector3? lookAt;
         [NonSerialized] public bool own, watchOn, beamAllowed = true;
+        /// <summary>How far the mouth hangs open by itself, how much it shakes, and how limp it is.</summary>
+        [NonSerialized] public float snarl, tremble, limp;
         public Look Look { get; private set; }
         public Vector3 Mouth => headPos + headRot * new Vector3(0, -0.05f, 0.12f);
 
@@ -56,8 +60,9 @@ namespace BeyondApe
 
         public void Dress(Look l)
         {
-            Look = l; Color c = (Catalog.FurColor(l.fur) * 1.35f).gamma; c.a = 1; // materials take colours the way a colour picker shows them
+            Look = l; Color raw = Catalog.FurColor(l.fur); if (beast) { float g = raw.r * 0.3f + raw.g * 0.6f + raw.b * 0.1f; raw = Color.Lerp(new Color(g, g, g), raw, 0.55f) * 0.42f + new Color(0.035f, 0.03f, 0.03f); } Color c = (raw * 1.35f).gamma; c.a = 1; // materials take colours the way a colour picker shows them
             foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetColor(BaseColor, c);
+            if (beast) return;
             var keep = new HashSet<string>(); for (int i = 0; i < 4; i++) keep.Add(l[(Slot)i]);
             foreach (string k in new List<string>(worn.Keys)) if (!keep.Contains(k)) { Destroy(worn[k]); worn.Remove(k); }
             foreach (string id in keep)
@@ -92,6 +97,7 @@ namespace BeyondApe
             Quaternion tilt = lean.sqrMagnitude > 1e-9f ? Quaternion.AngleAxis(-lean.magnitude * Mathf.Rad2Deg, new Vector3(lean.z, 0, -lean.x)) : Quaternion.identity;
             Quaternion chestQ = tilt * Quaternion.Euler(0, bodyYaw * Mathf.Rad2Deg, 0) * Turn.X(-0.16f + Mathf.Min(0, Mathf.Asin(Mathf.Clamp(f.y, -1, 1))) * 0.22f + Mathf.Sin(clock * 1.7f) * 0.012f); float breath = 1 + Mathf.Sin(clock * 1.7f) * 0.012f; chest.localScale = new Vector3(breath, 1, breath);
             // Hang the chest from the base of the skull.
+            if (tremble > 0) headRot *= Quaternion.Euler(Mathf.Sin(clock * 47) * 5 * tremble, Mathf.Sin(clock * 39) * 6 * tremble, Mathf.Sin(clock * 53) * 8 * tremble);
             Vector3 neckPos = headPos + Quaternion.Slerp(headRot, chestQ, 0.55f) * neckAt; chest.SetPositionAndRotation(neckPos + chestQ * (chestAt - neckAt), chestQ);
             neck.rotation = Quaternion.Slerp(chestQ, headRot, 0.5f); head.SetPositionAndRotation(headPos + headRot * headAt, headRot);
             // No legs: the round end of the body trails behind and swings back.
@@ -101,7 +107,7 @@ namespace BeyondApe
         private void Arm(int i)
         {
             float s = i == 1 ? 1 : -1; Grip b = bind[i]; Vector3 f = handRots[i] * Vector3.forward, th = handRots[i] * Vector3.up;
-            Vector3 pole = chest.rotation * new Vector3(s * 0.75f, -0.25f, -0.65f) - th * 0.25f - f * 0.15f; limb[i].Reach(hands[i] - f * 0.05f, pole); arms[i * 3 + 2].rotation = Limb.Between(b.f, b.t, f, th);
+            Vector3 pole = chest.rotation * new Vector3(s * 0.75f, -0.25f, -0.65f) - th * 0.25f - f * 0.15f; limb[i].Reach(hands[i] - f * (0.05f * size), pole); arms[i * 3 + 2].rotation = Limb.Between(b.f, b.t, f, th);
             bool touch = (flags & (i == 1 ? PoseFlags.TouchR : PoseFlags.TouchL)) != 0, latch = (flags & (i == 1 ? PoseFlags.LatchR : PoseFlags.LatchL)) != 0;
             float ci = latch ? 0.75f : touch ? Mathf.Min(0.06f, curl[i * 2]) : curl[i * 2], cr = latch ? 0.85f : touch ? Mathf.Min(0.06f, curl[i * 2 + 1]) : curl[i * 2 + 1];
             for (int j = 0; j < 4; j++)
@@ -114,7 +120,7 @@ namespace BeyondApe
 
         private void Face(float dt)
         {
-            jawOpen += (Mathf.Min(1, voice * 2.4f) - jawOpen) * Turn.Ease(dt, 24); jaw.localRotation = Turn.X(-jawOpen * 0.34f);
+            jawOpen += (Mathf.Max(snarl, Mathf.Min(1, voice * 2.4f)) - jawOpen) * Turn.Ease(dt, 24); jaw.localRotation = Turn.X(-jawOpen * (beast ? 0.62f : 0.34f));
             if ((blinkAt -= dt) < 0) { blink = 1; blinkAt = 1.6f + UnityEngine.Random.value * 4.5f; }
             blink = Mathf.Max(0, blink - dt * 6.5f); lidL.localRotation = lidR.localRotation = Turn.X(-(Mathf.Sin(Mathf.Min(1, blink) * Mathf.PI) * 1.35f + 0.04f));
             if ((gazeAt -= dt) < 0)
@@ -129,8 +135,8 @@ namespace BeyondApe
         /// <summary>A lamp clipped to the chest strap keeps both hands free for climbing.</summary>
         private void Lamp()
         {
-            bool on = (flags & PoseFlags.Torch) != 0 && shown; foreach (Material m in lens.sharedMaterials) m.SetColor(Emission, on ? new Color(6, 5.4f, 4.2f) : Color.black);
-            bool lit = on && beamAllowed; if (beam.enabled != lit) beam.enabled = lit; if (!lit) return;
+            bool on = (flags & PoseFlags.Torch) != 0 && shown; foreach (Material m in lens ? lens.sharedMaterials : System.Array.Empty<Material>()) m.SetColor(Emission, on ? new Color(6, 5.4f, 4.2f) : Color.black);
+            if (!beam) return; bool lit = on && beamAllowed; if (beam.enabled != lit) beam.enabled = lit; if (!lit) return;
             beam.transform.SetPositionAndRotation(lamp.position + aim * 0.05f, Quaternion.LookRotation(aim)); beam.intensity = 4.4f * (1 + Mathf.Sin(Time.time * 41) * 0.012f);
         }
 
@@ -138,7 +144,7 @@ namespace BeyondApe
         {
             for (int i = 0; i < contactShadows.Length; i++)
             {
-                Vector3 p = i == 0 ? headPos : hands[i - 1]; float max = i == 0 ? 1.7f : 0.5f, r = i == 0 ? 0.24f : 0.075f; Transform t = contactShadows[i];
+                Vector3 p = i == 0 ? headPos : hands[i - 1]; float max = (i == 0 ? 1.7f : 0.5f) * size, r = (i == 0 ? 0.24f : 0.075f) * size; Transform t = contactShadows[i];
                 SweepHit h = default; bool on = shown && PhysicsWorld.Instance.Sweep(p, 0, Vector3.down * max, 0, out h) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
                 float k = Mathf.Max(0, 1 - h.distance / max); t.SetPositionAndRotation(h.point + h.normal * 0.006f, Quaternion.FromToRotation(Vector3.up, h.normal)); t.localScale = Vector3.one * (r * 2 * (1 + h.distance * 0.5f) * (0.35f + 0.65f * k));
             }
@@ -147,7 +153,7 @@ namespace BeyondApe
         /// <summary>Strap the mission watch to the left forearm, face on the back of the wrist.</summary>
         private void Watch()
         {
-            bool on = watchOn && shown; if (watch.gameObject.activeSelf != on) watch.gameObject.SetActive(on); if (!on) return;
+            if (!watch) return; bool on = watchOn && shown; if (watch.gameObject.activeSelf != on) watch.gameObject.SetActive(on); if (!on) return;
             Vector3 e = arms[1].position, c = arms[2].position, x = (c - e).normalized, z = handRots[0] * Vector3.left; z = (z - x * Vector3.Dot(x, z)).normalized; watch.SetPositionAndRotation(c - x * 0.072f + z * 0.0605f, Quaternion.LookRotation(-z, Vector3.Cross(-z, x)));
         }
     }

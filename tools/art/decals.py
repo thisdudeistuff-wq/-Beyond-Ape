@@ -6,7 +6,7 @@ from common import *
 S = 256
 CELL = dict(stain0=(0, 0, 1, 1), stain1=(1, 0, 1, 1), stain2=(2, 0, 1, 1), ring=(3, 0, 1, 1), mold0=(4, 0, 1, 1), mold1=(5, 0, 1, 1), crack0=(6, 0, 1, 1), crack1=(7, 0, 1, 1),
             drip0=(0, 1, 1, 1), drip1=(1, 1, 1, 1), hand0=(2, 1, 1, 1), hand1=(3, 1, 1, 1), claw=(4, 1, 1, 1), scorch=(5, 1, 1, 1), rust0=(6, 1, 1, 1), puddle=(7, 1, 1, 1),
-            arrow=(0, 2, 1, 1), eye=(1, 2, 1, 1), tally=(2, 2, 1, 1), peel0=(3, 2, 1, 1), peel1=(4, 2, 1, 1), ape=(5, 2, 1, 1), hazard=(6, 2, 2, 1),
+            arrow=(0, 2, 1, 1), eye=(1, 2, 1, 1), tally=(2, 2, 1, 1), peel0=(3, 2, 1, 1), peel1=(4, 2, 1, 1), ape=(5, 2, 1, 1), smear0=(6, 2, 1, 1), smear1=(7, 2, 1, 1),
             t_quiet=(0, 3, 4, 1), t_look=(4, 3, 4, 1), t_up=(0, 4, 4, 1), t_real=(4, 4, 4, 1), t_blink=(0, 5, 4, 1), t_door=(4, 5, 4, 1), t_count=(0, 6, 4, 1), t_banana=(4, 6, 4, 1), stripes=(0, 7, 4, 1), poster0=(4, 7, 1, 1), poster1=(5, 7, 1, 1), poster2=(6, 7, 1, 1), poster3=(7, 7, 1, 1))
 def cell(name): x, y, w, h = CELL[name]; return x + y * 8, w, h
 A = np.zeros((2048, 2048, 4), 'f4')
@@ -50,9 +50,10 @@ if __name__ == '__main__':
         im = Image.new('L', (S, S)); d = ImageDraw.Draw(im); d.ellipse((78, 120, 178, 226), 255)
         for i, (a, l, w) in enumerate(((-2.35, 64, 25), (-1.92, 104, 23), (-1.57, 114, 24), (-1.24, 106, 23), (-.35, 72, 27))): bx, by = 128 + math.cos(a) * 40, 168 + math.sin(a) * 36; d.line((bx, by, 128 + math.cos(a) * l, 168 + math.sin(a) * l), 255, w); ex, ey = 128 + math.cos(a) * l, 168 + math.sin(a) * l; d.ellipse((ex - w / 2, ey - w / 2, ex + w / 2, ey + w / 2), 255)
         a = np.asarray(im.filter(ImageFilter.GaussianBlur(3)), 'f4') / 255; sm = ndi.uniform_filter1d(a, 110, axis=0, origin=-54) if s == 42 else a * 0; put(k, (.17, .02, .015) if s == 42 else (.06, .05, .035), smooth(.4, .7, a) * smooth(.3, .6, nz(22, s)) * .9 + sm * .45 * nz(60, s, 1))
-    a = np.zeros((S, S), 'f4')
-    for i in range(4): a = np.maximum(a, np.exp(-((xx - (-.27 + i * .17) - .16 * (yy + .2) ** 2 + .012 * np.sin(yy * 30 + i)) / (.013 * (1.2 - np.abs(yy)))) ** 2) * smooth(.5, .3, np.abs(yy + .03 * i)))
-    put('claw', (.05, .04, .03), a * (.7 + .3 * nz(40, 45, 2)))
+    a = np.zeros((S, S), 'f4'); rim = a.copy(); jag = (nz(60, 45, 2) - .5) * .022      # four gouges, deep in the middle, with the paint lifted along one side
+    for i in range(4):
+        t = np.clip((yy + .45 - .05 * abs(i - 1.4)) / (.90 - .11 * abs(i - 1.2)), 0, 1); d = xx - (-.29 + i * .175) - .11 * (yy + .1) - .10 * yy * yy + jag; w = .030 * np.sin(np.pi * t ** .7) ** .8 * (1.1 - .13 * abs(i - 1.3)) + 1e-4; a = np.maximum(a, smooth(1.25, .75, np.abs(d) / w) * (w > .003)); rim = np.maximum(rim, smooth(1, .2, np.abs(d - w * 1.25) / (w * .5 + .002)) * (w > .006))
+    rim *= 1 - a; put('claw', np.where((rim > a)[..., None], (.42, .38, .34), (.028, .020, .018)), np.clip(a * .95 + rim * .5, 0, 1))
     put('scorch', (.015, .013, .012), smooth(1, .15, R * 2 + (nz(6, 51) - .5) * .7) * .88); put('puddle', (.05, .045, .04), smooth(.88, .72, R * 2 + (nz(4, 52) - .5) * .8) * .5)
     im = Image.new('L', (S, S)); d = ImageDraw.Draw(im); d.line((30, 128, 205, 128), 255, 22); d.line((150, 66, 214, 128, 150, 190), 255, 22, joint='curve'); a = np.asarray(im.filter(ImageFilter.GaussianBlur(3)), 'f4') / 255; put('arrow', (.50, .05, .03), smooth(.25, .75, a) * (.55 + .5 * nz(30, 61)))
     im = Image.new('L', (S, S)); d = ImageDraw.Draw(im); d.arc((24, 40, 232, 250), 205, 335, 255, 12); d.arc((24, 6, 232, 216), 25, 155, 255, 12); d.ellipse((92, 92, 164, 164), outline=255, width=11); d.ellipse((116, 116, 140, 140), 255)
@@ -67,7 +68,10 @@ if __name__ == '__main__':
     for k, s in (('peel0', 71), ('peel1', 72)): n = nz(5, s); m = smooth(.56, .575, n * .75 + smooth(.5, .1, R) * .4); ed = smooth(.53, .56, n * .75 + smooth(.5, .1, R) * .4) - m; put(k, np.where((m > .5)[..., None], np.array([.45, .41, .34]) * (.7 + .5 * nz(40, s, 3))[..., None], np.array([.09, .07, .04])), np.maximum(m, ed * .75))
     im = Image.new('L', (S * 2, S * 2)); d = ImageDraw.Draw(im); d.ellipse((120, 60, 392, 330), 255); d.ellipse((70, 150, 160, 250), 255); d.ellipse((352, 150, 442, 250), 255); d.ellipse((150, 230, 362, 440), 255); d.ellipse((188, 160, 236, 214), 0); d.ellipse((276, 160, 324, 214), 0); d.arc((196, 300, 316, 390), 15, 165, 0, 14); d.ellipse((226, 270, 244, 288), 0); d.ellipse((268, 270, 286, 288), 0)
     a = np.asarray(im.resize((S, S), Image.LANCZOS), 'f4') / 255; put('ape', (.62, .34, .05), a * (.55 + .5 * nz(30, 81)))
-    X2 = np.tile(xx, (1, 2)); st = ((np.arange(S * 2)[None] + np.arange(S)[:, None]) // 42 % 2).astype('f4'); st = ndi.gaussian_filter(st, .8); n2 = np.tile(nz(20, 91), (1, 2)); put('hazard', np.where(st[..., None] > .5, (.72, .52, .05), (.03, .03, .03)).astype('f4'), (.95 * smooth(.22, .4, n2)) * (np.abs(np.tile(yy, (1, 2))) < .3))
+    for k, sd in (('smear0', 61), ('smear1', 62)):      # dragged along the floor: streaks that run off both ends, so that one follows another without a seam
+        r = np.random.default_rng(sd); g = np.zeros((S, S), 'f4'); X = xx + (nz(3, sd + 1) - .5) * .05
+        for _ in range(46): c, w = r.normal(0, .17), r.uniform(.003, .022); h = r.uniform(.3, 1) * smooth(.52, .2, abs(c)); g = np.maximum(g, h * np.exp(-((X - c) / w) ** 2) * (.35 + .65 * smooth(.25, .6, ndi.gaussian_filter1d(r.random(S * 2), 26)[S // 2:S // 2 + S] * 6 - 2.5))[:, None])
+        wob = nz(40, sd + 3); a = np.maximum(g, np.exp(-((X - .02) / .15) ** 2) * .42) * (.42 + .75 * nz(24, sd + 5, 2)); ends = np.minimum(smooth(0, .30, yy + .5), smooth(0, .30, .5 - yy)); put(k, np.stack([.12 + .06 * wob, .024 + .012 * wob, .014 + .008 * wob], -1), np.clip(a * 1.1, 0, .92) * ends * smooth(.49, .40, np.abs(xx)))
     st = ((np.arange(S * 4)[None] + np.arange(S)[:, None]) // 64 % 2).astype('f4'); n4 = np.tile(nz(24, 92), (1, 4)); put('stripes', np.where(st[..., None] > .5, (.75, .55, .06), (.035, .035, .035)).astype('f4'), .95 * smooth(.2, .42, n4) * (np.abs(np.tile(yy, (1, 4))) < .46))
     for k, m, z, c in (('t_quiet', 'IT HEARS YOUR HANDS', 74, (.40, .025, .02)), ('t_look', "DON'T LOOK AWAY", 88, (.045, .035, .03)), ('t_up', 'CLIMB. IT CAN\'T CLIMB', 76, (.42, .03, .02)), ('t_real', 'IT CAN CLIMB', 104, (.045, .035, .03)), ('t_blink', 'DO NOT BLINK', 104, (.40, .025, .02)), ('t_door', 'THE DOOR WAS HERE', 82, (.045, .035, .03)), ('t_count', 'COUNT YOUR FRIENDS', 78, (.40, .025, .02)), ('t_banana', 'FREE BANANAS  -->', 82, (.55, .38, .04))): put(k, *text(m, 4, z, hash(k) % 997 if False else sum(map(ord, k)), c))
     def poster(k, bg, draw, seed):

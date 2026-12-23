@@ -5,8 +5,8 @@ using UnityEngine;
 namespace BeyondApe.Core
 {
     /// <summary>What a monster is doing. Animation and sound follow this.</summary>
-    public enum MonsterState : byte { Idle, Roam, Investigate, Stalk, Chase, Search, Grab, Stunned, Reach, Listen, Frozen, Retreat, Hidden }
-    public enum MonsterKind : byte { Lank, Hark, Bather }
+    public enum MonsterState : byte { Idle, Roam, Investigate, Stalk, Chase, Search, Grab, Stunned, Reach, Listen, Frozen, Retreat, Hidden, Maul, Feed }
+    public enum MonsterKind : byte { Lank, Hark, Bather, Beast }
     public enum NoiseKind : byte { Slap, Voice, Item, Machine }
 
     /// <summary>A player as the monsters perceive one.</summary>
@@ -66,6 +66,8 @@ namespace BeyondApe.Core
         public virtual void Hear(in Noise n) { }
 
         protected void Set(MonsterState s) { if (s != state) { state = s; since = w.Time; goal = new Vector3(1e9f, 0, 0); } }
+        /// <summary>Hands full, or seeing stars.</summary>
+        protected bool Busy => state == MonsterState.Grab || state == MonsterState.Maul || state == MonsterState.Feed || state == MonsterState.Stunned;
         /// <summary>Seconds in the current state.</summary>
         protected float T => w.Time - since;
         protected Prey Free(int pid) { foreach (Prey p in w.Prey) if (p.pid == pid && p.free) return p; return null; }
@@ -126,16 +128,28 @@ namespace BeyondApe.Core
                 if (T > stun) { Set(MonsterState.Search); anger = Mathf.Min(1, anger + 0.15f); }
                 return true;
             }
-            if (state != MonsterState.Grab) return false;
+            if (state == MonsterState.Feed)
+            {
+                speed = 0; Watch(meal, dt, 6); Face(meal, dt, 5);
+                if (T > Feeds) { Set(MonsterState.Search); anger = Mathf.Max(0, anger - 0.25f); }
+                return true;
+            }
+            if (state != MonsterState.Grab && state != MonsterState.Maul) return false;
             speed = 0; Prey v = null;
             foreach (Prey p in w.Prey) if (p.pid == victim) v = p;
             if (v != null) { Watch(v.head, dt, 12); Face(v.head, dt, 10); }
-            if (v == null || T > 4) { victim = 0; Set(MonsterState.Roam); }
+            if (v == null || T > 5) { victim = 0; Set(MonsterState.Roam); }
             return true;
         }
         protected void Seize(Prey p) { victim = target = p.pid; Set(MonsterState.Grab); w.Grabbed(this, p.pid); }
         /// <summary>Knocked off its victim by a rescuer.</summary>
-        public void Stun() { victim = 0; Set(MonsterState.Stunned); w.Cue(Fx.Stun, pos); }
+        public virtual void Stun() { victim = 0; Set(MonsterState.Stunned); w.Cue(Fx.Stun, pos); }
+        /// <summary>Nobody stopped it.</summary>
+        public void Maul() => Set(MonsterState.Maul);
+        /// <summary>It crouches over what it has done for a while, which is everyone else's chance to get away.</summary>
+        public void Feed(Vector3 at) { victim = 0; meal = at; Set(MonsterState.Feed); }
+        protected virtual float Feeds => 5.5f - w.Difficulty;
+        private Vector3 meal;
 
         protected Prey RandomFree()
         {
@@ -195,7 +209,7 @@ namespace BeyondApe.Core
 
         public override void Hear(in Noise n)
         {
-            if (Angle.Flat(n.pos, pos) > n.loud * 16 || state == MonsterState.Chase || state == MonsterState.Grab || state == MonsterState.Stunned) return;
+            if (Angle.Flat(n.pos, pos) > n.loud * 16 || state == MonsterState.Chase || Busy) return;
             if (state == MonsterState.Stalk && n.kind != NoiseKind.Machine) return;
             seen = n.pos; lastVel = Vector3.zero; searches = 0; Set(MonsterState.Investigate);
         }
@@ -378,7 +392,7 @@ namespace BeyondApe.Core
 
         public override void Hear(in Noise n)
         {
-            if (state == MonsterState.Grab || state == MonsterState.Stunned) return;
+            if (Busy) return;
             float d = Angle.Flat(n.pos, pos), r = n.loud * (22 + w.Difficulty * 5);
             if (state == MonsterState.Listen) r *= 1.5f;
             if (w.SteamNear(pos) || w.SteamNear(n.pos)) r *= 0.35f;
@@ -472,7 +486,7 @@ namespace BeyondApe.Core
 
         public override void Tick(float dt)
         {
-            if (state == MonsterState.Grab || state == MonsterState.Stunned) { Holding(dt, 6); return; }
+            if (Busy) { Holding(dt, 6); return; }
             if (Observed()) { if (state != MonsterState.Frozen) { Set(MonsterState.Frozen); w.Cue(Fx.Freeze, pos); } speed = 0; unseen = 0; return; }
             unseen += dt;
             if (unseen < Grace[w.Difficulty]) return; // a beat of grace for a blink
