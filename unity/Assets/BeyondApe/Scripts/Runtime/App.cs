@@ -29,14 +29,14 @@ namespace BeyondApe
         /// <summary>Standing in a place, rather than on the way to one.</summary>
         public bool There { get; private set; }
 
-        private Coroutine trip; private bool leaving, greeted; private float noiseAt, fiveAt, gloom; private int nudges; private Loop slide, wind; private readonly bool[] wet = new bool[2]; private bool under;
+        private Coroutine trip, slow; private bool leaving, arriving, greeted; private float stuck; private float noiseAt, fiveAt, gloom; private int nudges; private Loop slide, wind; private readonly bool[] wet = new bool[2]; private bool under;
 
         private void Awake()
         {
             if (Instance && Instance != this) { Destroy(gameObject); return; }
-            Instance = this; DontDestroyOnLoad(gameObject); Library.Active = library; SceneManager.sceneLoaded += Loaded; rig.Slapped += Slap; rig.Landed += Land; session.Leaving += Away; session.Refused += m => Say(m, Tone.Bad); RoomState.Changed += Results; RoomState.Changed += Moments;
+            Instance = this; DontDestroyOnLoad(gameObject); Faults.Watch(true); Library.Active = library; SceneManager.sceneLoaded += Loaded; rig.Slapped += Slap; rig.Landed += Land; session.Leaving += Away; session.Refused += m => Say(m, Tone.Bad); RoomState.Changed += Results; RoomState.Changed += Moments;
         }
-        private void OnDestroy() { if (Instance != this) return; SceneManager.sceneLoaded -= Loaded; RoomState.Changed -= Results; RoomState.Changed -= Moments; Instance = null; }
+        private void OnDestroy() { if (Instance != this) return; Faults.Watch(false); SceneManager.sceneLoaded -= Loaded; RoomState.Changed -= Results; RoomState.Changed -= Moments; Instance = null; }
         private ResultNet[] seen;
         /// <summary>The expedition ended: show how it went, once.</summary>
         private void Results() { RoomState r = RoomState.Instance; if (!r || r.Results == null || r.Results == seen || r.Info.phase != Phase.Results) return; seen = r.Results; There = There && !leaving; wrist.Close(); results.Show(); }
@@ -55,22 +55,28 @@ namespace BeyondApe
 
         private void Start()
         {
-            rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); StartCoroutine(Slow()); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
+            rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); slow = StartCoroutine(Slow()); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
         }
         private string Progress() => $"Scene {SceneManager.GetActiveScene().name}; {(session.Busy ? "still connecting" : session.InRoom ? "connected" : "not connected")}; player {(NetPlayer.Mine ? "ready" : "missing")}, room {(RoomState.Instance ? "ready" : "missing")}.";
-        /// <summary>If the first load hangs, say so where it can be read, instead of leaving someone standing in the loading room.</summary>
+        /// <summary>
+        /// Runs beside every journey. If it hangs, say so where it can be read, and if it never ends, start again in a fresh lobby.
+        /// Counts frames, not the clock: Unity standing still while it reads a big map from disk is not a journey that hangs.
+        /// </summary>
         private IEnumerator Slow()
         {
-            for (float end = Time.realtimeSinceStartup + 30; Time.realtimeSinceStartup < end;) { if (There) yield break; yield return null; }
-            Debug.LogWarning("Beyond Ape is still loading after 30 seconds. " + Progress()); Say("This is taking longer than it should. The Console has the reason.", Tone.Bad);
+            float t = 0; for (; t < 30; t += Mathf.Min(0.1f, Time.unscaledDeltaTime)) { if (There) yield break; yield return null; }
+            Debug.LogWarning("Beyond Ape is still loading after 30 seconds. " + Progress()); Say("This is taking longer than it should.", Tone.Bad);
+            for (; t < 90 || session.Busy; t += Mathf.Min(0.1f, Time.unscaledDeltaTime)) { if (There) yield break; yield return null; }
+            Debug.LogWarning("Beyond Ape: that place never opened, so here is a new lobby. " + Report()); slow = null; session.Alone("That place didn't open. Here is a new lobby.");
         }
 
         /// <summary>There is no walking in this game, so whoever has not moved yet is told how, until they do.</summary>
         private IEnumerator FirstSteps()
         {
-            yield return new WaitForSeconds(1.5f); float again = 0;
-            while (There && InLobby && rig.Travelled < 1.5f)
+            Level here = Level.Current; bool map = !InLobby; yield return new WaitForSeconds(map ? 9 : 1.5f); float again = 0, began = Time.time; bool wrote = false;
+            while (There && here && here == Level.Current && rig.Travelled < (map ? 0.5f : 1.5f))
             {
+                if (!wrote && Time.time - began > 10) { wrote = true; Debug.LogWarning("Beyond Ape: you have not moved yet. If you can't, copy this message. " + Report()); }
                 if (Time.time >= again)
                 {
                     again = Time.time + 11; bool hands = rig.controls[0].tracked || rig.controls[1].tracked;
@@ -101,27 +107,63 @@ namespace BeyondApe
             if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
         }
         private void Away() => Travel(RandomMap(), "Beyond Ape");
-        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); }
+        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); arriving = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
         private IEnumerator Leave(MapId show, string title)
         {
             There = false; leaving = true; rig.fadeRate = 3; rig.fadeTo = 1; yield return new WaitForSeconds(0.42f); hud.Title("", "", 0); loading.Open(show, title, Tip); rig.Lift(); NetPlayer.ForgetAll(); leaving = false; trip = null;
         }
-        private void Loaded(Scene s, LoadSceneMode mode) { if (!FindAnyObjectByType<Level>()) return; if (trip != null) StopCoroutine(trip); trip = StartCoroutine(Arrive()); }
+        private void Loaded(Scene s, LoadSceneMode mode) { if (FindAnyObjectByType<Level>()) Stay(); }
+        /// <summary>Arrive in the place that is open now, whether it is new or could not be left.</summary>
+        public void Stay() { if (trip != null) StopCoroutine(trip); leaving = false; trip = StartCoroutine(Arrive()); }
+
+        /// <summary>One step of arriving. If it goes wrong, the Console says which one, and the rest still happens: a missing reflection is no reason to leave somebody in the loading room.</summary>
+        private static void Step(string what, System.Action a) { try { a(); } catch (System.Exception e) { Debug.LogError($"Beyond Ape: {what} went wrong while arriving, so it was skipped. The next message says why."); Debug.LogException(e); } }
+        private static LevelMarker Spot(Level l) { var s = l.Markers("spawn"); return s[Mathf.Max(0, RoomState.Instance.MySeat - 1) % s.Count]; }
+        private void Stand(Level l) { LevelMarker at = Spot(l); rig.held = false; rig.torch = false; rig.hurt = 0; rig.Spawn(at.transform.position, at.Yaw); Step("telling the host", () => RoomState.Instance.ArrivedRpc()); hud.Title("", "", 0); }
+        private void Enter(Level l)
+        {
+            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; arriving = false; stuck = 0; trip = null; Step("the sound of the place", () => Sound.Space(l.Here.reverb)); if (phase == Phase.Vote) Step("opening the vote", Ask);
+        }
 
         private IEnumerator Arrive()
         {
-            There = false; if (!loading.On) { rig.fade = rig.fadeTo = 1; loading.Open(RandomMap(), "Beyond Ape", Tip); } rig.Lift(); NetPlayer.ForgetAll(); Level l = Level.Current; loading.Progress(0.6f); yield return null;
-            float give = Time.realtimeSinceStartup + 20; PlayerRow me = default; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out me))) { if (Time.realtimeSinceStartup > give) { Debug.LogWarning($"Beyond Ape: {l.name} opened but the lobby did not let you in within 20 seconds, so a new one is being made. {Progress()}"); session.Alone("That lobby didn't answer."); yield break; } yield return null; }
-            var spawns = l.Markers("spawn"); LevelMarker at = spawns[(me.seat - 1) % spawns.Count]; l.Jump(at.transform.position); ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at.transform.position + Vector3.up * 1.4f); loading.Progress(1);
-            yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; rig.held = false; rig.torch = false; rig.hurt = 0; rig.Spawn(at.transform.position, at.Yaw); RoomState.Instance.ArrivedRpc(); hud.Title("", "", 0); yield return loading.Close();
-            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; trip = null; Sound.Space(l.Here.reverb); if (phase == Phase.Vote) Ask();
+            There = false; arriving = true; stuck = 0; Step("the loading room", () => { if (!loading.On) { rig.fade = rig.fadeTo = 1; loading.Open(RandomMap(), "Beyond Ape", Tip); } }); rig.Lift(); Step("forgetting the last place", NetPlayer.ForgetAll); Level l = Level.Current; loading.Progress(0.6f); yield return null;
+            float give = Time.realtimeSinceStartup + 20; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out _))) { if (Time.realtimeSinceStartup > give) { Debug.LogWarning($"Beyond Ape: {l.name} opened but the lobby did not let you in within 20 seconds, so a new one is being made. {Progress()}"); session.Alone("That lobby didn't answer."); yield break; } yield return null; }
+            Vector3 at = Spot(l).transform.position; Step("lighting the rooms", () => l.Jump(at)); Step("the reflections", () => { ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at + Vector3.up * 1.4f); }); loading.Progress(1);
+            yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; Stand(l); yield return loading.Close(); Enter(l);
             Debug.Log($"Beyond Ape: you are in {(l.lobby ? "the lobby" : l.map.ToString())}. " + (rig.InHeadset ? $"The headset moves you. Left controller {(rig.controls[0].tracked ? "on" : "not found")}, right controller {(rig.controls[1].tracked ? "on" : "not found")}." : DeskControls.Allowed ? "The keyboard moves you: click the game picture, then W A S D and Space." : "No headset found."));
-            if (l.lobby && !greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
+            if (!l.lobby) yield return FirstSteps(); else if (!greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
+        }
+
+        // ================================================================================================ never stuck
+        /// <summary>
+        /// Nobody may be left unable to move. A journey that stopped halfway, a grab that never let go or a view that stayed black
+        /// is ended here after a few seconds, and the Console says which it was.
+        /// </summary>
+        private void Rescue(float dt)
+        {
+            RoomState r = RoomState.Instance; Level l = Level.Current; if (!l || leaving || !NetPlayer.Mine || !r || !r.Me(out PlayerRow me)) { stuck = 0; return; }
+            string why = There ? rig.Blocked : arriving ? "arriving stopped halfway" : ""; bool meant = There && (me.status == Status.Escaped || r.Info.phase == Phase.Results); if (why.Length == 0 || meant) { stuck = 0; return; }
+            stuck += Mathf.Min(0.1f, dt); if (stuck < (There ? 6 : 15)) return; stuck = 0; Debug.LogWarning($"Beyond Ape: you could not move because {why}, so you have been freed. " + Report());
+            if (!There || !rig.Placed) { if (trip != null) StopCoroutine(trip); Step("closing the loading room", loading.Shut); Stand(l); Enter(l); } else { rig.held = false; rig.fadeTo = 0; rig.fade = Mathf.Min(rig.fade, 0.9f); }
+            Say("You were stuck. You can move now.", Tone.Good);
+        }
+
+        /// <summary>Everything that decides whether you can move, in one piece of text, for when somebody says they can't.</summary>
+        public string Report()
+        {
+            RoomState r = RoomState.Instance; ArmSolver s = rig.Solver; var b = new System.Text.StringBuilder(); string way = rig.InHeadset ? "headset (" + UnityEngine.XR.XRSettings.loadedDeviceName + ")" : "keyboard";
+            b.Append($"[Report: {SceneManager.GetActiveScene().name}, Unity {Application.unityVersion} on {Application.platform}, moved by {way}. ");
+            b.Append(There ? "In the place" : loading.On ? "In the loading room" : "On the way").Append($", {(session.Busy ? "connecting" : session.InRoom ? "connected" : "not connected")}, player {(NetPlayer.Mine ? "ready" : "missing")}, room {(r ? r.Info.phase + (r.Me(out PlayerRow me) ? " " + me.status : " without you") : "missing")}, expedition {(GameDirector.Instance ? GameDirector.Instance.Running ? "running" : "not running" : "none")}. ");
+            b.Append($"Free to move: {(rig.Blocked.Length == 0 ? "yes" : "no, " + rig.Blocked)}; fade {rig.fade:0.00} to {rig.fadeTo:0}, body {(rig.Body.isKinematic ? "fixed" : "loose")}, head at {rig.Head}, speed {rig.Velocity.magnitude:0.0}, moved {rig.Travelled:0.0} m, floor {(Physics.Raycast(rig.Head, Vector3.down, out RaycastHit f, 9, Layers.Solid) ? f.distance.ToString("0.00") + " m below" : "not found")}. ");
+            for (int i = 0; i < 2; i++) b.Append($"{(i == 0 ? "Left" : "Right")} hand {(rig.controls[i].tracked ? "tracked" : "not tracked")}, {(rig.hands[i] - rig.Head).y:0.00} from the head{(s.hands[i].touching ? ", touching" : "")}{(rig.carrying[i] ? ", carrying" : "")}. ");
+            return b.Append($"Frames {1 / Mathf.Max(0.001f, Time.smoothDeltaTime):0} a second. Errors: {Faults.Text}]").ToString();
         }
 
         // ================================================================================================ every frame
         private void Update()
         {
+            Rescue(Time.unscaledDeltaTime);
             HandControls L = rig.controls[0], R = rig.controls[1], menu = Settings.Data.leftMenu ? L : R, other = Settings.Data.leftMenu ? R : L; DeskControls desk = rig.Desk; mic.pushed = other.low || desk.talk; if (!There) return;
             if (L.highDown || R.highDown || desk.lampDown && !rig.InHeadset) { rig.torch = !rig.torch; gloom = -60; Sound.Ui("torch", 0.8f); } if (menu.lowDown || desk.menuDown && !rig.InHeadset) { if (!rig.InHeadset) vote.Close(); wrist.Toggle(); }
         }

@@ -48,6 +48,10 @@ namespace BeyondApe
         [NonSerialized] public readonly bool[] carrying = new bool[2];
         [NonSerialized] public float fade = 1, fadeTo = 1, fadeRate = 3, hurt;
         public bool Placed { get; private set; }
+        /// <summary>The view has been blacked out on purpose, and stays that way. A fade that is on its way back to clear does not count.</summary>
+        private bool Dark => fade >= 0.98f && fadeTo >= 0.98f;
+        /// <summary>Why the hands cannot push this player around right now, in plain words. Empty when they can.</summary>
+        public string Blocked => !Placed ? "you had not been put anywhere" : held ? "something was holding you" : Dark ? "the view was black" : "";
 
         public event Action<Contact> Slapped;
         /// <summary>Hit something with the body: how hard, and what it was.</summary>
@@ -88,7 +92,8 @@ namespace BeyondApe
         // ================================================================================================ input and pushing
         private void Update()
         {
-            float dt = Time.deltaTime; bool was = InHeadset; if (DeskControls.Allowed && Headset.Running && DeskControls.Pressed) KeysWhileInVr();
+            float dt = Time.deltaTime; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); // first, so that nothing further on can leave the view, or the player, stuck
+            if (DeskControls.Allowed && Headset.Running && DeskControls.Pressed) KeysWhileInVr();
             InHeadset = XRSettings.isDeviceActive && (was || ((InputTrackingState)headState.ReadValue<int>() & InputTrackingState.Rotation) != 0); if (InHeadset != was) Application.targetFrameRate = -1;
             Vector3 local;
             if (InHeadset)
@@ -105,13 +110,13 @@ namespace BeyondApe
                 if (DeskControls.Allowed) Desk.Read(controls, dt, down, ahead, Grounded || Solver.hands[0].touching || Solver.hands[1].touching);
                 eyes.transform.SetLocalPositionAndRotation(Desk.HeadPos, Desk.HeadRot); local = Desk.HeadPos;
             }
-            bool free = Placed && !held && fade < 0.98f; if (Body.isKinematic == free) { Body.isKinematic = !free; if (free) Body.linearVelocity = Vector3.zero; }
+            bool free = Blocked.Length == 0; if (Body.isKinematic == free) { Body.isKinematic = !free; if (free) Body.linearVelocity = Vector3.zero; }
             Solver.enabled = free; Solver.rig = transform.position; Solver.velocity = free ? Body.linearVelocity : Vector3.zero;
             Solver.Fall(dt, Grounded && !springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
             Solver.Step(dt, local, controls[0].ToSolver(carrying[0]), controls[1].ToSolver(carrying[1]));
             transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); Body.position = Solver.rig; Body.rotation = transform.rotation; if (free) Body.linearVelocity = Solver.velocity;
             headBall.center = local; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z);
-            for (int i = 0; i < Solver.contactCount; i++) { Contact c = Solver.contacts[i]; controls[c.hand].Pulse(Mathf.Min(1, 0.15f + c.speed * 0.14f), 0.018f + Mathf.Min(0.04f, c.speed * 0.007f)); if (Placed) Slapped?.Invoke(c); }
+            for (int i = 0; i < Solver.contactCount; i++) { Contact c = Solver.contacts[i]; controls[c.hand].Pulse(Mathf.Min(1, 0.15f + c.speed * 0.14f), 0.018f + Mathf.Min(0.04f, c.speed * 0.007f)); if (Placed) try { Slapped?.Invoke(c); } catch (Exception e) { Debug.LogException(e); } } // sounds and dust follow from moving; if one fails, moving carries on
         }
 
         /// <summary>
@@ -159,7 +164,7 @@ namespace BeyondApe
                 hands[i] = at; handRots[i] = q; handVel[i] = h.velocity; tips[i] = at + q * new Vector3(0, 0, 0.092f); swing[i].Add(at, Time.timeAsDouble);
             }
             Aim = Vector3.Slerp(Aim, Forward + Vector3.down * 0.06f, 1 - Mathf.Exp(-dt * 11)).normalized;
-            Keep(dt); Veil(dt);
+            Veil(dt); Keep(dt);
         }
 
         /// <summary>If anything ever puts a player outside the map, they come back to where they last stood.</summary>
@@ -174,7 +179,6 @@ namespace BeyondApe
         private void Veil(float dt)
         {
             float want = InHeadset ? Settings.Data.vignette * Mathf.Clamp01((Velocity.magnitude - 2.2f) / 6) : 0; vign += (want - vign) * Mathf.Min(1, dt * 6);
-            fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f);
             veilMat.SetFloat(Vig, vign * 0.9f); veilMat.SetFloat(Fad, fade); veilMat.SetFloat(Hur, Mathf.Min(1, hurt)); veil.enabled = vign > 0.01f || fade > 0.004f || hurt > 0.01f;
         }
 

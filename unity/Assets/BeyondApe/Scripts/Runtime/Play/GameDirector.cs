@@ -38,6 +38,9 @@ namespace BeyondApe
         private Game game; private float acc; private MapId wantMap; private byte wantDifficulty;
         private readonly Dictionary<int, MonsterActor> actors = new Dictionary<int, MonsterActor>(); private readonly Dictionary<int, (float at, int n)> budget = new Dictionary<int, (float, int)>();
 
+        /// <summary>Host only: the rules are running.</summary>
+        public bool Running => game != null;
+
         public void Prepare(MapId m, byte d) { wantMap = m; wantDifficulty = d; }
 
         public override void OnNetworkSpawn()

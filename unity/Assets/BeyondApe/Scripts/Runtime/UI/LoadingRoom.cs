@@ -36,14 +36,19 @@ namespace BeyondApe
         /// <summary>Put a place on show. The dark comes first.</summary>
         public void Open(MapId map, string name, string advice)
         {
-            Camera cam = PlayerRig.Instance.eyes; if (!On) mask = cam.cullingMask; On = true; cam.cullingMask = 1 << Layers.Loading | 1 << Layers.UI; if (pack != null) pack.root.SetActive(false); pack = scenes[(int)map]; pack.root.SetActive(true); pack.who.gameObject.SetActive(false); dust.gameObject.SetActive(true); dust.Play(); card.gameObject.SetActive(true); title.text = name.ToUpperInvariant(); tip.text = advice; k = kShown = 0; glow = 0; glowTo = 1; act = 0; shownAt = Time.realtimeSinceStartup; actAt = shownAt + 1.5f; placed = false; PlayerRig.Instance.fadeTo = 0; PlayerRig.Instance.fadeRate = 3;
+            Camera cam = PlayerRig.Instance.eyes; if (!On) mask = cam.cullingMask; On = true; cam.cullingMask = 1 << Layers.Loading | 1 << Layers.UI; if (pack != null) pack.root.SetActive(false); pack = scenes[(int)map]; pack.root.SetActive(true); pack.who.gameObject.SetActive(false); dust.gameObject.SetActive(true); dust.Play(); card.gameObject.SetActive(true); title.text = name.ToUpperInvariant(); tip.text = "Loading. " + advice; k = kShown = 0; glow = 0; glowTo = 1; act = 0; shownAt = Time.realtimeSinceStartup; actAt = shownAt + 1.5f; placed = false; PlayerRig.Instance.fadeTo = 0; PlayerRig.Instance.fadeRate = 3;
         }
         public void Progress(float v) => k = Mathf.Max(k, Mathf.Clamp01(v));
         /// <summary>Wait until it has been on show for a while, so it is never just a flash.</summary>
         public IEnumerator Settle(float seconds) { while (Time.realtimeSinceStartup - shownAt < seconds) yield return null; }
         public IEnumerator Close()
         {
-            if (!On) yield break; glowTo = 0; PlayerRig r = PlayerRig.Instance; yield return new WaitForSecondsRealtime(0.42f); r.fade = 1; On = false; r.eyes.cullingMask = mask; if (pack != null) pack.root.SetActive(false); pack = null; card.gameObject.SetActive(false); dust.gameObject.SetActive(false);
+            if (!On) yield break; glowTo = 0; PlayerRig r = PlayerRig.Instance; yield return new WaitForSecondsRealtime(0.42f); r.fade = 1; Shut();
+        }
+        /// <summary>Take the place away at once and give the player their own eyes back.</summary>
+        public void Shut()
+        {
+            if (!On) return; On = false; PlayerRig.Instance.eyes.cullingMask = mask; if (pack != null) pack.root.SetActive(false); pack = null; card.gameObject.SetActive(false); dust.gameObject.SetActive(false);
         }
 
         /// <summary>The lights fail, and each time they come back it is somewhere else. Returns how bright the room is.</summary>

@@ -41,7 +41,7 @@ namespace BeyondApe
         public int Voted { get; private set; }
 
         // ---- host only
-        private float countAt, homeAt, leaveAt, pingAt; private string destination; private readonly Rng luck = new Rng(Environment.TickCount);
+        private float countAt, homeAt, leaveAt, pingAt, openBy; private string destination, opening; private int tries; private readonly Rng luck = new Rng(Environment.TickCount);
         private readonly Dictionary<string, int> strikes = new Dictionary<string, int>();
         private readonly Dictionary<string, HashSet<string>> reports = new Dictionary<string, HashSet<string>>();
         private readonly HashSet<ulong> arrived = new HashSet<ulong>();
@@ -219,11 +219,28 @@ namespace BeyondApe
             if (info.Value.phase == Phase.Results && t >= homeAt && destination == null) Depart(Catalog.LobbyScene);
             if (destination != null && t >= leaveAt)
             {
-                string to = destination; destination = null; arrived.Clear(); if (to == Catalog.LobbyScene) Stop();
-                NetworkManager.SceneManager.LoadScene(to, LoadSceneMode.Single);
+                if (tries == 0) { arrived.Clear(); if (destination == Catalog.LobbyScene) Stop(); }
+                Open(destination);
             }
+            if (opening != null && t > openBy) { string to = opening; opening = null; Directly(to, "nothing opened"); }
             if (t > pingAt) { pingAt = t + 3; for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; ushort p = r.client == NetworkManager.ServerClientId ? (ushort)0 : (ushort)Mathf.Min(999, NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(r.client)); if (Mathf.Abs(p - r.ping) > 12) { r.ping = p; rows[i] = r; } } }
         }
+        /// <summary>Ask Netcode to take everyone to a scene. It can say no, for one while it is still busy with the last one, so ask again rather than leave the troop in the loading room.</summary>
+        private void Open(string scene)
+        {
+            SceneEventProgressStatus s; try { s = NetworkManager.SceneManager.LoadScene(scene, LoadSceneMode.Single); } catch (Exception e) { Debug.LogException(e); s = SceneEventProgressStatus.InternalNetcodeError; }
+            if (s == SceneEventProgressStatus.Started) { destination = null; tries = 0; opening = scene; openBy = Time.time + 40; return; }
+            if (tries++ == 0) Debug.LogWarning($"Beyond Ape: {scene} did not open ({s}). Trying again."); leaveAt = Time.time + 0.5f; if (tries < 6) return;
+            tries = 0; destination = null; Directly(scene, s.ToString());
+        }
+        /// <summary>Netcode will not open a scene. On your own, Unity can open it instead; with friends here, everyone stays where they are.</summary>
+        private void Directly(string scene, string why)
+        {
+            bool alone = NetworkManager.ConnectedClientsIds.Count <= 1; Debug.LogWarning($"Beyond Ape: Netcode would not open {scene} ({why}). " + (alone ? "Opening it without Netcode." : "Everyone stays here.")); if (!alone) { Stop(); StayRpc(); return; }
+            foreach (NetworkObject o in new List<NetworkObject>(NetworkManager.SpawnManager.SpawnedObjectsList)) if (o && !o.transform.parent) { if (o.DestroyWithScene) o.Despawn(); else DontDestroyOnLoad(o.gameObject); }
+            SceneManager.LoadScene(scene);
+        }
+        [Rpc(SendTo.ClientsAndHost)] private void StayRpc() => App.Instance.Stay();
         private void Launch()
         {
             strikes.Clear(); Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); Wipe(Status.Alive);
@@ -233,8 +250,9 @@ namespace BeyondApe
         [Rpc(SendTo.ClientsAndHost)] private void DepartRpc(FixedString32Bytes scene) { if (scene.ToString() != Catalog.LobbyScene) { Results = null; Profile.Data.games++; } App.Instance.Depart(scene.ToString()); }
         private void Loaded(Scene s, LoadSceneMode m)
         {
-            if (!IsServer || info.Value.phase != Phase.Game || s.name != Catalog.Maps[(int)info.Value.map].scene) return;
-            NetworkObject d = Instantiate(directorPrefab); d.GetComponent<GameDirector>().Prepare(info.Value.map, info.Value.difficulty); d.Spawn(true);
+            if (s.name == opening) opening = null; if (!IsServer || info.Value.phase != Phase.Game || s.name != Catalog.Maps[(int)info.Value.map].scene) return;
+            GameDirector g = null; try { NetworkObject d = Instantiate(directorPrefab); g = d.GetComponent<GameDirector>(); g.Prepare(info.Value.map, info.Value.difficulty); d.Spawn(true); } catch (Exception e) { Debug.LogException(e); }
+            if (g && g.Running) return; Debug.LogError($"Beyond Ape: the expedition in {s.name} could not start, so everyone goes back to the lobby."); SayRpc(new FixedString128Bytes("The expedition couldn't start. Going back."), (byte)Tone.Bad, RpcTarget.ClientsAndHost); Depart(Catalog.LobbyScene); leaveAt = Time.time + 3;
         }
 
         /// <summary>Host only: the expedition is over.</summary>

@@ -14,14 +14,19 @@ namespace BeyondApe
 
         public void Build(GameDirector g)
         {
-            d = g; lift = FindAnyObjectByType<LiftDoors>(); for (int i = 0; i < g.EntityCount; i++) Make(g.EntityAt(i)); for (int i = 0; i < g.ItemCount; i++) { ItemNet n = g.ItemAt(i); Carryable c = Instantiate(Library.Active.Prop(n.kind.ToString().ToLowerInvariant()), n.pos, Quaternion.identity, transform).GetComponent<Carryable>(); items.Add(c); c.Apply(n, true); } g.EntityUpdated += Entity; g.ItemUpdated += Item;
+            d = g; lift = FindAnyObjectByType<LiftDoors>();
+            for (int i = 0; i < g.EntityCount; i++)
+            {
+                EntityNet e = g.EntityAt(i); try { Make(e); } catch (System.Exception x) { Debug.LogError($"Beyond Ape: the {e.kind} at {e.pos} could not be put in the map."); Debug.LogException(x); } // one bad part must not cost the troop all the others
+            }
+            for (int i = 0; i < g.ItemCount; i++) { ItemNet n = g.ItemAt(i); Carryable c = Instantiate(Library.Active.Prop(n.kind.ToString().ToLowerInvariant()), n.pos, Quaternion.identity, transform).GetComponent<Carryable>(); items.Add(c); c.Apply(n, true); } g.EntityUpdated += Entity; g.ItemUpdated += Item;
         }
         private void OnDestroy() { if (d) { d.EntityUpdated -= Entity; d.ItemUpdated -= Item; } }
 
         private void Make(EntityNet e)
         {
             if (e.kind == EntityKind.Exit) { if (lift) lift.Set(e.state != 0, true); return; } if (e.kind == EntityKind.Steam) { SteamVent v = SteamVent.Find(e.index); if (v) v.On = e.state == 1; return; }
-            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Pipes ? "socket_canister" : "socket_idol" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponent<PuzzlePart>(); parts[e.id] = p; p.Bind(d, e); if (p is CagePart c) cage = c; else if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
+            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Pipes ? "socket_canister" : "socket_idol" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponentInChildren<PuzzlePart>(true); parts[e.id] = p; p.Bind(d, e); if (p is CagePart c) cage = c; else if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
         }
         private void Entity(EntityNet e)
         {

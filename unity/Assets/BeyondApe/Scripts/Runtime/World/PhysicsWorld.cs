@@ -23,6 +23,7 @@ namespace BeyondApe
 
         private SphereCollider Ball(float radius)
         {
+            if (!this) return Instance.Ball(radius); // the arm solver keeps hold of the first one for the whole game
             if (!ball)
             {
                 // Only ever used to measure overlaps: it sits on its own layer, far away, and never takes part in the simulation.

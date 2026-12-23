@@ -52,9 +52,10 @@ These keys work in the Editor and in development builds, not in a finished build
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
 - **A headset is plugged in or SteamVR is open, but you want the keyboard:** lay the headset down for a few seconds and press W. VR switches off and the keyboard takes over until you next press Play. To skip VR every time, tick **Beyond Ape > Play Without Headset**.
 - **You are wearing the headset:** there is no stick walking. Pick up both controllers, reach down, touch the floor and push it behind you.
-- **You are still in the dark loading room:** you can look around there but not move. If it lasts longer than 30 seconds, the Console says what it is waiting for.
+- **You are still in the loading room:** it is a small copy of one of the maps with a name and a loading bar in front of you. You can look around there but not move. If it lasts longer than 30 seconds, the Console says what it is waiting for. After about a minute and a half the game gives up on that place and starts you in a new lobby.
+- **Anything else:** the game notices when you should be able to move but can't, frees you after a few seconds, and says why in the Console.
 
-The Console also has a line starting **Beyond Ape: you are in** that says whether the headset or the keyboard is moving you.
+If it still happens, keep the game running, open the **Beyond Ape** menu at the top of Unity and choose **Copy Report For Help**. That copies where you are, what is moving you, what is holding you and the last errors, ready to paste to whoever is helping.
 
 ### Going somewhere: the vote
 
