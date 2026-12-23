@@ -57,12 +57,12 @@ namespace BeyondApe
 
         // ================================================================================================ one-shots
         /// <summary>A sound with no place, such as a menu click.</summary>
-        public static void Ui(string id, float gain = 1, float rate = 1) => me?.Start(id, null, gain * 0.7f, rate, 1, 1, 0, 0);
+        public static void Ui(string id, float gain = 1, float rate = 1) => me?.Emit(id, null, gain * 0.7f, rate, 1, 1, 0, 0);
         /// <summary>A sound at a point in the world.</summary>
         /// <param name="near">Within this distance it is at full volume.</param><param name="max">Beyond this it is silent.</param>
-        public static void Play(string id, Vector3 at, float gain = 1, float rate = 1, float near = 1.2f, float max = 30, float wet = 0.5f) => me?.Start(id, at, gain, rate, near, max, wet, 0.08f);
+        public static void Play(string id, Vector3 at, float gain = 1, float rate = 1, float near = 1.2f, float max = 30, float wet = 0.5f) => me?.Emit(id, at, gain, rate, near, max, wet, 0.08f);
 
-        private void Start(string id, Vector3? at, float gain, float rate, float near, float max, float wet, float vary)
+        private void Emit(string id, Vector3? at, float gain, float rate, float near, float max, float wet, float vary)
         {
             float d = at.HasValue ? Vector3.Distance(at.Value, Ear) : 0; if (at.HasValue && d > max) return; Heard?.Invoke(id, at); AudioClip c = bank.Pick(id); if (!c) return;
             Shot free = null; float quiet = gain / (1 + d); foreach (Shot x in shots) { if (!x.s.isPlaying) { free = x; break; } float v = x.gain / (1 + (x.world ? Vector3.Distance(x.s.transform.position, Ear) : 0)); if (v < quiet) { quiet = v; free = x; } } if (free == null) return;

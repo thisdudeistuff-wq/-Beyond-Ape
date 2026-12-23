@@ -146,6 +146,13 @@ for g, c in script.items():
     p = ids[g]; t = open(full(p), encoding='utf-8').read()
     for m in re.finditer(r'(?:class|struct) (\w+) *: *[^{]*\b(?:MonoBehaviour|NetworkBehaviour|ScriptableObject)\b', t):
         if m[1] != c and not TYPES.get('BeyondApe.' + m[1], {}).get('abstract'): err('component class in a file with another name', f'{p}: {m[1]}')
+# Names Unity calls by itself. A component must not use them for anything else: Unity logs "Start() can not take parameters".
+MAGIC = {**{k: ('',) for k in 'Awake Start Update LateUpdate FixedUpdate OnEnable OnDisable OnDestroy Reset OnValidate OnGUI OnApplicationQuit OnBecameVisible OnBecameInvisible'.split()}, 'OnApplicationPause': ('bool',), 'OnApplicationFocus': ('bool',), 'OnTriggerEnter': ('Collider', ''), 'OnTriggerExit': ('Collider', ''), 'OnTriggerStay': ('Collider', ''), 'OnCollisionEnter': ('Collision', ''), 'OnCollisionExit': ('Collision', ''), 'OnCollisionStay': ('Collision', ''), 'OnAudioFilterRead': ('float[] int',)}
+for g, c in script.items():
+    p = ids[g]; t = open(full(p), encoding='utf-8').read()
+    if not re.search(r'class \w+ *: *[^{]*\b(?:MonoBehaviour|NetworkBehaviour|UIBehaviour|MonsterBody|PuzzlePart)\b', t): continue
+    for m in re.finditer(r'\b((?:static )?)(?:void|IEnumerator) (\w+)\(([^()]*)\)', t):
+        if m[2] in MAGIC and (m[1] or ' '.join(q.strip().rsplit(' ', 1)[0] for q in m[3].split(',') if q.strip()) not in MAGIC[m[2]]): err('a name Unity keeps for itself', f'{p}: {m[2]}({m[3]})')
 for a in (p for p in ids.values() if p.endswith('.asmdef')): json.load(open(full(a)))
 lock = json.load(open(full('Packages/packages-lock.json')))['dependencies']; man = json.load(open(full('Packages/manifest.json')))['dependencies']
 for k, v in man.items():
