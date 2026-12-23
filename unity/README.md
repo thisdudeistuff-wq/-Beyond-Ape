@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 1.9". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 2.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -117,7 +117,15 @@ The host decides who is held, how, and when, and every headset plays the same th
 
 Nobody is put in a cage any more. The monster drags you to its face, and everyone near sees and hears what follows. In a normal game you come back after a while, or at once if a friend puts a hand on what is left of you. The third death is final. If a friend calls you back, the pieces come together again.
 
-**Settings > Gentler scares** keeps every body in one piece on your headset, with hardly any blood, less shaking and less volume. Others see the round the way they have it set.
+**Settings > Gore** decides how much of this you see. It is on the settings screen in the lobby and in your wrist menu, and you can change it at any time, even in the middle of a round.
+
+| Level | What you see |
+|---|---|
+| Tame | A few drops. Cuts are covered over and nothing pours |
+| Wild | The usual one. Cuts glisten, blood runs out of them, soaks the fur and collects in puddles |
+| Savage | It gushes and sprays, reaches further, and the puddles are bigger |
+
+Below that you can set the amount of blood from none to 250%, and switch off the insides or the blood on your view. **Gentler scares** keeps every body in one piece, with hardly any blood, less shaking and less volume. All of this counts for your headset only: others see the round the way they have it set.
 
 ### Sound
 

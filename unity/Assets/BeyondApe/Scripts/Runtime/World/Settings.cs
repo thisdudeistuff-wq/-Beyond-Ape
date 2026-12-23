@@ -6,6 +6,8 @@ namespace BeyondApe
 {
     public enum TurnStyle { Snap, Smooth, Off }
     public enum Detail { Auto, Low, Medium, High }
+    /// <summary>From hardly any blood to far too much of it. See Gore.</summary>
+    public enum GoreLevel { Tame, Wild, Savage }
 
     [Serializable]
     public sealed class SettingsData
@@ -14,6 +16,7 @@ namespace BeyondApe
         public float vignette = 0.35f, haptics = 0.8f; public bool leftMenu = true;
         public float master = 0.9f, voice = 1, effects = 1, ambience = 0.9f; public bool mic = true, pushToTalk;
         public Detail detail = Detail.Auto; public float brightness = 1; public bool names = true, captions, softScares;
+        public GoreLevel gore = GoreLevel.Wild; public float blood = 1; public bool insides = true, bloodyView = true;
         public int lastLoading = -1;
     }
 

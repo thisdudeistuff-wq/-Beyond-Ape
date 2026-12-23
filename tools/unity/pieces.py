@@ -161,6 +161,17 @@ def gore():
     y, x = np.mgrid[0:n, 0:n]
     for _ in range(130): cx, cy = r.random(2) * n; s_ = 3 + r.random() ** 2 * 17; dx, dy = (x - cx + n / 2) % n - n / 2, (y - cy + n / 2) % n - n / 2; a = np.maximum(a, a + 1.3 * np.clip(1.15 - np.hypot(dx, dy) / s_, 0, .6))
     o = np.argsort(np.argsort(a, axis=None)).reshape(n, n) / (n * n - 1.0); return Image.fromarray(np.dstack([np.round(o * 255).astype('u1')] * 3), 'RGB')
+def flow():
+    """Blood running down, as seen from straight on. It repeats. Red: how thick it is, with every value covering the same area. Green, blue: which way its surface leans, to the side and down."""
+    n = 512; r = np.random.default_rng(91); a = np.zeros((n, n)); y, x = np.mgrid[0:n, 0:n].astype('f8')
+    def noise(fx, fy): q = np.tile(r.random((fy, fx)), (3, 3)); im = Image.fromarray((q * 255).astype('u1')).resize((n * 3, n * 3), Image.BICUBIC); return np.asarray(im)[n:2 * n, n:2 * n] / 255.0 - .5
+    bend = noise(3, 4) * 46 + noise(6, 9) * 16                              # the runs wander a little on their way
+    def bent(q): i = (x + bend) % n; k = i.astype(int) % n; t = i - np.floor(i); j = y.astype(int); return q[j, k] * (1 - t) + q[j, (k + 1) % n] * t
+    for fx, fy, w in ((5, 2, .9), (12, 2, 1.), (25, 3, .62), (52, 7, .22)): a += bent(noise(fx, fy)) * w
+    for _ in range(54):                                                     # fat drops on their way down: round in front, a long thin tail behind
+        cx, cy = r.random(2) * n; w = 5 + r.random() ** 2 * 13; l = w * r.uniform(5, 13); dx, dy = (x + bend - cx + n / 2) % n - n / 2, (y - cy + n * .75) % n - n * .75; u = np.where(dy > 0, dy / w, -dy / l); taper = np.where(dy > 0, 1, np.clip(1 + dy / l, .12, 1)); q = np.sqrt(np.clip(1 - (dx / (w * taper)) ** 2 - u ** 2, 0, 1)); a = np.where(q > 0, np.maximum(a, a * .5 + .85 * q), a)
+    q = np.exp(-2 * (np.pi * 1.6 * np.fft.fftfreq(n)) ** 2); a = np.fft.ifft2(np.fft.fft2(a) * q * q[:, None]).real; o = np.argsort(np.argsort(a, axis=None)).reshape(n, n) / (n * n - 1.0)
+    gx, gy = (np.roll(o, -1, 1) - np.roll(o, 1, 1)) * 5.5, (np.roll(o, -1, 0) - np.roll(o, 1, 0)) * 5.5; return Image.fromarray(np.round(np.clip(np.dstack([o, gx + .5, gy + .5]), 0, 1) * 255).astype('u1'), 'RGB')
 def materials():
     """Single materials. Colours marked [HDR] in a shader are plain light; all others go through screen()."""
     r = {}; E = M + '/Effects/'

@@ -48,12 +48,12 @@ namespace BeyondApe
         public void Jaws(out Vector3 p, out Vector3 way) { Transform h = bone.TryGetValue("head", out Transform b) ? b : skeleton; Vector3 v = Q * Vector3.forward; way = v; p = h.position + v * 0.12f; }
         /// <summary>The bone that something it has torn off stays in: 0 left, 1 right.</summary>
         public virtual Transform Grasp(int i) => bone.TryGetValue(i == 1 ? "handR" : "handL", out Transform b) ? b : skeleton;
-        private Vector4 gore, shown; private static readonly int GoreAt = Shader.PropertyToID("_GoreAt");
+        private Vector4 gore, shown; private float coat; private static readonly int GoreAt = Shader.PropertyToID("_GoreAt");
         /// <summary>Blood on its hands, its mouth, its chest, everywhere.</summary>
         public void Stain(Vector4 g) => gore = Vector4.Min(Vector4.one, gore + g);
         private void Stained(float dt)
         {
-            if (gore != Vector4.zero) gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (WaterVolume.Any && WaterVolume.HeightAt(pos + Vector3.up * 0.2f) > pos.y + 0.5f ? 0.3f : 0.008f)); if ((gore - shown).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shown != Vector4.zero)) return; shown = gore; Vector4 g = Settings.Data.softScares ? gore * 0.25f : gore; foreach (Renderer r in all) foreach (Material m in r.sharedMaterials) if (m && m.HasProperty(GoreAt)) m.SetVector(GoreAt, g);
+            if (gore != Vector4.zero) gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (WaterVolume.Any && WaterVolume.HeightAt(pos + Vector3.up * 0.2f) > pos.y + 0.5f ? 0.3f : 0.008f)); if (Mathf.Approximately(coat, Gore.Coat) && (gore - shown).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shown != Vector4.zero)) return; shown = gore; coat = Gore.Coat; Vector4 g = gore * coat; foreach (Renderer r in all) foreach (Material m in r.sharedMaterials) if (m && m.HasProperty(GoreAt)) m.SetVector(GoreAt, g);
         }
         /// <summary>In the middle of killing somebody: how hard it is striking right now, 0 to 1.</summary>
         protected float Blow => state == MonsterState.Maul ? Killing.Blow(since) : 0;
@@ -61,7 +61,7 @@ namespace BeyondApe
         protected bool Holds => state == MonsterState.Grab || state == MonsterState.Maul;
         private float chewAt;
         /// <summary>The sound of it eating.</summary>
-        protected void Chew(float dt) { if (state != MonsterState.Feed || (chewAt -= dt) > 0) return; chewAt = 0.35f + Random.value * 0.5f; Sound.Play("chew" + Random.Range(0, 3), look, 0.75f, 0.9f + Random.value * 0.2f, 1.6f, 16); if (Blood.Instance && Random.value < 0.6f && !Settings.Data.softScares) Blood.Instance.Burst(look + Vector3.up * 0.15f, Vector3.up * 0.8f, 4, 0.5f); }
+        protected void Chew(float dt) { if (state != MonsterState.Feed || (chewAt -= dt) > 0) return; chewAt = 0.35f + Random.value * 0.5f; Sound.Play("chew" + Random.Range(0, 3), look, 0.75f, 0.9f + Random.value * 0.2f, 1.6f, 16); if (Blood.Instance && Random.value < 0.6f && !Gore.Whole) Blood.Instance.Burst(look + Vector3.up * 0.15f, Vector3.up * 0.8f, 4, 0.5f); }
 
         // ---- shared moves
         protected static Vector3? Victim(int seat) { NetPlayer p = seat > 0 ? NetPlayer.BySeat(seat) : null; return p && p.Seen ? p.Shown.head : (Vector3?)null; }

@@ -13,6 +13,7 @@ Shader "Beyond Ape/Particle"
             #pragma target 3.5
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_vertex _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_instancing
             #include "Beyond.hlsl"
             CBUFFER_START(UnityPerMaterial)
@@ -24,7 +25,12 @@ Shader "Beyond Ape/Particle"
             Out Vert(In v)
             {
                 Out o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.positionWS = TransformObjectToWorld(v.positionOS.xyz); o.positionCS = TransformWorldToHClip(o.positionWS); o.color = v.color; o.uv = v.uv;
-                o.color.a *= smoothstep(0.12, 0.5, distance(o.positionWS, GetCameraPositionWS())); return o; // nothing pops in your face
+                o.color.a *= smoothstep(0.12, 0.5, distance(o.positionWS, GetCameraPositionWS())); // nothing pops in your face
+            #if defined(_ADDITIONAL_LIGHTS)
+                // Drops shine when somebody's lamp is on them, also where the room itself is dark.
+                if (_Bead > 0.5) { float3 V = normalize(GetCameraPositionWS() - o.positionWS); int n = BeamCount(); for (int k = 0; k < n; k++) { Beam b = GetBeam(k, o.positionWS, V); o.color.rgb += half3(0.150, 0.0058, 0.0046) * b.light * (0.35 + 0.65 * saturate(dot(V, b.dir))); } }
+            #endif
+                return o;
             }
             half4 Frag(Out i) : SV_Target
             {

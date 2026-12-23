@@ -42,7 +42,12 @@ namespace BeyondApe
         public void Splash(Vector3 p, float s) { float r = 1 + s * 0.6f; for (int i = 0; i < 6 + s * 5; i++) Put(drops, p, new Vector3(R(r), 0.8f + Random.value * r, R(r)), 0.012f + Random.value * 0.02f, 0.6f, new Color(0.5f, 0.72f, 0.72f, 0.6f)); }
         public void Sparkle(Vector3 p, Color c, int n = 14) { c.a = 0.9f; for (int i = 0; i < n; i++) Put(sparkle, p, new Vector3(R(1.5f), R(1.5f) + 0.7f, R(1.5f)), 0.012f + Random.value * 0.02f, 0.5f + Random.value * 0.5f, c); }
         /// <summary>How bright a thing would look here. Particles are light, so whatever is not a lamp has to be told.</summary>
-        public static float Lit(Vector3 p) { Level l = Level.Current; return l && l.Nav != null ? 0.14f + 0.86f * l.Shown(l.Nav.ZoneAt(p)) : 1; }
+        public static float Lit(Vector3 p)
+        {
+            Level l = Level.Current; if (!l || l.Nav == null) return 1; if (Mathf.Abs(Time.time - litAt) < 0.05f && (p - litFor).sqrMagnitude < 0.04f) return lit; // a whole spray starts in one place
+            l.Light(p, cube); float b = 0; for (int i = 0; i < 6; i++) b += cube[i].r * 0.3f + cube[i].g * 0.59f + cube[i].b * 0.11f; litAt = Time.time; litFor = p; return lit = Mathf.Clamp(b / 6 * 1.6f, 0.02f, 1.2f);
+        }
+        private static readonly Color[] cube = new Color[6]; private static float lit = 1, litAt = -1; private static Vector3 litFor;
         /// <summary>One slow spark rising from something that is not quite gone.</summary>
         public void Ember(Vector3 p) => Put(embers, p, new Vector3(R(0.12f), 0.28f + Random.value * 0.3f, R(0.12f)), 0.010f + Random.value * 0.012f, 1.4f + Random.value * 1.2f, new Color(1, 0.5f, 0.16f, 0.8f));
         /// <summary>Red mist: what is too fine to fall.</summary>

@@ -24,7 +24,7 @@ Shader "Beyond Ape/Splat"
         half Amount(Out i, float2 shift)
         {
             half m = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.map.xy + shift).a, front = lerp(0.62, -0.05, 1.0 - (1.0 - i.age.y) * (1.0 - i.age.y)); m *= lerp(1.0, smoothstep(front - 0.05, front + 0.03, i.map.w), i.tone.g);
-            return saturate(m - (1.0 - i.age.x) * 0.72);
+            half off = (1.0 - i.age.x) * 0.72; return saturate(min(m, (m - off) * (1.0 + 8.0 * off))); // while it spreads its edge stays as sharp as it ends up
         }
         ENDHLSL
         Pass

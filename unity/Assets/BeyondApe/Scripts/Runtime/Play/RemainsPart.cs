@@ -39,7 +39,7 @@ namespace BeyondApe
         private void Dry() { if (Blood.Instance) foreach (int i in pools) Blood.Instance.Drain(i); pools.Clear(); }
         private void Update()
         {
-            if (!poured && Time.time > poolAt) { poured = true; if (Blood.Instance) for (int i = 0; i < pieces.Count; i++) if (pieces[i]) pools.Add(Blood.Instance.Pool(spots[i], Wide[(int)pieces[i].piece] * (Settings.Data.softScares ? 0.4f : 1), E.state == 0)); }
+            if (!poured && Time.time > poolAt) { poured = true; if (Blood.Instance) for (int i = 0; i < pieces.Count; i++) if (pieces[i]) pools.Add(Blood.Instance.Pool(spots[i], Wide[(int)pieces[i].piece] * Gore.Pools, E.state == 0)); }
             if (!P) return; float age = Time.time - born; bool near = (P.Head - transform.position).sqrMagnitude < 100; if (near && E.state == 0 && Effects.Instance && Random.value < Time.deltaTime * 7) Effects.Instance.Ember(transform.position + new Vector3(Random.Range(-0.5f, 0.5f), 0.08f, Random.Range(-0.5f, 0.5f)));
             if (near && buzz == null && age > 20) buzz = Sound.Loop("flies", transform.position + Vector3.up * 0.35f, 0.35f, 0.6f, 8); else if (!near && buzz != null) { buzz.Stop(0.5f); buzz = null; }
         }

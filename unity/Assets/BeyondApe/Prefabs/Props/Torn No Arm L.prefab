@@ -178,6 +178,10 @@ MonoBehaviour:
   - {fileID: 3743476966276253345}
   - {fileID: 4380606647861919078}
   - {fileID: 4471144016240558944}
+  open:
+  - {fileID: 4437582026296729926}
+  - {fileID: 4065003316351524696}
+  - {fileID: 4118384563826326830}
   lighting: {fileID: 1467956850153682726}
   head: {fileID: 1262215062457322337}
   chest: {fileID: 1797512582756840685}
@@ -984,13 +988,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2021042483683537248}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.2298294, y: 0.6711128, z: 0.2317144, w: 0.6656534}
+  m_LocalRotation: {x: 0.2317144, y: -0.6656534, z: 0.2298294, w: 0.6711128}
   m_LocalPosition: {x: -0.05605627, y: -0.05666921, z: 0.001264913}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3926792290517370307}
-  m_LocalEulerAnglesHint: {x: -38.0964, y: 90.468, z: 0}
+  m_LocalEulerAnglesHint: {x: 38.0964, y: -89.532, z: 0}
 --- !u!1 &4167902181719055200
 GameObject:
   m_ObjectHideFlags: 0

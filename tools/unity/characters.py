@@ -38,8 +38,9 @@ def character_material(name, path=None, **f):
     n = X.pascal(name); fl = {k: v for k, v in f.items() if k.startswith('_')}; t = tex3(f'{X.T}/Characters/{n}'); c = dict(_BaseColor=[*f.get('color', (1, 1, 1))][:3] + [1], _EmissionColor=f.get('emission', (0, 0, 0, 1)))
     if f.get('glow'): t['_EmissionMap'] = f['glow']
     if f.get('gore'): t['_GoreMap'] = f['gore']; fl['_Gore'] = 1
+    if f.get('bleeds'): t['_FlowMap'] = f['bleeds']; fl['_Bleeds'] = 1
     if f.get('ambient'): c.update({'_Ambient' + k: (*f['ambient'], 1) for k in ('XP', 'XN', 'YP', 'YN', 'ZP', 'ZN')})
-    return material(f'{BASE}/Art/Materials/Characters/{path or n}.mat', shader('Character'), t, fl, c, keywords=['_TINTMASK'] * bool(f.get('tint')) + ['_GORE'] * bool(f.get('gore')))
+    return material(f'{BASE}/Art/Materials/Characters/{path or n}.mat', shader('Character'), t, fl, c, keywords=['_TINTMASK'] * bool(f.get('tint')) + ['_GORE'] * bool(f.get('gore')) + ['_BLEED'] * bool(f.get('bleeds')))
 def torn():
     """The ape in parts. Returns (Msh of the inside, {(part, lod): mesh}); parts named c_... are cut faces and wear the inside's material."""
     import torn as TN

@@ -42,7 +42,7 @@ namespace BeyondApe
         public Vector3 Mouth => headPos + headRot * new Vector3(0, -0.05f, 0.12f);
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor"), GoreAt = Shader.PropertyToID("_GoreAt");
-        private Vector4 shownGore; private Dictionary<string, Transform> named; private Vector3 bellyAt;
+        private Vector4 shownGore; private float coat; private Dictionary<string, Transform> named; private Vector3 bellyAt;
         private struct Grip { public Vector3 f, t, p, curl, thumb; }
         private readonly Grip[] bind = new Grip[2]; private readonly Limb[] limb = new Limb[2];
         private readonly Dictionary<string, GameObject> worn = new Dictionary<string, GameObject>();
@@ -98,8 +98,8 @@ namespace BeyondApe
         /// <summary>Blood dries slowly, and washes off quickly.</summary>
         private void Stained(float dt)
         {
-            if (gore != Vector4.zero) { bool wet = WaterVolume.Any && WaterVolume.HeightAt(chest.position) > chest.position.y; gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (wet ? 0.6f : 0.009f)); } if ((gore - shownGore).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shownGore != Vector4.zero)) return;
-            shownGore = gore; Vector4 g = Settings.Data.softScares ? gore * 0.25f : gore; foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetVector(GoreAt, g);
+            if (gore != Vector4.zero) { bool wet = WaterVolume.Any && WaterVolume.HeightAt(chest.position) > chest.position.y; gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (wet ? 0.6f : 0.009f)); } if (Mathf.Approximately(coat, Gore.Coat) && (gore - shownGore).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shownGore != Vector4.zero)) return;
+            shownGore = gore; coat = Gore.Coat; Vector4 g = gore * coat; foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetVector(GoreAt, g);
         }
 
         private void Torso(float dt)

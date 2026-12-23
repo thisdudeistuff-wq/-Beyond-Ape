@@ -180,6 +180,7 @@ MonoBehaviour:
   - {fileID: 1947370941699769738}
   - {fileID: 4030083513834110358}
   - {fileID: 1514444116174687820}
+  open: []
   lighting: {fileID: 3697672752872554889}
   head: {fileID: 4545356297733540907}
   chest: {fileID: 3507088357444583662}

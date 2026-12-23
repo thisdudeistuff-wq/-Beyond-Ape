@@ -59,7 +59,7 @@ namespace BeyondApe
                 if (!soft) Burst(s, how);
             }
             string sound = how switch { Takedown.Slam => "slam_body", Takedown.Head => "tear_head", Takedown.Waist => "tear_waist", Takedown.Split => "tear_split", _ => "tear_arm" }; Sound.Play(sound, centre, soft ? 0.4f : 1, 0.97f + Random.value * 0.06f, 2.4f, 64); if (Effects.Instance && how == Takedown.Slam) Effects.Instance.Impact(at + Vector3.up * 0.02f, Vector3.up, Footfall.Under(at + Vector3.up * 0.5f, at), 1);
-            Marked(s, centre, soft); PlayerRig rig = PlayerRig.Instance; if (!rig) return; if (mine) { rig.hurt = 1; rig.Buzz(1, 0.4f); if (!soft) { rig.spatter = 1; rig.Jolt(rig.Forward * -1.2f + Vector3.down * 0.6f); } rig.fadeRate = 2.6f; rig.fadeTo = 1; Sound.Ui("dying", soft ? 0.4f : 1); return; }
+            Marked(s, centre); PlayerRig rig = PlayerRig.Instance; if (!rig) return; if (mine) { rig.hurt = 1; rig.Buzz(1, 0.4f); if (Gore.OnView) rig.spatter = 1; if (!soft) { rig.Jolt(rig.Forward * -1.2f + Vector3.down * 0.6f); } rig.fadeRate = 2.6f; rig.fadeTo = 1; Sound.Ui("dying", soft ? 0.4f : 1); return; }
             float d = (rig.Head - centre).magnitude; if (s.beast > 0 && Mine(s.beast)) rig.Buzz(1, 0.22f); else if (d < 6) rig.Buzz((1 - d / 6) * 0.4f, 0.08f);
         }
         /// <summary>It is over. What is left becomes part of the round in a moment, and until then nothing changes hands.</summary>
@@ -130,16 +130,16 @@ namespace BeyondApe
         private static void Burst(Scene s, Takedown how)
         {
             Blood b = Blood.Instance; if (!b) return; Jaws(s, out Vector3 from, out _, out _); if (how == Takedown.Slam) { b.Burst(s.spot + Vector3.up * 0.15f, Vector3.up * 2.2f, 26, 2.6f); b.Splash(s.spot + Vector3.up * 0.3f, Vector3.down, 6, 1.2f); return; }
-            foreach (TornPiece p in s.pieces) foreach (Transform c in p.cuts) { b.Burst(c.position, c.forward * 2.4f + Vector3.up * 0.5f, 13, 1.3f); b.Splash(c.position, c.forward + Vector3.down * 0.5f, 2, 1); }
+            foreach (TornPiece p in s.pieces) foreach (Transform c in p.cuts) { b.Burst(c.position, c.forward * (2.4f * Gore.Force) + Vector3.up * 0.5f, 13, 1.3f); b.Splash(c.position, c.forward + Vector3.down * 0.5f, 2, 1); }
             // A few strands hold on for a moment longer, between the two sides of every cut.
             for (int i = 1; i < s.pieces.Count; i++) if (s.pieces[i].cuts.Length > 0) { Transform c = s.pieces[i].cuts[0], o = null; float best = 0.3f; foreach (Transform q in s.pieces[0].cuts) { float d = (q.position - c.position).magnitude; if (d < best) { best = d; o = q; } } if (o) b.Strands(c, o, 4); }
         }
         /// <summary>Blood on whoever did it, and on everybody who stood too close.</summary>
-        private static void Marked(Scene s, Vector3 at, bool soft)
+        private static void Marked(Scene s, Vector3 at)
         {
             if (s.beast == 0) foreach (MonsterActor m in MonsterActor.All) if (m.State.id == s.monster) m.Body.Stain(new Vector4(1, 0.6f, 0.45f, 0.12f)); foreach (NetPlayer p in NetPlayer.All)
             {
-                if (p.Seat == s.seat || !p.Seen) continue; bool did = p.Seat == s.beast && s.beast > 0; float d = (p.Shown.head - at).magnitude; if (!did && d > 2.6f) continue; Vector4 g = did ? new Vector4(1, 0.45f, 0.75f, 0.2f) : new Vector4(0.3f, 0.35f, 0.7f, 0.25f) * (1 - d / 2.6f); p.body.gore = Vector4.Min(Vector4.one, p.body.gore + g); if (did) p.body.ink[0] = p.body.ink[1] = 1; if (p.Local && !soft) PlayerRig.Instance.spatter = Mathf.Max(PlayerRig.Instance.spatter, did ? 0.55f : 0.8f * (1 - d / 2.6f));
+                if (p.Seat == s.seat || !p.Seen) continue; bool did = p.Seat == s.beast && s.beast > 0; float d = (p.Shown.head - at).magnitude; if (!did && d > 2.6f) continue; Vector4 g = did ? new Vector4(1, 0.45f, 0.75f, 0.2f) : new Vector4(0.3f, 0.35f, 0.7f, 0.25f) * (1 - d / 2.6f); p.body.gore = Vector4.Min(Vector4.one, p.body.gore + g); if (did) p.body.ink[0] = p.body.ink[1] = 1; if (p.Local && Gore.OnView) PlayerRig.Instance.spatter = Mathf.Max(PlayerRig.Instance.spatter, did ? 0.55f : 0.8f * (1 - d / 2.6f));
             }
         }
 

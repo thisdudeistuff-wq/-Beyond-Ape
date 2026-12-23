@@ -162,13 +162,15 @@ def wardrobe():
 
 def settings(u, X, Y, W, H):
     """The settings pages, on the wall or in the wrist menu."""
-    S = u.script; S.set(tabs=dict(options=[u.button(l, X + i * (W / 3), Y, W / 3 - 10, 64, size=32) for i, l in enumerate(('Movement', 'Sound', 'Game'))])); st = (H - 100) / 6.2; y = lambda i: Y + 108 + i * st
+    S = u.script; S.set(tabs=dict(options=[u.button(l, X + i * (W / 4), Y, W / 4 - 10, 64, size=32) for i, l in enumerate(('Movement', 'Sound', 'Game', 'Gore'))])); st = (H - 100) / 6.2; y = lambda i: Y + 108 + i * st
     with u.group('Movement Page', X, Y + 70, W, H - 70) as a:
         t = u.row('Turning', X, y(0), W, ['Snap', 'Smooth', 'Off'])[1]; ar, an = u.row('Snap angle', X, y(1), W, ['30\u00b0', '45\u00b0', '60\u00b0', '90\u00b0']); ts = u.slide('Turn speed', X, y(1), W); ts['row'].active = False; S.set(turn=t, angle=an, angleRow=ar, turnSpeed=ts, vignette=u.slide('Comfort vignette', X, y(2), W), haptics=u.slide('Hand vibration', X, y(3), W), menuHand=u.row('Menu hand', X, y(4), W, ['Left', 'Right'])[1]); u.wrap('The vignette darkens the edges of your view while you move fast. Turn it up if swinging makes you queasy.', X, y(5) - 8, W, 23, lines=2)
     with u.group('Sound Page', X, Y + 70, W, H - 70, active=False) as b: S.set(master=u.slide('Everything', X, y(0), W), voice=u.slide('Voices', X, y(1), W), effects=u.slide('Effects', X, y(2), W), ambience=u.slide('Ambience', X, y(3), W), mic=u.switch('Microphone', X, y(4), W, 'Turn on for voice chat'), pushToTalk=u.switch('Push to talk', X, y(5), W, 'Hold a button to speak'))
     with u.group('Game Page', X, Y + 70, W, H - 70, active=False) as c:
-        S.set(detail=u.row('Detail', X, y(0), W, ['Auto', 'Low', 'Medium', 'High'])[1], brightness=u.slide('Brightness', X, y(1), W), names=u.switch('Name tags', X, y(2), W), captions=u.switch('Sound captions', X, y(3), W, 'Describes nearby sounds in text'), softScares=u.switch('Gentler scares', X, y(4), W, 'Quieter stings, no faces up close'), speed=u.text('72 frames a second', X, y(5), 28, DIM, max=W, name='Speed'))
-    S.set(pages=[a, b, c])
+        S.set(detail=u.row('Detail', X, y(0), W, ['Auto', 'Low', 'Medium', 'High'])[1], brightness=u.slide('Brightness', X, y(1), W), names=u.switch('Name tags', X, y(2), W), captions=u.switch('Sound captions', X, y(3), W, 'Describes nearby sounds in text'), speed=u.text('72 frames a second', X, y(4), 28, DIM, max=W, name='Speed'))
+    with u.group('Gore Page', X, Y + 70, W, H - 70, active=False) as d:
+        S.set(gore=u.row('Gore', X, y(0), W, ['Tame', 'Wild', 'Savage'])[1], about=u.text('Cuts bleed, and blood runs and pools.', X + W * .42, y(.72), 24, DIM, 'Body', max=W * .58, name='About'), blood=u.slide('Blood', X, y(1.5), W), insides=u.switch('Show the insides', X, y(2.6), W, 'What you see where something was torn'), bloodyView=u.switch('Blood on your view', X, y(3.7), W, 'It can splash on your face'), softScares=u.switch('Gentler scares', X, y(4.8), W, 'Bodies stay whole, stings are quieter'))
+    S.set(pages=[a, b, c, d])
 def settings_wall(): u = Ui('Settings Screen', (1200, 670), 2.4, 'SettingsScreen'); settings(u, 36, 32, u.w - 72, u.h - 50); return u
 
 def welcome():
