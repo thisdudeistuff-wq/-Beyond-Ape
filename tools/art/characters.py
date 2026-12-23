@@ -33,7 +33,8 @@ def lid_part(c, r, bone, group, colr, sgn=1):
 def _compact2(P, I): u, inv = np.unique(I, return_inverse=True); return P[u], inv.reshape(-1, 3)
 
 # ================================================================================================ the player
-def ape():
+def ape(shape=False):
+    """shape: hand back the sculpt and its bones instead of building the model (torn.py cuts along them)."""
     B = [['chest', -1, (0, -.24, .06)], ['belly', 0, (0, -.38, .06)], ['neck', 0, (0, -.13, .075)], ['head', 2, (0, -.05, .07)], ['jaw', 3, (0, -.045, .045)], ['eyeL', 3, (-.040, .010, -.0325)], ['eyeR', 3, (.040, .010, -.0325)], ['lidL', 3, (-.040, .010, -.0325)], ['lidR', 3, (.040, .010, -.0325)]]
     ID = {b[0]: i for i, b in enumerate(B)}
     def bone(n, p, at): ID[n] = len(B); B.append([n, ID[p], tuple(float(x) for x in at)]); return ID[n]
@@ -91,6 +92,7 @@ def ape():
         base = lerp(base, col('2b2320'), nail[:, None]); a = lerp(fur, base, sk[:, None]); ro = lerp(.88 - .20 * hair[:, 0], .56 + .18 * (1 - wr) - .10 * nose, sk); ro = lerp(ro, .28, nail); ro = lerp(ro, 1.0, hol * sk); a *= (.45 + .55 * x['ao'])[:, None]; return a, ro, np.zeros(len(q)), 1 - sk, h * (1 - .9 * hol)
     def disp(P):
         n = S.grad(P); sk, _, _ = masks(P, n); D = segdir(P, segs); return (1 - sk) * (.004 + .006 * fbm(P * V(1, .5, 1), 30, 2, 21))
+    if shape: return S, B, ID, disp
     P, I = S.mesh(.0042, disp); P, I = simplify(P, I, 12800); tri = P[I].mean(1); w = skin_from(S, tri, .01); hd = np.isin(w.argmax(1), [ID[k] for k in ('head', 'jaw')]) & (tri[:, 1] > -.12)
     T = S; wf = lambda q: skin_from(S, q, .011); parts = [Part(P, I[~hd], shade, sculpt=T, weights=wf), Part(P, I[hd], shade, sculpt=T, weights=wf, group='head', uvscale=1.7)]
     for i, p in enumerate(parts): p.P, p.I = _compact2(p.P, p.I)

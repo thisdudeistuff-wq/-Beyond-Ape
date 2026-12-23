@@ -61,12 +61,18 @@ namespace BeyondApe
         /// <summary>A hand on somebody is enough. Everybody you can reach is prey.</summary>
         private void Seize()
         {
-            if (Until > 0 || Time.time - seizeAt < 0.3f || Killing.By(RoomState.Instance.MySeat, out _, out _)) return; float reach = rig.InHeadset ? 0.5f : 1.15f;
+            if (Until > 0) return; if (Killing.By(RoomState.Instance.MySeat, out _, out _)) { Second(); return; } if (Time.time - seizeAt < 0.3f) return; float reach = rig.InHeadset ? 0.5f : 1.15f;
             foreach (NetPlayer p in NetPlayer.All)
             {
                 if (p.Local || !p.Seen || p.Row.beast || p.Row.status != Status.Alive) continue; Vector3 h = p.Shown.head, c = h + Vector3.down * 0.35f; bool got = false; for (int i = 0; i < 2 && !got; i++) got = (rig.hands[i] - h).sqrMagnitude < reach * reach || (rig.hands[i] - c).sqrMagnitude < reach * reach; got |= (rig.Head - h).sqrMagnitude < 0.9f * 0.9f; if (!got) continue;
-                seizeAt = Time.time; GameDirector.Instance.SeizeRpc((byte)p.Seat); rig.Buzz(1, 0.1f); return;
+                seizeAt = Time.time; Grip l = Grip.None, r = Grip.None; victim = p; if (rig.InHeadset) { Grip a = Killing.Nearest(p.ape, rig.hands[0], out float dl), b = Killing.Nearest(p.ape, rig.hands[1], out float dr); if (dl < 0.16f || dl <= dr) l = a; if (dr < 0.16f || dr < dl) r = b; } gripL = l; gripR = r; GameDirector.Instance.SeizeRpc((byte)p.Seat, l, r); rig.Buzz(1, 0.1f); return;
             }
+        }
+        private NetPlayer victim; private Grip gripL, gripR, over; private float overFor; private Vector3 overAt;
+        /// <summary>One hand has somebody. The other can take hold too, and where it does changes what happens to them. It closes where it comes to rest, or at once when squeezed, and not on the first thing it brushes past. Two hands that went in together count as one grab, even if one was a little late.</summary>
+        private void Second()
+        {
+            if (!rig.InHeadset || !victim || !victim.Seen || gripL != Grip.None && gripR != Grip.None) return; int free = gripL == Grip.None ? 0 : 1; Grip g = Killing.Nearest(victim.ape, rig.hands[free], out float d); Vector3 at = rig.hands[free] - rig.Head; float speed = (at - overAt).magnitude / Mathf.Max(0.001f, Time.deltaTime); overAt = at; bool both = Time.time - seizeAt < 0.55f && d < 0.17f; if (d > 0.10f && !both) { over = Grip.None; overFor = 0; return; } if (g != over) { over = g; overFor = 0; } overFor += speed < 1.1f ? Time.deltaTime : -Time.deltaTime * 0.5f; overFor = Mathf.Max(0, overFor); if (overFor < (both ? 0.03f : 0.13f) && !rig.controls[free].gripDown) return; over = Grip.None; overFor = 0; if (free == 0) gripL = g; else gripR = g; seizeAt = Time.time; GameDirector.Instance.GripRpc(gripL, gripR); rig.Buzz(free, 1, 0.1f);
         }
         /// <summary>Hitting one works, and it is how you save a friend.</summary>
         private void Slaps()

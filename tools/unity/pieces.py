@@ -79,7 +79,6 @@ def shapes():
     red = [255, 70, 14, 255]; e = np.array([[c + a * .085, b * .085, .03] for c in (-.0407, .0407) for a, b, _ in q])
     r['eyes'] = F.add('Eyeshine', {POS: (F32, e, 0), NRM: (F32, np.tile([0, 0, 1.], (8, 1)), 0), COL: (UN8, np.tile(red, (8, 1)), 0), UV0: (F32, np.array(u * 2, 'f8'), 0)}, [0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6])          # two points of light, seen from the front
     r['warm'] = F.add('Warm Quad', {POS: (F32, np.array([[a, 0, b] for a, b, _ in q], 'f8'), 0), NRM: (F32, np.tile([0, 1., 0], (4, 1)), 0), COL: (UN8, np.tile([255, 120, 34, 120], (4, 1)), 0), UV0: (F32, np.array(u, 'f8'), 0)}, [0, 2, 1, 1, 2, 3])
-    r['pool'] = F.add('Pool', {POS: (F32, np.array([[a, 0, b] for a, b, _ in q], 'f8'), 0), NRM: (F32, np.tile([0, 1., 0], (4, 1)), 0), COL: (UN8, np.full((4, 4), 255), 0), UV0: (F32, np.array(u, 'f8') * [.25, .5] + [.75, .5], 0)}, [0, 2, 1, 1, 2, 3])           # the last of the eight stains, lying down
     n, m = 24, 16; P, I = [], []                                                                                                 # a ball seen from inside
     for j in range(m + 1):
         for i in range(n): a, b = np.pi * j / m, 2 * np.pi * i / n; P.append([.6 * np.sin(a) * np.cos(b), .6 * np.cos(a), .6 * np.sin(a) * np.sin(b)])
@@ -116,44 +115,58 @@ def particles():
     puff = (1 - keep) * np.clip((62 - np.hypot(x - 63.75, y - 63.75)) / 8, 0, 1); q = np.hypot((x - 63.75), (y - 63.75) / .22) / 58; spark = stops(q, (0, 1), (.35, .7), (1, 0)); d = np.hypot(x - 63.75, y - 63.75) / 40; hi = np.hypot(x - 54, y - 52) / 40; drop = np.where(d < 1, np.maximum(stops(hi, (0, 1), (.5, .35), (1, .35)), stops(d, (0, 0), (.5, .35), (.86, .55), (1, 0))), 0) * np.clip((1 - d) * 20, 0, 1)
     big = Image.new('L', (1024, 1024)); ImageDraw.Draw(big).polygon([(26 * 8, 28 * 8), (94 * 8, 50 * 8), (78 * 8, 96 * 8), (40 * 8, 84 * 8)], fill=255); chip = np.asarray(big.resize((n, n), Image.LANCZOS)) / 255.0; glow = np.clip(1 - radial(n, .5), 0, 1) ** 2.2 + .6 * np.clip(1 - radial(n, .12), 0, 1); r = {}
     for k, a, add in (('Puff', puff, 0), ('Spark', spark, 1), ('Drop', drop, .3), ('Chip', chip, 0), ('Glow', glow, 1)): r[k.lower()] = material(f'{M}/Effects/{k}.mat', shader('Particle'), dict(_BaseMap=tex(put(shape(a), f'{T}/Effects/{k}', wrap=1, aniso=1, android=48, png=True))), dict(_Additive=add, _Gain=1))
-    return r
+    r['bead'] = material(f'{M}/Effects/Blood.mat', shader('Particle'), dict(_BaseMap=tex(put(shape(np.clip((1 - d) * 7, 0, 1)), f'{T}/Effects/Bead', wrap=1, aniso=1, android=48, png=True))), dict(_Additive=0, _Gain=1, _Bead=1)); return r
 
 def stains():
-    """Eight stains, four across and two down, as one mask: how much is there (edge at a quarter), then how thick it lies."""
-    n = 512; g = np.mgrid[0:n, 0:n].astype('f8'); y, x = g[0] / n * 2 - 1, g[1] / n * 2 - 1; r = np.random.default_rng(23); cells = []
+    """Sixteen shapes that blood can take, four by four, as one mask: how much is there (edge at a quarter), then how thick it lies.
+    Row by row from the top: splashes and a pool; streaks that go to the right; stains that run down a wall; specks, a left hand, a smear."""
+    n = 512; g = np.mgrid[0:n, 0:n].astype('f8'); y, x = g[0] / n * 2 - 1, g[1] / n * 2 - 1; r = np.random.default_rng(23); cells = []; z = np.full((n, n), -9.0)
     def noise(f, seed): q = np.random.default_rng(seed).random((f + 3, f + 3)); im = Image.fromarray((q * 255).astype('u1')).resize((n + 200, n + 200), Image.BICUBIC); return np.asarray(im)[60:60 + n, 60:60 + n] / 255.0 - .5
-    wob = [(noise(5, 40 + k) * .5 + noise(11, 60 + k) * .3 + noise(31, 80 + k) * .13, noise(5, 140 + k) * .5 + noise(11, 160 + k) * .3 + noise(31, 180 + k) * .13) for k in range(8)]
+    wob = [(noise(5, 40 + k) * .5 + noise(11, 60 + k) * .3 + noise(31, 80 + k) * .13, noise(5, 140 + k) * .5 + noise(11, 160 + k) * .3 + noise(31, 180 + k) * .13) for k in range(16)]
     def blob(f, cx, cy, a, b=None, turn=0, k=0, w=.16): dx, dy = x - cx + wob[k][0] * w, y - cy + wob[k][1] * w; c, s_ = np.cos(turn), np.sin(turn); u, v = (dx * c + dy * s_) / a, (-dx * s_ + dy * c) / (b or a); return np.maximum(f, 1 - np.sqrt(u * u + v * v))
-    def drops(f, m, r0, r1, size, k, cone=None):       # flung outwards: longer the further they went
-        for _ in range(m): a = r.random() * 6.283 if cone is None else cone[0] + r.normal() * cone[1]; d = r0 + (r1 - r0) * r.random() ** .7; s_ = size * (.35 + r.random() ** 2) * (1.15 - d * .7); f = blob(f, np.cos(a) * d, np.sin(a) * d, s_ * (1 + d * 1.6), s_, a, k, .035)
+    def drops(f, m, r0, r1, size, k, at=(0, 0)):       # flung outwards: longer the further they went
+        for _ in range(m): a = r.random() * 6.283; d = r0 + (r1 - r0) * r.random() ** .7; s_ = size * (.35 + r.random() ** 2) * (1.15 - d * .7); f = blob(f, at[0] + np.cos(a) * d, at[1] + np.sin(a) * d, s_ * (1 + d * 1.6), s_, a, k, .035)
         return f
-    z = np.full((n, n), -9.0)
-    f = blob(z, 0, 0, .44, k=0, w=.5); f = drops(f, 90, .3, .93, .075, 0); cells.append(f)
-    f = blob(z, -.62, .02, .30, .2, 0, 1, .3); f = drops(f, 130, .05, 1.45, .06, 1, (0, .2)) if False else f
-    for _ in range(120): d = r.random() ** .8 * 1.5; a = r.normal() * .19; s_ = .062 * (.3 + r.random() ** 2) * (1.2 - d * .45); f = blob(f, -.68 + np.cos(a) * d, np.sin(a) * d, s_ * (1.4 + d * 1.8), s_, a, 1, .03)
-    cells.append(f)
-    f = blob(z, 0, -.55, .5, .27, 0, 2, .4)             # it runs down a wall
-    for _ in range(11): cx = r.uniform(-.40, .40); l = r.uniform(.3, 1.25) * (1 - abs(cx) * .8); w = r.uniform(.016, .042); f = np.maximum(f, np.where((y > -.6) & (y < -.55 + l), 1 - np.abs(x - cx + wob[2][0] * .05) / (w * 1.35), -9)); f = blob(f, cx, -.55 + l, w * 1.7, w * 2.6, 0, 2, .02)
-    f = drops(f, 30, .3, .8, .045, 2); cells.append(f)
-    f = z                                              # dragged by a hand
-    for i in range(5): cx = -.42 + i * .2; e = np.clip((x + .85) / 1.7, 0, 1); c = cx + .16 * np.sin(e * 2.2 + i * .3); f = np.maximum(f, np.where(np.abs(x) < .88 - .07 * abs(i - 2), 1 - np.abs(y - c + wob[3][1] * .05) / (.088 * (1 - e * .72)) - (noise(47, 300 + i) + .12) * e * 1.5, -9))
-    f = blob(f, -.76, 0, .2, .46, 0, 3, .2); cells.append(f)
-    f = blob(z, -.1, .1, .30, k=4, w=.5); f = blob(f, .28, -.22, .22, k=4, w=.4); f = drops(f, 150, .2, .97, .052, 4); cells.append(f)
-    f = drops(z, 210, .0, .95, .05, 5); cells.append(f)
-    f = z                                              # four claws
-    for i in range(4): c = -.5 + i * .33 + .14 * np.sin((x + 1) * 1.3); w = .075 * np.clip(1 - np.abs(x + .05 * i) / (.9 - .08 * abs(i - 1.5)), 0, 1) ** .6 + 1e-4; f = np.maximum(f, 1 - np.abs(y - c - x * .25 + wob[6][0] * .035) / (w * 1.4))
-    f = drops(f, 40, .2, .9, .03, 6); cells.append(f)
-    f = blob(z, 0, 0, .74, .66, .4, 7, .55); f = blob(f, .52, .34, .24, k=7, w=.3); f = blob(f, -.55, -.38, .2, k=7, w=.3); f = drops(f, 26, .72, .93, .05, 7); cells.append(f)
-    out = np.zeros((n * 2, n * 4))
+    def fingers(f, m, r0, k):                          # a splash reaches out in arms before it breaks into drops
+        for _ in range(m): a = r.random() * 6.283; l = r0 * r.uniform(.7, 1.5); w = r.uniform(.03, .07); f = blob(f, np.cos(a) * l * .8, np.sin(a) * l * .8, l * .55, w, a, k, .06); f = blob(f, np.cos(a) * l * 1.35, np.sin(a) * l * 1.35, w * 1.1, w * .9, a, k, .03)
+        return f
+    f = blob(z, 0, 0, .40, k=0, w=.5); f = fingers(f, 11, .42, 0); cells.append(drops(f, 80, .4, .93, .07, 0))
+    f = blob(z, -.05, .04, .30, .36, .5, 1, .5); f = blob(f, .24, -.2, .2, k=1, w=.4); f = fingers(f, 8, .36, 1); cells.append(drops(f, 110, .3, .95, .055, 1))
+    f = blob(z, 0, 0, .52, .46, 1.1, 2, .4); f = fingers(f, 7, .5, 2); cells.append(drops(f, 40, .55, .92, .06, 2))
+    f = blob(z, 0, 0, .78, .70, .4, 3, .5); f = blob(f, .50, .34, .28, k=3, w=.3); f = blob(f, -.55, -.38, .26, k=3, w=.3); cells.append(drops(f, 14, .80, .93, .04, 3))
+    for q in range(4):                                 # thrown: thick where it hit first, then longer and thinner drops
+        k = 4 + q; wide, m, head = ((.17, 90, .26), (.09, 60, .20), (.30, 130, .16), (.05, 34, .30))[q]; f = blob(z, -.60, 0, head * 1.7, head * .75, 0, k, .28)
+        for _ in range(m): d = r.random() ** .8 * 1.5; a = r.normal() * wide; s_ = .058 * (.3 + r.random() ** 2) * (1.2 - d * .45); f = blob(f, -.68 + np.cos(a) * d, np.sin(a) * d, s_ * (1.6 + d * 2.4), s_, a, k, .03)
+        if q in (1, 3): f = blob(f, -.05, .02, .62, .055, .02, k, .10); f = blob(f, .66, .02, .09, .05, 0, k, .05)
+        cells.append(f)
+    for q in range(4):                                 # it runs down a wall: the body of it high up, the runs below
+        k = 8 + q; a, b, m, lo, hi = ((.46, .25, 11, .3, 1.25), (.30, .30, 7, .4, 1.3), (.60, .18, 15, .15, .9), (.22, .20, 5, .6, 1.35))[q]; f = blob(z, 0, -.55, a, b, 0, k, .4)
+        for _ in range(m): cx = r.uniform(-.85, .85) * a; l = r.uniform(lo, hi) * (1 - abs(cx) * .7); w = r.uniform(.016, .040); f = np.maximum(f, np.where((y > -.6) & (y < -.55 + l), 1 - np.abs(x - cx + wob[k][0] * .06) / (w * 1.35), -9)); f = blob(f, cx, -.55 + l, w * 1.7, w * 2.6, 0, k, .02)
+        cells.append(drops(f, 34, .25, .8, .045, k, (0, -.45)) if q < 3 else drops(f, 12, .2, .5, .04, k, (0, -.5)))
+    cells.append(drops(z, 170, .0, .95, .05, 12)); f = blob(z, 0, 0, .16, k=13, w=.3); cells.append(drops(f, 46, .1, .8, .065, 13))
+    f = blob(z, -.02, .36, .40, .36, .15, 14, .10); f = blob(f, .04, .10, .38, .20, 0, 14, .08)             # a left hand: thumb to the right, fingers up
+    for bx, by, tx, ty, w in ((-.30, .02, -.50, -.50, .085), (-.12, -.06, -.20, -.76, .095), (.07, -.06, .10, -.80, .097), (.25, -.01, .39, -.62, .092), (.36, .36, .74, .08, .105)):
+        for u in np.linspace(.12, 1, 9): f = blob(f, bx + (tx - bx) * u, by + (ty - by) * u, w * (1.05 if u > .9 else .92), None, 0, 14, .035)
+    f = np.where(noise(34, 700) + noise(80, 701) * .7 > .27, np.minimum(f, -.02), f); cells.append(f)
+    f = z                                              # dragged
+    for i in range(5): cx = -.42 + i * .2; e = np.clip((x + .85) / 1.7, 0, 1); c = cx + .16 * np.sin(e * 2.2 + i * .3); f = np.maximum(f, np.where(np.abs(x) < .88 - .07 * abs(i - 2), 1 - np.abs(y - c + wob[15][1] * .05) / (.088 * (1 - e * .72)) - (noise(47, 300 + i) + .12) * e * 1.5, -9))
+    cells.append(blob(f, -.76, 0, .2, .46, 0, 15, .2)); out = np.zeros((n * 4, n * 4))
     for i, f in enumerate(cells):
-        edge = np.clip(.25 + f * 5.5, 0, .5); thick = np.clip(f * 1.5 + noise(23, 500 + i) * .55 + noise(9, 520 + i) * .4, 0, 1); a = edge + (edge >= .5) * thick * .5; rim = np.clip((1 - np.maximum(np.abs(x), np.abs(y))) * 14, 0, 1); row, col = 1 - i // 4, i % 4; out[row * n:(row + 1) * n, col * n:(col + 1) * n] = a * rim
+        edge = np.clip(.25 + f * 5.5, 0, .5); thick = np.clip(f * 1.5 + noise(23, 500 + i) * .45 + noise(9, 520 + i) * .35, 0, 1); a = edge + (edge >= .5) * thick * .5; rim = np.clip((1 - np.maximum(np.abs(x), np.abs(y))) * 14, 0, 1); out[i // 4 * n:(i // 4 + 1) * n, i % 4 * n:(i % 4 + 1) * n] = a * rim
     return shape(out)
+def gore():
+    """Where blood shows first on fur and skin, and where last. It repeats, and every brightness covers the same amount."""
+    n = 512; r = np.random.default_rng(77); a = np.zeros((n, n))
+    for f, w in ((4, 1.), (9, .8), (19, .5), (43, .32), (97, .20)): q = r.random((f, f)); im = Image.fromarray((np.tile(q, (3, 3)) * 255).astype('u1')).resize((n * 3, n * 3), Image.BICUBIC); a += (np.asarray(im)[n:2 * n, n:2 * n] / 255.0 - .5) * w
+    y, x = np.mgrid[0:n, 0:n]
+    for _ in range(130): cx, cy = r.random(2) * n; s_ = 3 + r.random() ** 2 * 17; dx, dy = (x - cx + n / 2) % n - n / 2, (y - cy + n / 2) % n - n / 2; a = np.maximum(a, a + 1.3 * np.clip(1.15 - np.hypot(dx, dy) / s_, 0, .6))
+    o = np.argsort(np.argsort(a, axis=None)).reshape(n, n) / (n * n - 1.0); return Image.fromarray(np.dstack([np.round(o * 255).astype('u1')] * 3), 'RGB')
 def materials():
     """Single materials. Colours marked [HDR] in a shader are plain light; all others go through screen()."""
     r = {}; E = M + '/Effects/'
-    r['shadow'] = material(E + 'ContactShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.55)); r['deskshadow'] = material(E + 'DeskShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.62)); r['veil'] = material(E + 'Veil.mat', shader('Veil'), floats=dict(_Vignette=0, _Fade=0, _Hurt=0, _Spirit=0, _Beast=0)); r['overlay'] = material(f'{M}/UI/Overlay.mat', shader('Overlay')); r['mirror'] = material(f'{M}/Lobby/Mirror.mat', shader('Mirror'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Live=0)); r['tone'] = material(E + 'TonePad.mat', shader('TonePad'), floats=dict(_Glow=.12, _Dots=1), colors=dict(_Tint=(1, 1, 1, 1)))
+    r['shadow'] = material(E + 'ContactShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.55)); r['deskshadow'] = material(E + 'DeskShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.62)); r['veil'] = material(E + 'Veil.mat', shader('Veil'), floats=dict(_Vignette=0, _Fade=0, _Hurt=0, _Spirit=0, _Beast=0, _Spatter=0)); r['overlay'] = material(f'{M}/UI/Overlay.mat', shader('Overlay')); r['mirror'] = material(f'{M}/Lobby/Mirror.mat', shader('Mirror'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Live=0)); r['tone'] = material(E + 'TonePad.mat', shader('TonePad'), floats=dict(_Glow=.12, _Dots=1), colors=dict(_Tint=(1, 1, 1, 1)))
     leg = tex(put(Image.open(PICS + '/legends.png'), f'{T}/Characters/Keycaps', wrap=1, aniso=8, android=48)); r['caps'] = material(f'{M}/Characters/Keycaps.mat', shader('Character'), dict(_BaseMap=leg), dict(_RoughnessOffset=-.537, _MetallicOffset=-1), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)))
-    r['splat'] = material(E + 'Splat.mat', shader('Splat'), dict(_BaseMap=tex(put(stains(), f'{T}/Effects/Stains', wrap=1, aniso=4, android=50, png=True))), dict(_Fade=1), dict(_Color=(.70, .085, .06, 1))); r['sense'] = material(E + 'Sense.mat', shader('Sense'), colors=dict(_Color=(1.4, .05, .02, 1)))
+    r['splat'] = material(E + 'Splat.mat', shader('Splat'), dict(_BaseMap=tex(put(stains(), f'{T}/Effects/Stains', wrap=1, aniso=4, android=50, png=True))), dict(_Shine=1), dict(_Color=(.46, .021, .017, 1), _Dry=(.27, .060, .040, 1))); r['sense'] = material(E + 'Sense.mat', shader('Sense'), colors=dict(_Color=(1.4, .05, .02, 1)))
     s = tex(put(Image.open(PICS + '/scrawls.png'), f'{T}/Characters/Scrawls', wrap=1, aniso=6, android=48)); r['scrawl'] = material(f'{M}/Props/Scrawl.mat', shader('Character'), dict(_BaseMap=s), dict(_MetallicOffset=-1, _AlphaBlend=1, _SrcBlend=5, _DstBlend=10, _ZWrite=0), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)), keywords=['_ALPHABLEND'], queue=2960)
     r['door'] = material(f'{M}/Props/LiftDoor.mat', shader('Character'), tex3(T + '/Surfaces/PaintMetal'), dict(_RoughnessOffset=-.1, _MetallicOffset=.35), dict(_BaseColor=screen((.78, .8, .79)), _EmissionColor=(0, 0, 0, 1)))
     look = dict(puddle=('3a3216', '14110a', .25, .32), dark=('05161a', '010607', .7, .8)); r['water'] = {}

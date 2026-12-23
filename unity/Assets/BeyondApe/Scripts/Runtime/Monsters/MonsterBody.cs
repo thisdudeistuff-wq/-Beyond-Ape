@@ -14,6 +14,8 @@ namespace BeyondApe
         protected sealed class Foot { public Vector3 pos, from, to, rest; public float t = 1; public int group; }
 
         [Tooltip("The bone every other bone hangs from.")] public Transform hips; public Transform skeleton;
+        /// <summary>Its number in the rules.</summary>
+        [System.NonSerialized] public int id;
         public Renderer eyes; public ProbeLit lighting; public Transform contactShadow; public float headHeight = 2.2f;
 
         protected readonly Dictionary<string, Transform> bone = new Dictionary<string, Transform>(); protected readonly Dictionary<string, Vector3> at = new Dictionary<string, Vector3>(); protected readonly List<Foot> feet = new List<Foot>();
@@ -39,18 +41,27 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Time.deltaTime; if (hidden || dt <= 0) return; clock += dt; since += dt; if (fresh) last = pos; Vector3 v = (pos - last) / dt; v.y = 0; vel = Vector3.Lerp(vel, Vector3.ClampMagnitude(v, 9), Mathf.Min(1, dt * 12)); last = pos; Q = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0);
-            Animate(dt); Chew(dt); fresh = false; lighting.At(pos + Vector3.up * 1.3f); contactShadow.SetPositionAndRotation(pos + Vector3.up * 0.012f, Quaternion.identity);
+            Animate(dt); Chew(dt); Stained(dt); fresh = false; lighting.At(pos + Vector3.up * 1.3f); contactShadow.SetPositionAndRotation(pos + Vector3.up * 0.012f, Quaternion.identity);
         }
         protected abstract void Animate(float dt);
         /// <summary>Where its mouth is and which way it points.</summary>
         public void Jaws(out Vector3 p, out Vector3 way) { Transform h = bone.TryGetValue("head", out Transform b) ? b : skeleton; Vector3 v = Q * Vector3.forward; way = v; p = h.position + v * 0.12f; }
+        /// <summary>The bone that something it has torn off stays in: 0 left, 1 right.</summary>
+        public virtual Transform Grasp(int i) => bone.TryGetValue(i == 1 ? "handR" : "handL", out Transform b) ? b : skeleton;
+        private Vector4 gore, shown; private static readonly int GoreAt = Shader.PropertyToID("_GoreAt");
+        /// <summary>Blood on its hands, its mouth, its chest, everywhere.</summary>
+        public void Stain(Vector4 g) => gore = Vector4.Min(Vector4.one, gore + g);
+        private void Stained(float dt)
+        {
+            if (gore != Vector4.zero) gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (WaterVolume.Any && WaterVolume.HeightAt(pos + Vector3.up * 0.2f) > pos.y + 0.5f ? 0.3f : 0.008f)); if ((gore - shown).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shown != Vector4.zero)) return; shown = gore; Vector4 g = Settings.Data.softScares ? gore * 0.25f : gore; foreach (Renderer r in all) foreach (Material m in r.sharedMaterials) if (m && m.HasProperty(GoreAt)) m.SetVector(GoreAt, g);
+        }
         /// <summary>In the middle of killing somebody: how hard it is striking right now, 0 to 1.</summary>
         protected float Blow => state == MonsterState.Maul ? Killing.Blow(since) : 0;
         /// <summary>Holding somebody, whether or not there is still hope for them.</summary>
         protected bool Holds => state == MonsterState.Grab || state == MonsterState.Maul;
         private float chewAt;
         /// <summary>The sound of it eating.</summary>
-        protected void Chew(float dt) { if (state != MonsterState.Feed || (chewAt -= dt) > 0) return; chewAt = 0.35f + Random.value * 0.5f; Sound.Play("chew" + Random.Range(0, 3), look, 0.75f, 0.9f + Random.value * 0.2f, 1.6f, 16); if (Effects.Instance && Random.value < 0.6f) Effects.Instance.Blood(look + Vector3.up * 0.15f, Vector3.up * 0.8f, 3); }
+        protected void Chew(float dt) { if (state != MonsterState.Feed || (chewAt -= dt) > 0) return; chewAt = 0.35f + Random.value * 0.5f; Sound.Play("chew" + Random.Range(0, 3), look, 0.75f, 0.9f + Random.value * 0.2f, 1.6f, 16); if (Blood.Instance && Random.value < 0.6f && !Settings.Data.softScares) Blood.Instance.Burst(look + Vector3.up * 0.15f, Vector3.up * 0.8f, 4, 0.5f); }
 
         // ---- shared moves
         protected static Vector3? Victim(int seat) { NetPlayer p = seat > 0 ? NetPlayer.BySeat(seat) : null; return p && p.Seen ? p.Shown.head : (Vector3?)null; }
@@ -69,7 +80,7 @@ namespace BeyondApe
         private void Step(Vector3 p, float heavy)
         {
             Sound.Play(Kind == MonsterKind.Lank ? "lank_step" : Kind == MonsterKind.Hark ? "hark_step" : "bather_step", p, 0.3f + heavy * 0.7f, 1, 1.8f, 30); PlayerRig me = PlayerRig.Instance; if (!me) return; float d = Vector3.Distance(p, me.Head);
-            if (heavy > 0.7f && d < 6) me.Buzz((1 - d / 6) * 0.35f, 0.04f); if (heavy > 0.5f && d < 12 && Effects.Instance) Effects.Instance.Dust(p, Vector3.up, 1.5f, Effects.DustOf(Surface.Concrete));
+            if (heavy > 0.7f && d < 6) me.Buzz((1 - d / 6) * 0.35f, 0.04f); if (heavy > 0.5f && d < 12 && Effects.Instance) Effects.Instance.Dust(p, Vector3.up, 1.5f, Effects.DustOf(Footfall.Under(p + Vector3.up * 0.3f, p)));
         }
         /// <summary>Bend a chain of bones so the last one faces a point, sharing the turn out and respecting a limit.</summary>
         protected void Aim(string[] names, Vector3 to, Quaternion basis, float limit, float roll = 0)

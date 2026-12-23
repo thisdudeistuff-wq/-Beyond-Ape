@@ -44,16 +44,21 @@ namespace BeyondApe
     public sealed class FriendSteps
     {
         private readonly bool[] down = new bool[2]; private readonly float[] since = new float[2]; private bool air; private float fell, high, breath; private Loop pant;
-        public void Tick(in BodyPose p, float[] handSpeed, float size, bool shown, float dt)
+        public void Tick(in BodyPose p, float[] handSpeed, float size, bool shown, float dt, ApeBody body)
         {
             if (!shown) { Quiet(); return; } float fast = p.velocity.magnitude; bool any = false;
             for (int i = 0; i < 2; i++)
             {
-                bool now = (p.flags & (i == 0 ? PoseFlags.TouchL : PoseFlags.TouchR)) != 0; since[i] += dt; any |= now | (p.flags & (i == 0 ? PoseFlags.LatchL : PoseFlags.LatchR)) != 0; if (now == down[i]) continue; down[i] = now; Vector3 at = i == 0 ? p.left : p.right; if (!now || since[i] < 0.09f) continue; since[i] = 0;
+                bool now = (p.flags & (i == 0 ? PoseFlags.TouchL : PoseFlags.TouchR)) != 0; since[i] += dt; any |= now | (p.flags & (i == 0 ? PoseFlags.LatchL : PoseFlags.LatchR)) != 0; if (now == down[i]) continue; down[i] = now; Vector3 at = i == 0 ? p.left : p.right; if (!now || since[i] < 0.09f) continue; since[i] = 0; Print(p, i, at, size, body);
                 if (air && fell < -2.2f) Footfall.Land(Footfall.Under(p.head, at), at, -fell, size); else Footfall.Step(Footfall.Under(p.head, at), at, Mathf.Max(0.6f, handSpeed[i]), fast, size, false);
             }
             if (any) { if (p.velocity.y > 2.6f && high < 0.5f) { Footfall.Jump(Footfall.Under(p.head, p.head + Vector3.down * 0.9f), p.head + Vector3.down * (0.6f * size), p.velocity.y, size); high = 1; } air = false; fell = 0; } else { air = true; fell = Mathf.Min(fell, p.velocity.y); } if (p.velocity.y < 0.5f) high = 0;
             if (size > 1.2f) { pant ??= Sound.Loop("beast_breath", p.head, 0, 2.2f, 24, 0.6f); breath += ((0.45f + Mathf.Clamp01(fast / 6) * 0.45f) - breath) * Mathf.Min(1, dt * 2); pant.pos = p.head; pant.gain = breath; pant.rate = 0.92f + Mathf.Clamp01(fast / 6) * 0.25f; } else Quiet();
+        }
+        /// <summary>Their hands leave prints too.</summary>
+        private static void Print(in BodyPose p, int i, Vector3 at, float size, ApeBody body)
+        {
+            if (!Blood.Instance || body.ink[i] < 0.12f && !Blood.Instance.Wet(at)) return; Vector3 way = at - p.head; if (PhysicsWorld.Instance.Sweep(at + Vector3.up * 0.2f, 0, Vector3.down * 0.45f, 0, out SweepHit h) || PhysicsWorld.Instance.Sweep(p.head, 0, way + way.normalized * 0.25f, 0, out h)) if (!h.body) Blood.Step(ref body.ink[i], i, h.point, h.normal, (i == 0 ? p.leftRot : p.rightRot) * Vector3.forward, size);
         }
         public void Quiet() { if (pant == null) return; pant.Stop(0.4f); pant = null; }
     }

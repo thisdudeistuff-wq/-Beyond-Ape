@@ -35,12 +35,12 @@ namespace BeyondApe
             if (stun) Aim(Neck, World(new Vector3(Mathf.Sin(clock * 13) * 2, 0.4f, 1)), b, 1.3f, Mathf.Sin(clock * 17) * 0.5f); else Aim(Neck, look, b, 1.45f, (stalk ? 0.42f : 0.08f) * Mathf.Sin(clock * 0.37f) + twitch * 0.8f);
             jaw += ((feed ? 0.35f + Mathf.Sin(clock * 9) * 0.35f : chase || grab ? 0.75f + Mathf.Sin(clock * 21) * 0.08f + blow * 0.35f : reach ? 0.5f : stun ? 0.6f : stalk ? 0 : 0.08f) - jaw) * K(grab || feed ? 16 : 5); bone["jaw"].localRotation = Turn.X(-jaw);
 
-            Vector3? v = grab ? Victim(target) : null;
+            Vector3? v = grab ? Victim(target) : null; Vector3 T0 = default;
             for (int i = 0; i < 2; i++)
             {
                 float s = i == 1 ? 1 : -1; Foot F = feet[i], O = feet[1 - i]; legs[i].Reach(F.pos + Vector3.up * (0.075f + (F.t < 1 ? 0.03f : 0)), Q * new Vector3(s * 0.18f, 0.1f, 1)); foot[i].rotation = Q * Turn.X(F.t < 1 ? -Mathf.Sin(F.t * Mathf.PI) * 0.5f : 0);
                 float swing = Mathf.Sin((O.t < 1 ? O.t : 0) * Mathf.PI) * (0.3f + run * 0.3f); Vector3 T;
-                if (v.HasValue) T = v.Value + Q * new Vector3(s * (0.17f + blow * 0.42f), -0.10f + Mathf.Sin(clock * 30 + i) * 0.008f - blow * 0.28f * (i == 0 ? 1 : 0.4f), -0.04f + blow * 0.12f);
+                bool have = grab && Killing.Hands(id, i, out T0); if (have) T = T0; else if (v.HasValue) T = v.Value + Q * new Vector3(s * (0.17f + blow * 0.42f), -0.10f + Mathf.Sin(clock * 30 + i) * 0.008f - blow * 0.28f * (i == 0 ? 1 : 0.4f), -0.04f + blow * 0.12f);
                 else if (feed) T = look + Q * new Vector3(s * 0.22f, 0.12f + Mathf.Max(0, Mathf.Sin(clock * 3.4f + i * 2.6f)) * 0.38f, -0.12f);
                 else if (reach) T = look + Q * new Vector3(s * 0.24f, Mathf.Sin(clock * 6 + i * 2) * 0.22f - (pose != 0 ? 0 : 0.25f), 0);
                 else if (chase) T = World(new Vector3(s * (0.36f - 0.1f * Mathf.Sin(clock * 8)), 1.42f + Mathf.Sin(clock * 8.5f + i * Mathf.PI) * 0.26f, (look - pos).magnitude < 4 ? 1.15f : 0.62f + swing * 0.4f));

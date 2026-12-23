@@ -28,6 +28,7 @@ Material:
     - _Beast: 0
     - _Fade: 0
     - _Hurt: 0
+    - _Spatter: 0
     - _Spirit: 0
     - _Vignette: 0
     m_Colors: []

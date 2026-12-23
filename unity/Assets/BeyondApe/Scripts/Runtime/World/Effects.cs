@@ -8,21 +8,17 @@ namespace BeyondApe
     {
         public static Effects Instance { get; private set; }
         [Tooltip("Smoke puffs, sparks, drops and chips. Each uses the Beyond Ape/Particle shader.")] public Material puff; public Material spark, drop, chip, glow;
-        [Tooltip("Stains, four across and two down.")] public Material splat;
 
         // One per kind of surface, in the order of the Surface list.
         private static readonly uint[] DustColors = { 0x9a917c, 0xb5a468, 0xc9b264, 0x9a958c, 0x6b625a, 0xb8c6c4, 0x9c7a55, 0x9fc6c6, 0x9fc6c6, 0x7a6e62, 0xb07060, 0x9c6a66, 0xc0d0d0, 0x6f8a4a };
-        private ParticleSystem dust, steam, haze, sparks, drops, chips, sparkle, motes, embers, blood, mist;
-        private sealed class Stain { public Transform at; public MeshRenderer show; public float born, size; }
-        private readonly System.Collections.Generic.List<Stain> stains = new System.Collections.Generic.List<Stain>(); private Mesh[] shapes; private int next; private const int Stains = 64;
+        private ParticleSystem dust, steam, haze, sparks, drops, chips, sparkle, motes, embers, mist, bits;
 
         private void Awake()
         {
-            Instance = this; dust = Make("Dust", puff, 160, 0, 3, 3.4f, 1.6f); steam = Make("Steam", puff, 220, 0, 1.4f, 7, 1.2f); haze = Make("Haze", puff, 90, 0, 0.2f, 2.6f, 0); sparks = Make("Sparks", spark, 120, 0.7f, 0.6f, 1, 0); drops = Make("Drops", drop, 160, 0.92f, 0.3f, 1, 0); chips = Make("Chips", chip, 70, 0.92f, 0.4f, 1, 6); sparkle = Make("Sparkle", glow, 120, 0.12f, 2, 1, 0); embers = Make("Embers", glow, 160, 0, 0.8f, 1, 0); motes = Make("Motes", drop, 80, 0, 0.1f, 1, 0); blood = Make("Blood", drop, 260, 1, 0.4f, 1, 0); mist = Make("Mist", puff, 60, 0.1f, 2.4f, 3, 1.4f);
-            ParticleSystemRenderer b = blood.GetComponent<ParticleSystemRenderer>(); b.renderMode = ParticleSystemRenderMode.Stretch; b.lengthScale = 1.7f; b.velocityScale = 0.035f;
+            Instance = this; dust = Make("Dust", puff, 160, 0, 3, 3.4f, 1.6f); steam = Make("Steam", puff, 220, 0, 1.4f, 7, 1.2f); haze = Make("Haze", puff, 90, 0, 0.2f, 2.6f, 0); sparks = Make("Sparks", spark, 120, 0.7f, 0.6f, 1, 0); drops = Make("Drops", drop, 160, 0.92f, 0.3f, 1, 0); chips = Make("Chips", chip, 70, 0.92f, 0.4f, 1, 6); sparkle = Make("Sparkle", glow, 120, 0.12f, 2, 1, 0); embers = Make("Embers", glow, 160, 0, 0.8f, 1, 0); motes = Make("Motes", drop, 80, 0, 0.1f, 1, 0); mist = Make("Mist", puff, 80, 0.06f, 2.6f, 2.6f, 1.2f); bits = Make("Bits", chip, 140, 0.95f, 0.5f, 1, 7);
             ParticleSystemRenderer r = sparks.GetComponent<ParticleSystemRenderer>(); r.renderMode = ParticleSystemRenderMode.Stretch; r.lengthScale = 2.4f; r.velocityScale = 0.02f;
         }
-        private void OnDestroy() { if (Instance == this) Instance = null; if (shapes != null) foreach (Mesh m in shapes) if (m) Destroy(m); }
+        private void OnDestroy() { if (Instance == this) Instance = null; }
 
         private ParticleSystem Make(string n, Material m, int max, float gravity, float drag, float grow, float spin)
         {
@@ -46,32 +42,42 @@ namespace BeyondApe
         public void Splash(Vector3 p, float s) { float r = 1 + s * 0.6f; for (int i = 0; i < 6 + s * 5; i++) Put(drops, p, new Vector3(R(r), 0.8f + Random.value * r, R(r)), 0.012f + Random.value * 0.02f, 0.6f, new Color(0.5f, 0.72f, 0.72f, 0.6f)); }
         public void Sparkle(Vector3 p, Color c, int n = 14) { c.a = 0.9f; for (int i = 0; i < n; i++) Put(sparkle, p, new Vector3(R(1.5f), R(1.5f) + 0.7f, R(1.5f)), 0.012f + Random.value * 0.02f, 0.5f + Random.value * 0.5f, c); }
         /// <summary>How bright a thing would look here. Particles are light, so whatever is not a lamp has to be told.</summary>
-        private static float Lit(Vector3 p) { Level l = Level.Current; return l && l.Nav != null ? 0.14f + 0.86f * l.Shown(l.Nav.ZoneAt(p)) : 1; }
+        public static float Lit(Vector3 p) { Level l = Level.Current; return l && l.Nav != null ? 0.14f + 0.86f * l.Shown(l.Nav.ZoneAt(p)) : 1; }
         /// <summary>One slow spark rising from something that is not quite gone.</summary>
         public void Ember(Vector3 p) => Put(embers, p, new Vector3(R(0.12f), 0.28f + Random.value * 0.3f, R(0.12f)), 0.010f + Random.value * 0.012f, 1.4f + Random.value * 1.2f, new Color(1, 0.5f, 0.16f, 0.8f));
-        public void Blood(Vector3 p, Vector3 way, int n)
+        /// <summary>Red mist: what is too fine to fall.</summary>
+        public void RedMist(Vector3 p, Vector3 way, int n, float size, float life = 0.7f) { float k = Lit(p); for (int i = 0; i < n; i++) Put(mist, p, way + new Vector3(R(0.5f), R(0.4f), R(0.5f)), size * (0.8f + Random.value * 0.6f), life * (0.7f + Random.value * 0.5f), new Color(0.13f * k, 0.007f * k, 0.006f * k, 0.30f)); }
+
+        // ---- what breaks off, or jumps up, when something hits a surface hard
+        private static readonly Color Grey = new Color(0.34f, 0.32f, 0.29f), Plank = new Color(0.36f, 0.21f, 0.10f), Glaze = new Color(0.55f, 0.72f, 0.72f), Leaf = new Color(0.10f, 0.20f, 0.05f), Rust = new Color(0.22f, 0.10f, 0.05f);
+        private void Bits(Vector3 p, Vector3 n, int count, Color c, float size, float thin, float speed)
         {
-            float k = Lit(p), r = 1.2f + way.magnitude * 0.55f; for (int i = 0; i < n; i++) { float red = (0.10f + Random.value * 0.12f) * k; Put(blood, p + new Vector3(R(0.16f), R(0.16f), R(0.16f)), way * (0.35f + Random.value * 0.9f) + new Vector3(R(r), R(r) + 0.5f, R(r)), 0.012f + Random.value * Random.value * 0.05f, 0.5f + Random.value * 0.6f, new Color(red, red * 0.045f, red * 0.03f, 1)); }
-            for (int i = 0; i < n / 7; i++) Put(mist, p, way * 0.3f + new Vector3(R(0.8f), R(0.6f), R(0.8f)), 0.3f + Random.value * 0.3f, 0.5f + Random.value * 0.4f, new Color(0.10f * k, 0.006f * k, 0.005f * k, 0.34f));
+            float k = Lit(p); c = new Color(c.r * k, c.g * k, c.b * k, 1); for (int i = 0; i < count; i++) { float s = size * (0.5f + Random.value), t = 0.75f + Random.value * 0.5f; var e = new ParticleSystem.EmitParams { position = p + n * 0.02f, velocity = n * (speed * (0.4f + Random.value * 0.8f)) + new Vector3(R(speed * 1.3f), R(speed * 0.6f), R(speed * 1.3f)), startSize3D = new Vector3(s * thin, s, s), startLifetime = 0.45f + Random.value * 0.5f, startColor = new Color(c.r * t, c.g * t, c.b * t, 1), rotation = Random.value * 360 }; bits.Emit(e, 1); }
         }
+        /// <summary>Something heavy has hit something solid. Every kind of surface answers in its own way.</summary>
+        /// <param name="k">How hard, from 0 to 1.</param>
+        public void Impact(Vector3 p, Vector3 n, Surface on, float k)
+        {
+            k = Mathf.Clamp01(k); int m = 2 + (int)(k * 10); float v = 0.9f + k * 1.8f; Color dust = DustOf(on); switch (on)
+            {
+                case Surface.Carpet: case Surface.Fabric: Dust(p, n, 2 + k * 5, dust); Bits(p, n, m / 2, dust * 0.6f, 0.012f, 0.4f, v * 0.5f); break;
+                case Surface.Wood: Dust(p, n, 1 + k * 3, dust); Bits(p, n, m + 2, Plank, 0.045f, 0.18f, v); break;
+                case Surface.Metal: case Surface.Climb: Sparks(p + n * 0.02f, 3 + (int)(k * 13)); Bits(p, n, m / 3, Rust, 0.014f, 1, v * 0.7f); Dust(p, n, k * 2, dust); break;
+                case Surface.Tile: case Surface.Glass: Dust(p, n, 1 + k * 2.5f, dust); Bits(p, n, m, Glaze, 0.022f, 0.7f, v * 1.1f); break;
+                case Surface.Water: case Surface.Wet: Splash(p, 0.8f + k * 2.4f); break;
+                case Surface.Foliage: Bits(p, n, m, Leaf, 0.04f, 0.5f, v * 0.6f); break;
+                case Surface.Bouncy: Dust(p, n, 1, dust); break;
+                default: Dust(p, n, 2 + k * 5, dust); Bits(p, n, m, Grey, 0.022f, 0.8f, v); break;
+            }
+        }
+        /// <summary>Something has hit a body: tufts of fur, and a little blood that goes the way it was hit.</summary>
+        public void Flesh(Vector3 p, Vector3 way, float k) { Bits(p, way * 0.5f + Vector3.up * 0.3f, 4 + (int)(k * 6), new Color(0.11f, 0.065f, 0.04f), 0.030f, 0.22f, 1.1f); Dust(p, way, 1.5f, new Color(0.10f, 0.07f, 0.05f)); if (BeyondApe.Blood.Instance) BeyondApe.Blood.Instance.Burst(p, way * 1.5f + Vector3.up * 0.6f, 3 + (int)(k * 6), 0.8f); }
         /// <summary>Black smoke that comes off something changing its shape.</summary>
         public void Smoke(Vector3 p, int n, float wide) { for (int i = 0; i < n; i++) Put(haze, p + new Vector3(R(0.5f), R(0.7f), R(0.5f)), new Vector3(R(wide), 0.25f + Random.value * 0.4f, R(wide)), 0.45f + Random.value * 0.6f, 0.8f + Random.value * 1.1f, new Color(0.006f, 0.005f, 0.006f, 0.42f)); }
-        /// <summary>A stain on a wall or floor. The oldest ones go first.</summary>
-        public void Splat(Vector3 at, Vector3 normal, float size)
-        {
-            if (!splat) return; Stain s; if (stains.Count < Stains) { s = Fresh(); stains.Add(s); } else { s = stains[next]; next = (next + 1) % Stains; } if (!s.at) return;
-            s.born = Time.time; s.size = size; s.at.GetComponent<MeshFilter>().sharedMesh = shapes[Random.Range(0, shapes.Length)]; s.at.SetPositionAndRotation(at + normal * (0.004f + stains.IndexOf(s) * 0.00012f), Quaternion.LookRotation(-normal, Mathf.Abs(normal.y) > 0.7f ? Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward : Vector3.up)); s.at.localScale = Vector3.one * (size * 0.4f); s.show.enabled = true;
-        }
-        private Stain Fresh()
-        {
-            if (shapes == null) { shapes = new Mesh[8]; for (int i = 0; i < 8; i++) { float u = i % 4 / 4f, v = i / 4 / 2f; shapes[i] = new Mesh { name = "Stain " + i, vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(-0.5f, 0.5f), new Vector3(0.5f, 0.5f) }, uv = new[] { new Vector2(u, v), new Vector2(u + 0.25f, v), new Vector2(u, v + 0.5f), new Vector2(u + 0.25f, v + 0.5f) }, colors = new[] { Color.white, Color.white, Color.white, Color.white }, triangles = new[] { 0, 2, 1, 2, 3, 1 } }; shapes[i].RecalculateBounds(); } }
-            var g = new GameObject("Stain", typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(transform, false); MeshRenderer r = g.GetComponent<MeshRenderer>(); r.sharedMaterial = splat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off; return new Stain { at = g.transform, show = r };
-        }
-        private void Update() { foreach (Stain s in stains) { float a = Time.time - s.born; if (a < 0.4f && s.at) s.at.localScale = Vector3.one * (s.size * Mathf.Lerp(0.4f, 1, 1 - Mathf.Pow(1 - Mathf.Clamp01(a / 0.35f), 3))); } }
         /// <summary>A glowing speck drifting out of a doorway.</summary>
         public void Ember(Vector3 p, Vector3 v, Color c) { c.a = 0.7f; Put(embers, p, v, 0.012f, 1.6f, c); }
         /// <summary>One speck of dust hanging in the air near the player.</summary>
         public void Mote(Vector3 head, float light) => Put(motes, head + new Vector3(R(6), (Random.value - 0.3f) * 2, R(6)), new Vector3(R(0.12f), 0, R(0.12f)), 0.006f + Random.value * 0.007f, 5, new Color(0.6f, 0.55f, 0.4f, 0.22f * Mathf.Min(1, light)));
-        public void ClearAll() { foreach (ParticleSystem p in GetComponentsInChildren<ParticleSystem>()) p.Clear(); foreach (Stain s in stains) if (s.show) s.show.enabled = false; }
+        public void ClearAll() { foreach (ParticleSystem p in GetComponentsInChildren<ParticleSystem>()) p.Clear(); if (BeyondApe.Blood.Instance) BeyondApe.Blood.Instance.ClearAll(); }
     }
 }

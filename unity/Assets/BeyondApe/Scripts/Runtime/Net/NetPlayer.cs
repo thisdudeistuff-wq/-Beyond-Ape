@@ -67,7 +67,7 @@ namespace BeyondApe
             bool shine = HasShown && Seen && (big || Time.time < shineUntil); if (glare && glare.activeSelf != shine) glare.SetActive(shine); if (shine) { Vector3 e = (body.eyeL.position + body.eyeR.position) / 2; glare.transform.SetPositionAndRotation(e, body.headRot); glare.transform.localScale = Vector3.one * (body.size * (big ? 1 : 0.8f + 0.2f * Mathf.Sin(Time.time * 9))); }
             body.snarl = big ? 0.12f + 0.06f * Mathf.Sin(Time.time * 1.9f + Seat) : 0; body.tremble = 0; if (!turning) return; float t = Time.time - turnAt, full = startled || !Row.Shows ? Quick : Slow; body.tremble = Row.Shows ? Mathf.Clamp01(t / full) : 0.3f; if (Row.Shows) body.snarl = Mathf.Clamp01(t / full);
             Effects fx = Effects.Instance; if (fx && Seen && Random.value < dt * 26) fx.Smoke(Shown.head + Vector3.down * 0.35f, 1, 0.8f); if (t < full) return;
-            ApeBody old = body; big = Row.Shows; turning = startled = false; old.Shown = false; old.gameObject.SetActive(false); body.gameObject.SetActive(true); body.Snap(); body.Shown = Seen; if (fx && HasShown) { fx.Smoke(Shown.head + Vector3.down * 0.3f, 22, 1.5f); if (big) fx.Blood(Shown.head + Vector3.down * 0.4f, Vector3.up, 5); } if (big && HasShown) Sound.Play("beast_roar", Shown.head, Settings.Data.softScares ? 0.4f : 0.9f, 1, 3, 60);
+            ApeBody old = body; big = Row.Shows; turning = startled = false; old.Shown = false; old.gameObject.SetActive(false); body.gameObject.SetActive(true); body.Snap(); body.Shown = Seen; if (fx && HasShown) { fx.Smoke(Shown.head + Vector3.down * 0.3f, 22, 1.5f); if (big && Blood.Instance) Blood.Instance.Burst(Shown.head + Vector3.down * 0.4f, Vector3.up, 7, 0.9f); } if (big && HasShown) Sound.Play("beast_roar", Shown.head, Settings.Data.softScares ? 0.4f : 0.9f, 1, 3, 60);
         }
         /// <summary>Something being tried on in the shop, seen only by you until it is bought.</summary>
         public string Preview { get => preview; set { if (preview == value) return; preview = value; Refresh(); } }
@@ -104,31 +104,21 @@ namespace BeyondApe
         {
             PlayerRig rig = PlayerRig.Instance; if (!rig) return; ArmSolver s = rig.Solver; PoseFlags f = PoseFlags.None;
             for (int i = 0; i < 2; i++) { HandState h = s.hands[i]; if (h.touching && !h.latched) f |= i == 0 ? PoseFlags.TouchL : PoseFlags.TouchR; if (h.latched || rig.carrying[i]) f |= i == 0 ? PoseFlags.LatchL : PoseFlags.LatchR; }
-            MicCapture mic = MicCapture.Instance; if (rig.torch) f |= PoseFlags.Torch; if (s.submerged > 0.3f) f |= PoseFlags.Water; if (mic && mic.Talking) f |= PoseFlags.Speaking;
+            MicCapture mic = MicCapture.Instance; if (rig.torch) f |= PoseFlags.Torch; if (s.submerged > 0.3f) f |= PoseFlags.Water; if (mic && mic.Talking) f |= PoseFlags.Speaking; if (!rig.InHeadset) f |= PoseFlags.Desk;
             var p = new BodyPose { head = rig.Head, headRot = rig.HeadRot, left = rig.hands[0], right = rig.hands[1], leftRot = rig.handRots[0], rightRot = rig.handRots[1], velocity = rig.Velocity, c0 = rig.controls[0].curlIndex, c1 = rig.controls[0].curlRest, c2 = rig.controls[1].curlIndex, c3 = rig.controls[1].curlRest, voice = mic ? mic.Level : 0, flags = f };
-            Apply(p, dt); HasShown = rig.Placed; body.aim = rig.Aim; body.Shown = Seen = rig.Placed && !ghost; body.watchOn = rig.InHeadset && GameDirector.Instance && rig.Placed;
+            Apply(p, dt); HasShown = rig.Placed; body.aim = rig.Aim; body.Shown = Seen = rig.Placed && !ghost && !Killing.Gone(Seat); body.watchOn = rig.InHeadset && GameDirector.Instance && rig.Placed;
             Latest = p; HasPose = rig.Placed; if (!rig.Placed) return; acc += dt; if (acc < Rate) return; acc = Mathf.Min(acc - Rate, Rate); PoseRpc(new PosePacket(p, Stamp));
         }
 
+        /// <summary>Something else decides where this body is right now. What the network said stays as it was.</summary>
+        public void Repose(in BodyPose p) => Apply(p, 0);
+
         private void Friend(float dt)
         {
-            bool on = Track.Sample(Time.realtimeSinceStartupAsDouble * 1000, out BodyPose p) && !ghost; Seen = HasShown = on; body.Shown = on; tag.gameObject.SetActive(on && Settings.Data.names && !Row.Shows); steps.Tick(p, handSpeed, big ? Beast.Size : 1, on, dt); if (!on) return; Fight(ref p, dt);
+            bool on = Track.Sample(Time.realtimeSinceStartupAsDouble * 1000, out BodyPose p) && !ghost && !Killing.Gone(Seat); Seen = HasShown = on; body.Shown = on; tag.gameObject.SetActive(on && Settings.Data.names && !Row.Shows); steps.Tick(p, handSpeed, big ? Beast.Size : 1, on, dt, body); if (!on) return;
             PlayerRig rig = PlayerRig.Instance; Vector3 me = rig ? rig.Head : p.head; p.voice = mouth.Place(p.head + p.headRot * new Vector3(0, -0.05f, 0.12f), Profile.Muted(Row.id.ToString()), dt);
             for (int i = 0; i < 2; i++) { Vector3 h = i == 0 ? p.left : p.right; if (dt > 0) handSpeed[i] = Mathf.Lerp(handSpeed[i], (h - lastHand[i]).magnitude / dt, 0.4f); lastHand[i] = h; }
             body.lookAt = (me - p.head).sqrMagnitude < 36 ? me : (Vector3?)null; Apply(p, dt); body.aim = (p.headRot * Vector3.forward + Vector3.down * 0.06f).normalized; body.beamAllowed = BeamBudget.Allows(this, me); tag.Follow(p.head, me, mouth.Live, Profile.Muted(Row.id.ToString()));
-        }
-
-        /// <summary>A beast at its victim's throat, and a victim who has stopped fighting. The real arms of either may be doing something else entirely.</summary>
-        private void Fight(ref BodyPose p, float dt)
-        {
-            bool limp = Killing.Limp(Seat, out float gone); body.limp = Mathf.MoveTowards(body.limp, limp ? 1 : 0, dt * 2.5f); if (limp)
-            {
-                float jerk = Killing.Blow(gone); Quaternion q = p.headRot; p.headRot = q * Quaternion.Euler(35 * body.limp - jerk * 50, Mathf.Sin(gone * 5) * 14, 24 * body.limp * (Seat % 2 == 0 ? 1 : -1) + jerk * 18); Vector3 side = q * Vector3.right; side.y = 0; side.Normalize();
-                p.left = Vector3.Lerp(p.left, p.head + new Vector3(0, -0.72f + jerk * 0.35f, 0) - side * (0.2f + jerk * 0.16f), body.limp); p.right = Vector3.Lerp(p.right, p.head + new Vector3(0, -0.74f + jerk * 0.3f, 0) + side * (0.2f + jerk * 0.2f), body.limp); p.flags &= ~(PoseFlags.TouchL | PoseFlags.TouchR | PoseFlags.LatchL | PoseFlags.LatchR); return;
-            }
-            if (!big || !Killing.By(Seat, out Vector3 prey, out float t)) return; Vector3 to = prey - p.head; if (to.magnitude > 3.2f) return; Vector3 fw = to.normalized, r = Vector3.Cross(Vector3.up, fw).normalized; p.headRot = Quaternion.Slerp(p.headRot, Quaternion.LookRotation(fw), 0.85f);
-            float blow = t < 0 ? 0 : Killing.Blow(t); int hand = t < 0 ? -1 : t < 0.6f ? 0 : t < 1.2f ? 1 : 2; p.head += fw * (hand == 2 ? blow * 0.32f : blow * 0.1f); body.snarl = 1;
-            for (int i = 0; i < 2; i++) { float s = i == 1 ? 1 : -1; bool swing = hand == i || hand == 2; Vector3 hold = prey + r * (s * 0.24f) + Vector3.down * 0.18f, up = prey + r * (s * 0.75f) + Vector3.up * 0.55f - fw * 0.5f, at = swing && t >= 0 ? Vector3.Lerp(up, hold - r * (s * 0.4f) + Vector3.down * 0.3f, blow) : hold; if (i == 0) { p.left = at; p.leftRot = Quaternion.LookRotation((prey - at + fw * 0.2f).normalized, Vector3.up); } else { p.right = at; p.rightRot = Quaternion.LookRotation((prey - at + fw * 0.2f).normalized, Vector3.up); } } p.c0 = p.c1 = p.c2 = p.c3 = 0.35f;
         }
 
         private void Apply(in BodyPose p, float dt)

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace BeyondApe
 {
-    [Flags] public enum PoseFlags : byte { None = 0, TouchL = 1, TouchR = 2, LatchL = 4, LatchR = 8, Torch = 16, Water = 32, Speaking = 64 }
+    [Flags] public enum PoseFlags : byte { None = 0, TouchL = 1, TouchR = 2, LatchL = 4, LatchR = 8, Torch = 16, Water = 32, Speaking = 64, Desk = 128 }
 
     /// <summary>A dressed, animated ape driven only by a head and two hands. Everything else is worked out here.</summary>
     [DefaultExecutionOrder(20)]
@@ -29,10 +29,20 @@ namespace BeyondApe
         [NonSerialized] public bool own, watchOn, beamAllowed = true;
         /// <summary>How far the mouth hangs open by itself, how much it shakes, and how limp it is.</summary>
         [NonSerialized] public float snarl, tremble, limp;
+        // ---- what a monster's hands do to it. Set again every frame by whoever has hold of it; it all lets go by itself.
+        /// <summary>How much the body hangs from somebody's hands instead of from its own head, and which way round.</summary>
+        [NonSerialized] public float hang; [NonSerialized] public Quaternion hung = Quaternion.identity;
+        /// <summary>The head being pulled away from the neck, the hips from the ribs, and the chest from its middle. In metres.</summary>
+        [NonSerialized] public Vector3 headPull, waistPull; [NonSerialized] public float wide;
+        /// <summary>Blood on this body, from 0 to 1: hands and forearms, around the mouth, on the chest, everywhere.</summary>
+        [NonSerialized] public Vector4 gore;
+        /// <summary>How much of it is still wet on each hand. It comes off a little with every print.</summary>
+        [NonSerialized] public readonly float[] ink = new float[2];
         public Look Look { get; private set; }
         public Vector3 Mouth => headPos + headRot * new Vector3(0, -0.05f, 0.12f);
 
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor");
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor"), GoreAt = Shader.PropertyToID("_GoreAt");
+        private Vector4 shownGore; private Dictionary<string, Transform> named; private Vector3 bellyAt;
         private struct Grip { public Vector3 f, t, p, curl, thumb; }
         private readonly Grip[] bind = new Grip[2]; private readonly Limb[] limb = new Limb[2];
         private readonly Dictionary<string, GameObject> worn = new Dictionary<string, GameObject>();
@@ -42,7 +52,7 @@ namespace BeyondApe
         {
             clock = UnityEngine.Random.value * 10; blinkAt = 1 + UnityEngine.Random.value * 3;
             Vector3 At(Transform t) => transform.InverseTransformPoint(t.position);
-            neckAt = At(neck); chestAt = At(chest); headAt = At(head);
+            neckAt = At(neck); chestAt = At(chest); headAt = At(head); bellyAt = belly.localPosition;
             for (int i = 0; i < 2; i++)
             {
                 float s = i == 1 ? 1 : -1; var g = new Grip { f = new Vector3(s * 0.7071f, -0.7071f, 0), t = Vector3.forward, p = new Vector3(-s * 0.7071f, -0.7071f, 0) };
@@ -51,6 +61,12 @@ namespace BeyondApe
             }
         }
 
+        /// <summary>One of its bones, by name.</summary>
+        public Transform Bone(string n) { if (named == null) { named = new Dictionary<string, Transform>(); foreach (Transform t in chest.GetComponentsInChildren<Transform>(true)) if (!named.ContainsKey(t.name)) named[t.name] = t; } return named.TryGetValue(n, out Transform b) ? b : null; }
+        /// <summary>Where the eyes have to be for the chest to be at a place, turned a certain way.</summary>
+        public Vector3 HeadFor(Vector3 chestPos, Quaternion chestQ, Quaternion skull) => chestPos - chestQ * (chestAt - neckAt) - Quaternion.Slerp(skull, chestQ, 0.55f) * neckAt;
+        /// <summary>A point of the resting model, when the chest is somewhere. Not for arms, which go their own way.</summary>
+        public Vector3 Point(Vector3 model, Vector3 chestPos, Quaternion chestQ) => chestPos + chestQ * (model - chestAt);
         /// <summary>Forget how the body was moving, after a teleport.</summary>
         public void Snap() => fresh = true;
         public bool Shown { get => shown; set { if (shown == value) return; shown = value; foreach (Renderer r in GetComponentsInChildren<Renderer>(true)) r.enabled = value; } }
@@ -76,7 +92,14 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Time.deltaTime; clock += dt; Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
-            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows();
+            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
+        }
+
+        /// <summary>Blood dries slowly, and washes off quickly.</summary>
+        private void Stained(float dt)
+        {
+            if (gore != Vector4.zero) { bool wet = WaterVolume.Any && WaterVolume.HeightAt(chest.position) > chest.position.y; gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (wet ? 0.6f : 0.009f)); } if ((gore - shownGore).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shownGore != Vector4.zero)) return;
+            shownGore = gore; Vector4 g = Settings.Data.softScares ? gore * 0.25f : gore; foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetVector(GoreAt, g);
         }
 
         private void Torso(float dt)
@@ -95,13 +118,13 @@ namespace BeyondApe
             // Seen through your own eyes the body may trail behind but never swing up in front of the view.
             if (own) { Vector3 fw = Angle.Forward(bodyYaw); float ahead = Vector3.Dot(lean, fw); if (ahead > 0.06f) lean += fw * (0.06f - ahead); }
             Quaternion tilt = lean.sqrMagnitude > 1e-9f ? Quaternion.AngleAxis(-lean.magnitude * Mathf.Rad2Deg, new Vector3(lean.z, 0, -lean.x)) : Quaternion.identity;
-            Quaternion chestQ = tilt * Quaternion.Euler(0, bodyYaw * Mathf.Rad2Deg, 0) * Turn.X(-0.16f + Mathf.Min(0, Mathf.Asin(Mathf.Clamp(f.y, -1, 1))) * 0.22f + Mathf.Sin(clock * 1.7f) * 0.012f); float breath = 1 + Mathf.Sin(clock * 1.7f) * 0.012f; chest.localScale = new Vector3(breath, 1, breath);
+            Quaternion chestQ = tilt * Quaternion.Euler(0, bodyYaw * Mathf.Rad2Deg, 0) * Turn.X(-0.16f + Mathf.Min(0, Mathf.Asin(Mathf.Clamp(f.y, -1, 1))) * 0.22f + Mathf.Sin(clock * 1.7f) * 0.012f); if (hang > 0) chestQ = Quaternion.Slerp(chestQ, hung, hang); float breath = 1 + Mathf.Sin(clock * 1.7f) * 0.012f; chest.localScale = new Vector3(breath * (1 + wide), 1, breath);
             // Hang the chest from the base of the skull.
             if (tremble > 0) headRot *= Quaternion.Euler(Mathf.Sin(clock * 47) * 5 * tremble, Mathf.Sin(clock * 39) * 6 * tremble, Mathf.Sin(clock * 53) * 8 * tremble);
             Vector3 neckPos = headPos + Quaternion.Slerp(headRot, chestQ, 0.55f) * neckAt; chest.SetPositionAndRotation(neckPos + chestQ * (chestAt - neckAt), chestQ);
-            neck.rotation = Quaternion.Slerp(chestQ, headRot, 0.5f); head.SetPositionAndRotation(headPos + headRot * headAt, headRot);
+            neck.rotation = Quaternion.Slerp(chestQ, headRot, 0.5f); head.SetPositionAndRotation(headPos + headRot * headAt + headPull, headRot);
             // No legs: the round end of the body trails behind and swings back.
-            float trail = Mathf.Clamp((Quaternion.Inverse(chestQ) * velocity).z * 0.16f + Mathf.Max(0, -velocity.y) * 0.08f, -0.9f, 1.1f); swayV = (swayV + (trail - sway) * 60 * dt) * Mathf.Exp(-7 * dt); sway += swayV * dt; belly.localRotation = Turn.X(sway * 0.26f);
+            float trail = Mathf.Clamp((Quaternion.Inverse(chestQ) * velocity).z * 0.16f + Mathf.Max(0, -velocity.y) * 0.08f, -0.9f, 1.1f); swayV = (swayV + (trail - sway) * 60 * dt) * Mathf.Exp(-7 * dt); sway += swayV * dt; belly.localRotation = Turn.X(sway * 0.26f); belly.localPosition = bellyAt + Quaternion.Inverse(chestQ) * waistPull;
         }
 
         private void Arm(int i)

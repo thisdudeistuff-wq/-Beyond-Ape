@@ -14,6 +14,9 @@ Shader "Beyond Ape/Character"
         _Rim("Fur rim light", Range(0, 2)) = 0
         [Toggle(_TINTMASK)] _TintMask("Tint only where alpha is high", Float) = 0
         [Toggle(_ALPHABLEND)] _AlphaBlend("Transparent", Float) = 0
+        [Toggle(_GORE)] _Gore("Can get blood on it", Float) = 0
+        [NoScaleOffset] _GoreMap("Blood pattern", 2D) = "grey" {}
+        _GoreAt("Blood on hands, mouth, chest, all over", Vector) = (0, 0, 0, 0)
         [HideInInspector] _SrcBlend("", Float) = 1
         [HideInInspector] _DstBlend("", Float) = 0
         [HideInInspector] _ZWrite("", Float) = 1
@@ -30,9 +33,9 @@ Shader "Beyond Ape/Character"
         HLSLINCLUDE
         #include "Beyond.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST; half4 _BaseColor, _EmissionColor, _AmbientXP, _AmbientXN, _AmbientYP, _AmbientYN, _AmbientZP, _AmbientZN; half _RoughnessOffset, _MetallicOffset, _Rim, _TintMask, _AlphaBlend, _SrcBlend, _DstBlend, _ZWrite;
+            float4 _BaseMap_ST; half4 _BaseColor, _EmissionColor, _AmbientXP, _AmbientXN, _AmbientYP, _AmbientYN, _AmbientZP, _AmbientZN, _GoreAt; half _RoughnessOffset, _MetallicOffset, _Rim, _TintMask, _AlphaBlend, _SrcBlend, _DstBlend, _ZWrite, _Gore;
         CBUFFER_END
-        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap); TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap); TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap); TEXTURE2D(_GoreMap); SAMPLER(sampler_GoreMap);
         ENDHLSL
         Pass
         {
@@ -44,16 +47,35 @@ Shader "Beyond Ape/Character"
             #pragma fragment Frag
             #pragma shader_feature_local_fragment _TINTMASK
             #pragma shader_feature_local_fragment _ALPHABLEND
+            #pragma shader_feature_local _GORE
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_instancing
-            struct In { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Out { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
+            struct In
+            {
+                float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0;
+            #if defined(_GORE)
+                half4 color : COLOR; // where blood gets on it
+            #endif
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+            struct Out
+            {
+                float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2;
+            #if defined(_GORE)
+                half gore : TEXCOORD3;
+            #endif
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
             Out Vert(In v)
             {
                 Out o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.positionWS = TransformObjectToWorld(v.positionOS.xyz); o.positionCS = TransformWorldToHClip(o.positionWS); o.normalWS = TransformObjectToWorldNormal(v.normalOS); o.uv = v.uv; return o;
+                o.positionWS = TransformObjectToWorld(v.positionOS.xyz); o.positionCS = TransformWorldToHClip(o.positionWS); o.normalWS = TransformObjectToWorldNormal(v.normalOS); o.uv = v.uv;
+            #if defined(_GORE)
+                half4 g = v.color * _GoreAt; o.gore = saturate(max(max(g.x, g.y), max(g.z, g.w)));
+            #endif
+                return o;
             }
             half4 Frag(Out i) : SV_Target
             {
@@ -65,6 +87,13 @@ Shader "Beyond Ape/Character"
                 s.albedo = tex.rgb * lerp(1.0, _BaseColor.rgb, tex.a);
             #else
                 s.albedo = tex.rgb * _BaseColor.rgb;
+            #endif
+            #if defined(_GORE)
+                if (i.gore > 0.01)
+                {
+                    half p = SAMPLE_TEXTURE2D(_GoreMap, sampler_GoreMap, i.uv * 3.0).r, b = smoothstep(1.02 - i.gore * 0.90, 1.32 - i.gore * 0.95, p); // the more there is, the more of the pattern fills in
+                    s.albedo = lerp(s.albedo, float3(0.062, 0.0036, 0.0032) * (0.45 + 1.6 * tex.g), b * 0.94); s.rough = lerp(s.rough, 0.30, b * 0.85); s.rim *= 1.0 - 0.8 * b; s.metal *= 1.0 - b;
+                }
             #endif
                 s.emission = _EmissionColor.rgb * SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb;
                 float3 nn = s.n * s.n, irr = nn.x * (s.n.x > 0 ? _AmbientXP.rgb : _AmbientXN.rgb) + nn.y * (s.n.y > 0 ? _AmbientYP.rgb : _AmbientYN.rgb) + nn.z * (s.n.z > 0 ? _AmbientZP.rgb : _AmbientZN.rgb);

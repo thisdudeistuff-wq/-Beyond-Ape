@@ -127,7 +127,7 @@ namespace BeyondApe
         private void Stand(Level l) { LevelMarker at = Spot(l); rig.held = false; rig.torch = false; rig.hurt = rig.spirit = rig.dazed = 0; rig.Spawn(at.transform.position, at.Yaw); Step("telling the host", () => RoomState.Instance.ArrivedRpc()); hud.Title("", "", 0); }
         private void Enter(Level l)
         {
-            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; arriving = false; stuck = 0; trip = null; Step("the sound of the place", () => { Sound.Space(l.Here.reverb); Sound.Moved(); }); if (phase == Phase.Vote) Step("opening the vote", Ask);
+            if (Effects.Instance) Effects.Instance.ClearAll(); rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; arriving = false; stuck = 0; trip = null; Step("the sound of the place", () => { Sound.Space(l.Here.reverb); Sound.Moved(); }); if (phase == Phase.Vote) Step("opening the vote", Ask);
         }
 
         private IEnumerator Arrive()
@@ -199,12 +199,13 @@ namespace BeyondApe
 
         private void Slap(Contact c)
         {
-            on = c.surface; float body = rig.Velocity.magnitude; Footfall.Step(c.surface, c.point, c.speed, body, rig.Size, true); if (c.speed > 1.6f && Effects.Instance) Effects.Instance.Dust(c.point, c.normal, Mathf.Min(4, c.speed * 0.6f), Effects.DustOf(c.surface));
+            on = c.surface; float body = rig.Velocity.magnitude; Footfall.Step(c.surface, c.point, c.speed, body, rig.Size, true); if (c.speed > 1.6f && Effects.Instance) { if (c.speed > 4.4f) Effects.Instance.Impact(c.point, c.normal, c.surface, (c.speed - 4) * 0.12f * rig.Size); else Effects.Instance.Dust(c.point, c.normal, c.speed * 0.6f, Effects.DustOf(c.surface)); }
+            if (NetPlayer.Mine) Blood.Step(ref NetPlayer.Mine.body.ink[c.hand], c.hand, c.point, c.normal, rig.handRots[c.hand] * Vector3.forward, rig.Size);
             if (GameDirector.Instance && c.speed > 1.1f && Time.time - noiseAt > 0.09f) { noiseAt = Time.time; GameDirector.Instance.NoiseRpc(c.point, Mathf.Min(0.75f, (c.speed - 0.7f) * 0.115f)); }
         }
         private void Land(float speed, Surface s)
         {
-            Footfall.Land(s, rig.Head + Vector3.down * (0.45f * rig.Size), speed, rig.Size); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(rig.Head, Mathf.Min(0.6f, speed * 0.06f));
+            Footfall.Land(s, rig.Head + Vector3.down * (0.45f * rig.Size), speed, rig.Size); if (speed > 4.5f && Effects.Instance) Effects.Instance.Impact(rig.Head + Vector3.down * (0.6f * rig.Size), Vector3.up, s, (speed - 4) * 0.12f); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(rig.Head, Mathf.Min(0.6f, speed * 0.06f));
         }
         public static void Splash(Vector3 p, float s)
         {

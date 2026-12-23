@@ -17,7 +17,7 @@ namespace BeyondApe
         public static void Begin(GameDirector g)
         {
             d = g; liftAt = 0; Killing.Clear(); backAt = 0; dread = 0; for (int i = 0; i < 4; i++) Digits[i] = -1; g.Cued += Cue; g.GoalUpdated += Goal; g.EntityUpdated += Entity; g.EntityAdded += Added; for (int i = 0; i < g.EntityCount; i++) Note(g.EntityAt(i));
-            var o = new GameObject("Puzzle Parts"); props = o.AddComponent<PropSet>(); props.Build(g); App.Instance.StartCoroutine(Opening(g));
+            var o = new GameObject("Puzzle Parts"); props = o.AddComponent<PropSet>(); props.Build(g); App.Instance.StartCoroutine(Opening(g)); App.Instance.StartCoroutine(TornPiece.Prepare());
         }
         private static System.Collections.IEnumerator Opening(GameDirector g)
         {
@@ -59,13 +59,21 @@ namespace BeyondApe
         private static bool Me(int seat) => seat != 0 && seat == RoomState.Instance.MySeat;
 
         private static void Added(EntityNet e) { if (props) props.Add(e); }
+        /// <summary>Something has closed its hands on somebody, or closed a second one.</summary>
+        public static void Held(int seat, int monster, int beast, Grip l, Grip r)
+        {
+            bool again = held.TryGetValue(seat, out float since) && Time.time - since < 6 && Killing.By(beast, out _, out _); Killing.Hold(seat, monster, beast, l, r); if (again) return; held[seat] = Time.time; bool soft = Settings.Data.softScares; string who = beast > 0 ? "beast_roar" : Names[(int)d.Map] + "_grab"; NetPlayer b = beast > 0 ? NetPlayer.BySeat(beast) : null, v = NetPlayer.BySeat(seat); Vector3 p = b && b.Seen ? b.Shown.head : v && v.HasShown ? v.Shown.head : P.Head;
+            if (Me(seat)) { P.held = true; P.hurt = 1; props.DropAll(); App.Instance.wrist.Close(); Sound.Play(who, p, soft ? 0.3f : 1, 1, 3); P.Buzz(1, 0.4f); return; }
+            Sound.Play(who, p, soft ? 0.35f : 0.9f, 1, 2, 45); if (Hunter.Is) { if (Me(beast)) P.Buzz(1, 0.3f); } else App.Say($"{Name(seat)} has been grabbed. Hit it!", Tone.Bad);
+        }
+        private static readonly System.Collections.Generic.Dictionary<int, float> held = new System.Collections.Generic.Dictionary<int, float>();
         public static void Saved(int seat, int by)
         {
-            Killing.Let(seat); if (Me(seat)) { P.held = false; P.fadeTo = 0; P.hurt = 0.2f; App.Say(by != 0 ? $"{Name(by)} got it off you. Run." : "It let go. Run.", Tone.Good); } else if (Me(by)) App.Say($"You saved {Name(seat)}", Tone.Good); else if (!Hunter.Is) App.Say($"{Name(seat)} got away", Tone.Good); Sound.Ui("freed", 1);
+            Killing.Let(seat); held.Remove(seat); if (Me(seat)) { P.held = false; P.fadeTo = 0; P.hurt = 0.2f; App.Say(by != 0 ? $"{Name(by)} got it off you. Run." : "It let go. Run.", Tone.Good); } else if (Me(by)) App.Say($"You saved {Name(seat)}", Tone.Good); else if (!Hunter.Is) App.Say($"{Name(seat)} got away", Tone.Good); Sound.Ui("freed", 1);
         }
         public static void Died(int seat, Vector3 at, float back)
         {
-            Killing.End(seat, at); if (!Me(seat)) { bool far = (P.Head - at).magnitude > 18; if (far) Sound.Play("scream" + seat % 3, at, 0.5f, 0.9f, 10, 90); App.Say(Hunter.Is ? $"{Name(seat)} is dead" : back > 0 && d.Mode != GameMode.Infection ? $"{Name(seat)} is dead. Touch what is left to call them back." : $"{Name(seat)} is dead", Hunter.Is ? Tone.Good : Tone.Bad); return; }
+            Killing.End(seat, at); held.Remove(seat); if (!Me(seat)) { bool far = (P.Head - at).magnitude > 18; if (far) Sound.Play("scream" + seat % 3, at, 0.5f, 0.9f, 10, 90); App.Say(Hunter.Is ? $"{Name(seat)} is dead" : back > 0 && d.Mode != GameMode.Infection ? $"{Name(seat)} is dead. Touch what is left to call them back." : $"{Name(seat)} is dead", Hunter.Is ? Tone.Good : Tone.Bad); return; }
             Profile.Data.caught++; fellAt = at; backAt = back > 0 ? Time.time + back : 0; App.Instance.StartCoroutine(After(at, back));
         }
         /// <summary>Darkness, and then your own remains, seen from outside.</summary>
@@ -77,6 +85,7 @@ namespace BeyondApe
         }
         public static void Returned(int seat, int by, Vector3 head, float yaw)
         {
+            Killing.Let(seat);
             if (!Me(seat)) { if (d.Mode == GameMode.Infection) App.Say($"{Name(seat)} is one of them now", Hunter.Is ? Tone.Good : Tone.Bad); else if (Me(by)) App.Say($"You called {Name(seat)} back", Tone.Good); else if (by != 0) App.Say($"{Name(seat)} is back", Tone.Good); return; }
             backAt = 0; P.held = false; P.spirit = 0; P.hurt = 0; P.Teleport(head, yaw); P.fade = 1; P.fadeRate = 1.1f; P.fadeTo = 0; NetPlayer.Mine?.body.Snap(); if (d.Mode == GameMode.Infection) { Role(out string big, out string small); App.Title(big, small, 5); Sound.Ui("role_beast", 0.8f); return; }
             Sound.Ui("return", 1); App.Say(by != 0 ? $"{Name(by)} called you back" : "You're back. Stay close to the others.", Tone.Good);
@@ -98,10 +107,6 @@ namespace BeyondApe
             int kind = (int)d.Map, me = RoomState.Instance.MySeat; bool mine = about != 0 && about == me, soft = Settings.Data.softScares, here = Level.Current && Level.Current.Here.id == zone; string who = Names[kind]; Effects fx = Effects.Instance;
             switch (k)
             {
-                case Fx.Grab:
-                    who = zone > 0 ? "beast_roar" : who + "_grab"; Killing.Hold(about, n, zone, p);
-                    if (mine) { P.held = true; P.hurt = 1; props.DropAll(); App.Instance.wrist.Close(); Sound.Play(who, p, soft ? 0.3f : 1, 1, 3); P.Buzz(1, 0.4f); }
-                    else { Sound.Play(who, p, soft ? 0.35f : 0.9f, 1, 2, 45); if (Hunter.Is) { if (zone == me) P.Buzz(1, 0.3f); } else App.Say($"{RoomState.Instance.NameOf(about)} has been grabbed. Hit it!", Tone.Bad); } break;
                 case Fx.Shatter: At("shatter", p, 1, 40, 2); fx.Shatter(p); break; case Fx.Clunk: At("clunk", p, Mathf.Min(1, n / 60f)); break; case Fx.Insert: At("insert", p, 1); fx.Sparks(p, 12); break; case Fx.Ready: At("ready", p, 1, 40, 3); break; case Fx.PowerUp: Sound.Ui("powerup", 1.4f); break;
                 case Fx.Key: At("keytone" + n, p, 0.7f, 18); props.Keyed(n); break; case Fx.Denied: At("denied", p, 0.9f, 34, 2); break; case Fx.Valve: At("valve_done", p, 1, 34, 2); break;
                 case Fx.Burst: At("burst", p, 1, 50, 3); for (int i = 0; i < 26; i++) fx.Steam(p, new Vector3(UnityEngine.Random.value - 0.5f, UnityEngine.Random.value * 0.6f, UnityEngine.Random.value - 0.5f) * 2, 1, 0.5f); break;
@@ -115,10 +120,10 @@ namespace BeyondApe
                 case Fx.Splash: At("splash_big", p, 0.8f, 40, 2.4f); fx.Splash(p, 3); WaterVolume.Splash(p, 2); break; case Fx.Tannoy: Sound.Play("tannoy" + n, p, 0.8f, 1, 6, 60, 1); break;
                 case Fx.Notice: At(kind == 0 ? "lank_notice" : kind == 1 ? "hark_listen" : "bather_freeze", p, 0.95f, 34, 2); break; case Fx.Withdraw: At(kind == 0 ? "lank_withdraw" : "hiss", p, 0.8f); break; case Fx.Charge: At(kind == 0 ? "lank_charge" : kind == 1 ? "hark_screech" : "bather_freeze", p, soft ? 0.5f : 1, 60, 4); break;
                 case Fx.Lost: At(kind == 0 ? "lank_lost" : "hark_listen", p, 0.8f); break; case Fx.Screech: At("hark_screech", p, soft ? 0.5f : 1, 60, 4); break; case Fx.Listen: At("hark_listen", p, 0.95f, 30, 2); break;
-                case Fx.Slam: At("hark_slam", p, 1, 45, 3); fx.Dust(p, Vector3.up, 5, Effects.DustOf(Surface.Concrete)); if ((p - P.Head).sqrMagnitude < 64) P.Buzz(0.5f, 0.09f); break; case Fx.Freeze: At("bather_freeze", p, 0.8f, 26, 1.6f); break; case Fx.Stun: At("stun", p, 0.95f, 40, 2.4f); if (mine) { P.Buzz(1, 0.5f); P.hurt = 0.7f; P.dazed = 3.6f; App.Say("You were hit. Wait for it to pass.", Tone.Bad); } break; case Fx.Smack: At("smack", p, 1, 34, 2); fx.Sparks(p, 8); break;
+                case Fx.Slam: At("hark_slam", p, 1, 45, 3); fx.Impact(p, Vector3.up, Footfall.Under(p + Vector3.up * 0.4f, p), 1); if ((p - P.Head).sqrMagnitude < 64) P.Buzz(0.5f, 0.09f); break; case Fx.Freeze: At("bather_freeze", p, 0.8f, 26, 1.6f); break; case Fx.Stun: At("stun", p, 0.95f, 40, 2.4f); if (mine) { P.Buzz(1, 0.5f); P.hurt = 0.7f; P.dazed = 3.6f; App.Say("You were hit. Wait for it to pass.", Tone.Bad); } break; case Fx.Smack: At("smack", p, 1, 34, 2); fx.Flesh(p, (p - P.Head).normalized, 1); break;
                 case Fx.Loose: Hunter.Loose(d); Sound.Play("loose", p, soft ? 0.5f : 1, 1, 14, 120, 0.6f); if (Hunter.Is) App.Title("Hunt", "", 1.6f); else if (about != 0) App.Say("It is loose", Tone.Bad); else App.Say("One of you has stopped pretending inside", Tone.Bad); break;
                 case Fx.Howl: Sound.Play("howl", p, soft ? 0.6f : 1.1f, 1, 9, 110, 0.5f); if (Hunter.Shows && (mine || d.Mode == GameMode.TwoPlayers || d.Mode == GameMode.Infection)) Hunter.Instance.Sense(n); if (!Hunter.Is && (p - P.Head).magnitude < 30) { P.Buzz(0.5f, 0.5f); P.hurt = Mathf.Max(P.hurt, 0.25f); } break;
-                case Fx.Leap: At("leap", p, 1, 40, 2.6f); if (mine) Hunter.Instance.Leap(); fx.Dust(p + Vector3.down, Vector3.up, 6, Effects.DustOf(Surface.Concrete)); break;
+                case Fx.Leap: At("leap", p, 1, 40, 2.6f); if (mine) Hunter.Instance.Leap(); fx.Impact(p + Vector3.down, Vector3.up, Footfall.Under(p, p + Vector3.down * 0.9f), 0.8f); break;
                 case Fx.Dread: At("dread", p, soft ? 0.6f : 1, 45, 4); fx.Smoke(p, 26, 2.4f); if (!Hunter.Is && (p - P.Head).magnitude < 16) { if (P.torch) App.Say("Your lamp has died", Tone.Bad); dread = n; Sound.Ui("whisper", soft ? 0.2f : 0.6f); } break;
                 case Fx.Mask: if (mine) App.Say("You look like one of them again"); break;
                 case Fx.Reveal: NetPlayer.BySeat(about)?.Startle(); At("reveal", p, soft ? 0.5f : 1, 50, 3); break;

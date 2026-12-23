@@ -32,7 +32,7 @@ namespace BeyondApe
             Aim(Neck, look, Quaternion.Slerp(bone["chest"].rotation, Q, 0.6f), 1.3f, tilt); bone["faceL"].localRotation = Turn.Y(split * 1.25f) * Turn.Z(split * 0.14f); bone["faceR"].localRotation = Turn.Y(-split * 1.25f) * Turn.Z(-split * 0.14f);
             for (int i = 0; i < 2; i++)
             {
-                float s = i == 1 ? 1 : -1; hand[i] = Vector3.Lerp(hand[i], i == 1 ? P.r : P.l, k); arms[i].Reach(prey.HasValue ? prey.Value + Q * new Vector3(s * 0.13f, -0.05f, -0.2f) : World(hand[i]), Q * new Vector3(s * 0.9f, -0.25f, -0.45f));
+                float s = i == 1 ? 1 : -1; hand[i] = Vector3.Lerp(hand[i], i == 1 ? P.r : P.l, k); arms[i].Reach(prey.HasValue && Killing.Hands(id, i, out Vector3 T0) ? T0 : prey.HasValue ? prey.Value + Q * new Vector3(s * 0.13f, -0.05f, -0.2f) : World(hand[i]), Q * new Vector3(s * 0.9f, -0.25f, -0.45f));
                 for (int j = 0; j < 4; j++) { finger[i, j * 2].localRotation = Turn.Axis(axis[i], curl * (0.6f + j * 0.25f)); finger[i, j * 2 + 1].localRotation = Turn.Axis(axis[i], curl * (0.7f + j * 0.2f)); }
             }
             float g = 0.25f + split * 7; Glow(g * 0.7f, g * 0.92f, g);

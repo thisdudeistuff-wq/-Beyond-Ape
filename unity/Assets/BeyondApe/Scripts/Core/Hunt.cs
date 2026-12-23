@@ -86,7 +86,7 @@ namespace BeyondApe.Core
         /// <summary>Someone who was caught gets up again on the other side.</summary>
         private void Rise(GamePlayer p)
         {
-            p.backAt = 0; if (p.remains != null) Changed(p.remains, 1); Vector3 at = p.remains != null ? p.remains.pos : p.prey.head; p.remains = null; Become(p, false); host.RoleChanged(p); host.Returned(p.pid, 0, at + Vector3.up * 1.2f, Mathf.Atan2(p.prey.fwd.x, p.prey.fwd.z)); host.Cue(Fx.Rise, at, 0, 0, p.pid); MakeNoise(at, 1, 0, NoiseKind.Machine); Goal(); Verdict();
+            p.backAt = 0; if (p.remains != null) Changed(p.remains, 2); Vector3 at = p.remains != null ? p.remains.pos : p.prey.head; p.remains = null; Become(p, false); host.RoleChanged(p); host.Returned(p.pid, 0, at + Vector3.up * 1.2f, Mathf.Atan2(p.prey.fwd.x, p.prey.fwd.z)); host.Cue(Fx.Rise, at, 0, 0, p.pid); MakeNoise(at, 1, 0, NoiseKind.Machine); Goal(); Verdict();
         }
 
         private Objective HuntGoal()
@@ -147,11 +147,21 @@ namespace BeyondApe.Core
             }
             return true;
         }
-        /// <summary>A beast's hand closed on somebody.</summary>
-        public bool Seize(int pid, int who)
+        /// <summary>Its other hand has closed on them too. A hand that already has something does not change its mind.</summary>
+        public bool Regrip(int pid, Grip left, Grip right)
+        {
+            if (!players.TryGetValue(pid, out GamePlayer p) || !p.beast) return false; foreach (GamePlayer q in players.Values)
+            {
+                if (q.heldBy != p.body || q.tornAt > 0 || q.status != PlayerState.Held && q.status != PlayerState.Dying) continue; bool more = false; if (q.gripL == Grip.None && left != Grip.None && left <= Grip.Waist) { q.gripL = left; more = true; } if (q.gripR == Grip.None && right != Grip.None && right <= Grip.Waist) { q.gripR = right; more = true; } if (!more) return false;
+                q.end = Takedowns.From(q.gripL, q.gripR); host.Held(q.pid, p.body.id, q.gripL, q.gripR); return true;
+            }
+            return false;
+        }
+        /// <summary>A beast's hand closed on somebody, or both did. Without a word about where, it is up to chance.</summary>
+        public bool Seize(int pid, int who, Grip left = Grip.None, Grip right = Grip.None)
         {
             if (!Hunter(pid, out GamePlayer p) || p.masked || !players.TryGetValue(who, out GamePlayer q) || q.beast || q.status != PlayerState.Alive || mode == GameMode.Shapeshifter && Time - p.unmaskedAt < 1.1f) return false;
-            Vector3 a = p.prey.head, b = q.prey.head; if ((a - b).sqrMagnitude > 2.7f * 2.7f || !Nav.Sees(a, b)) return false; p.body.Take(q.prey); return true;
+            Vector3 a = p.prey.head, b = q.prey.head; if ((a - b).sqrMagnitude > 2.7f * 2.7f || !Nav.Sees(a, b)) return false; q.gripL = left <= Grip.Waist ? left : Grip.None; q.gripR = right <= Grip.Waist ? right : Grip.None; p.body.Take(q.prey); return true;
         }
         /// <summary>One player slapped another. Friends may; a beast's victim is let go; a disguise whose eyes are showing comes off.</summary>
         public void Slapped(int pid, int who, float speed)

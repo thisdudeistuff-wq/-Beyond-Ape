@@ -14,7 +14,7 @@ namespace BeyondApe.Tests
         {
             if (owner && open == map) return level;
             Level l = OpenScene(Catalog.Maps[(int)map].scene); open = map; owner = l;
-            return level = new TestLevel { nav = new LevelFile(l.grids.bytes).Nav(PhysicsWorld.Instance), markers = l.markerRoot.GetComponentsInChildren<LevelMarker>(true).Select(m => m.Data).ToArray(), zones = l.zones };
+            return level = new TestLevel { nav = new LevelFile(l.grids.bytes).Nav(PhysicsWorld.Instance), world = PhysicsWorld.Instance, markers = l.markerRoot.GetComponentsInChildren<LevelMarker>(true).Select(m => m.Data).ToArray(), zones = l.zones };
         }
         public static Level OpenScene(string scene)
         {

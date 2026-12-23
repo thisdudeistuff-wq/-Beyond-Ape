@@ -1,0 +1,87 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BeyondApe.Core
+{
+    /// <summary>Where a monster's hand has closed on somebody.</summary>
+    public enum Grip : byte { None, Head, ArmL, ArmR, Chest, Waist }
+    /// <summary>How somebody is finished. It follows from where they were grabbed, and with how many hands.</summary>
+    public enum Takedown : byte { Slam, Head, ArmL, ArmR, Arms, Waist, Split }
+    /// <summary>A part that comes away, or what stays behind without it.</summary>
+    public enum Piece : byte { Whole, Head, ArmL, ArmR, Upper, Lower, Left, Right, NoHead, NoArmL, NoArmR, NoArms }
+
+    /// <summary>What every device has to agree on about a takedown: which one it is, which pieces it leaves, whose hand has them, and where each comes to rest.</summary>
+    public static class Takedowns
+    {
+        /// <summary>Seconds a monster can take to pull before it happens by itself, the soonest it can, and how long until the round goes on.</summary>
+        public const float Strain = 1.15f, Soonest = 0.3f, After = 1.45f;
+        /// <summary>How many different takedowns there are.</summary>
+        public const int Count = 7;
+
+        private static readonly Piece[][] Made =
+        {
+            new[] { Piece.Whole }, new[] { Piece.NoHead, Piece.Head }, new[] { Piece.NoArmL, Piece.ArmL }, new[] { Piece.NoArmR, Piece.ArmR },
+            new[] { Piece.NoArms, Piece.ArmL, Piece.ArmR }, new[] { Piece.Upper, Piece.Lower }, new[] { Piece.Right, Piece.Left }
+        };
+        /// <summary>The pieces a takedown leaves. The first one lies where they fell.</summary>
+        public static IReadOnlyList<Piece> Pieces(Takedown t) => Made[(int)t < Count ? (int)t : 0];
+
+        private static bool Arm(Grip g) => g == Grip.ArmL || g == Grip.ArmR;
+        /// <summary>What two hands, or one, are about to do.</summary>
+        public static Takedown From(Grip left, Grip right)
+        {
+            if (left == Grip.Head || right == Grip.Head) return Takedown.Head;
+            if (Arm(left) && Arm(right) && left != right) return Takedown.Arms;
+            if (Arm(left) || Arm(right)) return (Arm(right) ? right : left) == Grip.ArmL ? Takedown.ArmL : Takedown.ArmR;
+            if (left == Grip.Waist || right == Grip.Waist) return Takedown.Waist;
+            return left == Grip.Chest && right == Grip.Chest ? Takedown.Split : Takedown.Slam;
+        }
+        /// <summary>How something would hold somebody to do this. Face to face, its right hand is on their left.</summary>
+        public static void Grips(Takedown t, out Grip left, out Grip right)
+        {
+            left = right = Grip.None; switch (t)
+            {
+                case Takedown.Head: left = Grip.Chest; right = Grip.Head; break; case Takedown.ArmL: left = Grip.Chest; right = Grip.ArmL; break; case Takedown.ArmR: left = Grip.ArmR; right = Grip.Chest; break;
+                case Takedown.Arms: left = Grip.ArmR; right = Grip.ArmL; break; case Takedown.Waist: left = Grip.Chest; right = Grip.Waist; break; case Takedown.Split: left = right = Grip.Chest; break; default: right = Grip.Chest; break;
+            }
+        }
+        /// <summary>The hand a piece stays in once it has come away: 0 left, 1 right, or -1 when it simply falls.</summary>
+        public static int Hand(Takedown t, Piece p, Grip left, Grip right)
+        {
+            switch (p)
+            {
+                case Piece.Head: return right == Grip.Head ? 1 : 0; case Piece.ArmL: return right == Grip.ArmL ? 1 : 0; case Piece.ArmR: return left == Grip.ArmR && right != Grip.ArmR ? 0 : 1;
+                case Piece.Lower: return right == Grip.Waist ? 1 : 0; case Piece.Upper: return right == Grip.Waist ? left == Grip.None ? -1 : 0 : right == Grip.None ? -1 : 1;
+                case Piece.Left: return 1; case Piece.Right: return 0; default: return -1;
+            }
+        }
+        /// <summary>Things that are not players make up their own mind. Each kind has its habits.</summary>
+        public static Takedown Habit(MonsterKind k, Rng dice)
+        {
+            float r = dice.Next(); switch (k)
+            {
+                case MonsterKind.Lank: return r < 0.34f ? Takedown.Head : r < 0.50f ? Takedown.ArmL : r < 0.66f ? Takedown.ArmR : r < 0.84f ? Takedown.Split : Takedown.Arms;
+                case MonsterKind.Hark: return r < 0.40f ? Takedown.Slam : r < 0.72f ? Takedown.Waist : r < 0.86f ? Takedown.ArmL : Takedown.ArmR;
+                case MonsterKind.Bather: return r < 0.36f ? Takedown.Waist : r < 0.66f ? Takedown.Head : r < 0.84f ? Takedown.Arms : Takedown.Slam;
+                default: return (Takedown)dice.Range(Count);
+            }
+        }
+
+        /// <summary>
+        /// Where a piece comes to rest. It only depends on what the host said and on the map, so it is the same spot for everybody, including people who arrive later.
+        /// </summary>
+        /// <param name="at">Where they fell, on the floor.</param><param name="turn">Which way loose pieces go, in radians.</param>
+        public static Vector3 Rest(IWorldQuery w, Piece p, Vector3 at, float turn)
+        {
+            int n = (int)p; if (n == (int)Piece.Whole || n == (int)Piece.Upper || n == (int)Piece.Right || n >= (int)Piece.NoHead) return at;
+            float side = p == Piece.ArmR ? 0.95f : p == Piece.ArmL ? -0.95f : p == Piece.Left ? 0.35f : 0, far = p == Piece.Left || p == Piece.Lower ? 0.95f : p == Piece.Head ? 1.7f : 1.35f; Vector3 best = at, from = at + Vector3.up * 0.42f; float most = 0;
+            for (int k = 0; k < 6; k++)
+            {
+                // Straight on first, then further and further round, until there is room.
+                float a = turn + side + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 1.05f; Vector3 way = Angle.Forward(a); float go = w.Sweep(from, 0.15f, way * far, 0.10f, out SweepHit wall) ? Mathf.Max(0, wall.distance - 0.10f) : far; if (go <= most + 0.12f) continue;
+                Vector3 over = from + way * go; if (!w.Sweep(over, 0, Vector3.down * 1.5f, 0, out SweepHit floor) || floor.normal.y < 0.6f) continue; most = go; best = floor.point; if (go > far * 0.7f) break;
+            }
+            return best;
+        }
+    }
+}

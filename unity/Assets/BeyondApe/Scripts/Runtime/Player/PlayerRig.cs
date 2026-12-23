@@ -54,6 +54,8 @@ namespace BeyondApe
         [NonSerialized] public float fade = 1, fadeTo = 1, fadeRate = 3, hurt;
         /// <summary>1 while dead: the world goes cold and pale. Dazed: seconds until a stunned beast can push again.</summary>
         [NonSerialized] public float spirit, dazed;
+        /// <summary>Drops of somebody else's blood at the edges of the view.</summary>
+        [NonSerialized] public float spatter;
         /// <summary>How big this player is. A beast is larger, and so are its reach and its strength.</summary>
         public float Size { get; private set; } = 1;
         public bool Placed { get; private set; }
@@ -66,7 +68,7 @@ namespace BeyondApe
         /// <summary>Hit something with the body: how hard, and what it was.</summary>
         public event Action<float, Surface> Landed;
 
-        private static readonly int Vig = Shader.PropertyToID("_Vignette"), Fad = Shader.PropertyToID("_Fade"), Hur = Shader.PropertyToID("_Hurt"), Spi = Shader.PropertyToID("_Spirit"), Bea = Shader.PropertyToID("_Beast");
+        private static readonly int Vig = Shader.PropertyToID("_Vignette"), Fad = Shader.PropertyToID("_Fade"), Hur = Shader.PropertyToID("_Hurt"), Spi = Shader.PropertyToID("_Spirit"), Bea = Shader.PropertyToID("_Beast"), Spa = Shader.PropertyToID("_Spatter");
         private static readonly Vector3[] Palm = { Vector3.right, Vector3.left };
         private readonly float[] palm = new float[2];
         private Material veilMat; private InputAction headState;
@@ -128,7 +130,7 @@ namespace BeyondApe
         // ================================================================================================ input and pushing
         private void Update()
         {
-            float dt = Tick; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); dazed = Mathf.Max(0, dazed - dt); // first, so that nothing further on can leave the view, or the player, stuck
+            float dt = Tick; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); spatter = Mathf.Max(0, spatter - dt * (Solver.submerged > 0.8f ? 2 : 0.16f)); dazed = Mathf.Max(0, dazed - dt); // first, so that nothing further on can leave the view, or the player, stuck
             if (DeskControls.Allowed && Headset.Running && DeskControls.Pressed) KeysWhileInVr();
             InHeadset = XRSettings.isDeviceActive && (was || ((InputTrackingState)headState.ReadValue<int>() & InputTrackingState.Rotation) != 0); if (InHeadset != was) Application.targetFrameRate = -1;
             Vector3 local;
@@ -245,7 +247,7 @@ namespace BeyondApe
         private void Veil(float dt)
         {
             float want = InHeadset ? Settings.Data.vignette * Mathf.Clamp01((Velocity.magnitude - 2.2f) / 6) : 0; vign += (want - vign) * Mathf.Min(1, dt * 6);
-            veilMat.SetFloat(Vig, vign * 0.9f); veilMat.SetFloat(Fad, fade); veilMat.SetFloat(Hur, Mathf.Min(1, hurt)); ghostly = Mathf.MoveTowards(ghostly, spirit, dt); beastly = Mathf.MoveTowards(beastly, Size > 1.3f ? 1 : 0, dt); veilMat.SetFloat(Spi, ghostly); veilMat.SetFloat(Bea, beastly); veil.enabled = vign > 0.01f || fade > 0.004f || hurt > 0.01f || ghostly > 0.01f || beastly > 0.01f;
+            veilMat.SetFloat(Vig, vign * 0.9f); veilMat.SetFloat(Fad, fade); veilMat.SetFloat(Hur, Mathf.Min(1, hurt)); ghostly = Mathf.MoveTowards(ghostly, spirit, dt); beastly = Mathf.MoveTowards(beastly, Size > 1.3f ? 1 : 0, dt); veilMat.SetFloat(Spi, ghostly); veilMat.SetFloat(Bea, beastly); veilMat.SetFloat(Spa, spatter); veil.enabled = spatter > 0.01f || vign > 0.01f || fade > 0.004f || hurt > 0.01f || ghostly > 0.01f || beastly > 0.01f;
         }
 
         public void Buzz(int hand, float strength, float seconds) => controls[hand].Pulse(strength, seconds);

@@ -97,7 +97,9 @@ namespace BeyondApe
         [Rpc(SendTo.Server)] public void UseRpc(ushort id, float v, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(v)) game.Use(s, id, v); }
         [Rpc(SendTo.Server)] public void HitRpc(byte monster, float speed, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(speed)) game.Hit(s, monster, Mathf.Min(speed, 12)); }
         [Rpc(SendTo.Server)] public void PowerRpc(Power k, RpcParams q = default) { int s = Who(q); if (s > 0 && (int)k < 4 && !game.Use(s, k)) ReadyRpc(k, 0, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
-        [Rpc(SendTo.Server)] public void SeizeRpc(byte seat, RpcParams q = default) { int s = Who(q); if (s > 0) game.Seize(s, seat); }
+        [Rpc(SendTo.Server)] public void SeizeRpc(byte seat, Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0) game.Seize(s, seat, left, right); }
+        [Rpc(SendTo.Server)] public void GripRpc(Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0) game.Regrip(s, left, right); }
+        [Rpc(SendTo.Server)] public void PullRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Pull(s); }
         [Rpc(SendTo.Server)] public void SlapRpc(byte seat, float speed, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(speed)) game.Slapped(s, seat, Mathf.Min(speed, 12)); }
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
         public void NoiseRpc(Vector3 at, float loud, RpcParams q = default)
@@ -115,7 +117,11 @@ namespace BeyondApe
         private RpcParams To(int seat) => seat > 0 && RoomState.Instance.Seat(seat, out PlayerRow r) ? RpcTarget.Single(r.client, RpcTargetUse.Temp) : RpcTarget.ClientsAndHost;
         void IGameHost.Cue(Fx k, Vector3 pos, int n, int zone, int about, int onlyTo) { if (!Nobody(onlyTo)) CueRpc(k, pos, (short)n, (byte)zone, (byte)about, To(onlyTo)); }
         void IGameHost.Saved(int pid, int by) => SavedRpc((byte)pid, (byte)by);
-        void IGameHost.Killing(int pid, int monster) => KillingRpc((byte)pid, (byte)monster, (byte)(monster < game.monsters.Count && game.monsters[monster] is Beast b ? b.me.pid : 0));
+        /// <summary>The seat of the player who is this monster, or 0.</summary>
+        private byte Player(int monster) { foreach (Monster m in game.monsters) if (m.id == monster && m is Beast b) return (byte)b.me.pid; return 0; }
+        void IGameHost.Held(int pid, int monster, Grip left, Grip right) => HeldRpc((byte)pid, (byte)monster, Player(monster), left, right);
+        void IGameHost.Torn(int pid, Vector3 at, float yaw) => TornRpc((byte)pid, at, yaw);
+        void IGameHost.Killing(int pid, int monster) => KillingRpc((byte)pid, (byte)monster, Player(monster));
         void IGameHost.Died(int pid, int monster, Vector3 at, float back) { DiedRpc((byte)pid, at, back); RoomState.Instance.SetStatus(pid, back > 0 ? Status.Dead : Status.Out); }
         void IGameHost.RoleChanged(GamePlayer p) => RoomState.Instance.SetRole(p.pid, p.beast, p.masked, p.face);
         void IGameHost.PowerUsed(int pid, Power k, float wait) { if (!Nobody(pid)) ReadyRpc(k, wait, To(pid)); }
@@ -131,6 +137,8 @@ namespace BeyondApe
         [Rpc(SendTo.SpecifiedInParams)] private void ReadyRpc(Power k, float wait, RpcParams to = default) { if (Hunter.Instance) Hunter.Instance.Waits(k, wait); }
         [Rpc(SendTo.ClientsAndHost)] private void SavedRpc(byte seat, byte by) => Expedition.Saved(seat, by);
         [Rpc(SendTo.ClientsAndHost)] private void KillingRpc(byte seat, byte monster, byte beast) => Killing.Begin(seat, monster, beast);
+        [Rpc(SendTo.ClientsAndHost)] private void HeldRpc(byte seat, byte monster, byte beast, Grip left, Grip right) => Expedition.Held(seat, monster, beast, left, right);
+        [Rpc(SendTo.ClientsAndHost)] private void TornRpc(byte seat, Vector3 at, float yaw) => Killing.Tear(seat, at, yaw);
         [Rpc(SendTo.ClientsAndHost)] private void DiedRpc(byte seat, Vector3 at, float back) => Expedition.Died(seat, at, back);
         [Rpc(SendTo.ClientsAndHost)] private void ReturnedRpc(byte seat, byte by, Vector3 head, float yaw) => Expedition.Returned(seat, by, head, yaw);
         [Rpc(SendTo.ClientsAndHost)] private void EscapedRpc(byte seat) => Expedition.Escaped(seat);

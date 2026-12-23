@@ -17,9 +17,10 @@ class Art:
     def __init__(s):
         s.pc = PC.build(); s.sh, s.mt, s.fx = s.pc['shapes'], s.pc['mats'], s.pc['particles']; s.msh = {}; s.mesh = {}
         for n in CH.ALL: s.msh[n], s.mesh[n] = CH.build(n)
+        s.msh['torn'], s.mesh['torn'] = CH.torn(); gore = tex(PC.put(PC.gore(), f'{X.T}/Effects/Gore', wrap=0, aniso=2, android=50))
         c = CH.character_material; em = lambda n: tex(X.find(f'{X.T}/Characters/{X.pascal(n)}Color'))
-        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1), beast=c('beast', tint=1, _Rim=.35, _TintMask=1), statue=c('beast', 'BeastStatue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055)), beasteyes=c('beast', 'BeastEyes', _Rim=0, emission=lin(0xff5a1c), glow=em('beast')), remains=c('remains', tint=1, _Rim=.3, _TintMask=1), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
-            lank=c('lank', _Rim=.35), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71))), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
+        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), beast=c('beast', tint=1, _Rim=.35, _TintMask=1, gore=gore), statue=c('beast', 'BeastStatue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055)), beasteyes=c('beast', 'BeastEyes', _Rim=0, emission=lin(0xff5a1c), glow=em('beast')), innards=c('innards', _Rim=.12), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
+            lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
         s.quad = lambda k: s.sh[k]
@@ -77,10 +78,24 @@ def socket(pipes):
 def pad():
     r = Node('Tone Pad'); q = solid(r, 'Ring', A.sh['floor'], A.mt['tone'], (0, .02, 0), scale=(1.5, 1, 1.5), shadow=0); r.comp('TonePad', ring=q.r, spot=spot(r, (0, .05, 0), .62, 'Slap the tile', 1), colors=[C(lin(c)) for c in (0xff5a4a, 0x4aa8ff, 0x6ae07a, 0xffd04a)]); return r
 def remains():
-    """What is left of somebody. The shape only shows once the monster has let go."""
-    r = Node('Remains'); k = Kit(r, 'remains'); b = k.part(r, 'body', name='Body'); pool = r.node('Pool', pos=(0, .008, 0)); solid(pool, 'Blood', A.sh['pool'], A.mt['splat'], scale=(2.5, 1, 2.5), shadow=0)
-    w = r.node('Warmth', pos=(0, .55, 0)); w.comp('Light', m_Type=2, m_Range=2.6, m_Intensity=.9, m_Color=C((1, .52, .2, 1)), m_Shadows=dict(m_Type=0)); w.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); solid(w, 'Glow', A.sh['warm'], A.fx['glow'], (0, -.52, 0), scale=(1.7, 1, 1.7), shadow=0)
-    r.comp('RemainsPart', fur=b.rs, warmth=w, pool=pool, spot=spot(r, (0, .3, 0), .55, 'Call them back')); lit(r, (0, .35, 0), renderers=k.all); k.close(1.7, (0, .15, 0), [4, 9], 45); return r
+    """What is left of somebody: a faint warmth to reach into. The pieces themselves are separate, see torn()."""
+    r = Node('Remains'); w = r.node('Warmth', pos=(0, .55, 0)); w.comp('Light', m_Type=2, m_Range=2.6, m_Intensity=.9, m_Color=C((1, .52, .2, 1)), m_Shadows=dict(m_Type=0)); w.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); solid(w, 'Glow', A.sh['warm'], A.fx['glow'], (0, -.52, 0), scale=(1.7, 1, 1.7), shadow=0)
+    r.comp('RemainsPart', warmth=w, spot=spot(r, (0, .3, 0), .55, 'Call them back')); return r
+WEIGHT = dict(Whole=1, Head=.18, ArmL=.3, ArmR=.3, Upper=.8, Lower=.45, Left=.6, Right=.8, NoHead=.9, NoArmL=.9, NoArmR=.9, NoArms=.8)
+def torn(name):
+    """One piece of an ape: only the parts that belong to it, what the cut shows, and the pose it settles in (see torn.py)."""
+    import torn as TN
+    s = A.msh['ape']; I = A.msh['torn']; parts, caps, main, soak = TN.PIECES[name]; r = Node('Torn ' + ''.join(' ' + c if c.isupper() else c for c in name).strip()); B = skeleton(s, r.node('Skeleton')); N = {n: q for (n, _, _), q in zip(s.bones, B)}; at = {n: a for n, _, a in s.bones}; fur, lod = [], {}
+    for g in parts + ['c_' + c for c in caps]:
+        for l in range(3): n = r.node(f'{CH.nice(g[2:] if g[1] == "_" else g).replace("+", " Loose").replace("-", " Left")} LOD{l}'); q = n.comp('SkinnedMeshRenderer', m_Mesh=A.mesh['torn'][g, l], m_Materials=[A.m['innards' if g[1] == '_' else 'ape']], m_Bones=B, m_RootBone=B[0], m_ReflectionProbeUsage=3, m_AABB=dict(m_Center=V((0, -.1, 0)), m_Extent=V((1.15, .9, .9)))); lod.setdefault(l, []).append(q); fur += [q] * (g[1] != '_')
+    everything = [q for l in lod.values() for q in l]; cuts = []
+    for c in caps:                                                          # a marker in the middle of every cut, facing out of the body
+        o, k = I.h['lods'][0]['c_' + c]; t = I.I[o:o + k].reshape(-1, 3); a, b, d = (I.P[t[:, i]] for i in range(3)); w = np.cross(b - a, d - a).sum(0); w = w / np.linalg.norm(w); m = I.P[np.unique(t)].mean(0); W = np.zeros(len(s.bones)); [np.add.at(W, I.si[np.unique(t), j], I.sw[np.unique(t), j]) for j in range(4)]; n0, _, a0 = s.bones[int(W.argmax())]; u = np.cross((0, 1, 0) if abs(w[1]) < .9 else (0, 0, 1), w); u /= np.linalg.norm(u); M = np.stack([u, np.cross(w, u), w], 1)
+        cuts.append(N[n0].node('Cut ' + CH.nice(c[:-1]).strip(), pos=tuple(map(float, m - a0)), rot=quat(M)))
+    if any(g in parts for g in ('torso', 'upper', 'right')): k = Kit(r); k.part(N['chest'], 'lamp', tuple(map(float, np.array([.07, -.205, .092]) - np.array(at['chest']))), eul(np.degrees(-.08), np.degrees(-.12)), .82, name='Lamp'); [lod[min(l, 2)].extend(v) for l, v in k.lod.items()]; everything += k.all; worn = N['chest']
+    else: worn = None
+    body = TN.Body(s.h); L, root, p, _ = TN.settle(body, name); G, _ = body.fk(L); lods(N[main], [(4.5, lod[0]), (10, lod[1]), (60, lod[2])], 1.3 if WEIGHT[name] > .5 else .7)
+    r.comp('TornPiece', piece=TN.ORDER.index(name), root=N['chest'], main=N[main], bones=B, rest=[unity(q) for q in L], restAt=(float(p[0]), float(p[1]), -float(p[2])), restTurn=unity(G[body.i[main]]), cuts=cuts, fur=fur, lighting=lit(r, (0, 0, 0), every=.066, renderers=everything), head=N['head'] if 'head' in parts else None, chest=worn, soak=tuple(float(i in soak) for i in range(4)), weight=WEIGHT[name]); return r
 def tape():
     r = Node('Tape'); k = Kit(r); k.part(r, 'tape', rot=yaw(-.5), scale=1.25, name='Cassette'); r.comp('TapePart', spot=spot(r, (0, .03, 0), .17, 'Pick up the tape')); lit(r, (0, .25, 0)); k.close(.2, (0, 0, 0), [1.6], 40); return r
 def shard(): r = Node('Amber'); b = solid(r, 'Crystal', A.mesh['shard']['body', 1], A.m['shard'], scale=1.35, shadow=0); r.comp('ShardPart', body=b.r); return r
@@ -127,6 +142,7 @@ def unity(R):
     """A web rotation matrix as a Unity quaternion."""
     M = np.array(R, 'f8') * np.array([[1, 1, -1], [1, 1, -1], [-1, -1, 1]]); K = np.array([[M[0, 0] - M[1, 1] - M[2, 2], 0, 0, 0], [M[1, 0] + M[0, 1], M[1, 1] - M[0, 0] - M[2, 2], 0, 0], [M[2, 0] + M[0, 2], M[2, 1] + M[1, 2], M[2, 2] - M[0, 0] - M[1, 1], 0], [M[2, 1] - M[1, 2], M[0, 2] - M[2, 0], M[1, 0] - M[0, 1], M[0, 0] + M[1, 1] + M[2, 2]]]) / 3
     w, v = np.linalg.eigh(K); q = v[:, np.argmax(w)]; q = q if q[3] >= 0 else -q; return tuple(map(float, q))
+def quat(M): S = np.diag([1, 1, -1]); return unity(S @ M @ S)      # one that is already in Unity's space
 def turned(a, b):
     """The shortest turn that takes direction a to direction b."""
     a, b = (np.array(v, 'f8') / np.linalg.norm(v) for v in (a, b)); v = np.cross(a, b); K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + float(a @ b))
@@ -231,7 +247,7 @@ def networking(room_p, player_p, nets):
     g.comp('NetworkManager', RunInBackground=1, LogLevel=1, NetworkConfig=dict(ProtocolVersion=1, NetworkTransport=tr, PlayerPrefab=player_p, Prefabs=dict(NetworkPrefabsLists=[nl]), TickRate=30, ClientConnectionBufferTimeout=12, ConnectionApproval=1, ConnectionData=[], EnableTimeResync=1, TimeResyncInterval=30, EnsureNetworkVariableLengthSafety=0, EnableSceneManagement=1, ForceSamePrefabs=1, RecycleNetworkIds=1, NetworkIdRecycleDelay=120, RpcHashSize=0, LoadSceneTimeOut=60, SpawnTimeout=120, EnableNetworkLogs=1, NetworkTopology=0))
     g.comp('Session', roomPrefab=room_p); return g
 def app(L, S):
-    r = Node('App'); a = r.node('Audio'); echo = a.comp('AudioReverbZone', m_MinDistance=5000, m_MaxDistance=5001, m_ReverbPreset=27); a.comp('Sound', bank=S, echo=echo, voices=28); mic = a.comp('MicCapture'); r.node('Effects').comp('Effects', splat=A.mt['splat'], **{k: A.fx[k] for k in ('puff', 'spark', 'drop', 'chip', 'glow')})
+    r = Node('App'); a = r.node('Audio'); echo = a.comp('AudioReverbZone', m_MinDistance=5000, m_MaxDistance=5001, m_ReverbPreset=27); a.comp('Sound', bank=S, echo=echo, voices=28); mic = a.comp('MicCapture'); r.node('Effects').comp('Effects', **{k: A.fx[k] for k in ('puff', 'spark', 'drop', 'chip', 'glow')}); fx = r.children[-1]; fx.comp('Blood', stain=A.mt['splat'], drop=A.fx['bead']); fx.comp('KillingStage')
     r.node('Quality').comp('Quality', standalone=Ref(11400000, guid(BASE + '/Settings/Rendering/Quest.asset'), 2), pc=Ref(11400000, guid(BASE + '/Settings/Rendering/PC.asset'), 2)); rn, pr = rig(); r.put(rn); ln, lr = loading_room(); r.put(ln); at = lambda n: Instance(File.all[f'{UI.FOLDER}/{n}.prefab'], parent=r); hud, wrist, vote, res, watch = at('Hud'), at('Wrist Menu'), at('Vote Screen'), at('Results'), at('Watch Face'); at('Hunt Hud')
     e = r.node('Event System'); e.comp('EventSystem', m_FirstSelected=None, m_sendNavigationEvents=0, m_DragThreshold=10); e.comp('XRUIInputModule', m_ActiveInputMode=1, m_EnableXRInput=1, m_EnableMouseInput=1, m_EnableTouchInput=0, m_EnableGamepadInput=0, m_EnableJoystickInput=0, m_EnableBuiltinActionsAsFallback=1, m_TrackedDeviceDragThresholdMultiplier=2); e.comp('XRInteractionManager'); r.comp('App', library=L, moderationUrl='', rig=pr, mic=mic, hud=hud, loading=lr, wrist=wrist, vote=vote, results=res, watch=watch); return r
 
@@ -240,6 +256,7 @@ def build():
     global A; A = Art(); UI.build(); o = {}
     for k, f in dict(breaker=breaker, keypad=keypad, digit=digit, valve=valve, board=board, lever=lever, socket_canister=lambda: socket(1), socket_idol=lambda: socket(0), pad=pad, remains=remains, tape=tape, shard=shard,
         fuse=lambda: carry('Fuse', 'Fuse', .035, 0, 1, -.018, 'Fuse: grip to carry', size=.14), canister=lambda: carry('Canister', 'Canister', .075, -.31, 0, -.05, 'Fuel: grip to carry', size=.35), idol=lambda: carry('Idol', 'Idol', .045, -.12, 0, -.05, 'Idol: grip to carry', 'idol', 'body', .25), bottle=lambda: carry('Bottle', 'Bottle', .035, -.10, 1, -.012, 'Bottle: grip, then throw it as a decoy', size=.25),
+        **{f'torn_{n.lower()}': lambda n=n: torn(n) for n in WEIGHT},
         phantom_lank=lambda: monster('lank', 0), phantom_hark=lambda: monster('hark', 0), phantom_bather=lambda: monster('bather', 0)).items(): r = f(); o[k] = save('Props/' + r.name, r)
     W = {i: save('Wear/' + i.title(), wear(i)) for i in WEAR}
     pics = {f'wear_{i}': PC.picture('Wear' + i.title()) for i in WEAR} | {f'map_{i}': PC.picture('Map' + n) for i, n in enumerate(('YellowHalls', 'Pipeworks', 'DrownedBaths'))} | {'map_lobby': PC.picture('MapLobby')}

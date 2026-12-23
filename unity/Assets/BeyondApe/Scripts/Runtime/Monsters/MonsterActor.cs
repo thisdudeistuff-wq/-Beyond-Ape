@@ -48,7 +48,7 @@ namespace BeyondApe
 
         private void Update()
         {
-            if (!IsSpawned) return; MonsterNet n = net.Value; bool hidden = Hidden; Body.Set(n.state, transform.position, transform.eulerAngles.y * Mathf.Deg2Rad, n.look, n.speed.Value, n.target > 0 ? n.target : n.victim, n.pose, hidden);
+            if (!IsSpawned) return; MonsterNet n = net.Value; bool hidden = Hidden; Body.id = n.id; Body.Set(n.state, transform.position, transform.eulerAngles.y * Mathf.Deg2Rad, n.look, n.speed.Value, n.target > 0 ? n.target : n.victim, n.pose, hidden);
             if (voice != null) { voice.pos = transform.position + Vector3.up * (kind == MonsterKind.Hark ? 1 : 1.7f); voice.gain = hidden ? 0 : n.state == MonsterState.Stalk ? 0.25f : n.state == MonsterState.Chase ? 1.1f : n.state == MonsterState.Frozen ? kind == MonsterKind.Bather ? 0 : 0.5f : 0.7f; voice.rate = n.state == MonsterState.Chase ? 1.35f : 1; }
             if (scrape != null) { scrape.pos = transform.position; scrape.gain = hidden || n.state == MonsterState.Frozen ? 0 : Mathf.Min(0.8f, n.speed.Value * 0.3f); }
             Struck();

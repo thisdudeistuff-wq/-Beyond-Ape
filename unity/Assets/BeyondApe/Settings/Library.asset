@@ -74,6 +74,30 @@ MonoBehaviour:
     prefab: {fileID: 1649027714185482906, guid: aea908e01035ee4f878c3a02c46f4c1b, type: 3}
   - id: bottle
     prefab: {fileID: 4539040759567094150, guid: 6cd3643fbf7b1e221a468391387965c1, type: 3}
+  - id: torn_whole
+    prefab: {fileID: 1246703017773797847, guid: fd3ac9ae4a0d54bba5b66ba586b77684, type: 3}
+  - id: torn_head
+    prefab: {fileID: 3555222059456162228, guid: d6f6dddd3d077427af14190231080982, type: 3}
+  - id: torn_arml
+    prefab: {fileID: 2169169292090104360, guid: 263a976210f0443adb1d7696e5392d18, type: 3}
+  - id: torn_armr
+    prefab: {fileID: 4132076977265082954, guid: 656d6c0fa1433619a356f4f2ad5b9da3, type: 3}
+  - id: torn_upper
+    prefab: {fileID: 1187718830382584875, guid: b4aec44ee07d169946a2c134bef3dbae, type: 3}
+  - id: torn_lower
+    prefab: {fileID: 1794319762002469319, guid: 62f600506f597c5e577e8fb70641f3d4, type: 3}
+  - id: torn_left
+    prefab: {fileID: 4327811429851941760, guid: 18bee21e49f3c0e8308ddf6b24195059, type: 3}
+  - id: torn_right
+    prefab: {fileID: 1749135744909211703, guid: fbe64d977672f52264d890de2ea52e43, type: 3}
+  - id: torn_nohead
+    prefab: {fileID: 2004401724319009283, guid: 0ba6310a3847e083d944a55d453b8d01, type: 3}
+  - id: torn_noarml
+    prefab: {fileID: 2215958308596486436, guid: fa0c141a6ba3e6d1d80b221b4e706e40, type: 3}
+  - id: torn_noarmr
+    prefab: {fileID: 1910538753679220582, guid: b57c68fc9043ed5f9c297b236928b02d, type: 3}
+  - id: torn_noarms
+    prefab: {fileID: 2185357592327568912, guid: f7ce73ce7700044cd9c7a98aabb29fbc, type: 3}
   - id: phantom_lank
     prefab: {fileID: 3615465519418345176, guid: f70ff0c5e05c410bc8db2b05fdab6f63, type: 3}
   - id: phantom_hark

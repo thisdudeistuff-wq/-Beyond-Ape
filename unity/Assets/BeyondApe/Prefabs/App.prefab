@@ -149,6 +149,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1236165503048912329}
   - component: {fileID: 1631731634503712277}
+  - component: {fileID: 3805894851481135098}
+  - component: {fileID: 4488376622234102997}
   m_Layer: 0
   m_Name: Effects
   m_TagString: Untagged
@@ -188,7 +190,32 @@ MonoBehaviour:
   drop: {fileID: 2100000, guid: 393d2b681e3e6b63cd0436fdb880d12f, type: 2}
   chip: {fileID: 2100000, guid: 24050c50d35e6f58a8de1d1d06102289, type: 2}
   glow: {fileID: 2100000, guid: f52ef9d5e0747beecd5c0bbbbcc0eb3d, type: 2}
-  splat: {fileID: 2100000, guid: c27821a5ad10e34d8e8cd213a973a94f, type: 2}
+--- !u!114 &3805894851481135098
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2275130207857018175}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06e14dc782ce8573dd4ac6b68f3217f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  stain: {fileID: 2100000, guid: c27821a5ad10e34d8e8cd213a973a94f, type: 2}
+  drop: {fileID: 2100000, guid: b9106a6044ed4907052933365953e527, type: 2}
+--- !u!114 &4488376622234102997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2275130207857018175}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9fbe014071de2dd820eb40eba7b54536, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &3849935021700855826
 GameObject:
   m_ObjectHideFlags: 0
@@ -668,7 +695,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3538658231377380397}
-  m_Mesh: {fileID: 4300012, guid: 6570f0258b4004ddb04f75f4eee7cb13, type: 2}
+  m_Mesh: {fileID: 4300010, guid: 6570f0258b4004ddb04f75f4eee7cb13, type: 2}
 --- !u!23 &2009665333986087097
 MeshRenderer:
   m_ObjectHideFlags: 0

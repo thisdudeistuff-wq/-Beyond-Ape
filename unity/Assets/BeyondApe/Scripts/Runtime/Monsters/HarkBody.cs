@@ -33,10 +33,10 @@ namespace BeyondApe
             // The ear: furled while it walks, opening to listen, blown wide when it strikes.
             float open = feed ? 0.55f + Mathf.Sin(clock * 8) * 0.45f : grab ? 1.15f + blow * 0.4f : wind ? 1.2f : chase ? 0.85f : listen ? 0.72f + Mathf.Sin(clock * 2.2f) * 0.12f : S == MonsterState.Investigate ? 0.55f : search ? 0.45f + Mathf.Sin(clock * 7) * 0.12f : stun ? 0.25f : 0.18f; petals += (open - petals) * K(wind || grab || feed ? 18 : 4);
             for (int i = 0; i < 6; i++) petal[i].localRotation = Turn.Axis(petalAxis[i], (0.85f - petals) * 0.95f + Mathf.Sin(clock * (wind ? 46 : 3.1f) + i * 1.7f) * (wind || grab ? 0.07f : 0.035f));
-            Vector3? v = grab ? Victim(target) : null;
+            Vector3? v = grab ? Victim(target) : null; Vector3 T0 = default;
             for (int i = 0; i < 4; i++)
             {
-                Leg l = legs[i]; Foot f = feet[i]; bool take = v.HasValue && l.front; Vector3 T = take ? v.Value + Q * new Vector3(l.s * (0.2f + blow * 0.35f), -0.12f - blow * 0.3f, blow * 0.1f) : f.pos + Vector3.up * (l.front ? 0.115f : 0.15f);
+                Leg l = legs[i]; Foot f = feet[i]; bool take = v.HasValue && l.front, have = take && Killing.Hands(id, l.s < 0 ? 0 : 1, out T0); Vector3 T = have ? T0 : take ? v.Value + Q * new Vector3(l.s * (0.2f + blow * 0.35f), -0.12f - blow * 0.3f, blow * 0.1f) : f.pos + Vector3.up * (l.front ? 0.115f : 0.15f);
                 l.limb.Reach(T, Q * (l.front ? new Vector3(l.s * 0.7f, 0.2f, -1) : new Vector3(l.s * 0.5f, 0.15f, 1))); l.end.rotation = Q * Turn.X(f.t < 1 && !take ? Mathf.Sin(f.t * Mathf.PI) * (l.front ? -0.7f : 0.5f) : take ? -0.9f : 0);
             }
             if ((ventAt -= dt) < 0) { ventAt = chase ? 0.05f : listen ? 1.4f : 0.35f + Random.value * 0.6f; int i = Random.Range(0, 4); string n = i < 2 ? "chest" : "spine"; Vent(bone[n].TransformPoint(Vents[i] - at[n]), chase ? 1 : 0.35f); }

@@ -8,7 +8,7 @@ namespace BeyondApe.Core
     public enum Fx : byte
     {
         None, Flicker, Blackout, Relight, Whisper, Phantom, Knock, Drag, Footsteps, Phone, Groan, Splash, Tannoy,
-        Notice, Withdraw, Charge, Lost, Screech, Listen, Slam, Freeze, Stun, Grab, Smack, Arrive,
+        Notice, Withdraw, Charge, Lost, Screech, Listen, Slam, Freeze, Stun, Smack, Arrive,
         Shatter, Clunk, Insert, Ready, PowerUp, Key, Denied, Valve, Burst, Lever, Release, Tone, Chime, YourTurn, Drain, Lift, Doors, Departing, Scald,
         Turn, Howl, Leap, Dread, Mask, Reveal, Eyes, Loose, Rise,
     }
@@ -66,6 +66,10 @@ namespace BeyondApe.Core
         void EntityAdded(Entity e);
         /// <summary>A friend knocked the monster off somebody in time.</summary>
         void Saved(int pid, int by);
+        /// <summary>Something has hold of somebody, and this is where. A friend can still knock it off.</summary>
+        void Held(int pid, int monster, Grip left, Grip right);
+        /// <summary>The body has come apart. at and yaw are where what is left will lie.</summary>
+        void Torn(int pid, Vector3 at, float yaw);
         /// <summary>Nobody came. The next seconds are the same for everyone who can see it.</summary>
         void Killing(int pid, int monster);
         /// <summary>It is over, and this is where they fell. back is how long until they return by themselves, or 0 for never.</summary>
@@ -92,7 +96,9 @@ namespace BeyondApe.Core
         public readonly List<string> tapes = new List<string>();
 
         internal Monster heldBy;
-        internal float heldAt, scald = -9;
+        internal float heldAt, tornAt, scald = -9; internal Vector3 restAt; internal float restYaw;
+        /// <summary>Which hands have hold of this player, where, and what that leads to.</summary>
+        public Grip gripL, gripR; public Takedown end;
         /// <summary>When a dead player comes back by themselves, or 0 for never.</summary>
         internal float backAt; internal Entity remains;
     }
@@ -132,7 +138,7 @@ namespace BeyondApe.Core
         private bool doorOpen;
         private const int Wanted = 3;
         /// <summary>How long a friend has to knock the monster off, and how long the end takes after that.</summary>
-        public const float HoldFor = 2.6f, MaulFor = 2.6f;
+        public const float HoldFor = 2.6f, MaulFor = Takedowns.Strain + Takedowns.After;
         /// <summary>Deaths until a player stays dead.</summary>
         public const int Lives = 3;
 
@@ -232,8 +238,9 @@ namespace BeyondApe.Core
         void IMonsterWorld.Grabbed(Monster m, int pid)
         {
             if (!players.TryGetValue(pid, out GamePlayer p) || p.status != PlayerState.Alive) return;
-            p.status = PlayerState.Held; p.prey.free = false; p.heldBy = m; p.heldAt = Time; LetGo(pid);
-            host.Cue(Fx.Grab, m.pos, m.id, m is Beast b ? b.me.pid : 0, pid); lastCaught = Time;
+            if (p.gripL == Grip.None && p.gripR == Grip.None) Takedowns.Grips(Takedowns.Habit(m.Kind, Rand), out p.gripL, out p.gripR); p.end = Takedowns.From(p.gripL, p.gripR);
+            p.status = PlayerState.Held; p.prey.free = false; p.heldBy = m; p.heldAt = Time; p.tornAt = 0; LetGo(pid);
+            host.Held(pid, m.id, p.gripL, p.gripR); lastCaught = Time;
         }
 
         public void MakeNoise(Vector3 pos, float loud, int pid, NoiseKind kind)
@@ -408,18 +415,31 @@ namespace BeyondApe.Core
         private void Interrupt(Monster m, int by)
         {
             players.TryGetValue(m.victim, out GamePlayer v); m.Stun(); if (v == null || v.status != PlayerState.Held) return;
-            v.status = PlayerState.Alive; v.heldBy = null; if (players.TryGetValue(by, out GamePlayer p)) p.rescues++; host.Saved(v.pid, by);
+            Free(v); if (players.TryGetValue(by, out GamePlayer p)) p.rescues++; host.Saved(v.pid, by);
         }
-        private void LetVictimGo(Monster m) { foreach (GamePlayer v in players.Values) if (v.heldBy == m && (v.status == PlayerState.Held || v.status == PlayerState.Dying)) { v.status = PlayerState.Alive; v.heldBy = null; host.Saved(v.pid, 0); } }
+        private static void Free(GamePlayer v) { v.status = PlayerState.Alive; v.heldBy = null; v.gripL = v.gripR = Grip.None; }
+        /// <summary>The monster is gone, because the player who was it has left. Whoever is still in one piece lives.</summary>
+        private void LetVictimGo(Monster m) { foreach (GamePlayer v in players.Values) if (v.heldBy == m) { if (v.status == PlayerState.Dying && v.tornAt > 0) v.heldBy = null; else if (v.status == PlayerState.Held || v.status == PlayerState.Dying) { Free(v); host.Saved(v.pid, 0); } } }
 
         // ---- dying ------------------------------------------------------------------------------------------------
-        /// <summary>The last strike has landed: leave what is left where they fell, and let the thing that did it feed.</summary>
+        /// <summary>The monster has pulled hard enough, or long enough. After this there is no way back.</summary>
+        private void Tear(GamePlayer p)
+        {
+            Monster m = p.heldBy; p.tornAt = Time; Vector3 head = p.prey.head; if (m != null) { Vector3 to = head - m.pos; to.y = 0; float far = m is Beast ? 2.4f : 3; if (to.sqrMagnitude > far * far) head = m.pos + to.normalized * 1.2f + Vector3.up * 0.6f; } p.restAt = Fell(head, m); // whatever a bad connection says, they fall at its feet
+            p.restYaw = Angle.Wrap(m != null ? Angle.Towards(m.pos, p.restAt) + (Rand.Next() - 0.5f) : Rand.Next() * 6); host.Torn(p.pid, p.restAt, p.restYaw); MakeNoise(p.restAt, 0.7f, 0, NoiseKind.Machine);
+        }
+        /// <summary>A player who is the monster has pulled its hands apart.</summary>
+        public bool Pull(int pid)
+        {
+            if (!players.TryGetValue(pid, out GamePlayer p) || !p.beast || p.body.state != MonsterState.Maul) return false; foreach (GamePlayer q in players.Values) if (q.heldBy == p.body && q.status == PlayerState.Dying && q.tornAt == 0 && Time - q.heldAt >= Takedowns.Soonest) { Tear(q); return true; } return false;
+        }
+        /// <summary>It is over: leave what is left where they fell, and let the thing that did it feed.</summary>
         private void Die(GamePlayer p)
         {
-            Monster m = p.heldBy; p.heldBy = null; p.strikes++; Vector3 at = Fell(p.prey.head, m); Entity e = null; lastCaught = Time; if (m != null) { m.Feed(at); if (m is Beast b) b.me.kills++; }
+            Monster m = p.heldBy; p.heldBy = null; p.strikes++; if (p.tornAt == 0) Tear(p); Vector3 at = p.restAt; float yaw = p.restYaw; Entity e = null; lastCaught = Time; if (m != null) { m.Feed(at); if (m is Beast b) b.me.kills++; }
             int same = 0; Entity oldest = null; foreach (Entity q in entities) if (q.kind == EntityKind.Remains) { if (q.state < 2) same++; if (q.state == 1 && oldest == null) oldest = q; }
-            if (same >= 12 && oldest != null) Changed(oldest, 2); // a troop that keeps dying must not fill the map
-            e = Put(EntityKind.Remains, new Marker { kind = "remains", pos = at, yaw = m != null ? Angle.Towards(m.pos, at) + (Rand.Next() - 0.5f) : Rand.Next() * 6, size = Vector3.one }, 0, p.pid * 10000 + p.fur); p.remains = e; host.EntityAdded(e);
+            if (same >= 10 && oldest != null) Changed(oldest, 2); // a troop that keeps dying must not fill the map
+            e = Put(EntityKind.Remains, new Marker { kind = "remains", pos = at, yaw = yaw, size = Vector3.one }, 0, p.pid * 10000 + p.fur); e.index = (int)p.end; e.turn = Angle.Wrap((m is Beast h ? Mathf.Atan2(h.me.prey.fwd.x, h.me.prey.fwd.z) : yaw) + (Rand.Next() - 0.5f) * 1.1f); p.gripL = p.gripR = Grip.None; p.remains = e; host.EntityAdded(e);
             bool turns = mode == GameMode.Infection, ends = !turns && p.strikes >= LivesHere; p.status = ends ? PlayerState.Lost : PlayerState.Dead; float wait = ends ? 0 : turns ? 3.4f : Active() <= 1 ? 7 : 24; p.backAt = wait > 0 ? Time + wait : 0;
             if (ends) Changed(e, 1); host.Died(p.pid, m != null ? m.id : 0, at, wait); if (Hunt) Goal(); Verdict();
         }
@@ -437,7 +457,8 @@ namespace BeyondApe.Core
         /// <summary>Alive again: beside whoever called them, or at the way in when nobody did.</summary>
         private void Return(GamePlayer q, int by)
         {
-            q.status = PlayerState.Alive; q.backAt = 0; Entity e = q.remains; q.remains = null; if (e != null && e.state == 0) Changed(e, 1); Vector3 at; float yaw;
+            q.status = PlayerState.Alive; q.backAt = 0; Entity e = q.remains; q.remains = null; if (e != null && e.state == 0) Changed(e, by != 0 ? 2 : 1); // called back, they are whole again; alone, they start over and this stays as a warning
+            Vector3 at; float yaw;
             if (by != 0 && e != null) { at = e.pos; yaw = players.TryGetValue(by, out GamePlayer p) ? Angle.Towards(at, p.prey.head) : e.yaw; } else { List<Marker> s = All("spawn"); Marker m = s[Mathf.Max(0, q.pid - 1) % s.Count]; at = m.pos; yaw = m.yaw; }
             host.Returned(q.pid, by, at + Vector3.up * 0.75f, yaw);
         }
@@ -506,7 +527,8 @@ namespace BeyondApe.Core
         private void TickPlayer(GamePlayer p)
         {
             if (p.status == PlayerState.Held && Time - p.heldAt > Holds) { p.status = PlayerState.Dying; p.heldAt = Time; p.heldBy?.Maul(); host.Killing(p.pid, p.heldBy != null ? p.heldBy.id : 0); }
-            if (p.status == PlayerState.Dying && Time - p.heldAt > MaulFor) { Die(p); return; }
+            if (p.status == PlayerState.Dying && p.tornAt == 0 && Time - p.heldAt > Takedowns.Strain) Tear(p);
+            if (p.status == PlayerState.Dying && p.tornAt > 0 && Time - p.tornAt > Takedowns.After) { Die(p); return; }
             if (p.status == PlayerState.Dead && p.backAt > 0 && Time >= p.backAt) { if (mode == GameMode.Infection) Rise(p); else Return(p, 0); }
             if (p.status != PlayerState.Alive || p.beast) return;
             Vector3 h = p.prey.head;
