@@ -38,14 +38,23 @@ namespace BeyondApe
 
         private void LateUpdate()
         {
-            PlayerRig p = PlayerRig.Instance; float t = Time.time, dt = Time.deltaTime; if (!p) return; if (said.RemoveAll(n => n.until < t) + heard.RemoveAll(n => n.until < t) > 0) dirty = true; if (dirty) { dirty = false; Fill(notes, said, true); Fill(captions, heard, false); }
+            PlayerRig p = PlayerRig.Instance; float t = Time.time, dt = Time.deltaTime; if (!p) return; if (said.RemoveAll(n => n.until < t) + heard.RemoveAll(n => n.until < t) > 0) dirty = true; if (dirty) { dirty = false; Fill(notes, said, true, noteFoot); Fill(captions, heard, false, captionFoot); }
             bool show = t < titleUntil && big.text.Length > 0; title.alpha = Mathf.MoveTowards(title.alpha, show ? 1 : 0, dt * 3.5f); bool black = p.fade > 0.5f || !p.Placed; Quaternion q = p.HeadRot; float d = p.InHeadset ? 1.05f : 0.8f; Vector3 want = p.eyes.transform.position + p.eyes.transform.rotation * new Vector3(0, black ? 0 : -0.04f, d);
             view.enabled = title.alpha > 0 || said.Count > 0 || heard.Count > 0; at = first || !p.InHeadset || (at - want).sqrMagnitude > 2.56f ? want : Vector3.Lerp(at, want, Turn.Ease(dt, black ? 20 : 5)); first = false; view.transform.position = at; Vector3 look = at - p.eyes.transform.position; if (look.sqrMagnitude > 1e-4f) view.transform.rotation = p.InHeadset ? Quaternion.LookRotation(look) : p.eyes.transform.rotation; _ = q;
             bool h = t - hintAt < 0.2f; if (prompt.enabled != h) prompt.enabled = h; if (h) { Vector3 e = prompt.transform.position - p.eyes.transform.position; prompt.transform.rotation = Quaternion.LookRotation(e); prompt.transform.localScale = Vector3.one * (0.56f / 720 * Mathf.Clamp(e.magnitude * 0.9f, 0.55f, 1.5f)); }
         }
-        private static void Fill(Pill[] pills, List<Note> list, bool dots)
+        private const float Wide = 760; private float noteFoot, captionFoot;
+        private void Awake() { noteFoot = notes[0].box.anchoredPosition.y - 30; captionFoot = captions[0].box.anchoredPosition.y - 21; }
+        /// <summary>The newest message is at the bottom and older ones stack up from its top edge. Long ones take several lines, because a wide one would leave the view.</summary>
+        private static void Fill(Pill[] pills, List<Note> list, bool dots, float foot)
         {
-            for (int i = 0; i < pills.Length; i++) { Pill w = pills[i]; int k = list.Count - 1 - i; bool on = k >= 0; w.group.alpha = on ? 1 : 0; if (!on) continue; Note n = list[k]; w.text.text = n.text; float width = Mathf.Min(1060, w.text.GetPreferredValues(n.text).x + (dots ? 92 : 44)); w.box.sizeDelta = new Vector2(width, w.box.sizeDelta.y); if (dots) w.dot.color = n.tone == Tone.Good ? Palette.Good : n.tone == Tone.Bad ? Palette.Bad : Palette.Accent; }
+            float side = dots ? 92 : 44, line = dots ? 60 : 42;
+            for (int i = 0; i < pills.Length; i++)
+            {
+                Pill w = pills[i]; int k = list.Count - 1 - i; bool on = k >= 0; w.group.alpha = on ? 1 : 0; if (!on) continue; Note n = list[k]; w.text.text = n.text;
+                Vector2 size = w.text.GetPreferredValues(n.text, Wide - side, 0); float high = Mathf.Max(line, size.y + 20); w.box.sizeDelta = new Vector2(Mathf.Min(Wide, size.x + side + 2), high); w.box.anchoredPosition = new Vector2(0, foot + high / 2); foot += high + (dots ? 10 : 4);
+                if (dots) w.dot.color = n.tone == Tone.Good ? Palette.Good : n.tone == Tone.Bad ? Palette.Bad : Palette.Accent;
+            }
         }
     }
 }

@@ -41,12 +41,23 @@ namespace BeyondApe
 
         private void Awake()
         {
-            Current = this; PhysicsWorld.Learn(this); File = new LevelFile(grids.bytes); Nav = File.Nav(PhysicsWorld.Instance);
+            Current = this; if (Settle(transform)) { Physics.SyncTransforms(); Debug.Log($"Beyond Ape: {name} had been moved in the Scene view. The game has put it back for playing; your scene is not changed."); }
+            PhysicsWorld.Learn(this); File = new LevelFile(grids.bytes); Nav = File.Nav(PhysicsWorld.Instance);
             foreach (LevelMarker m in markerRoot.GetComponentsInChildren<LevelMarker>(true)) { if (!markers.TryGetValue(m.kind, out var l)) markers[m.kind] = l = new List<LevelMarker>(); l.Add(m); }
             for (int i = 0; i < Zones; i++) power[i] = shown[i] = 1;
             foreach (Zone z in zones) if (z.dark && !lobby) power[z.id] = shown[z.id] = map == MapId.Yellow ? 0.03f : 0.06f;
             if (zones.Length > 0) Here = zones[0];
             Push();
+        }
+        /// <summary>
+        /// The walk grid, the baked light, the monsters' paths and the edges of the map are all counted from one corner, so a map has to stand where it was built.
+        /// Whoever opens several maps at once finds them on top of each other and drags them apart. That is fine for looking, and is undone here before
+        /// anything has read a position. True when something had to be put back.
+        /// </summary>
+        public static bool Settle(Transform map)
+        {
+            if (map.position.sqrMagnitude < 1e-8f && Quaternion.Angle(map.rotation, Quaternion.identity) < 0.001f && (map.lossyScale - Vector3.one).sqrMagnitude < 1e-8f) return false;
+            if (map.parent) map.SetParent(null, false); map.SetPositionAndRotation(Vector3.zero, Quaternion.identity); map.localScale = Vector3.one; return true;
         }
         private void OnDestroy()
         {

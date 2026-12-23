@@ -29,6 +29,8 @@ namespace BeyondApe
         public Rigidbody Body { get; private set; }
         public DeskControls Desk { get; } = new DeskControls();
         public bool InHeadset { get; private set; }
+        /// <summary>How often the player had to be brought back into the map.</summary>
+        public int PutBack { get; private set; }
         /// <summary>Metres the arms have carried the player since arriving somewhere. Leaning and walking about the room do not count.</summary>
         public float Travelled { get; private set; }
         /// <summary>Metres the hands have worked against something solid since arriving somewhere.</summary>
@@ -196,9 +198,11 @@ namespace BeyondApe
         private void Keep(float dt)
         {
             Level l = Level.Current; if (!l || !Placed) return;
-            bool lost = Head.y < l.Nav.bottom - 2 || Head.x < -1 || Head.z < -1 || Head.x > l.File.sizeX + 1 || Head.z > l.File.sizeZ + 1 || float.IsNaN(Head.x);
-            if (lost)
+            bool broken = !Real(Head), over = Head.x < -1 || Head.z < -1 || Head.x > l.File.sizeX + 1 || Head.z > l.File.sizeZ + 1;
+            if (broken || Head.y < l.Nav.bottom - 2 || over && !PhysicsWorld.Instance.Sweep(Head, 0, Vector3.down * 9, 0, out _)) // with ground below nobody is lost, whatever the numbers say
             {
+                // Never more than once a second: somebody who is put back every frame is nailed to the spot.
+                if (!broken && Time.unscaledTime - lostAt < 1) return; PutBack++;
                 // Falling out twice in a row means the floor is not there for us, or the spot we go back to is no good.
                 bool again = Time.unscaledTime - lostAt < 6; lostAt = Time.unscaledTime; if (again) { PhysicsWorld.TakeOver("you fell through the floor"); if (Ground(safe, out Vector3 floor)) safe = floor + Vector3.up * 0.75f; }
                 Teleport(safe, float.IsNaN(Heading) ? 0 : Heading); return;

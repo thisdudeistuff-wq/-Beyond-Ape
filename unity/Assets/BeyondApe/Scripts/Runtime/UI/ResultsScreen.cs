@@ -16,7 +16,7 @@ namespace BeyondApe
         private void Awake() { canvas = GetComponent<Canvas>(); full = transform.localScale; gameObject.SetActive(false); }
         public void Show()
         {
-            PlayerRig p = PlayerRig.Instance; up = true; gameObject.SetActive(true); Vector3 f = p.Forward; f.y = 0; f = f.sqrMagnitude < 1e-4f ? Vector3.forward : f.normalized; transform.position = p.Head + f * 1.25f; transform.rotation = Quaternion.LookRotation(f); transform.localScale = full; p.held = false; p.fadeTo = 0; p.fadeRate = 1.2f; bool win = RoomState.Instance.Won; Sound.Ui(win ? "win" : "lose"); Dirty();
+            PlayerRig p = PlayerRig.Instance; up = true; gameObject.SetActive(true); Vector3 f = p.Forward; f.y = 0; f = f.sqrMagnitude < 1e-4f ? Vector3.forward : f.normalized; transform.position = p.Head + f * 1.25f; transform.rotation = Quaternion.LookRotation(f); transform.localScale = full; p.held = false; p.fadeTo = 0; p.fadeRate = 1.2f; bool win = RoomState.Instance.Won; Sound.Ui(win ? "m_win" : "m_lose"); Dirty();
         }
         public void Hide() { if (!up) return; up = false; gameObject.SetActive(false); }
         protected override float Every => 0.5f;

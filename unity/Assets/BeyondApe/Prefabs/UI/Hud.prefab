@@ -298,7 +298,8 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0
-  m_TextWrappingMode: 0
+  m_lineSpacing: -4
+  m_TextWrappingMode: 1
   m_overflowMode: 1
   m_enableKerning: 1
   m_isRichText: 0
@@ -450,7 +451,8 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0
-  m_TextWrappingMode: 0
+  m_lineSpacing: -4
+  m_TextWrappingMode: 1
   m_overflowMode: 1
   m_enableKerning: 1
   m_isRichText: 0
@@ -602,7 +604,8 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0
-  m_TextWrappingMode: 0
+  m_lineSpacing: -4
+  m_TextWrappingMode: 1
   m_overflowMode: 1
   m_enableKerning: 1
   m_isRichText: 0
@@ -816,7 +819,8 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0
-  m_TextWrappingMode: 0
+  m_lineSpacing: -4
+  m_TextWrappingMode: 1
   m_overflowMode: 1
   m_enableKerning: 1
   m_isRichText: 0
@@ -1030,7 +1034,8 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0
-  m_TextWrappingMode: 0
+  m_lineSpacing: -4
+  m_TextWrappingMode: 1
   m_overflowMode: 1
   m_enableKerning: 1
   m_isRichText: 0
@@ -1244,7 +1249,8 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0
-  m_TextWrappingMode: 0
+  m_lineSpacing: -4
+  m_TextWrappingMode: 1
   m_overflowMode: 1
   m_enableKerning: 1
   m_isRichText: 0
@@ -1458,7 +1464,8 @@ MonoBehaviour:
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0
-  m_TextWrappingMode: 0
+  m_lineSpacing: -4
+  m_TextWrappingMode: 1
   m_overflowMode: 1
   m_enableKerning: 1
   m_isRichText: 0

@@ -36,7 +36,7 @@ namespace BeyondApe
         private void Awake()
         {
             if (Instance && Instance != this) { Destroy(gameObject); return; }
-            Instance = this; DontDestroyOnLoad(gameObject); Faults.Watch(true); Library.Active = library; SceneManager.sceneLoaded += Loaded; rig.Slapped += Slap; rig.Landed += Land; session.Leaving += Away; session.Refused += m => Say(m, Tone.Bad); RoomState.Changed += Results; RoomState.Changed += Moments;
+            Instance = this; Level.Settle(transform); DontDestroyOnLoad(gameObject); Faults.Watch(true); Library.Active = library; SceneManager.sceneLoaded += Loaded; rig.Slapped += Slap; rig.Landed += Land; session.Leaving += Away; session.Refused += m => Say(m, Tone.Bad); RoomState.Changed += Results; RoomState.Changed += Moments;
         }
         private void OnDestroy() { if (Instance != this) return; Faults.Watch(false); SceneManager.sceneLoaded -= Loaded; RoomState.Changed -= Results; RoomState.Changed -= Moments; Instance = null; }
         private ResultNet[] seen;
@@ -157,7 +157,7 @@ namespace BeyondApe
         private string Brief()
         {
             ArmSolver s = rig.Solver; string Hand(int i) => !rig.controls[i].tracked ? "not found" : (s.hands[i].touching ? "touching" : "on") + $" {(rig.Head - rig.hands[i]).y * 100:0} cm down" + (s.hands[i].buried > 0 ? $" and {s.hands[i].buried * 100:0} under" : "");
-            return $"{Version}. Floor {Floor(rig.Head)}. Left hand {Hand(0)}, right hand {Hand(1)}. {(PhysicsWorld.Backup ? "Own floors" : "Unity floors")}. {(rig.Blocked.Length == 0 ? "Free to move" : "Stopped: " + rig.Blocked)}.";
+            return $"{Version}. Floor {Floor(rig.Head)}. Left hand {Hand(0)}, right hand {Hand(1)}. {(PhysicsWorld.Backup ? "Own floors" : "Unity floors")}. Put back {rig.PutBack} times. {(rig.Blocked.Length == 0 ? "Free to move" : "Stopped: " + rig.Blocked)}.";
         }
 
         /// <summary>Everything that decides whether you can move, in one piece of text, for when somebody says they can't.</summary>
@@ -166,7 +166,7 @@ namespace BeyondApe
             RoomState r = RoomState.Instance; ArmSolver s = rig.Solver; var b = new System.Text.StringBuilder(); string way = rig.InHeadset ? "headset (" + UnityEngine.XR.XRSettings.loadedDeviceName + ")" : "keyboard";
             b.Append($"[Report: {Version.ToLowerInvariant()}, {SceneManager.GetActiveScene().name}, Unity {Application.unityVersion} on {Application.platform}, moved by {way}. ");
             b.Append(There ? "In the place" : loading.On ? "In the loading room" : "On the way").Append($", {(session.Busy ? "connecting" : session.InRoom ? "connected" : "not connected")}, player {(NetPlayer.Mine ? "ready" : "missing")}, room {(r ? r.Info.phase + (r.Me(out PlayerRow me) ? " " + me.status : " without you") : "missing")}, expedition {(GameDirector.Instance ? GameDirector.Instance.Running ? "running" : "not running" : "none")}. ");
-            b.Append($"Free to move: {(rig.Blocked.Length == 0 ? "yes" : "no, " + rig.Blocked)}; fade {rig.fade:0.00} to {rig.fadeTo:0}, {(rig.Grounded ? "standing" : "in the air")}, head at {rig.Head}, speed {rig.Velocity.magnitude:0.0}, moved {rig.Travelled:0.0} m for {rig.Worked:0.0} m of pushing, floor {Floor(rig.Head)}. ");
+            b.Append($"Free to move: {(rig.Blocked.Length == 0 ? "yes" : "no, " + rig.Blocked)}; fade {rig.fade:0.00} to {rig.fadeTo:0}, {(rig.Grounded ? "standing" : "in the air")}, head at {rig.Head}, speed {rig.Velocity.magnitude:0.0}, moved {rig.Travelled:0.0} m for {rig.Worked:0.0} m of pushing, put back {rig.PutBack} times, floor {Floor(rig.Head)}. ");
             b.Append($"Floors and walls: {(PhysicsWorld.Backup ? "the game's own" : "Unity's")}, {PhysicsWorld.Verdict}. Clock {Time.timeScale:0.##}, last frame {Time.deltaTime * 1000:0.0} ms. ");
             for (int i = 0; i < 2; i++) b.Append($"{(i == 0 ? "Left" : "Right")} hand {(rig.controls[i].tracked ? "tracked" : "not tracked")}, {(rig.hands[i] - rig.Head).y:0.00} from the head{(s.hands[i].touching ? ", touching" : "")}{(s.hands[i].buried > 0 ? $", {s.hands[i].buried:0.00} m under the surface" : "")}{(rig.carrying[i] ? ", carrying" : "")}. ");
             return b.Append($"Frames {1 / Mathf.Max(0.001f, Time.smoothDeltaTime):0} a second. Errors: {Faults.Text}]").ToString();

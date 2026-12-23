@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
@@ -5,7 +6,8 @@ using UnityEngine.SceneManagement;
 namespace BeyondApe.EditorTools
 {
     /// <summary>
-    /// The game is always started by the Boot scene. With this on, pressing Play in any of the game's scenes starts there, whatever is open.
+    /// The game is always started by the Boot scene. With this on, pressing Play in any of the game's scenes starts there, whatever else is open,
+    /// even when several of them are open side by side.
     /// Other scenes, including the ones Unity's Test Runner makes, play as they are.
     /// </summary>
     [InitializeOnLoad]
@@ -15,7 +17,7 @@ namespace BeyondApe.EditorTools
 
         static StartFromBoot()
         {
-            EditorSceneManager.activeSceneChangedInEditMode += (_, _) => Apply(); EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.ExitingEditMode) Apply(); }; EditorApplication.delayCall += Apply;
+            EditorSceneManager.activeSceneChangedInEditMode += (_, _) => Apply(); EditorSceneManager.sceneOpened += (_, _) => EditorApplication.delayCall += Apply; EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.ExitingEditMode) Apply(); }; EditorApplication.delayCall += Apply;
         }
 
         private static bool On { get => EditorPrefs.GetBool(Key, true); set => EditorPrefs.SetBool(Key, value); }
@@ -31,8 +33,18 @@ namespace BeyondApe.EditorTools
         [MenuItem(Help, priority = 20)] private static void Copy() { string s = App.Instance.Report(); EditorGUIUtility.systemCopyBuffer = s; UnityEngine.Debug.Log("Beyond Ape: copied. Paste it wherever you are asking for help.\n" + s); }
         [MenuItem(Help, true)] private static bool Playing() => EditorApplication.isPlaying && App.Instance;
 
+        /// <summary>One of the game's scenes that is open right now, Boot if it is among them.</summary>
+        private static Scene Ours()
+        {
+            Scene found = default; for (int i = 0; i < SceneManager.sceneCount; i++) { Scene s = SceneManager.GetSceneAt(i); if (s.isLoaded && s.path.StartsWith(Folder) && (!found.IsValid() || s.name == "Boot")) found = s; } return found;
+        }
+
         private static void Apply()
         {
+            // Dragged next to a new, never saved scene, the game's scenes are not the active one. Play would then start all of them at once,
+            // and Netcode would ask to add that nameless scene to the build. Saying yes leaves an empty line in the build list.
+            if (!EditorApplication.isPlaying && SceneManager.GetActiveScene().path.Length == 0) { Scene s = Ours(); if (s.IsValid()) SceneManager.SetActiveScene(s); }
+            if (EditorBuildSettings.scenes.Any(s => string.IsNullOrEmpty(s.path))) EditorBuildSettings.scenes = EditorBuildSettings.scenes.Where(s => !string.IsNullOrEmpty(s.path)).ToArray();
             SceneAsset boot = On && SceneManager.GetActiveScene().path.StartsWith(Folder) ? AssetDatabase.LoadAssetAtPath<SceneAsset>(Folder + "Boot.unity") : null;
             if (EditorSceneManager.playModeStartScene != boot) EditorSceneManager.playModeStartScene = boot;
         }

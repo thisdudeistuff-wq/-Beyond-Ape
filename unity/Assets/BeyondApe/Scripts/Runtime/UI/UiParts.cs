@@ -28,9 +28,8 @@ namespace BeyondApe
     }
 
     /// <summary>
-    /// A screen in the world. It redraws only when something it shows has changed and somebody is close enough to read it.
+    /// A screen in the world, on a canvas of its own or, like the lobby computer, with one among its children. It redraws only when something it shows has changed and somebody is close enough to read it.
     /// </summary>
-    [RequireComponent(typeof(Canvas))]
     public abstract class Panel : MonoBehaviour
     {
         [Tooltip("Farther than this it stops updating, in metres.")] public float readable = 18; private bool dirty = true; private float check;
