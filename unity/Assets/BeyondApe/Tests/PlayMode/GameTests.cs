@@ -45,6 +45,14 @@ namespace BeyondApe.Tests
             InputSystem.QueueStateEvent(keys, new KeyboardState()); Assert.Greater(high, 0.25f, "both hands down is a jump");
         }
 
+        [UnityTest, Order(1)]
+        public IEnumerator TheLobbyComputerNeverKeepsTheKeyboard()
+        {
+            PlayerRig rig = PlayerRig.Instance; LobbyComputer pc = UnityEngine.Object.FindAnyObjectByType<LobbyComputer>(); Assert.IsTrue(pc); rig.Teleport(pc.transform.TransformPoint(new Vector3(0, 0.9f, -1.2f)), 0); yield return new WaitForSeconds(0.6f);
+            pc.Press("A"); Assert.IsTrue(LobbyComputer.Focused); Mouse mouse = InputSystem.AddDevice<Mouse>("Test Mouse"); mouse.MakeCurrent(); InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(2, 2) }.WithButton(MouseButton.Left)); yield return null; yield return null;
+            bool still = LobbyComputer.Focused; InputSystem.RemoveDevice(mouse); Assert.IsFalse(still, "clicking away has to give the keys back"); pc.Press("DELETE"); yield return null; LevelMarker s = Level.Current.One("spawn"); rig.Spawn(s.transform.position, s.Yaw); yield return new WaitForSeconds(0.3f); Assert.IsFalse(LobbyComputer.Focused, "walking away has to give the keys back");
+        }
+
         [UnityTest, Order(2), Timeout(240000)]
         public IEnumerator EveryMapOpensRunsAndBringsYouHome([Values] MapId map)
         {

@@ -47,6 +47,15 @@ Every package installs by itself when the project opens. `Packages/manifest.json
 
 These keys work in the Editor and in development builds, not in a finished build.
 
+### If you can't move
+
+- **Click the game picture first.** Unity only sends keys to it once it has been clicked.
+- **A headset is plugged in or SteamVR is open, but you want the keyboard:** lay the headset down for a few seconds and press W. VR switches off and the keyboard takes over until you next press Play. To skip VR every time, tick **Beyond Ape > Play Without Headset**.
+- **You are wearing the headset:** there is no stick walking. Pick up both controllers, reach down, touch the floor and push it behind you.
+- **You are still in the dark loading room:** you can look around there but not move. If it lasts longer than 30 seconds, the Console says what it is waiting for.
+
+The Console also has a line starting **Beyond Ape: you are in** that says whether the headset or the keyboard is moving you.
+
 ## 3. Build it
 
 The **Beyond Ape** menu at the top of the Editor:

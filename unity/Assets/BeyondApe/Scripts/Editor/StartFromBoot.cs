@@ -22,6 +22,10 @@ namespace BeyondApe.EditorTools
         [MenuItem(Item, priority = 0)] private static void Toggle() { On = !On; Apply(); }
         [MenuItem(Item, true)] private static bool Tick() { Menu.SetChecked(Item, On); return true; }
 
+        private const string Flat = "Beyond Ape/Play Without Headset";
+        [MenuItem(Flat, priority = 1)] private static void ToggleFlat() => EditorPrefs.SetBool(Headset.SkipKey, !Headset.Skip);
+        [MenuItem(Flat, true)] private static bool TickFlat() { Menu.SetChecked(Flat, Headset.Skip); return true; }
+
         private static void Apply()
         {
             SceneAsset boot = On && SceneManager.GetActiveScene().path.StartsWith(Folder) ? AssetDatabase.LoadAssetAtPath<SceneAsset>(Folder + "Boot.unity") : null;

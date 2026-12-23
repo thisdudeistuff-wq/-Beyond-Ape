@@ -28,6 +28,8 @@ namespace BeyondApe
         public Rigidbody Body { get; private set; }
         public DeskControls Desk { get; } = new DeskControls();
         public bool InHeadset { get; private set; }
+        /// <summary>Metres travelled since arriving somewhere.</summary>
+        public float Travelled { get; private set; }
 
         // ---- where everything is, in the world, after physics
         public Vector3 Head { get; private set; }
@@ -55,13 +57,13 @@ namespace BeyondApe
         private static readonly Vector3[] Palm = { Vector3.right, Vector3.left };
         private readonly float[] palm = new float[2];
         private Material veilMat; private InputAction headState;
-        private bool turned; private float vign, safeAt, landedAt; private Vector3 lastLocal, safe;
+        private readonly Stillness worn = new Stillness(); private bool turned; private float vign, safeAt, landedAt, toldAt = -99; private Vector3 lastLocal, safe;
 
         private void Awake()
         {
             if (Instance && Instance != this) { Destroy(gameObject); return; }
             Instance = this; Body = GetComponent<Rigidbody>(); Body.isKinematic = true; actions.Enable(); controls[0] = new HandControls(actions, false); controls[1] = new HandControls(actions, true); headState = actions.FindActionMap("Head", true).FindAction("Tracking State", true);
-            Solver = new ArmSolver(PhysicsWorld.Instance, feel); veilMat = veil.material; Time.maximumDeltaTime = 0.05f;
+            Solver = new ArmSolver(PhysicsWorld.Instance, feel); veilMat = veil.material; Time.maximumDeltaTime = 0.05f; if (DeskControls.Allowed && Headset.Skip && Headset.Running) Headset.Stop(eyes);
         }
         private void OnDestroy() { if (Instance == this) Instance = null; if (veilMat) Destroy(veilMat); }
 
@@ -73,7 +75,7 @@ namespace BeyondApe
             if (InHeadset) { Vector3 f = eyes.transform.localRotation * Vector3.forward; yaw = heading - Mathf.Atan2(f.x, f.z); } else { Desk.yaw = heading * Mathf.Rad2Deg; Desk.pitch = 0; yaw = 0; }
             Solver.Teleport(head, yaw, local); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); Body.position = Solver.rig; Body.rotation = transform.rotation;
             if (!Body.isKinematic) Body.linearVelocity = Vector3.zero;
-            foreach (Swing s in swing) s.Clear(); Head = safe = head; Velocity = Vector3.zero; Placed = true; Physics.SyncTransforms();
+            foreach (Swing s in swing) s.Clear(); Head = safe = head; Velocity = Vector3.zero; Placed = true; Travelled = 0; Physics.SyncTransforms();
         }
         /// <summary>Stand on a spawn point.</summary>
         public void Spawn(Vector3 ground, float heading) => Teleport(ground + Vector3.up * 0.75f, heading);
@@ -86,17 +88,20 @@ namespace BeyondApe
         // ================================================================================================ input and pushing
         private void Update()
         {
-            float dt = Time.deltaTime; bool was = InHeadset; InHeadset = XRSettings.isDeviceActive && ((InputTrackingState)headState.ReadValue<int>() & InputTrackingState.Rotation) != 0 || was && XRSettings.isDeviceActive;
+            float dt = Time.deltaTime; bool was = InHeadset; if (DeskControls.Allowed && Headset.Running && DeskControls.Pressed) KeysWhileInVr();
+            InHeadset = XRSettings.isDeviceActive && (was || ((InputTrackingState)headState.ReadValue<int>() & InputTrackingState.Rotation) != 0); if (InHeadset != was) Application.targetFrameRate = -1;
             Vector3 local;
             if (InHeadset)
             {
-                foreach (HandControls h in controls) h.Read(); local = eyes.transform.localPosition;
+                foreach (HandControls h in controls) h.Read(); local = eyes.transform.localPosition; worn.See(local, eyes.transform.localRotation * Vector3.forward, Time.unscaledTime);
                 // Putting the headset on, or resetting its centre, must not fling the player across the room.
                 if (Placed && (!was || (lastLocal - local).magnitude > 0.6f)) Teleport(Head, was ? Heading : Desk.yaw * Mathf.Deg2Rad); lastLocal = local; Turn(dt, local);
             }
             else
             {
                 float down = Physics.SphereCast(Head, 0.05f, Vector3.down, out RaycastHit a, 2, Layers.Solid) ? a.distance : 2, ahead = Physics.SphereCast(Head, 0.05f, Forward, out RaycastHit b, 1.2f, Layers.Solid) ? b.distance : 1.2f;
+                // A near-empty scene can run at a thousand frames a second here, too thin a slice to push off in.
+                if (Application.targetFrameRate != 120 && !Application.isMobilePlatform) Application.targetFrameRate = 120;
                 if (DeskControls.Allowed) Desk.Read(controls, dt, down, ahead, Grounded || Solver.hands[0].touching || Solver.hands[1].touching);
                 eyes.transform.SetLocalPositionAndRotation(Desk.HeadPos, Desk.HeadRot); local = Desk.HeadPos;
             }
@@ -107,6 +112,20 @@ namespace BeyondApe
             transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); Body.position = Solver.rig; Body.rotation = transform.rotation; if (free) Body.linearVelocity = Solver.velocity;
             headBall.center = local; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z);
             for (int i = 0; i < Solver.contactCount; i++) { Contact c = Solver.contacts[i]; controls[c.hand].Pulse(Mathf.Min(1, 0.15f + c.speed * 0.14f), 0.018f + Mathf.Min(0.04f, c.speed * 0.007f)); if (Placed) Slapped?.Invoke(c); }
+        }
+
+        /// <summary>
+        /// Someone is using the keyboard although VR is running. If nobody is wearing the headset, VR makes way for the keyboard
+        /// until the game is next started. If somebody is, tell them why the keys do nothing.
+        /// </summary>
+        private void KeysWhileInVr()
+        {
+            if (InHeadset && !worn.Still(Time.unscaledTime))
+            {
+                if (LobbyComputer.Hears || Time.unscaledTime - toldAt < 8) return; toldAt = Time.unscaledTime; App.Say("The headset is on, so your hands move you. Lay it down to use the keyboard."); return;
+            }
+            float heading = Placed ? Heading : 0; Vector3 head = Head; Headset.Stop(eyes); InHeadset = false; Desk.pitch = 0; if (Placed) Teleport(head, heading);
+            Debug.Log("Beyond Ape: nobody is wearing the headset, so VR is off and the keyboard moves you. Press Play again to use the headset."); App.Say("Using the keyboard. Stop and press Play again to use your headset.");
         }
 
         private void Turn(float dt, Vector3 local)
@@ -128,7 +147,7 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Time.deltaTime; Quaternion turn = transform.rotation; Vector3 drift = transform.position - Solver.rig;
-            Head = eyes.transform.position; HeadRot = eyes.transform.rotation; Velocity = Body.isKinematic ? Vector3.zero : Body.linearVelocity;
+            Vector3 from = Head; Head = eyes.transform.position; if (Placed && !held) { Vector3 d = Head - from; d.y = 0; Travelled += Mathf.Min(d.magnitude, 0.5f); } HeadRot = eyes.transform.rotation; Velocity = Body.isKinematic ? Vector3.zero : Body.linearVelocity;
             Grounded = Physics.CheckSphere(transform.TransformPoint(torso.center) + Vector3.down * 0.05f, torso.radius * 0.98f, Layers.Solid, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < 2; i++)
             {

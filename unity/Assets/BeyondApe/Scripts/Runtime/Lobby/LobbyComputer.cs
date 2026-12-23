@@ -18,10 +18,12 @@ namespace BeyondApe
     {
         /// <summary>The desk keyboard belongs to the computer right now, not to walking about.</summary>
         public static bool Focused { get; private set; }
+        /// <summary>Close enough that a real keyboard types on the computer.</summary>
+        public static bool Hears { get; private set; }
         [Header("Keyboard")] public Transform deck; public MeshFilter caps; public KeyCap[] keys = new KeyCap[45]; [Tooltip("Vertices per key in the caps mesh.")] public int perKey = 101; public Transform kit; public Canvas keyCanvas;
         [Header("Screen")] public GameObject idle; public GameObject work, namePage, colorPage, codePage; public UiButton[] tabs = new UiButton[3]; public TMP_Text typedName, typedCode, room, note; public TMP_Text[] values = new TMP_Text[3], labels = new TMP_Text[3]; public Image[] rows = new Image[3], bars = new Image[27]; public UiButton[] barButtons = new UiButton[27]; public Image you; public TMP_Text youText;
         private const float Top = 0.0275f, Travel = 0.013f; private static readonly Color Bright = Palette.Hex(0xffc247), Soft = Palette.Hex(0xd59a3a), Low = Palette.Hex(0x5a3c14); private static readonly Color[] Hues = { Palette.Hex(0xff5238), Palette.Hex(0x69d84a), Palette.Hex(0x4a8dff) };
-        private Typing typing; private Mesh mesh; private Vector3[] rest, now; private float[] down, hit; private readonly bool[] pressed = new bool[90]; private bool blink, far = true; private Keyboard board;
+        private Typing typing; private Mesh mesh; private Vector3[] rest, now; private float[] down, hit; private readonly bool[] pressed = new bool[90]; private bool blink, told, far = true; private Keyboard board;
 
         // ---- what typing asks for
         public bool Online => Session.Instance; public string OfflineReason => "The network isn\u2019t ready yet.";
@@ -34,11 +36,11 @@ namespace BeyondApe
         }
         private void OnDestroy() { if (mesh) Destroy(mesh); }
         protected override void OnEnable() { base.OnEnable(); Profile.Changed += Mine; RoomState.Changed += Here; Session.Instance.Refused += typing.Refused; Mine(); Here(); board = Keyboard.current; if (board != null) board.onTextInput += Typed; }
-        protected override void OnDisable() { base.OnDisable(); Profile.Changed -= Mine; RoomState.Changed -= Here; if (Session.Instance) Session.Instance.Refused -= typing.Refused; if (board != null) board.onTextInput -= Typed; board = null; Focused = false; }
+        protected override void OnDisable() { base.OnDisable(); Profile.Changed -= Mine; RoomState.Changed -= Here; if (Session.Instance) Session.Instance.Refused -= typing.Refused; if (board != null) board.onTextInput -= Typed; board = null; Focused = Hears = false; }
         private void Mine() => typing.Profile(Profile.Data.name, Profile.Look.fur);
         private void Here() { if (Room) typing.Room(Room.Info.code.ToString(), Room.Info.open, Room.Count); }
 
-        private void Focus() { if (!PlayerRig.Instance.InHeadset) Focused = true; }
+        private void Focus() { if (Focused || PlayerRig.Instance.InHeadset) return; Focused = true; if (told) return; told = true; App.Say("Typing on the computer. Click anywhere else to move again."); }
         /// <summary>A key went down, however it was pressed.</summary>
         public void Press(string id) { int i = Array.FindIndex(keys, k => k.id == id); if (i >= 0) hit[i] = Time.time; Sound.Play("key", deck.position, 0.6f); Focus(); typing.Press(id); }
         private bool Listening => !far && (PlayerRig.Instance.InHeadset || Focused);
@@ -46,7 +48,9 @@ namespace BeyondApe
 
         private void Update()
         {
-            PlayerRig p = PlayerRig.Instance; if (!p) return; float t = Time.time, dt = Time.deltaTime, d = (p.Head - transform.position).magnitude; bool f = d > 3.2f; if (f != far) { far = f; Focused &= !f; Dirty(); } bool b = Mathf.FloorToInt(t * 1.8f) % 2 == 0; if (b != blink && !far) { blink = b; Dirty(); } if (keyCanvas.enabled == far) keyCanvas.enabled = !far;
+            PlayerRig p = PlayerRig.Instance; if (!p) return; float t = Time.time, dt = Time.deltaTime, d = (p.Head - transform.position).magnitude; bool f = d > 3.2f; if (f != far) { far = f; Focused &= !f; Dirty(); } bool b = Mathf.FloorToInt(t * 1.8f) % 2 == 0; if (b != blink && !far) { blink = b; Dirty(); } if (keyCanvas.enabled == far) keyCanvas.enabled = !far; Hears = Listening;
+            // Any new click hands the keyboard back to moving about; a click on the computer takes it again when the button comes up.
+            if (Focused && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) { Focused = false; Dirty(); }
             if (Listening && Keyboard.current != null) { Keyboard k = Keyboard.current; if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) Press("ENTER"); if (k.backspaceKey.wasPressedThisFrame) Press("DELETE"); if (k.tabKey.wasPressedThisFrame) Press(typing.page == TypingPage.Name ? "COLOR" : typing.page == TypingPage.Color ? "CODE" : "NAME"); if (k.escapeKey.wasPressedThisFrame) { if (Focused) Focused = false; else Press("CLEAR"); } }
             if (d > 6) return; bool moved = false;
             for (int i = 0; i < keys.Length; i++)
@@ -59,7 +63,7 @@ namespace BeyondApe
 
         protected override void Draw()
         {
-            idle.SetActive(far); work.SetActive(!far); if (far) return; int page = (int)typing.page; for (int i = 0; i < 3; i++) tabs[i].Chosen = i == page; namePage.SetActive(page == 0); colorPage.SetActive(page == 1); codePage.SetActive(page == 2); string cur = blink ? "_" : "<color=#00000000>_</color>"; Put(note, Focused ? typing.note + "  (Esc to stop typing)" : typing.note); note.color = typing.tone == Tone.Good ? Palette.Hex(0xa8e06a) : typing.tone == Tone.Bad ? Palette.Hex(0xff7a4d) : Bright;
+            idle.SetActive(far); work.SetActive(!far); if (far) return; int page = (int)typing.page; for (int i = 0; i < 3; i++) tabs[i].Chosen = i == page; namePage.SetActive(page == 0); colorPage.SetActive(page == 1); codePage.SetActive(page == 2); string cur = blink ? "_" : "<color=#00000000>_</color>"; Put(note, Focused ? typing.note + "  (click away to move)" : typing.note); note.color = typing.tone == Tone.Good ? Palette.Hex(0xa8e06a) : typing.tone == Tone.Bad ? Palette.Hex(0xff7a4d) : Bright;
             if (page == 0) { Put(typedName, typing.name + cur); return; }
             if (page == 1)
             {
@@ -68,6 +72,6 @@ namespace BeyondApe
             }
             Put(typedCode, typing.code + cur); RoomState r = Room; Put(room, r ? $"You\u2019re in {r.Info.code}, {(r.Info.open ? "public" : "private")}, {r.Count} of {Catalog.MaxPlayers}" : ""); _ = Low;
         }
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => Focused = false;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => Focused = Hears = false;
     }
 }

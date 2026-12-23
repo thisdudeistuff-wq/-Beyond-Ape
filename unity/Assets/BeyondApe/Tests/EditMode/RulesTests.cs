@@ -217,6 +217,14 @@ namespace BeyondApe.Tests
         }
 
         [Test]
+        public void AHeadsetOnADeskIsNotBeingWorn()
+        {
+            var s = new Stillness(); Assert.IsTrue(s.Still(0)); float t = 0; Vector3 at = new Vector3(0.2f, 1.1f, 0.4f); void For(float seconds, Func<float, Vector3> p, Func<float, Vector3> f) { for (float end = t + seconds; t < end; t += 1f / 72) s.See(p(t), f(t).normalized, t); }
+            For(1, k => at, k => Vector3.forward); Assert.IsFalse(s.Still(t), "just picked up"); For(1.5f, k => at + Vector3.one * (0.0005f * Mathf.Sin(k * 40)), k => new Vector3(0.0005f * Mathf.Sin(k * 31), 0, 1)); Assert.IsTrue(s.Still(t), "tracking noise is not a head");
+            For(4, k => at + new Vector3(0.006f * Mathf.Sin(k * 1.4f), 0.004f * Mathf.Sin(k * 1.9f), 0), k => new Vector3(0.02f * Mathf.Sin(k * 1.1f), 0.01f, 1)); Assert.IsFalse(s.Still(t), "someone standing quietly");
+        }
+
+        [Test]
         public void TypingANameOnTheLobbyComputer()
         {
             var d = new Desk(); Assert.AreEqual("Ape123", d.t.name); d.t.Press("CLEAR"); d.Type("BIG  KOKO"); Assert.AreEqual("BIG KOKO", d.t.name); Assert.AreEqual(0, d.sent.Count); d.t.Profile("Ape123", 0); Assert.AreEqual("BIG KOKO", d.t.name, "half-typed names survive other news");

@@ -43,7 +43,29 @@ namespace BeyondApe
 
         private void Start()
         {
-            rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
+            rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); StartCoroutine(Slow()); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
+        }
+        private string Progress() => $"Scene {SceneManager.GetActiveScene().name}; {(session.Busy ? "still connecting" : session.InRoom ? "connected" : "not connected")}; player {(NetPlayer.Mine ? "ready" : "missing")}, room {(RoomState.Instance ? "ready" : "missing")}.";
+        /// <summary>If the first load hangs, say so where it can be read, instead of leaving someone standing in the loading room.</summary>
+        private IEnumerator Slow()
+        {
+            for (float end = Time.realtimeSinceStartup + 30; Time.realtimeSinceStartup < end;) { if (There) yield break; yield return null; }
+            Debug.LogWarning("Beyond Ape is still loading after 30 seconds. " + Progress()); Say("This is taking longer than it should. The Console has the reason.", Tone.Bad);
+        }
+
+        /// <summary>There is no walking in this game, so whoever has not moved yet is told how, until they do.</summary>
+        private IEnumerator FirstSteps()
+        {
+            yield return new WaitForSeconds(1.5f); float again = 0;
+            while (There && InLobby && rig.Travelled < 1.5f)
+            {
+                if (Time.time >= again)
+                {
+                    again = Time.time + 11; bool hands = rig.controls[0].tracked || rig.controls[1].tracked;
+                    Say(!rig.InHeadset ? "Click the game picture, then hold W to move. Space pushes off." : hands ? "Your hands move you. Reach down, touch the floor and push it behind you." : "Pick up both controllers. Your hands move you.");
+                }
+                yield return null;
+            }
         }
         private static MapId RandomMap()
         {
@@ -77,11 +99,12 @@ namespace BeyondApe
         private IEnumerator Arrive()
         {
             There = false; if (!loading.On) { rig.fade = rig.fadeTo = 1; loading.Open(RandomMap(), "Beyond Ape", Tip); } rig.Lift(); NetPlayer.ForgetAll(); Level l = Level.Current; loading.Progress(0.6f); yield return null;
-            float give = Time.realtimeSinceStartup + 20; PlayerRow me = default; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out me))) { if (Time.realtimeSinceStartup > give) { session.Alone("That lobby didn't answer."); yield break; } yield return null; }
+            float give = Time.realtimeSinceStartup + 20; PlayerRow me = default; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out me))) { if (Time.realtimeSinceStartup > give) { Debug.LogWarning($"Beyond Ape: {l.name} opened but the lobby did not let you in within 20 seconds, so a new one is being made. {Progress()}"); session.Alone("That lobby didn't answer."); yield break; } yield return null; }
             var spawns = l.Markers("spawn"); LevelMarker at = spawns[(me.seat - 1) % spawns.Count]; l.Jump(at.transform.position); ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at.transform.position + Vector3.up * 1.4f); loading.Progress(1);
             yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; rig.held = false; rig.torch = false; rig.hurt = 0; rig.Spawn(at.transform.position, at.Yaw); RoomState.Instance.ArrivedRpc(); hud.Title("", "", 0); yield return loading.Close();
             rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; trip = null; Sound.Space(l.Here.reverb);
-            if (l.lobby && !greeted) { greeted = true; yield return new WaitForSeconds(2.6f); if (Profile.Data.games == 0) Say("The computer by the arch sets your name, color and lobby code."); }
+            Debug.Log($"Beyond Ape: you are in {(l.lobby ? "the lobby" : l.map.ToString())}. " + (rig.InHeadset ? $"The headset moves you. Left controller {(rig.controls[0].tracked ? "on" : "not found")}, right controller {(rig.controls[1].tracked ? "on" : "not found")}." : DeskControls.Allowed ? "The keyboard moves you: click the game picture, then W A S D and Space." : "No headset found."));
+            if (l.lobby && !greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && Profile.Data.games == 0) Say("The computer by the arch sets your name, color and lobby code."); }
         }
 
         // ================================================================================================ every frame
