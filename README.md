@@ -4,7 +4,7 @@ A VR horror game for up to 12 players. You have no legs. You push, swing, climb 
 
 ## [Download the whole game (one ZIP)](https://github.com/thisdudeistuff-wq/-Beyond-Ape/archive/refs/heads/claude/vr-horror-gorilla-tag-5xzjyf.zip)
 
-That link always gives you the newest version of the Unity game, about 250 MB. Then:
+That link always gives you the newest version of the Unity game, about 310 MB. Then:
 
 1. Right-click the ZIP and choose **Extract All**. Use a new, empty folder with a short name, such as `C:\BeyondApe`.
 2. In Unity Hub choose **Add > Add project from disk** and pick the **`unity`** folder inside.

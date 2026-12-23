@@ -28,7 +28,7 @@ Every package installs by itself when the project opens. `Packages/manifest.json
 
 ## 2. Open and play
 
-1. [Download the game](https://github.com/thisdudeistuff-wq/-Beyond-Ape/archive/refs/heads/claude/vr-horror-gorilla-tag-5xzjyf.zip) (one ZIP, about 250 MB, the same as **Code > Download ZIP** on GitHub) and unzip it into a new, empty folder, or clone the repository.
+1. [Download the game](https://github.com/thisdudeistuff-wq/-Beyond-Ape/archive/refs/heads/claude/vr-horror-gorilla-tag-5xzjyf.zip) (one ZIP, about 310 MB, the same as **Code > Download ZIP** on GitHub) and unzip it into a new, empty folder, or clone the repository.
 2. In Unity Hub choose **Add > Add project from disk** and pick the **`unity`** folder inside it, not the folder above.
 3. Open it. The first time, Unity imports every texture, sound and shader, which takes a while.
 4. Open `Assets/BeyondApe/Scenes/Boot` and press **Play**. Play always starts from Boot, whichever of the game's scenes is open.
