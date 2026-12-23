@@ -155,6 +155,9 @@ for g, c in script.items():
     if not re.search(r'class \w+ *: *[^{]*\b(?:MonoBehaviour|NetworkBehaviour|UIBehaviour|MonsterBody|PuzzlePart)\b', t): continue
     for m in re.finditer(r'\b((?:static )?)(?:void|IEnumerator) (\w+)\(([^()]*)\)', t):
         if m[2] in MAGIC and (m[1] or ' '.join(q.strip().rsplit(' ', 1)[0] for q in m[3].split(',') if q.strip()) not in MAGIC[m[2]]): err('a name Unity keeps for itself', f'{p}: {m[2]}({m[3]})')
+# Something has to pull the player down: either the rig's Rigidbody or the arm solver, and never both. Without it you hang in the air, just out of reach of the floor.
+own = re.search(r'^--- !u!54 .*?m_UseGravity: (\d)', open(full('Assets/BeyondApe/Prefabs/App.prefab')).read(), re.S | re.M)[1] == '1'; falls = 'Solver.Fall(' in open(full('Assets/BeyondApe/Scripts/Runtime/Player/PlayerRig.cs')).read()
+if own == falls: err('the player needs exactly one source of gravity', f'Rigidbody {own}, arm solver {falls}')
 for a in (p for p in ids.values() if p.endswith('.asmdef')): json.load(open(full(a)))
 lock = json.load(open(full('Packages/packages-lock.json')))['dependencies']; man = json.load(open(full('Packages/manifest.json')))['dependencies']
 for k, v in man.items():

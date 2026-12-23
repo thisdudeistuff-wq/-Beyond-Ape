@@ -32,7 +32,7 @@ namespace BeyondApe.Tests
         public IEnumerator YouArriveInALobbyOfYourOwn()
         {
             Assert.IsTrue(Session.Instance.InRoom); Assert.IsTrue(Words.CodeAllowed(Session.Instance.Code)); Assert.IsTrue(RoomState.Instance.Me(out PlayerRow me)); Assert.AreEqual(Profile.Data.name, me.name.ToString()); Assert.IsTrue(RoomState.Instance.Leader); Assert.IsTrue(NetPlayer.Mine);
-            yield return new WaitForSeconds(1); Assert.IsTrue(PlayerRig.Instance.Grounded, "the player is not standing on the floor"); Assert.Less(PlayerRig.Instance.Velocity.magnitude, 0.3f, "the player drifts while resting");
+            yield return new WaitForSeconds(1); PlayerRig rig = PlayerRig.Instance; Assert.IsTrue(rig.Grounded || rig.Solver.hands[0].touching && rig.Solver.hands[1].touching, "the player is not standing on the floor"); Assert.Less(rig.Head.y, 0.65f, "nothing pulls the player down"); Assert.Less(PlayerRig.Instance.Velocity.magnitude, 0.3f, "the player drifts while resting");
         }
 
         [UnityTest, Order(1)]

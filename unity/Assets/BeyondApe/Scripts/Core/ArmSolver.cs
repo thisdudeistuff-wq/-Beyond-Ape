@@ -20,6 +20,10 @@ namespace BeyondApe.Core
         [Tooltip("How close a gripping hand must be to grab something climbable.")] public float gripReach = 0.11f;
         [Tooltip("Hand speeds above this are treated as tracking glitches.")] public float maxHandSpeed = 28f;
         [Tooltip("Top falling speed.")] public float terminalSpeed = 22f;
+        [Header("Body")]
+        [Tooltip("How hard the body is pulled down, in metres per second squared.")] public float gravity = 9.81f;
+        [Tooltip("Grip of the ground under the body, as a share of gravity. Stops you sliding on after a landing.")] public float groundGrip = 1.24f;
+        [Tooltip("Extra braking on the ground the faster you slide.")] public float groundDrag = 3f;
         [Header("Water")]
         public float swimDrag = 1.7f;
         public float swimThrust = 3.4f;
@@ -160,6 +164,22 @@ namespace BeyondApe.Core
             lastRig = rig;
         }
 
+        /// <summary>
+        /// The body's own weight, and the ground's grip on it while it rests on something. Nothing else in the game pulls the player down:
+        /// the Rigidbody's own gravity is off. Call every frame, before <see cref="Swim"/> and <see cref="Step"/>.
+        /// </summary>
+        public void Fall(float dt, bool grounded)
+        {
+            if (!enabled) return;
+            if (grounded)
+            {
+                Vector3 along = new Vector3(velocity.x, 0, velocity.z); float s = along.magnitude;
+                if (s > 1e-5f) velocity -= along * (Mathf.Min(s, (tune.groundGrip * tune.gravity + s * tune.groundDrag) * dt * (1 - 0.8f * submerged)) / s);
+            }
+            velocity.y -= tune.gravity * dt;
+            if (velocity.sqrMagnitude > tune.terminalSpeed * tune.terminalSpeed) velocity = velocity.normalized * tune.terminalSpeed;
+        }
+
         /// <summary>Buoyancy, drag and paddling. Adds to <see cref="velocity"/>; call before <see cref="Step"/> when there is water about.</summary>
         public void Swim(float dt, float surfaceY)
         {
@@ -231,7 +251,7 @@ namespace BeyondApe.Core
                 if (!h.tracked || h.suspended) continue;
                 if (h.latched) { reach[i] = h.pos - target[i]; colliding[i] = true; continue; }
                 // The small downward bias keeps a resting hand in contact while gravity works on the body.
-                Vector3 travel = target[i] - h.pos + Vector3.down * (2f * 9.81f * dt * dt);
+                Vector3 travel = target[i] - h.pos + Vector3.down * (2f * tune.gravity * dt * dt);
                 if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, true)) { reach[i] = (h.wasTouching ? h.pos : end) - target[i]; colliding[i] = true; }
             }
             if (colliding[0] || colliding[1]) velocity = Vector3.zero;

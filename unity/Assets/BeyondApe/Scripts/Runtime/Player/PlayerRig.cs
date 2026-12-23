@@ -57,7 +57,7 @@ namespace BeyondApe
         private static readonly Vector3[] Palm = { Vector3.right, Vector3.left };
         private readonly float[] palm = new float[2];
         private Material veilMat; private InputAction headState;
-        private readonly Stillness worn = new Stillness(); private bool turned; private float vign, safeAt, landedAt, toldAt = -99; private Vector3 lastLocal, safe;
+        private readonly Stillness worn = new Stillness(); private bool turned, springy; private float vign, safeAt, landedAt, toldAt = -99; private Vector3 lastLocal, safe;
 
         private void Awake()
         {
@@ -107,7 +107,7 @@ namespace BeyondApe
             }
             bool free = Placed && !held && fade < 0.98f; if (Body.isKinematic == free) { Body.isKinematic = !free; if (free) Body.linearVelocity = Vector3.zero; }
             Solver.enabled = free; Solver.rig = transform.position; Solver.velocity = free ? Body.linearVelocity : Vector3.zero;
-            if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
+            Solver.Fall(dt, Grounded && !springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
             Solver.Step(dt, local, controls[0].ToSolver(carrying[0]), controls[1].ToSolver(carrying[1]));
             transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); Body.position = Solver.rig; Body.rotation = transform.rotation; if (free) Body.linearVelocity = Solver.velocity;
             headBall.center = local; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z);
@@ -148,7 +148,7 @@ namespace BeyondApe
         {
             float dt = Time.deltaTime; Quaternion turn = transform.rotation; Vector3 drift = transform.position - Solver.rig;
             Vector3 from = Head; Head = eyes.transform.position; if (Placed && !held) { Vector3 d = Head - from; d.y = 0; Travelled += Mathf.Min(d.magnitude, 0.5f); } HeadRot = eyes.transform.rotation; Velocity = Body.isKinematic ? Vector3.zero : Body.linearVelocity;
-            Grounded = Physics.CheckSphere(transform.TransformPoint(torso.center) + Vector3.down * 0.05f, torso.radius * 0.98f, Layers.Solid, QueryTriggerInteraction.Ignore);
+            Grounded = Physics.SphereCast(transform.TransformPoint(torso.center), torso.radius * 0.9f, Vector3.down, out RaycastHit under, torso.radius * 0.1f + 0.04f, Layers.Solid, QueryTriggerInteraction.Ignore) && under.normal.y > 0.55f; springy = Grounded && SurfaceTag.Is(under.collider, Surface.Bouncy);
             for (int i = 0; i < 2; i++)
             {
                 HandState h = Solver.hands[i]; HandControls c = controls[i]; Quaternion q = turn * c.rot; palm[i] += ((h.touching && !h.latched ? 1 : 0) - palm[i]) * Mathf.Min(1, dt * 26);
