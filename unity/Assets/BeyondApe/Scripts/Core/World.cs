@@ -1,0 +1,90 @@
+using System;
+using UnityEngine;
+
+namespace BeyondApe.Core
+{
+    /// <summary>Physical surface kinds. In Unity each one is a PhysicsMaterial; they drive slap sounds, haptics, slip and grip.</summary>
+    public enum Surface : byte
+    {
+        Default = 0, Carpet = 1, Wallpaper = 2, Concrete = 3, Metal = 4, Tile = 5, Wood = 6, Water = 7, Wet = 8, Climb = 9, Bouncy = 10, Fabric = 11, Glass = 12, Foliage = 13,
+    }
+
+    public enum MapId : byte { Yellow = 0, Pipes = 1, Baths = 2 }
+
+    public struct SweepHit
+    {
+        public float distance;
+        public Vector3 point;
+        public Vector3 normal;
+        public Surface surface;
+        /// <summary>Set when the thing that was hit can move (doors, lifts), so a gripping hand can follow it.</summary>
+        public Transform body;
+    }
+
+    /// <summary>
+    /// The only things the rules, the monsters and the arm movement need to ask the physics engine.
+    /// The game answers with UnityEngine.Physics; the tests can answer with something simpler.
+    /// </summary>
+    public interface IWorldQuery
+    {
+        /// <summary>Sweep a sphere (or a ray when radius is 0) along <paramref name="motion"/>, looking <paramref name="extra"/> further than its length.</summary>
+        bool Sweep(Vector3 from, float radius, Vector3 motion, float extra, out SweepHit hit);
+        /// <summary>Nearest climbable surface within reach.</summary>
+        bool ClosestClimb(Vector3 at, float reach, out SweepHit hit);
+        /// <summary>True when nothing opaque stands between two points.</summary>
+        bool Sees(Vector3 a, Vector3 b);
+    }
+
+    /// <summary>A named spot in a map: spawn points, item spots, valves, tapes and so on.</summary>
+    [Serializable]
+    public struct Marker
+    {
+        public string kind;
+        public Vector3 pos;
+        /// <summary>Heading in radians. Forward is (sin yaw, 0, cos yaw).</summary>
+        public float yaw;
+        public int index;
+        public string id;
+        public Vector3 size;
+    }
+
+    /// <summary>One room or area: its air, its sound and whether its lights start switched off.</summary>
+    [Serializable]
+    public struct Zone
+    {
+        public int id;
+        public string name;
+        public float fog;
+        public Color fogColor;
+        public string ambience;
+        public float reverb;
+        public bool dark;
+        public string group;
+    }
+
+    public static class Angle
+    {
+        public static float Wrap(float a) => Mathf.Atan2(Mathf.Sin(a), Mathf.Cos(a));
+        public static Vector3 Forward(float yaw) => new Vector3(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
+        public static float Towards(Vector3 from, Vector3 to) => Mathf.Atan2(to.x - from.x, to.z - from.z);
+        public static float Flat(Vector3 a, Vector3 b) { float x = a.x - b.x, z = a.z - b.z; return Mathf.Sqrt(x * x + z * z); }
+    }
+
+    /// <summary>Small deterministic random source, so an expedition can be replayed from its seed.</summary>
+    public sealed class Rng
+    {
+        private uint a;
+        public Rng(int seed) { a = unchecked((uint)seed); }
+        public float Next()
+        {
+            unchecked
+            {
+                a += 0x6d2b79f5u;
+                uint t = (a ^ (a >> 15)) * (1u | a);
+                t = (t + (t ^ (t >> 7)) * (61u | t)) ^ t;
+                return (float)((t ^ (t >> 14)) / 4294967296.0) * 0.9999999f;
+            }
+        }
+        public int Range(int n) => Math.Min(n - 1, (int)(Next() * n));
+    }
+}

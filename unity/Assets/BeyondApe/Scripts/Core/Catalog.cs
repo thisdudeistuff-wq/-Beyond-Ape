@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+namespace BeyondApe.Core
+{
+    public enum Slot : byte { Hat, Face, Neck, Back }
+
+    public sealed class Cosmetic
+    {
+        public readonly string id, name, blurb; public readonly Slot slot; public readonly int price, level;
+        public Cosmetic(string id, Slot slot, string name, int price, int level, string blurb) { this.id = id; this.slot = slot; this.name = name; this.price = price; this.level = level; this.blurb = blurb; }
+    }
+
+    /// <summary>What an ape looks like: a fur colour and one item per slot.</summary>
+    [Serializable]
+    public struct Look : IEquatable<Look>
+    {
+        public int fur;
+        public string hat, face, neck, back;
+        public string this[Slot s]
+        {
+            get => (s == Slot.Hat ? hat : s == Slot.Face ? face : s == Slot.Neck ? neck : back) ?? "";
+            set { if (s == Slot.Hat) hat = value; else if (s == Slot.Face) face = value; else if (s == Slot.Neck) neck = value; else back = value; }
+        }
+        public bool Equals(Look o) => fur == o.fur && this[Slot.Hat] == o[Slot.Hat] && this[Slot.Face] == o[Slot.Face] && this[Slot.Neck] == o[Slot.Neck] && this[Slot.Back] == o[Slot.Back];
+        public override bool Equals(object o) => o is Look l && Equals(l);
+        public override int GetHashCode() => fur;
+        /// <summary>Compact text form for the network.</summary>
+        public string Pack() => $"{fur}|{hat}|{face}|{neck}|{back}";
+        public static Look Unpack(string s)
+        {
+            string[] p = (s ?? "").Split('|'); var l = new Look { fur = p.Length > 0 && int.TryParse(p[0], out int f) ? f : 0 };
+            for (int i = 0; i < 4; i++) l[(Slot)i] = p.Length > i + 1 ? p[i + 1] : "";
+            return l;
+        }
+    }
+
+    public sealed class MapInfo
+    {
+        public readonly string title, blurb, monster, scene; public readonly int minutes;
+        public MapInfo(string title, string blurb, string monster, string scene, int minutes) { this.title = title; this.blurb = blurb; this.monster = monster; this.scene = scene; this.minutes = minutes; }
+    }
+
+    /// <summary>Everything that is data rather than code: shop stock, fur colours, maps, tapes, levels.</summary>
+    public static class Catalog
+    {
+        public const int MaxPlayers = 12, CodeMax = 8, NameMax = 16, EggReward = 25, AllEggsReward = 200, StartCoins = 120;
+        public const string LobbyScene = "Lobby";
+
+        public static readonly MapInfo[] Maps =
+        {
+            new MapInfo("The Yellow Halls", "Restore the power. Read the walls. Do not let it learn the way you run.", "The Lank", "YellowHalls", 15),
+            new MapInfo("The Pipeworks", "It has no eyes. Every slap of your hands tells it where you are.", "The Hark", "Pipeworks", 15),
+            new MapInfo("The Drowned Baths", "She only moves when nobody is looking. Count who is looking.", "The Bather", "DrownedBaths", 15),
+        };
+        public static readonly string[] Difficulty = { "Uneasy", "Dreadful", "Nightmare" };
+        public static readonly string[] ReportReasons = { "Harassment", "Cheating or exploiting", "Inappropriate behaviour", "Voice chat abuse", "Something else" };
+        public static readonly string[] Eggs = { "gnome", "cat", "bananas", "tv", "orb0", "orb1", "orb2", "orb3" };
+
+        public static readonly Cosmetic[] Cosmetics =
+        {
+            new Cosmetic("hardhat", Slot.Hat, "Site Helmet", 120, 1, "Someone else was sent down here first."),
+            new Cosmetic("fisher", Slot.Hat, "Fisherman\u2019s Hat", 90, 1, "Smells of a lake that is not on any map."),
+            new Cosmetic("beanie", Slot.Hat, "Lost & Found Beanie", 60, 1, "Hand-knitted. The label is just your name."),
+            new Cosmetic("tophat", Slot.Hat, "The Undertaker", 260, 3, "Formal wear for informal endings."),
+            new Cosmetic("crown", Slot.Hat, "Paper-Thin Crown", 600, 6, "King of a very long corridor."),
+            new Cosmetic("cap", Slot.Hat, "Night Shift Cap", 80, 1, "Employee of the month, forty months running."),
+            new Cosmetic("gasmask", Slot.Face, "Filter Mask", 340, 4, "The filter is still warm."),
+            new Cosmetic("specs", Slot.Face, "Reading Glasses", 110, 1, "You can almost read the wallpaper."),
+            new Cosmetic("phones", Slot.Face, "Big Headphones", 180, 2, "Not recommended in the Pipeworks."),
+            new Cosmetic("bowtie", Slot.Neck, "Velvet Bow Tie", 70, 1, "Always dress for the exit you want."),
+            new Cosmetic("scarf", Slot.Neck, "Long Red Scarf", 140, 2, "Easy to follow. Easy to be followed."),
+            new Cosmetic("medal", Slot.Neck, "Survivor\u2019s Medal", 400, 5, "Awarded to whoever was left."),
+            new Cosmetic("backpack", Slot.Back, "Expedition Pack", 220, 2, "Contains rope, crackers and somebody\u2019s diary."),
+            new Cosmetic("lifebuoy", Slot.Back, "Municipal Lifebuoy", 240, 3, "Property of the Drowned Baths. Please return."),
+        };
+        public static Cosmetic Find(string id) { foreach (Cosmetic c in Cosmetics) if (c.id == id) return c; return null; }
+
+        public static readonly (string name, Color color)[] Furs =
+        {
+            ("Umber", new Color(0.42f, 0.27f, 0.17f)), ("Charcoal", new Color(0.13f, 0.13f, 0.14f)), ("Rust", new Color(0.62f, 0.23f, 0.08f)), ("Ash", new Color(0.55f, 0.54f, 0.52f)),
+            ("Honey", new Color(0.85f, 0.55f, 0.18f)), ("Moss", new Color(0.22f, 0.36f, 0.14f)), ("Lagoon", new Color(0.06f, 0.38f, 0.46f)), ("Midnight", new Color(0.08f, 0.10f, 0.34f)),
+            ("Plum", new Color(0.33f, 0.08f, 0.30f)), ("Rose", new Color(0.86f, 0.33f, 0.42f)), ("Bone", new Color(0.92f, 0.87f, 0.76f)), ("Hazard", new Color(0.95f, 0.74f, 0.03f)),
+        };
+
+        /// <summary>A colour typed on the lobby computer: red, green and blue from 0 to 9, stored as one number above every ready-made fur.</summary>
+        private const int Typed = 1000;
+        public static int TypedFur(int r, int g, int b) => Typed + r * 100 + g * 10 + b;
+        public static bool FurDigits(int fur, out int r, out int g, out int b)
+        {
+            bool ok = fur >= Typed && fur < Typed * 2; r = ok ? fur / 100 % 10 : 0; g = ok ? fur / 10 % 10 : 0; b = ok ? fur % 10 : 0; return ok;
+        }
+        /// <summary>Linear colour of any fur. Even 000 keeps a little light, so a black ape still has a shape.</summary>
+        public static Color FurColor(int fur)
+        {
+            if (!FurDigits(fur, out int r, out int g, out int b)) return Furs[fur >= 0 && fur < Furs.Length ? fur : 0].color;
+            float K(int v) => 0.02f + 0.9f * Mathf.Pow(v / 9f, 2.2f);
+            return new Color(K(r), K(g), K(b));
+        }
+        /// <summary>The typed colour closest to any fur, so the computer can start from what the player is wearing.</summary>
+        public static void NearestDigits(int fur, int[] rgb)
+        {
+            if (FurDigits(fur, out rgb[0], out rgb[1], out rgb[2])) return;
+            Color c = FurColor(fur);
+            for (int i = 0; i < 3; i++) rgb[i] = Mathf.Clamp(Mathf.RoundToInt(9 * Mathf.Pow(Mathf.Max(0, c[i] - 0.02f) / 0.9f, 1 / 2.2f)), 0, 9);
+        }
+        public static bool ValidFur(int f) => (f >= 0 && f < Furs.Length) || FurDigits(f, out _, out _, out _);
+
+        /// <summary>Total experience needed to reach a level.</summary>
+        public static int XpFor(int level) => Mathf.RoundToInt(120 * (level - 1) + 40 * (level - 1) * (level - 1));
+        public static int LevelOf(int xp) { int l = 1; while (l < 99 && xp >= XpFor(l + 1)) l++; return l; }
+
+        public struct Tape { public string id, title, text; public MapId map; }
+        public static readonly Tape[] Tapes =
+        {
+            T("y0", MapId.Yellow, "Tape 1: The First Door", "I counted the lights on the way in. Two hundred and six. On the way back there were two hundred and seven."),
+            T("y1", MapId.Yellow, "Tape 2: Wallpaper", "The pattern repeats every twenty centimetres except behind you. Do not check."),
+            T("y2", MapId.Yellow, "Tape 3: It Peeks", "It stands very straight when it thinks you have not noticed. If you look, it leaves. The third time, it does not leave."),
+            T("y3", MapId.Yellow, "Tape 4: Climbing", "It hates the shelves in the Well. It can reach most of them. Most."),
+            T("p0", MapId.Pipes, "Tape 5: Quiet Hands", "Put your palms down slowly. The Hark hears a slap from three rooms away and a whisper from one."),
+            T("p1", MapId.Pipes, "Tape 6: Order of Operations", "Red, or was it blue? The board knows. The board always knows. Read it before you touch the wheels."),
+            T("p2", MapId.Pipes, "Tape 7: Bottles", "Glass is the only thing down here on our side. Throw it far, then go the other way."),
+            T("p3", MapId.Pipes, "Tape 8: Steam", "It cannot hear in the steam. Neither can you."),
+            T("b0", MapId.Baths, "Tape 9: Opening Hours", "The Baths have been closed since before they were built. The water is still warm."),
+            T("b1", MapId.Baths, "Tape 10: Blinking", "We took turns. One watches, two walk. It worked until someone wanted to see what we were all looking at."),
+            T("b2", MapId.Baths, "Tape 11: Four Notes", "The floor sings four notes. Sing them back. The drain listens better than we do."),
+            T("b3", MapId.Baths, "Tape 12: The Canopy", "If you hear birds, follow them. There is a tree at the top of all this. I left you a banana."),
+        };
+        private static Tape T(string id, MapId map, string title, string text) => new Tape { id = id, map = map, title = title, text = text };
+
+        /// <summary>Take off anything the player does not own.</summary>
+        public static Look Sanitize(Look l, ICollection<string> owned)
+        {
+            var o = new Look { fur = ValidFur(l.fur) ? l.fur : 0 };
+            for (int i = 0; i < 4; i++) { string id = l[(Slot)i]; Cosmetic c = Find(id); o[(Slot)i] = c != null && c.slot == (Slot)i && owned.Contains(id) ? id : ""; }
+            return o;
+        }
+    }
+
+    /// <summary>Cleans whatever players type before anybody else sees it.</summary>
+    public static class Words
+    {
+        private static readonly Regex Bad = new Regex(@"(n[i1!]gg|f[a@]gg?[o0]t|k[i1]ke|sp[i1]c\b|ch[i1]nk|tr[a@]nny|r[e3]t[a@]rd|n[a@]z[i1]|h[i1]tl[e3]r|r[a@]p[e3]|c[u]nt|f[u]ck|sh[i1]t|b[i1]tch|wh[o0]re|p[e3]d[o0])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private const string CodeLetters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+        public static bool Rude(string s) => Bad.IsMatch(Regex.Replace(s ?? "", @"[ _.\-]", ""));
+
+        /// <summary>Lobby codes are 3 to 8 letters or digits.</summary>
+        public static string Code(string s)
+        {
+            var b = new StringBuilder();
+            foreach (char c in (s ?? "").ToUpperInvariant()) if (((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) && b.Length < Catalog.CodeMax) b.Append(c);
+            return b.ToString();
+        }
+        public static bool CodeAllowed(string code) => code.Length >= 3 && !Bad.IsMatch(code);
+
+        /// <summary>A tidy name, or null when it is empty or rude.</summary>
+        public static string Name(string s)
+        {
+            string n; try { n = (s ?? "").Normalize(NormalizationForm.FormKC); } catch (ArgumentException) { return null; }
+            n = Regex.Replace(n, @"[^\p{L}\p{N} _.\-]", ""); n = Regex.Replace(n, @"\s+", " ").Trim();
+            if (n.Length > Catalog.NameMax) n = n.Substring(0, Catalog.NameMax).Trim();
+            return n.Length == 0 || Rude(n) ? null : n;
+        }
+        public static string NewCode(Rng r, int n = 4)
+        {
+            for (;;) { var b = new StringBuilder(); for (int i = 0; i < n; i++) b.Append(CodeLetters[r.Range(CodeLetters.Length)]); string c = b.ToString(); if (CodeAllowed(c)) return c; }
+        }
+        public static string NewName(Rng r) => "Ape" + (100 + r.Range(900));
+    }
+}

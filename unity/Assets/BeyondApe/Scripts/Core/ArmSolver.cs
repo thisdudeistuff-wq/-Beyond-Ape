@@ -1,0 +1,338 @@
+using System;
+using UnityEngine;
+
+namespace BeyondApe.Core
+{
+    /// <summary>Numbers that decide how moving with your arms feels. Edit them on the Player prefab.</summary>
+    [Serializable]
+    public class ArmTuning
+    {
+        [Tooltip("Size of the ball that stands in for each hand, in metres.")] public float handRadius = 0.05f;
+        [Tooltip("Size of the ball around the head.")] public float headRadius = 0.13f;
+        [Tooltip("Longest reach from the head.")] public float maxArmLength = 1.5f;
+        [Tooltip("A hand stuck this far from its controller pops free if nothing is in the way.")] public float unstickDistance = 1f;
+        [Tooltip("Slowest push that still launches you.")] public float launchThreshold = 0.35f;
+        [Tooltip("Fastest a push can ever throw you.")] public float maxLaunchSpeed = 6.8f;
+        [Tooltip("How much of your real hand speed becomes body speed.")] public float launchMultiplier = 1.12f;
+        [Tooltip("Seconds of movement averaged to find the launch speed.")] public float velocityWindow = 0.095f;
+        [Tooltip("How much a planted hand may slide along an ordinary surface.")] public float slip = 0.03f;
+        public float precision = 0.995f;
+        [Tooltip("How close a gripping hand must be to grab something climbable.")] public float gripReach = 0.11f;
+        [Tooltip("Hand speeds above this are treated as tracking glitches.")] public float maxHandSpeed = 28f;
+        [Tooltip("Top falling speed.")] public float terminalSpeed = 22f;
+        [Header("Water")]
+        public float swimDrag = 1.7f;
+        public float swimThrust = 3.4f;
+        public float buoyancy = 10.6f;
+        public float torsoRadius = 0.17f;
+        public float torsoDrop = 0.34f;
+
+        /// <summary>How much a hand slides on each kind of surface. 0 is glued, 1 is ice.</summary>
+        public float SlipOf(Surface s, bool single)
+        {
+            switch (s)
+            {
+                case Surface.Wet: return 0.35f;
+                case Surface.Glass: return 0.12f;
+                case Surface.Climb: return 0f;
+                default: return single ? 0.001f : slip;
+            }
+        }
+    }
+
+    /// <summary>One tracked controller, relative to the rig.</summary>
+    public struct HandInput
+    {
+        public Vector3 pos;
+        public bool tracked;
+        /// <summary>0..1 squeeze. Above 0.6 holds on to climbable things.</summary>
+        public float grip;
+    }
+
+    /// <summary>A hand touched something this frame.</summary>
+    public struct Contact
+    {
+        public int hand;
+        public float speed;
+        public Surface surface;
+        public Vector3 point;
+        public Vector3 normal;
+    }
+
+    public sealed class HandState
+    {
+        /// <summary>Where the hand really is: glued to the world while it touches.</summary>
+        public Vector3 pos;
+        public Vector3 normal = Vector3.up;
+        public Vector3 velocity;
+        public bool touching, latched, wasTouching, tracked, inWater;
+        /// <summary>Set after a tracking jump; the hand exerts no force until the controller is somewhere reachable again.</summary>
+        public bool suspended;
+        public Surface surface;
+        public float slideSpeed;
+        internal Vector3 anchor;
+        internal Transform anchorBody;
+        internal Vector3 prevTarget;
+    }
+
+    /// <summary>
+    /// Arm-driven locomotion, the way Gorilla Tag does it. Each hand is a small ball swept from where it was to where the controller now is.
+    /// When a sweep is blocked the hand stays planted and the player moves by the part of the reach the wall refused. Recent movement is
+    /// averaged, so letting go launches you with the speed your arms really had. The body itself is an ordinary Rigidbody:
+    /// this class only tells the caller where to put it and how fast it should be going.
+    /// </summary>
+    public sealed class ArmSolver
+    {
+        public readonly ArmTuning tune;
+        public readonly HandState[] hands = { new HandState(), new HandState() };
+        /// <summary>Origin of tracking space in the world, and its heading in radians.</summary>
+        public Vector3 rig;
+        public float yaw;
+        public Vector3 velocity;
+        public Vector3 head;
+        /// <summary>While false the player is held in place by the game (caught, loading) but can still look around.</summary>
+        public bool enabled = true;
+        /// <summary>0 dry, 1 fully under.</summary>
+        public float submerged;
+        public readonly Contact[] contacts = new Contact[4];
+        public int contactCount;
+
+        private readonly IWorldQuery world;
+        private readonly Vector3[] target = new Vector3[2], reach = new Vector3[2];
+        private readonly bool[] colliding = new bool[2];
+        private readonly Vector4[] hist = new Vector4[64];
+        private int histAt;
+        private Vector3 lastHead, lastRig, avg;
+        private float cos = 1, sin;
+        private bool ready;
+        private SweepHit lastHit;
+
+        public ArmSolver(IWorldQuery world, ArmTuning tune) { this.world = world; this.tune = tune; }
+
+        private void Aim() { cos = Mathf.Cos(yaw); sin = Mathf.Sin(yaw); }
+        public Vector3 ToWorld(Vector3 local) => new Vector3(rig.x + local.x * cos + local.z * sin, rig.y + local.y, rig.z - local.x * sin + local.z * cos);
+
+        /// <summary>Put the head somewhere facing a world heading, clearing all motion.</summary>
+        public void Teleport(Vector3 headWorld, float newYaw, Vector3 headLocal)
+        {
+            yaw = newYaw; Aim(); rig = Vector3.zero; rig = headWorld - ToWorld(headLocal); velocity = Vector3.zero; head = headWorld; ready = false;
+        }
+
+        /// <summary>Rotate about the head, so turning never moves the player and never reads as an arm swing.</summary>
+        public void Turn(float angle, Vector3 headLocal)
+        {
+            Vector3 before = ToWorld(headLocal);
+            yaw += angle; Aim();
+            rig += before - ToWorld(headLocal);
+            foreach (HandState h in hands) { h.touching = h.wasTouching = h.latched = false; h.tracked = false; }
+            head = ToWorld(headLocal); lastHead = head; lastRig = rig;
+        }
+
+        /// <summary>
+        /// One frame. Before the call set <see cref="rig"/> and <see cref="velocity"/> from the Rigidbody; afterwards write both back.
+        /// </summary>
+        public void Step(float dtIn, Vector3 headLocal, in HandInput left, in HandInput right)
+        {
+            contactCount = 0;
+            float dt = Mathf.Clamp(dtIn, 1f / 240f, 1f / 30f);
+            Aim(); head = ToWorld(headLocal);
+            if (!ready || dtIn > 0.4f) Reset(left, right);
+            for (int i = 0; i < 2; i++)
+            {
+                HandState h = hands[i]; HandInput inp = i == 0 ? left : right;
+                target[i] = ToWorld(inp.pos);
+                if (inp.tracked)
+                {
+                    Vector3 arm = target[i] - head;
+                    if (arm.sqrMagnitude > tune.maxArmLength * tune.maxArmLength) target[i] = head + arm.normalized * tune.maxArmLength;
+                    // A tracking glitch is not a swing: put the hand back instead of launching the player across the room.
+                    float jump = (target[i] - h.prevTarget - (rig - lastRig)).magnitude;
+                    if (!h.tracked || h.suspended || jump > tune.maxHandSpeed * dt + 0.12f) Seat(h, target[i]);
+                    h.velocity = (target[i] - h.prevTarget) / dt;
+                }
+                else { h.velocity = Vector3.zero; h.touching = h.wasTouching = h.latched = false; }
+                h.tracked = inp.tracked;
+                Latch(i, h, inp, target[i]);
+            }
+            if (enabled) Push(dt, headLocal);
+            else for (int i = 0; i < 2; i++) { hands[i].pos = target[i]; hands[i].touching = hands[i].wasTouching = false; }
+            for (int i = 0; i < 2; i++) { HandState h = hands[i]; h.prevTarget = ToWorld((i == 0 ? left : right).pos); h.wasTouching = h.touching; }
+            lastRig = rig;
+        }
+
+        /// <summary>Buoyancy, drag and paddling. Adds to <see cref="velocity"/>; call before <see cref="Step"/> when there is water about.</summary>
+        public void Swim(float dt, float surfaceY)
+        {
+            float torsoY = head.y - tune.torsoDrop;
+            submerged = float.IsNegativeInfinity(surfaceY) ? 0f : Mathf.Clamp01((surfaceY - (torsoY - tune.torsoRadius)) / (tune.torsoDrop + tune.torsoRadius + tune.headRadius * 0.6f));
+            if (submerged > 0 && enabled)
+            {
+                velocity.y += tune.buoyancy * submerged * dt;
+                velocity *= Mathf.Exp(-tune.swimDrag * submerged * dt);
+            }
+            foreach (HandState h in hands)
+            {
+                h.inWater = h.tracked && h.pos.y < surfaceY;
+                if (!enabled || submerged <= 0 || !h.inWater || h.touching) continue;
+                // Push water one way, go the other. Quadratic, so lazy recovery strokes cost little.
+                float s = h.velocity.magnitude;
+                if (s > 0.4f) velocity -= h.velocity * (Mathf.Min(s, 5f) * tune.swimThrust * 0.16f * dt);
+            }
+            if (velocity.sqrMagnitude > tune.terminalSpeed * tune.terminalSpeed) velocity = velocity.normalized * tune.terminalSpeed;
+        }
+
+        private void Reset(in HandInput left, in HandInput right)
+        {
+            lastHead = head; lastRig = rig; Array.Clear(hist, 0, hist.Length);
+            for (int i = 0; i < 2; i++) { HandInput inp = i == 0 ? left : right; target[i] = ToWorld(inp.pos); Seat(hands[i], target[i]); hands[i].tracked = inp.tracked; }
+            ready = true;
+        }
+
+        /// <summary>Place a hand at its target, but never on the far side of a wall.</summary>
+        private void Seat(HandState h, Vector3 at)
+        {
+            h.touching = h.wasTouching = h.latched = false;
+            Vector3 m = at - head;
+            if (world.Sweep(head, tune.handRadius * 0.9f, m, 0, out SweepHit hit)) h.pos = head + m.normalized * Mathf.Max(0, hit.distance - 0.002f);
+            else h.pos = at;
+            h.suspended = (h.pos - at).magnitude > 0.18f;
+            h.prevTarget = at;
+        }
+
+        private void Latch(int i, HandState h, in HandInput inp, Vector3 at)
+        {
+            if (!(inp.tracked && !h.suspended && inp.grip > 0.6f && enabled))
+            {
+                if (h.latched) h.pos += h.normal * (tune.handRadius * 0.4f); // back to resting on the surface, not sunk into it
+                h.latched = false; return;
+            }
+            if (h.latched)
+            {
+                h.pos = h.anchorBody ? h.anchorBody.TransformPoint(h.anchor) : h.anchor;
+                // Stretching far past the hold means the body is blocked; let go rather than rubber-band.
+                if ((h.pos - at).magnitude > 0.9f) h.latched = false;
+                return;
+            }
+            if (!world.ClosestClimb(at, tune.gripReach, out SweepHit hit)) return;
+            h.latched = true; h.surface = Surface.Climb; h.normal = hit.normal;
+            h.pos = hit.point + hit.normal * (tune.handRadius * 0.6f);
+            h.anchorBody = hit.body;
+            h.anchor = h.anchorBody ? h.anchorBody.InverseTransformPoint(h.pos) : h.pos;
+            if (!h.touching) Emit(i, Surface.Climb, Mathf.Max(0.6f, h.velocity.magnitude), hit.point, hit.normal);
+        }
+
+        private void Push(float dt, Vector3 headLocal)
+        {
+            HandState L = hands[0], R = hands[1];
+            for (int i = 0; i < 2; i++)
+            {
+                HandState h = hands[i];
+                reach[i] = Vector3.zero; colliding[i] = false;
+                if (!h.tracked || h.suspended) continue;
+                if (h.latched) { reach[i] = h.pos - target[i]; colliding[i] = true; continue; }
+                // The small downward bias keeps a resting hand in contact while gravity works on the body.
+                Vector3 travel = target[i] - h.pos + Vector3.down * (2f * 9.81f * dt * dt);
+                if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, true)) { reach[i] = (h.wasTouching ? h.pos : end) - target[i]; colliding[i] = true; }
+            }
+            if (colliding[0] || colliding[1]) velocity = Vector3.zero;
+
+            bool bothPlanted = (colliding[0] || L.wasTouching) && (colliding[1] || R.wasTouching);
+            Vector3 move = reach[0] + reach[1];
+            if (bothPlanted) move *= 0.5f;
+
+            // The head must be able to make the trip, including the part the player physically walked.
+            if (SweepHand(lastHead, tune.headRadius, head + move - lastHead, out Vector3 stop, false))
+            {
+                move = stop - head;
+                if (world.Sweep(lastHead, 0, head + move - lastHead, tune.headRadius * tune.precision * 0.999f, out _)) move = lastHead - head;
+            }
+            rig += move;
+            head = ToWorld(headLocal); lastHead = head;
+
+            for (int i = 0; i < 2; i++)
+            {
+                HandState h = hands[i];
+                target[i] += move;
+                if (!h.tracked || h.suspended) { if (h.suspended) h.pos += move; else h.pos = target[i]; h.touching = false; h.slideSpeed = 0; continue; }
+                if (h.latched) { h.touching = true; h.slideSpeed = 0; continue; }
+                Vector3 travel = target[i] - h.pos; float speed = travel.magnitude / dt;
+                if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, !bothPlanted))
+                {
+                    h.slideSpeed = (end - h.pos).magnitude / dt; h.pos = end; colliding[i] = true; h.normal = lastHit.normal; h.surface = lastHit.surface;
+                    if (!h.wasTouching) Emit(i, lastHit.surface, Mathf.Max(speed, h.velocity.magnitude), lastHit.point, lastHit.normal);
+                }
+                else
+                {
+                    if (colliding[i] && !h.wasTouching) Emit(i, lastHit.surface, Mathf.Max(speed, h.velocity.magnitude), lastHit.point, lastHit.normal);
+                    h.pos = target[i]; h.slideSpeed = 0;
+                }
+            }
+
+            Record(dt);
+            if (colliding[0] || colliding[1])
+            {
+                float speed = avg.magnitude;
+                if (speed > tune.launchThreshold) velocity = avg * Mathf.Min(tune.launchMultiplier, tune.maxLaunchSpeed / speed);
+            }
+
+            // A hand left behind something (say, round a corner) snaps back once there is a clear line to it.
+            for (int i = 0; i < 2; i++)
+            {
+                HandState h = hands[i];
+                if (colliding[i] && !h.latched && (target[i] - h.pos).magnitude > tune.unstickDistance &&
+                    !world.Sweep(head, tune.handRadius * tune.precision, target[i] - head, -tune.handRadius, out _)) { h.pos = target[i]; colliding[i] = false; }
+                h.touching = colliding[i];
+            }
+        }
+
+        private void Emit(int hand, Surface surface, float speed, Vector3 point, Vector3 normal)
+        {
+            if (contactCount < contacts.Length) contacts[contactCount++] = new Contact { hand = hand, surface = surface, speed = speed, point = point, normal = normal };
+        }
+
+        /// <summary>Average player velocity over the last moments. Dividing by the full window means one bumpy frame can't fire a full-speed launch.</summary>
+        private void Record(float dt)
+        {
+            histAt = (histAt + 1) % hist.Length;
+            Vector3 d = rig - lastRig;
+            hist[histAt] = new Vector4(d.x, d.y, d.z, dt);
+            float t = 0; avg = Vector3.zero;
+            for (int k = 0; k < hist.Length; k++)
+            {
+                Vector4 s = hist[(histAt - k + hist.Length) % hist.Length];
+                if (s.w == 0) break;
+                float w = Mathf.Min(1, (tune.velocityWindow - t) / s.w);
+                if (w <= 0) break;
+                avg += new Vector3(s.x, s.y, s.z) * w; t += s.w * w;
+            }
+            avg /= tune.velocityWindow;
+        }
+
+        /// <summary>Move a ball along a displacement with a little slip on contact. True when anything was hit; end is where it stops.</summary>
+        private bool SweepHand(Vector3 start, float radius, Vector3 travel, out Vector3 end, bool single)
+        {
+            float p = tune.precision;
+            if (!Place(start, radius * p, travel, p, out end, out lastHit, radius)) return false;
+            Vector3 first = end; SweepHit keep = lastHit;
+            Vector3 slide = Vector3.ProjectOnPlane(start + travel - first, keep.normal) * tune.SlipOf(keep.surface, single);
+            if (slide.sqrMagnitude > 1e-12f && !Place(first, radius, slide, p * p, out end, out _, radius)) end = first + slide;
+            else if (slide.sqrMagnitude <= 1e-12f) end = first;
+            lastHit = keep;
+            return true;
+        }
+
+        private bool Place(Vector3 start, float radius, Vector3 travel, float precision, out Vector3 end, out SweepHit hit, float full)
+        {
+            if (world.Sweep(start, radius * precision, travel, full - radius * precision, out hit))
+            {
+                end = hit.point + hit.normal * full;
+                Vector3 m = end - start; float pp = precision * precision;
+                if (world.Sweep(start, radius * pp, m, 0, out SweepHit inner)) end = start + m.normalized * Mathf.Max(0, inner.distance - full * (1 - pp));
+                return true;
+            }
+            if (world.Sweep(start, 0, travel, full * precision * 0.999f, out hit)) { end = start; return true; }
+            end = start + travel;
+            return false;
+        }
+    }
+}
