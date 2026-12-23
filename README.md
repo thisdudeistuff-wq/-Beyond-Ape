@@ -69,7 +69,7 @@ There is no thumbstick walking anywhere.
 ## What is in it
 
 - **The lobby.** A concrete atrium around a climbing tree, with a gym of things to swing on, a lounge, a shop, a mirror hall, settings, a leaderboard with a Report button beside every player, a party board and three portals. It also has secrets.
-- **Lobbies and parties.** Public and private lobbies of up to 12, codes you choose yourself, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty, and removing or muting players. Latecomers can follow a running expedition, and a dropped connection keeps your seat for a minute.
+- **Lobbies and parties.** Public and private lobbies of up to 12, codes you choose yourself, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty (in Unity the whole lobby votes on both), and removing or muting players. Latecomers can follow a running expedition, and a dropped connection keeps your seat for a minute.
 - **Voice.** Proximity chat that fades with distance, echoes in the room you are in and is muffled by walls.
 - **Three expeditions**, each with its own puzzles, tapes, amber to collect and hidden rooms:
   - *The Yellow Halls*: restore the power, read the walls, punch in the code. The **Lank** watches from around corners, creeps in from outside your view, cuts off your escape and, in a group, goes for whoever strayed.

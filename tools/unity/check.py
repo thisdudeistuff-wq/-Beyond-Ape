@@ -143,6 +143,25 @@ for p in (p for p in ids.values() if p.endswith('.mat')):
     sets, val = SH[g]; val = val | {k: float(v) for k, v in re.findall(r'^    - (\w+): ([\d.eE+-]+)$', s[s.index('m_Floats'):s.index('m_Colors')], re.M)}; n['materials'] += 1
     on = set(re.findall(r'^  - (\w+)$', s[s.index('m_ValidKeywords'):s.index('m_InvalidKeywords')], re.M)); want = {v[int(val.get(k, 0))] for k, v in sets.items()} - {''}
     if on != want: err('keywords and tick boxes disagree', f'{p} {sorted(on)} {sorted(want)}')
+# ---- screens: a RectTransform that hangs on something that is not one is placed by its anchored position. Unity ignores x and y of m_LocalPosition there, so without it a screen sits at 0, 0
+def pair(t, k): m = re.search(rf'^  {k}: \{{x: ([^,]+), y: ([^,}}]+)', t, re.M); return float(m[1]), float(m[2])
+def rect(p, i):
+    """Is object `i` of asset `p` a RectTransform?"""
+    return i != 0 and what(p, i) == 'RectTransform'
+for p in YAML:
+    D = docs[p]
+    for d in D.values():
+        if d.cls == 224 and not d.strip and not rect(p, int(re.search(r'm_Father: \{fileID: (-?\d+)\}', d.text)[1])):
+            a, b = pair(d.text, 'm_AnchoredPosition'), pair(d.text, 'm_LocalPosition'); n['free-standing screens'] += 1
+            if max(abs(a[0] - b[0]), abs(a[1] - b[1])) > 1e-4: err('screen that Unity would move', f'{p} {d.id}: anchored at {a}, local {b}')
+        if d.cls == 1001:
+            q = ids[re.search(r'm_SourcePrefab: .*guid: (\w+)', d.text)[1]]; v = collections.defaultdict(dict)
+            for t, k, x in re.findall(r'- target: \{fileID: (-?\d+), guid: \w+, type: 3\}\n      propertyPath: (m_(?:AnchoredPosition|LocalPosition)\.[xy])\n      value: (\S+)', d.text): v[int(t)][k] = float(x)
+            if rect(p, int(re.search(r'm_TransformParent: \{fileID: (-?\d+)\}', d.text)[1])): continue
+            for t, x in v.items():
+                if what(q, t) != 'RectTransform': continue
+                n['free-standing screens'] += 1
+                if any(abs(x.get('m_AnchoredPosition.' + c, 0) - x.get('m_LocalPosition.' + c, 0)) > 1e-4 for c in 'xy'): err('screen that Unity would move', f'{p}: {q} {x}')
 # ---- C# names, assemblies and settings
 for g, c in script.items():
     p = ids[g]; t = open(full(p), encoding='utf-8').read()

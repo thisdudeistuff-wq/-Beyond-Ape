@@ -1700,7 +1700,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  m_text: "The computer by the arch sets your name, color and lobby code. The console by the portals starts an expedition."
+  m_text: "The computer by the arch sets your name, color and lobby code. Step into any of the three doors to vote on where to go."
   m_fontAsset: {fileID: 11400000, guid: 62520a69d72651ce30847011466f3250, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 62520a69d72651ce30847011466f3250, type: 2}
   m_fontColor32:

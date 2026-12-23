@@ -56,6 +56,16 @@ These keys work in the Editor and in development builds, not in a finished build
 
 The Console also has a line starting **Beyond Ape: you are in** that says whether the headset or the keyboard is moving you.
 
+### Going somewhere: the vote
+
+There is no level board. Everyone in the lobby votes on the map and on how scary it gets.
+
+1. **Start a vote** in one of three ways: step into any of the three doors, press **I'm ready** in your menu (the vote starts when more than half of the lobby is ready), or, if you lead the lobby, press **Start a vote** in your menu. On your own, stepping into a door is enough.
+2. **Vote.** A screen opens in front of everyone for 30 seconds. Pick one map and one difficulty; you can change your mind until time is up. Stepping into a door also votes for that map. Once everyone has picked both, it ends after 3 seconds.
+3. **Most votes win.** Luck settles a tie. If nobody votes, everyone stays in the lobby. Then it counts down from 5 and the whole lobby leaves together.
+
+Closed the screen by accident? Open your menu and press **Vote now**. The leader can call off a vote or a countdown.
+
 ## 3. Build it
 
 The **Beyond Ape** menu at the top of the Editor:

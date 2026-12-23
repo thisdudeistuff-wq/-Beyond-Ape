@@ -4046,6 +4046,7 @@ RectTransform:
   m_Children:
   - {fileID: 4196176281260397366}
   - {fileID: 4535126232343630069}
+  - {fileID: 1950883588657719650}
   m_Father: {fileID: 4505413390955880166}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
@@ -4078,7 +4079,7 @@ MonoBehaviour:
   m_FillCenter: 1
   m_PixelsPerUnitMultiplier: 2.6667
   m_Material: {fileID: 2100000, guid: cb9f771306428b815c068f9562a601c8, type: 2}
-  m_Color: {r: 0.1686275, g: 0.172549, b: 0.1372549, a: 1}
+  m_Color: {r: 0.9411765, g: 0.7686275, b: 0.1882353, a: 1}
   m_RaycastTarget: 1
 --- !u!114 &1660648559289006524
 MonoBehaviour:
@@ -4117,7 +4118,8 @@ MonoBehaviour:
   face: {fileID: 1981899725369436509}
   edge: {fileID: 1503844706806778161}
   label: {fileID: 4251366229029775249}
-  style: 0
+  sub: {fileID: 3915584953638202185}
+  style: 1
   silent: 0
 --- !u!1 &2006299771615146212
 GameObject:
@@ -4181,7 +4183,7 @@ MonoBehaviour:
   m_FillCenter: 0
   m_PixelsPerUnitMultiplier: 2.6667
   m_Material: {fileID: 2100000, guid: cb9f771306428b815c068f9562a601c8, type: 2}
-  m_Color: {r: 0.2980392, g: 0.2980392, b: 0.2313726, a: 1}
+  m_Color: {r: 1, g: 0.8784314, b: 0.4784314, a: 1}
   m_RaycastTarget: 0
 --- !u!1 &2166756792212914922
 GameObject:
@@ -4217,7 +4219,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 6, y: -18.5}
+  m_AnchoredPosition: {x: 6, y: -6.26}
   m_SizeDelta: {x: 325.92, y: 51}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &1473484603729087027
@@ -4245,10 +4247,84 @@ MonoBehaviour:
   m_sharedMaterial: {fileID: 2100000, guid: d21fefd6677aff833c959dc37349d66b, type: 2}
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4292866035
-  m_fontColor: {r: 0.9529412, g: 0.9372549, b: 0.8745098, a: 1}
+    rgba: 4279047703
+  m_fontColor: {r: 0.09019608, g: 0.08627451, b: 0.05098039, a: 1}
   m_fontSize: 34
   m_fontSizeBase: 34
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 8192
+  m_characterSpacing: 0
+  m_TextWrappingMode: 0
+  m_overflowMode: 1
+  m_enableKerning: 1
+  m_isRichText: 0
+  m_RaycastTarget: 0
+--- !u!1 &3843778799272835111
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1950883588657719650}
+  - component: {fileID: 2012770694990831535}
+  - component: {fileID: 3915584953638202185}
+  m_Layer: 5
+  m_Name: Sub
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1950883588657719650
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3843778799272835111}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4087856972488714346}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 7, y: -49.27}
+  m_SizeDelta: {x: 323.92, y: 31.62}
+  m_Pivot: {x: 0, y: 1}
+--- !u!222 &2012770694990831535
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3843778799272835111}
+  m_CullTransparentMesh: 1
+--- !u!114 &3915584953638202185
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3843778799272835111}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_text: "0 of 1 ready"
+  m_fontAsset: {fileID: 11400000, guid: 445a57c7c977d1daffabee63e07230f5, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: d21fefd6677aff833c959dc37349d66b, type: 2}
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4279047703
+  m_fontColor: {r: 0.09019608, g: 0.08627451, b: 0.05098039, a: 1}
+  m_fontSize: 21.08
+  m_fontSizeBase: 21.08
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 8192
   m_characterSpacing: 0

@@ -115,3 +115,5 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 6b509560ccb2196773a8213c73bc7d62, type: 3}
   - id: map_2
     sprite: {fileID: 21300000, guid: 043a4cc33dfabd842ee7f71611db3095, type: 3}
+  - id: map_lobby
+    sprite: {fileID: 21300000, guid: 97d313e4dcd45e710c75443e1d9c6dd9, type: 3}

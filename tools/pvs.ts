@@ -1,14 +1,15 @@
 // Checks the baked visibility table of a level and fills in what the baker's random rays missed.
 // For every cell and every chunk it cannot see yet, rays are aimed at the chunk's real surfaces.
-// Usage: node tools/pvs.ts [yellow pipes baths lobby] [--rays 5000]
+// Usage: node tools/pvs.ts [yellow pipes baths lobby] [--rays 5000]   (LEVELS_DIR=folder for maps kept somewhere else)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { Vector3 } from 'three';
 import { LevelData } from '../shared/level/format.ts';
 import { CollisionWorld } from '../shared/physics/collision.ts';
 
-const file = (n: string): URL => new URL(`../client/public/assets/levels/${n}.lvl`, import.meta.url);
+const file = (n: string): URL => process.env.LEVELS_DIR ? pathToFileURL(`${process.env.LEVELS_DIR}/${n}.lvl`) : new URL(`../client/public/assets/levels/${n}.lvl`, import.meta.url);
 const open = (n: string): { raw: Buffer; d: LevelData } => { const raw = readFileSync(file(n)), ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer; return { raw, d: new LevelData(ab) }; };
 
 interface Job { name: string; rays: number; from: number; step: number }

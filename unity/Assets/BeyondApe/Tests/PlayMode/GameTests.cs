@@ -53,10 +53,25 @@ namespace BeyondApe.Tests
             bool still = LobbyComputer.Focused; InputSystem.RemoveDevice(mouse); Assert.IsFalse(still, "clicking away has to give the keys back"); pc.Press("DELETE"); yield return null; LevelMarker s = Level.Current.One("spawn"); rig.Spawn(s.transform.position, s.Yaw); yield return new WaitForSeconds(0.3f); Assert.IsFalse(LobbyComputer.Focused, "walking away has to give the keys back");
         }
 
+        [UnityTest, Order(1)]
+        public IEnumerator TheLeaderCanCallAVoteOff()
+        {
+            RoomState room = RoomState.Instance; room.ReadyRpc(true); yield return Until(() => room.Info.phase == Phase.Vote, 5, "being ready on your own never started a vote"); room.VoteRpc(1, 1); yield return null; room.CancelRpc(); yield return null; yield return null;
+            Assert.AreEqual(Phase.Lobby, room.Info.phase); Assert.AreEqual(0, room.Voted); Assert.IsFalse(App.Instance.vote.IsOpen); Assert.IsTrue(room.Me(out PlayerRow me)); Assert.IsFalse(me.ready);
+        }
+
+        [UnityTest, Order(1)]
+        public IEnumerator EveryLobbyScreenHangsWhereItBelongs()
+        {
+            Panel[] all = Level.Current.GetComponentsInChildren<Panel>(); Assert.AreEqual(6, all.Length); foreach (Panel s in all) { Vector3 at = s.transform.position; Assert.Greater(at.x, 1, s.name + " is outside the lobby"); Assert.Greater(at.y, 0.5f, s.name + " is in the floor"); }
+            Assert.AreEqual(0, MirrorSurface.Reflected & 1 << Layers.UI, "the mirror must not show what floats in front of your eyes"); yield return null;
+        }
+
         [UnityTest, Order(2), Timeout(240000)]
         public IEnumerator EveryMapOpensRunsAndBringsYouHome([Values] MapId map)
         {
-            RoomState room = RoomState.Instance; room.PickRpc(map, 0); yield return null; Assert.AreEqual(map, room.Info.map); room.StartRpc();
+            RoomState room = RoomState.Instance; room.StartRpc(); yield return Until(() => room.Info.phase == Phase.Vote && App.Instance.vote.IsOpen, 5, "the vote never opened"); room.VoteRpc((byte)((int)map + 1), 0); yield return null; Assert.AreEqual(1, room.mapVotes[(int)map]); Assert.AreEqual(Phase.Vote, room.Info.phase, "still waiting for a difficulty");
+            room.VoteRpc(0, 2); yield return Until(() => room.Info.phase == Phase.Countdown, 8, "voting on both never ended the vote"); Assert.AreEqual(map, room.Info.map); Assert.AreEqual(1, room.Info.difficulty); Assert.IsFalse(App.Instance.vote.IsOpen);
             yield return Until(() => Level.Current && !Level.Current.lobby && Level.Current.map == map && App.Instance.There, 60, $"{map} never opened"); GameDirector game = GameDirector.Instance; Assert.IsTrue(game, "nobody is running the expedition"); Assert.Greater(game.EntityCount, 5);
             yield return Until(() => MonsterActor.All.Count > 0, 40, "no monster came"); yield return Hold(3, Key.W); Assert.Less(PlayerRig.Instance.Head.y - Level.Current.Nav.bottom, 40); Assert.Greater(PlayerRig.Instance.Head.y, Level.Current.Nav.bottom - 1, "the player fell out of the map");
             room.AbandonRpc(); yield return Until(() => room.Info.phase == Phase.Results, 10, "no results"); yield return Until(() => App.Instance.InLobby && App.Instance.There, 60, "the group never got home"); Assert.AreEqual(Phase.Lobby, RoomState.Instance.Info.phase);

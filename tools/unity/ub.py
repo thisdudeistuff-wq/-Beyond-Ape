@@ -214,7 +214,9 @@ class File:
             q = v if isinstance(v, Ref) else NONE; m.append((a.idof(o, tr), path, '' if isinstance(v, Ref) else v if isinstance(v, str) else num(v), q))
         mod(r, False, 'm_Name', n.name)
         if r.rect is not None:
-            for k, v in placed(r).items():
+            q = placed(r)
+            if not isinstance(n.parent, Node) or n.parent.rect is None: q['m_AnchoredPosition'] = (n.pos[0], n.pos[1])     # Unity works out x and y from the anchored position and ignores m_LocalPosition.x/y, so a screen placed without it ends up at 0, 0
+            for k, v in q.items():
                 for ax, x in zip('xy', v): mod(r, True, f'{k}.{ax}', float(x))
         for ax, x in zip('xyz', n.scale if n.scale is not None and not np.isscalar(n.scale) else (n.scale,) * 3 if n.scale is not None else ()): mod(r, True, f'm_LocalScale.{ax}', float(x))
         for ax, x in zip('xyz', n.pos): mod(r, True, f'm_LocalPosition.{ax}', float(x))

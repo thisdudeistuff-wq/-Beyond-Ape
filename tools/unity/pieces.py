@@ -33,6 +33,7 @@ def sprites():
     for f, names in (('maps', ['MapYellowHalls', 'MapPipeworks', 'MapDrownedBaths']), ('moves', ['MovePush', 'MoveJump', 'MoveClimb', 'MoveLamp'])):
         w = Image.open(f'{WEB}/ui/{f}.webp'); s = w.width // len(names)
         for i, n in enumerate(names): put(w.crop((i * s, 0, i * s + s, w.height)), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
+    put(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lobby.jpg')), f'{UI}/Pictures/MapLobby', wrap=1, aniso=2, android=49, sprite=True)
 SHEET, CUT = UI + '/Interface.png', set()
 def icon(n):
     n = X.pascal(n); assert n in CUT, n; return cut(SHEET, n)

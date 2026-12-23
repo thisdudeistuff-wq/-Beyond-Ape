@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 namespace BeyondApe
 {
     /// <summary>
-    /// The lobby everyone is in: who is here, who leads, what is picked, and whether an expedition is running.
+    /// The lobby everyone is in: who is here, who leads, what the troop voted for, and whether an expedition is running.
     /// The host's copy decides; everyone else's copy is kept in step by Netcode.
     /// </summary>
     public sealed class RoomState : NetworkBehaviour
@@ -32,12 +32,16 @@ namespace BeyondApe
         public float ExpeditionTime { get; private set; }
         /// <summary>An invitation waiting for an answer.</summary>
         public (string party, string from)? Invite { get; private set; }
-        public event Action<int> Counted;
         public event Action ResultsIn;
         public event Action<ulong, string> Emoted;
 
+        /// <summary>Votes so far for each map and each difficulty.</summary>
+        public readonly int[] mapVotes = new int[Catalog.Maps.Length], levelVotes = new int[Catalog.Difficulty.Length];
+        /// <summary>How many players have picked both a map and a difficulty.</summary>
+        public int Voted { get; private set; }
+
         // ---- host only
-        private float countAt, homeAt, leaveAt, pingAt; private string destination;
+        private float countAt, homeAt, leaveAt, pingAt; private string destination; private readonly Rng luck = new Rng(Environment.TickCount);
         private readonly Dictionary<string, int> strikes = new Dictionary<string, int>();
         private readonly Dictionary<string, HashSet<string>> reports = new Dictionary<string, HashSet<string>>();
         private readonly HashSet<ulong> arrived = new HashSet<ulong>();
@@ -47,7 +51,7 @@ namespace BeyondApe
         {
             Instance = this; DontDestroyOnLoad(gameObject); info.OnValueChanged += Info_; rows.OnListChanged += Rows_; Profile.Changed += Introduce;
             if (IsServer) { NetworkManager.OnClientDisconnectCallback += Left; SceneManager.sceneLoaded += Loaded; }
-            Introduce(); Changed?.Invoke();
+            Tally(); Introduce(); Changed?.Invoke();
         }
         public override void OnNetworkDespawn()
         {
@@ -55,10 +59,14 @@ namespace BeyondApe
         }
         private void Info_(RoomInfo was, RoomInfo now)
         {
-            if (was.phase == Phase.Countdown && now.phase == Phase.Lobby) Counted?.Invoke(-1); else if (now.phase == Phase.Countdown && was.count != now.count) Counted?.Invoke(now.count);
             if (IsServer && was.phase != now.phase) Session.Instance.PhaseChanged(); Changed?.Invoke();
         }
-        private void Rows_(NetworkListEvent<PlayerRow> e) => Changed?.Invoke();
+        private void Rows_(NetworkListEvent<PlayerRow> e) { Tally(); Changed?.Invoke(); }
+        private void Tally()
+        {
+            Ballot.Count(Votes(false), mapVotes); Ballot.Count(Votes(true), levelVotes); int n = 0; for (int i = 0; i < rows.Count; i++) if (rows[i].mapVote > 0 && rows[i].levelVote > 0) n++; Voted = n;
+            IEnumerable<byte> Votes(bool level) { for (int i = 0; i < rows.Count; i++) yield return level ? rows[i].levelVote : rows[i].mapVote; }
+        }
         /// <summary>Called once by the host, right after opening the lobby.</summary>
         public void Open(string code, bool open) => info.Value = new RoomInfo { code = new FixedString32Bytes(code), open = open, count = -1, leader = NetworkManager.ServerClientId };
 
@@ -100,7 +108,7 @@ namespace BeyondApe
         private void Left(ulong c)
         {
             if (!IsServer || !Find(c, out PlayerRow r)) return; rows.RemoveAt(Index(c)); arrived.Remove(c); if (GameDirector.Instance) { int s = GameDirector.Instance.StrikesOf(r.seat); if (s > 0) strikes[r.id.ToString()] = s; GameDirector.Instance.Remove(r.seat); }
-            SayRpc(new FixedString128Bytes(r.name + " left"), (byte)Tone.Dim, RpcTarget.ClientsAndHost); if (info.Value.leader == c) Room(v => { v.leader = NetworkManager.ServerClientId; return v; }); if (info.Value.phase == Phase.Countdown) Stop();
+            SayRpc(new FixedString128Bytes(r.name + " left"), (byte)Tone.Dim, RpcTarget.ClientsAndHost); if (info.Value.leader == c) Room(v => { v.leader = NetworkManager.ServerClientId; return v; }); if (info.Value.phase == Phase.Lobby) Enough(); else if (info.Value.phase == Phase.Vote) AllIn();
         }
 
         /// <summary>Tell the host this player is standing in the place it loaded.</summary>
@@ -118,20 +126,26 @@ namespace BeyondApe
         {
             if (q.Receive.SenderClientId == info.Value.leader) return true; SayRpc(new FixedString128Bytes("Only the lobby leader can " + what + "."), (byte)Tone.Bad, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); return false;
         }
-        [Rpc(SendTo.Server)] public void ReadyRpc(bool on, RpcParams q = default) => Edit(q.Receive.SenderClientId, r => { r.ready = on; r.status = info.Value.phase == Phase.Game ? r.status : on ? Status.Ready : Status.Lobby; return r; });
+        /// <summary>Say you want to go. When more than half of the troop is ready, the vote starts by itself.</summary>
         [Rpc(SendTo.Server)]
-        public void PickRpc(MapId map, byte difficulty, RpcParams q = default)
+        public void ReadyRpc(bool on, RpcParams q = default)
         {
-            if (info.Value.phase != Phase.Lobby || !FromLeader(q, "pick the destination") || (int)map >= Catalog.Maps.Length) return;
-            Room(v => { v.map = map; v.difficulty = (byte)Mathf.Min(difficulty, 2); return v; }); ClearReady();
+            Edit(q.Receive.SenderClientId, r => { r.ready = on; r.status = info.Value.phase == Phase.Game ? r.status : on ? Status.Ready : Status.Lobby; return r; }); Enough();
+        }
+        /// <summary>The leader starts the vote at once, whoever is ready.</summary>
+        [Rpc(SendTo.Server)] public void StartRpc(RpcParams q = default) { if (info.Value.phase == Phase.Lobby && FromLeader(q, "start the vote now")) Poll(); }
+        /// <summary>Vote for a map, a difficulty or both: 1 to 3, or 0 to leave that one as it is. You can change your mind until time is up.</summary>
+        [Rpc(SendTo.Server)]
+        public void VoteRpc(byte map, byte level, RpcParams q = default)
+        {
+            if (info.Value.phase != Phase.Vote || map > mapVotes.Length || level > levelVotes.Length) return;
+            Edit(q.Receive.SenderClientId, r => { if (map > 0) r.mapVote = map; if (level > 0) r.levelVote = level; return r; }); AllIn();
         }
         [Rpc(SendTo.Server)]
-        public void StartRpc(RpcParams q = default)
+        public void CancelRpc(RpcParams q = default)
         {
-            if (info.Value.phase != Phase.Lobby || !FromLeader(q, "start")) return; bool all = true; for (int i = 0; i < rows.Count; i++) all &= rows[i].ready || rows[i].client == q.Receive.SenderClientId;
-            countAt = Time.time; Room(v => { v.phase = Phase.Countdown; v.count = (sbyte)(all ? 5 : 10); return v; });
+            if (info.Value.phase != Phase.Vote && info.Value.phase != Phase.Countdown || !FromLeader(q, "call this off")) return; Stop(); Announce("The leader called it off.", Tone.Dim);
         }
-        [Rpc(SendTo.Server)] public void CancelRpc(RpcParams q = default) { if (info.Value.phase == Phase.Countdown && q.Receive.SenderClientId == info.Value.leader) Stop(); }
         [Rpc(SendTo.Server)] public void OpenRpc(bool on, RpcParams q = default) { if (FromLeader(q, "do that")) ShowOpen(on); }
         /// <summary>Host only: list this lobby publicly, or stop listing it.</summary>
         public void ShowOpen(bool on) { if (!IsServer) return; Room(v => { v.open = on; return v; }); Session.Instance.SetOpen(on); }
@@ -149,7 +163,6 @@ namespace BeyondApe
         [Rpc(SendTo.SpecifiedInParams)] private void SayRpc(FixedString128Bytes msg, byte tone, RpcParams to = default) => App.Say(msg.ToString(), (Tone)tone);
         /// <summary>Host only: a line of text on everyone's view.</summary>
         public void Announce(string msg, Tone tone) => SayRpc(new FixedString128Bytes(msg), (byte)tone, RpcTarget.ClientsAndHost);
-        private void ClearReady() { for (int i = 0; i < rows.Count; i++) if (rows[i].ready || rows[i].status == Status.Ready) { PlayerRow r = rows[i]; r.ready = false; r.status = Status.Lobby; rows[i] = r; } }
 
         // ================================================================================================ reports
         /// <summary>Something said into a microphone cannot be unsaid, so three separate reports from half the lobby switch it off at once.</summary>
@@ -178,22 +191,42 @@ namespace BeyondApe
         public void FollowRpc(FixedString32Bytes party, FixedString32Bytes code) { if (Party.Code.Length > 0 && Party.Code == party.ToString() && !Party.Leading) Party.Follow(code.ToString()); }
 
         // ================================================================================================ match flow, host only
-        private void Stop() => Room(v => { v.phase = Phase.Lobby; v.count = -1; return v; });
+        /// <summary>Back to standing around in the lobby: nobody is ready and nobody has voted.</summary>
+        private void Stop() { Wipe(Status.Lobby); Room(v => { v.phase = Phase.Lobby; v.count = -1; return v; }); }
+        private void Wipe(Status now) { for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; r.ready = false; r.mapVote = r.levelVote = 0; r.status = now; if (!r.Equals(rows[i])) rows[i] = r; } }
+        private void Enough()
+        {
+            if (info.Value.phase != Phase.Lobby) return; int here = 0, ready = 0; for (int i = 0; i < rows.Count; i++) if (Here(rows[i].client)) { here++; if (rows[i].ready) ready++; } if (Ballot.Enough(ready, here)) Poll();
+        }
+        private void Poll() { Wipe(Status.Lobby); countAt = Time.time; Room(v => { v.phase = Phase.Vote; v.count = Ballot.Seconds; return v; }); }
+        /// <summary>Once everyone here has voted there is nothing to wait for, apart from a moment to change your mind.</summary>
+        private void AllIn()
+        {
+            int here = 0, done = 0; for (int i = 0; i < rows.Count; i++) if (Here(rows[i].client)) { here++; if (rows[i].mapVote > 0 && rows[i].levelVote > 0) done++; }
+            if (here > 0 && done == here && info.Value.count > Ballot.Hurry) { countAt = Time.time; Room(v => { v.count = Ballot.Hurry; return v; }); }
+        }
+        private void Close()
+        {
+            Tally(); Verdict m = Ballot.Decide(mapVotes, luck), l = Ballot.Decide(levelVotes, luck); if (m.choice < 0 && l.choice < 0) { Stop(); Announce("Nobody voted, so everyone stays here.", Tone.Dim); return; }
+            var map = (MapId)(m.choice < 0 ? luck.Range(mapVotes.Length) : m.choice); byte level = l.choice < 0 ? info.Value.difficulty : (byte)l.choice;
+            countAt = Time.time; Room(v => { v.map = map; v.difficulty = level; v.phase = Phase.Countdown; v.count = 5; return v; }); DecidedRpc(map, level, (byte)m.votes, (byte)m.cast, m.tie);
+        }
+        [Rpc(SendTo.ClientsAndHost)] private void DecidedRpc(MapId map, byte level, byte votes, byte cast, bool tie) => App.Title(Catalog.Maps[(int)map].title, $"{Catalog.Difficulty[level]}. {Ballot.Why(votes, cast, tie)}".Trim(), 2.6f);
         private void Update()
         {
             if (!IsServer || !IsSpawned) return; float t = Time.time;
-            if (info.Value.phase == Phase.Countdown && t - countAt >= 1) { countAt += 1; if (info.Value.count > 1) Room(v => { v.count--; return v; }); else Launch(); }
+            if (info.Value.phase is Phase.Vote or Phase.Countdown && t - countAt >= 1) { countAt += 1; if (info.Value.count > 1) Room(v => { v.count--; return v; }); else if (info.Value.phase == Phase.Vote) Close(); else Launch(); }
             if (info.Value.phase == Phase.Results && t >= homeAt && destination == null) Depart(Catalog.LobbyScene);
             if (destination != null && t >= leaveAt)
             {
-                string to = destination; destination = null; arrived.Clear(); if (to == Catalog.LobbyScene) { Room(v => { v.phase = Phase.Lobby; v.count = -1; return v; }); for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; r.ready = false; r.status = Status.Lobby; rows[i] = r; } }
+                string to = destination; destination = null; arrived.Clear(); if (to == Catalog.LobbyScene) Stop();
                 NetworkManager.SceneManager.LoadScene(to, LoadSceneMode.Single);
             }
             if (t > pingAt) { pingAt = t + 3; for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; ushort p = r.client == NetworkManager.ServerClientId ? (ushort)0 : (ushort)Mathf.Min(999, NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(r.client)); if (Mathf.Abs(p - r.ping) > 12) { r.ping = p; rows[i] = r; } } }
         }
         private void Launch()
         {
-            strikes.Clear(); Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; r.ready = false; r.status = Status.Alive; rows[i] = r; }
+            strikes.Clear(); Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); Wipe(Status.Alive);
             Depart(Catalog.Maps[(int)info.Value.map].scene);
         }
         private void Depart(string scene) { destination = scene; leaveAt = Time.time + 1.1f; DepartRpc(new FixedString32Bytes(scene)); }

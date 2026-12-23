@@ -110,7 +110,7 @@ namespace BeyondApe
             try { IHostSession h = session.AsHost(); h.IsPrivate = !open; h.SetProperty("open", new SessionProperty(Listed ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1)); await h.SavePropertiesAsync(); }
             catch (SessionException e) { Debug.LogWarning("The public listing could not be updated: " + e.Message); }
         }
-        private bool Listed => open && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Lobby;
+        private bool Listed => open && RoomState.Instance && RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote;
         /// <summary>The match started or ended, so the public listing should stop or start showing this lobby.</summary>
         public void PhaseChanged() { if (open && session is { IsHost: true }) _ = Publish(); }
         public void Ban(string id) => banned.Add(id);
@@ -223,7 +223,7 @@ namespace BeyondApe
         private Lan.Found? Describe()
         {
             if (!net || !net.IsServer || !net.IsListening || Online && session != null || !RoomState.Instance) return null;
-            return new Lan.Found { code = Code, port = port, count = net.ConnectedClientsIds.Count, open = open, busy = RoomState.Instance.Info.phase != Phase.Lobby };
+            return new Lan.Found { code = Code, port = port, count = net.ConnectedClientsIds.Count, open = open, busy = !(RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote) };
         }
     }
 }

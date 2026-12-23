@@ -17,7 +17,7 @@ namespace BeyondApe
         [Tooltip("Everything the game can put in the world.")] public Library library;
         [Tooltip("Optional. Player reports are sent here as JSON; without it they are only saved on the reporter's and the host's devices.")] public string moderationUrl = "";
         [Header("Parts")]
-        public Session session; public PlayerRig rig; public MicCapture mic; public Hud hud; public LoadingRoom loading; public WristMenu wrist; public ResultsScreen results; public WatchFace watch;
+        public Session session; public PlayerRig rig; public MicCapture mic; public Hud hud; public LoadingRoom loading; public WristMenu wrist; public VoteScreen vote; public ResultsScreen results; public WatchFace watch;
 
         private static readonly string[] Tips =
         {
@@ -34,12 +34,24 @@ namespace BeyondApe
         private void Awake()
         {
             if (Instance && Instance != this) { Destroy(gameObject); return; }
-            Instance = this; DontDestroyOnLoad(gameObject); Library.Active = library; SceneManager.sceneLoaded += Loaded; rig.Slapped += Slap; rig.Landed += Land; session.Leaving += Away; session.Refused += m => Say(m, Tone.Bad); RoomState.Changed += Results;
+            Instance = this; DontDestroyOnLoad(gameObject); Library.Active = library; SceneManager.sceneLoaded += Loaded; rig.Slapped += Slap; rig.Landed += Land; session.Leaving += Away; session.Refused += m => Say(m, Tone.Bad); RoomState.Changed += Results; RoomState.Changed += Moments;
         }
-        private void OnDestroy() { if (Instance != this) return; SceneManager.sceneLoaded -= Loaded; RoomState.Changed -= Results; Instance = null; }
+        private void OnDestroy() { if (Instance != this) return; SceneManager.sceneLoaded -= Loaded; RoomState.Changed -= Results; RoomState.Changed -= Moments; Instance = null; }
         private ResultNet[] seen;
         /// <summary>The expedition ended: show how it went, once.</summary>
         private void Results() { RoomState r = RoomState.Instance; if (!r || r.Results == null || r.Results == seen || r.Info.phase != Phase.Results) return; seen = r.Results; There = There && !leaving; wrist.Close(); results.Show(); }
+
+        private Phase phase; private int count = -1;
+        /// <summary>The troop votes, then leaves together: the same moments for everyone, with the sounds that go with them.</summary>
+        private void Moments()
+        {
+            RoomState r = RoomState.Instance; if (!r || !r.IsSpawned) { phase = Phase.Lobby; count = -1; vote.Close(); return; }
+            RoomInfo q = r.Info; if (q.phase == phase && q.count == count) return; Phase was = phase; phase = q.phase; count = q.count; bool turned = phase != was;
+            if (phase == Phase.Vote) { if (turned) Ask(); else if (count <= 5) Sound.Ui("count", 0.5f); return; }
+            vote.Close(); if (phase == Phase.Countdown) { Sound.Ui(count <= 3 ? "count_last" : "count", 0.8f); if (count <= 3) Title(count.ToString(), Catalog.Maps[(int)q.map].title, 1.1f); } else if (was == Phase.Countdown && phase == Phase.Lobby) hud.Title("", "", 0);
+        }
+        /// <summary>A vote is running: put it in front of this player, unless they are still on their way in.</summary>
+        private void Ask() { if (!There || !InLobby) return; wrist.Close(); vote.Open(); Sound.Ui("ui_info"); }
 
         private void Start()
         {
@@ -89,7 +101,7 @@ namespace BeyondApe
             if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
         }
         private void Away() => Travel(RandomMap(), "Beyond Ape");
-        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); wrist.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); }
+        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); }
         private IEnumerator Leave(MapId show, string title)
         {
             There = false; leaving = true; rig.fadeRate = 3; rig.fadeTo = 1; yield return new WaitForSeconds(0.42f); hud.Title("", "", 0); loading.Open(show, title, Tip); rig.Lift(); NetPlayer.ForgetAll(); leaving = false; trip = null;
@@ -102,16 +114,16 @@ namespace BeyondApe
             float give = Time.realtimeSinceStartup + 20; PlayerRow me = default; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out me))) { if (Time.realtimeSinceStartup > give) { Debug.LogWarning($"Beyond Ape: {l.name} opened but the lobby did not let you in within 20 seconds, so a new one is being made. {Progress()}"); session.Alone("That lobby didn't answer."); yield break; } yield return null; }
             var spawns = l.Markers("spawn"); LevelMarker at = spawns[(me.seat - 1) % spawns.Count]; l.Jump(at.transform.position); ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at.transform.position + Vector3.up * 1.4f); loading.Progress(1);
             yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; rig.held = false; rig.torch = false; rig.hurt = 0; rig.Spawn(at.transform.position, at.Yaw); RoomState.Instance.ArrivedRpc(); hud.Title("", "", 0); yield return loading.Close();
-            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; trip = null; Sound.Space(l.Here.reverb);
+            rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; trip = null; Sound.Space(l.Here.reverb); if (phase == Phase.Vote) Ask();
             Debug.Log($"Beyond Ape: you are in {(l.lobby ? "the lobby" : l.map.ToString())}. " + (rig.InHeadset ? $"The headset moves you. Left controller {(rig.controls[0].tracked ? "on" : "not found")}, right controller {(rig.controls[1].tracked ? "on" : "not found")}." : DeskControls.Allowed ? "The keyboard moves you: click the game picture, then W A S D and Space." : "No headset found."));
-            if (l.lobby && !greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && Profile.Data.games == 0) Say("The computer by the arch sets your name, color and lobby code."); }
+            if (l.lobby && !greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
         }
 
         // ================================================================================================ every frame
         private void Update()
         {
             HandControls L = rig.controls[0], R = rig.controls[1], menu = Settings.Data.leftMenu ? L : R, other = Settings.Data.leftMenu ? R : L; DeskControls desk = rig.Desk; mic.pushed = other.low || desk.talk; if (!There) return;
-            if (L.highDown || R.highDown || desk.lampDown && !rig.InHeadset) { rig.torch = !rig.torch; gloom = -60; Sound.Ui("torch", 0.8f); } if (menu.lowDown || desk.menuDown && !rig.InHeadset) wrist.Toggle();
+            if (L.highDown || R.highDown || desk.lampDown && !rig.InHeadset) { rig.torch = !rig.torch; gloom = -60; Sound.Ui("torch", 0.8f); } if (menu.lowDown || desk.menuDown && !rig.InHeadset) { if (!rig.InHeadset) vote.Close(); wrist.Toggle(); }
         }
 
         private void LateUpdate()

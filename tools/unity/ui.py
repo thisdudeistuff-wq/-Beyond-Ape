@@ -44,15 +44,25 @@ def board():
         u.text('Who\u2019s here', 44, 62, 66, kind='Head'); n = u.text('1 of 12', 420, 66, 40, DIM, max=240, name='Count'); code = u.text('APE123', u.w - 44, 60, 72, ACCENT, 'Head', 'right', space=8, max=420, fit=.6, name='Code'); kind = u.text('Private lobby', u.w - 490, 64, 32, DIM, align='right', max=430, name='Kind')
     u.script.set(top=top, count=n, code=code, kind=kind, list=troop(u, 40, 112, u.w - 80, u.h - 142, False)); return u
 
-def console():
-    u = Ui('Mission Console', (1500, 646), 2.6, 'MissionConsole'); W = 300; M = []; u.text('Departures', 36, 52, 52, kind='Head'); lead = u.text('You choose where the troop goes.', 300, 56, 30, DIM, max=640, name='Lead')
-    for i, (p, t, m, b) in enumerate((('MapYellowHalls', 'Yellow Halls', 'The Lank', ''), ('MapPipeworks', 'Pipeworks', 'The Hark', ''), ('MapDrownedBaths', 'Drowned Baths', 'The Bather', ''))):
-        x = 36 + i * (W + 16); c = u.card(t, x, 92, W, 424, 18)
-        with u.inside(c.node): pic = u.picture(p, x + 10, 102, W - 20, 158); pic.set(m_PreserveAspect=0); u.box(x + 10, 254, W - 20, 6, MAPS[i], 3); M.append(dict(card=c, picture=pic, title=u.text(t, x + 20, 296, 42, kind='Head', max=W - 40, fit=.6, name='Title'), monster=u.text(m, x + 20, 342, 28, MAPS[i], max=W - 40, name='Monster'), blurb=u.wrap('What to expect there.', x + 20, 384, W - 40, 25, lines=4, name='Blurb')))
-    d = u.choice(['Uneasy', 'Dreadful', 'Nightmare'], 36, 532, 3 * (W + 16), 78, 32, 16); X = 1000; w = u.w - X - 36; rc = u.text('0 of 1 ready', X, 122, 40, max=w, name='Ready Count'); dots = [u.icon('dot', X + 14 + i * 36, 168, 40, OFF, f'Dot {i + 1}') for i in range(12)]
-    with u.group('Waiting', X, 200, w, 430) as wait: ready = u.button('I\u2019m ready', X, 216, w, 124, size=46, keep=True, name='Ready'); go = u.button('Start expedition', X, 362, w, 134, 'main', 44, sub='Everyone goes together', name='Start'); pub = u.switch('Public lobby', X, 571, w)
-    with u.group('Leaving', X, 200, w, 430, active=False) as leave: n = u.text('10', X + w / 2, 330, 170, ACCENT, 'Head', 'center', name='Countdown'); stop = u.button('Cancel', X, 480, w, 110, size=40)
-    u.script.set(lead=lead, readyCount=rc, countdown=n, maps=M, difficulty=d, dots=dots, waiting=wait, leaving=leave, ready=ready, start=go, cancel=stop, open=pub, check=PC.icon('icon_check')); return u
+def vote():
+    """Where to next and how scary: in front of every player while a vote runs."""
+    u = Ui('Vote Screen', (1240, 838), 1.16, 'VoteScreen', order=42, over=True, layer=FRONT, bga=.97); X, W = 36, u.w - 72; u.text('Where to next?', X, 58, 58, kind='Head'); voted = u.text('0 of 1 voted', u.w - 236, 58, 34, DIM, align='right', max=300, name='Voted'); sec = u.text('30', u.w - 164, 58, 68, ACCENT, 'Head', 'center', max=120, name='Seconds'); shut = u.button('', u.w - 104, 22, 72, 72, icon='cross', size=32, name='Close', silent=1)
+    left = u.bar(X, 110, W, 14, OFF, ACCENT, name='Time Left', at=.99); cw = (W - 32) / 3; M = []
+    for i, (p, t, m) in enumerate((('MapYellowHalls', 'Yellow Halls', 'The Lank'), ('MapPipeworks', 'Pipeworks', 'The Hark'), ('MapDrownedBaths', 'Drowned Baths', 'The Bather'))):
+        x, y = X + i * (cw + 16), 144; c = u.card(t, x, y, cw, 424, 18)
+        with u.inside(c.node):
+            pic = u.picture(p, x + 10, y + 10, cw - 20, 178); pic.set(m_PreserveAspect=0); u.box(x + 10, y + 182, cw - 20, 6, MAPS[i], 3); q = dict(card=c, picture=pic, title=u.text(t, x + 22, y + 224, 35, kind='Head', max=cw - 150, name='Title'), votes=u.text('2 votes', x + cw - 20, y + 224, 34, ACCENT, align='right', max=130, name='Votes'), monster=u.text(m, x + 22, y + 266, 28, MAPS[i], max=cw - 40, name='Monster'), blurb=u.wrap('What to expect there.', x + 22, y + 304, cw - 42, 24, lead=29, lines=3, name='Blurb')); V = []; g = (cw - 44) / 12
+            for k in range(12):
+                ring = u.icon('dot', x + 22 + g * (k + .5), y + 398, 41, TEXT, f'Voter {k + 1}')
+                with u.inside(ring.node): V.append(u.icon('dot', x + 22 + g * (k + .5), y + 398, 33, '6b5038', 'Fur'))
+            q['voters'] = V; M.append(q)
+    u.text('How scary?', X, 604, 34, DIM); L = [u.button(t, X + i * (cw + 16), 632, cw, 94, size=38, sub='A gentler start', name=t) for i, t in enumerate(('Uneasy', 'Dreadful', 'Nightmare'))]
+    say = u.text('Pick a map and how scary it gets. Most votes win.', X, 782, 32, max=W - 300, name='Say'); stop = u.button('Cancel vote', u.w - 36 - 260, 748, 260, 68, 'danger', 32)
+    u.script.set(seconds=sec, voted=voted, say=say, left=left, maps=M, levels=L, close=shut, cancel=stop); return u
+
+def door_tally():
+    """The votes for one door, hanging in the doorway. Returns (panel, number, word)."""
+    u = Ui('Votes', (460, 340), 1.7, None, order=2, bg='0e0f0b', bga=.72, r=46, rim=False, press=False); return u, u.text('0', 230, 136, 210, ACCENT, 'Head', 'center', max=420, name='Number'), u.text('votes', 230, 276, 52, TEXT, align='center', max=430, name='Word')
 
 def party():
     u = Ui('Party Board', (1240, 968), 3.1, 'PartyBoard'); X, W = 40, u.w - 80; S = u.script; S.set(tabs=dict(options=[u.button(l, 36 + i * 392, 30, 380, 78, size=36) for i, l in enumerate(('Lobbies', 'Join by code', 'Party'))]))
@@ -62,13 +72,13 @@ def party():
             y = 316 + i * 88; b = u.box(X, y, W, 78, CARD, 12, LINE, name=f'Lobby {i + 1}'); b.node.active = False
             with u.inside(b.node): L.append(dict(row=b.node, code=u.text('ABC123', X + 22, y + 39, 42, ACCENT, 'Head', space=4, max=330, fit=.6, name='Code'), what=u.text('Waiting in the lobby', X + 370, y + 39, 32, max=360, name='What'), count=u.text('1/12', X + W - 210, y + 39, 38, align='right', max=140, name='Count'), join=u.button('Join', X + W - 184, y + 9, 172, 60, size=32)))
         y = u.h - 270; b = u.box(X, y, W, 230, CARD, 18, LINE, name='Here')
-        with u.inside(b.node): pic = u.picture('MapYellowHalls', X + 16, y + 16, 374, 198); pic.set(m_PreserveAspect=0); u.text('You are here', X + 418, y + 46, 30, DIM); S.set(here=b.node, herePicture=pic, hereCode=u.text('APE123', X + 418, y + 112, 92, ACCENT, 'Head', space=12, max=480, fit=.5, name='Code'), hereCount=u.text('1 of 12 players, private', X + 418, y + 176, 30, max=420, name='Count'), hereNext=u.text('Next stop: Yellow Halls', X + W - 24, y + 46, 30, align='right', max=340, name='Next'), leaveHere=u.button('Leave', X + W - 214, y + 136, 190, 72, size=32, icon='door'))
+        with u.inside(b.node): pic = u.picture('MapLobby', X + 16, y + 16, 374, 198); pic.set(m_PreserveAspect=0); u.text('You are here', X + 418, y + 46, 30, DIM); S.set(here=b.node, herePicture=pic, hereCode=u.text('APE123', X + 418, y + 112, 92, ACCENT, 'Head', space=12, max=480, fit=.5, name='Code'), hereCount=u.text('1 of 12 players, private', X + 418, y + 176, 30, max=420, name='Count'), hereNext=u.text('You vote on the next stop', X + W - 24, y + 46, 30, DIM, align='right', max=400, name='Next'), leaveHere=u.button('Leave', X + W - 214, y + 136, 190, 72, size=32, icon='door'))
         S.set(lobbies=L)
     with u.group('Code Page', active=False) as p1:
         u.text('Type a lobby code', X, 168, 48, kind='Head'); y = 216; sw = 92; bx, let = [], []
         for i in range(8): b = u.box(X + i * (sw + 8), y, sw, 92, CARD, 12, LINE, name=f'Letter {i + 1}'); bx.append(b.line); u.stack.append(u.at); u.at = b.node; let.append(u.text('', X + i * (sw + 8) + sw / 2, y + 46, 62, kind='Head', align='center', name='Letter')); u.at = u.stack.pop()
         gx = X + 8 * (sw + 8) + 6; join = u.button('Join', gx, y, X + W - gx, 92, 'main', 36); kw, kh = W / 9, 64; keys = [u.button(k, X + i % 9 * kw, y + 108 + i // 9 * kh, kw - 6, kh - 6, size=34, name=f'Key {k}') for i, k in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')]
-        S.set(letters=let, boxes=bx, keys=keys, join=join, erase=u.button('Delete', X, y + 108 + 4 * kh, W * .5 - 6, kh - 6, size=30, icon='back'), clear=u.button('Clear', X + W * .5, y + 108 + 4 * kh, W * .5 - 6, kh - 6, size=30), codeHelp=u.wrap('This lobby\u2019s code is here.', X, 700, W, 30, lines=3, name='Code Help'), leave=u.button('Leave this lobby', X, u.h - 116, W * .44, 78, 'danger', 34, 'door'))
+        S.set(letters=let, boxes=bx, keys=keys, join=join, erase=u.button('Delete', X, y + 108 + 4 * kh, W * .5 - 6, kh - 6, size=30, icon='back'), clear=u.button('Clear', X + W * .5, y + 108 + 4 * kh, W * .5 - 6, kh - 6, size=30), codeHelp=u.wrap('This lobby\u2019s code is here.', X, 700, W, 30, lines=3, name='Code Help'), leave=u.button('Leave this lobby', X, u.h - 116, W * .44, 78, 'danger', 34, 'door'), open=u.switch('Public lobby', X + W * .5, u.h - 77, W * .5, 'Anyone can find it in the list'))
     with u.group('Party Page', active=False) as p2:
         with u.group('Alone') as alone:
             Y = 136; u.text('Stay together', X, Y + 34, 48, kind='Head'); u.wrap('A party moves between lobbies as one, so nobody gets left behind.', X, Y + 92, W, 32, lines=1); cw = (W - 32) / 3
@@ -131,7 +141,7 @@ def welcome():
     for i, (p, h, t) in enumerate((('MovePush', 'Push', 'Put a palm on the floor and pull it back past you. Your body goes the other way.'), ('MoveJump', 'Jump', 'Slap down with both hands at once. Faster hands, higher jump.'), ('MoveClimb', 'Climb', 'Hold grip on pipes, ladders and shelves. Squeeze a wall between two hands to go up it.'), ('MoveLamp', 'Lamp', 'Press the lamp button for your chest lamp. Monsters can see it too.'))):
         x = 44 + i * (W + 12); b = u.box(x, 104, W, 404, CARD, 16, LINE, name=h)
         with u.inside(b.node): u.picture(p, x + 10, 114, W - 20, 176).set(m_PreserveAspect=0); u.text(h, x + 22, 324, 42, ACCENT, 'Head'); q = u.wrap(t, x + 22, 366, W - 40, 26, TEXT, 32, lines=5, name='How')
-    u.script.set(lamp=q, more=u.wrap('The computer by the arch sets your name, color and lobby code. The console by the portals starts an expedition.', 44, 542, u.w - 88, 29, lead=36, lines=2, name='More')); return u
+    u.script.set(lamp=q, more=u.wrap('The computer by the arch sets your name, color and lobby code. Step into any of the three doors to vote on where to go.', 44, 542, u.w - 88, 29, lead=36, lines=2, name='More')); return u
 
 # ================================================================================================ screens that follow the player
 def wrist():
@@ -141,7 +151,7 @@ def wrist():
         for i, l in enumerate(('Expeditions', 'Escapes', 'Rescues', 'Times caught', 'Amber', 'Secrets')):
             cw = W / 3 - 8; x, y = X + i % 3 * (cw + 12), Y + 170 + i // 3 * 128; b = u.box(x, y, cw, 116, CARD, 12, LINE, name=l)
             with u.inside(b.node): F.append(u.text('0', x + 24, y + 46, 52, kind='Head', max=cw - 40, name='Number')); u.text(l, x + 24, y + 90, 27, DIM)
-        by = Y + H - 200; S.set(facts=F, mic=u.button('Mic off', X, by, W * .32, 88, size=34, icon='muted', name='Mic'), ready=u.button('I\u2019m ready', X + W * .34, by, W * .32, 88, size=34, name='Ready'), recentre=u.button('Recentre', X + W * .68, by, W * .32, 88, size=34), leave=u.button('Leave lobby', X, by + 100, W, 88, size=34, icon='door'), invite=u.button('Join party', X, by + 100, W, 88, 'main', 36, 'people', name='Invitation', active=False))
+        by = Y + H - 200; S.set(facts=F, mic=u.button('Mic off', X, by, W * .32, 88, size=34, icon='muted', name='Mic'), ready=u.button('I\u2019m ready', X + W * .34, by, W * .32, 88, 'main', 34, sub='0 of 1 ready', name='Ready'), recentre=u.button('Recentre', X + W * .68, by, W * .32, 88, size=34), leave=u.button('Leave lobby', X, by + 100, W, 88, size=34, icon='door'), invite=u.button('Join party', X, by + 100, W, 88, 'main', 36, 'people', name='Invitation', active=False))
     with u.group('Mission Page', active=False) as p1:
         S.set(goal=u.text('Find a way out', X, Y + 34, 54, kind='Head', max=W - 170, fit=.6, name='Goal'), clock=u.text('20:00', X + W, Y + 34, 46, DIM, align='right', max=160, name='Clock'), hint=u.wrap('What to do next.', X, Y + 92, W, 32, lines=3, name='Hint'), steps=[u.box(X + i * 112, Y + 238, 100, 24, OFF, 8, name=f'Step {i + 1}') for i in range(8)]); D = []
         with u.group('Lift Code', X, Y + 296, W, 90) as code:
@@ -262,7 +272,7 @@ def bleed_board():
     for i, v in enumerate(VALVES): u.icon('shape_' + v[3], X + S + 52, 146 + i * 66, 40, v[1]); u.text(v[0], X + S + 92, 146 + i * 66, 38)
     return u, dict(shapes=sh, ticks=tk, names=nm, plan=raw, pins=pins, here=n)
 
-SCREENS = dict(TroopBoard=board, MissionConsole=console, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag)
+SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag)
 def build():
     out = {}
     for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()

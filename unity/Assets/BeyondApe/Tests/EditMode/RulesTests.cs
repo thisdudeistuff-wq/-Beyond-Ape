@@ -12,6 +12,23 @@ namespace BeyondApe.Tests
     /// <summary>Plays whole expeditions against the rules with scripted players.</summary>
     public sealed class RulesTests
     {
+        // ================================================================================================ voting
+        [Test] public void MostVotesWin()
+        {
+            var t = new int[3]; Assert.AreEqual(5, Ballot.Count(new byte[] { 2, 2, 0, 1, 2, 3, 0 }, t)); CollectionAssert.AreEqual(new[] { 1, 3, 1 }, t);
+            for (int seed = 0; seed < 50; seed++) { Verdict v = Ballot.Decide(t, new Rng(seed)); Assert.AreEqual(1, v.choice); Assert.AreEqual(3, v.votes); Assert.AreEqual(5, v.cast); Assert.IsFalse(v.tie); }
+        }
+        [Test] public void LuckSettlesATieBetweenTheLeadersOnly()
+        {
+            var t = new[] { 4, 1, 4 }; var won = new int[3]; for (int seed = 0; seed < 400; seed++) { Verdict v = Ballot.Decide(t, new Rng(seed * 7919)); Assert.IsTrue(v.tie); won[v.choice]++; } Assert.AreEqual(0, won[1]); Assert.Greater(won[0], 120); Assert.Greater(won[2], 120);
+        }
+        [Test] public void NoVotesMeansNoDestination() { var t = new int[3]; Assert.AreEqual(0, Ballot.Count(new byte[] { 0, 0, 9 }, t)); Verdict v = Ballot.Decide(t, new Rng(1)); Assert.AreEqual(-1, v.choice); Assert.AreEqual(0, v.cast); }
+        [Test] public void MoreThanHalfHasToBeReady()
+        {
+            Assert.IsTrue(Ballot.Enough(1, 1)); Assert.IsFalse(Ballot.Enough(1, 2)); Assert.IsTrue(Ballot.Enough(2, 3)); Assert.IsFalse(Ballot.Enough(6, 12)); Assert.IsTrue(Ballot.Enough(7, 12)); Assert.IsFalse(Ballot.Enough(0, 0)); Assert.IsFalse(Ballot.Enough(0, 1));
+        }
+        [Test] public void TheResultIsExplained() { Assert.AreEqual("3 of 5 votes.", Ballot.Why(3, 5, false)); Assert.AreEqual("", Ballot.Why(1, 1, false)); Assert.AreEqual("A tie, 1 vote each. Luck settled it.", Ballot.Why(1, 2, true)); Assert.AreEqual("Nobody picked a map, so luck did.", Ballot.Why(0, 0, false)); }
+
         private sealed class Host : IGameHost
         {
             public readonly List<(Fx k, Vector3 pos, int n)> cues = new List<(Fx, Vector3, int)>();

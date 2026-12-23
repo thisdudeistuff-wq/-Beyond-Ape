@@ -20,8 +20,19 @@ namespace BeyondApe
 
         private void Awake()
         {
-            canvas = GetComponent<Canvas>(); full = transform.localScale; tabs.Bind(i => { tab = i; sure = false; people.Reset(); Dirty(); }); close.Clicked += Close; mic.Clicked += () => MicCapture.Instance.Toggle(); missionMic.Clicked += () => MicCapture.Instance.Toggle(); ready.Clicked += () => { if (Room && Room.Me(out PlayerRow me)) Room.ReadyRpc(!me.ready); }; recentre.Clicked += () => PlayerRig.Instance.Recentre(); invite.Clicked += () => Room?.Answer(true); leave.Clicked += Leave; exit.Clicked += Leave;
+            canvas = GetComponent<Canvas>(); full = transform.localScale; tabs.Bind(i => { tab = i; sure = false; people.Reset(); Dirty(); }); close.Clicked += Close; mic.Clicked += () => MicCapture.Instance.Toggle(); missionMic.Clicked += () => MicCapture.Instance.Toggle(); ready.Clicked += Go; recentre.Clicked += () => PlayerRig.Instance.Recentre(); invite.Clicked += () => Room?.Answer(true); leave.Clicked += Leave; exit.Clicked += Leave;
             for (int i = 0; i < tapes.Length; i++) { Catalog.Tape t = Catalog.Tapes[i]; tapes[i].title.text = t.title; tapes[i].text.text = t.text; tapes[i].unknown.text = Catalog.Maps[(int)t.map].title.Replace("The ", ""); } gameObject.SetActive(false);
+        }
+        /// <summary>One button for the way out of the lobby: say you are ready, start the vote, open it again, or call the trip off.</summary>
+        private void Go()
+        {
+            RoomState r = Room; if (!r || !r.Me(out PlayerRow me)) return;
+            switch (r.Info.phase) { case Phase.Vote: Close(); App.Instance.vote.Open(); return; case Phase.Countdown: r.CancelRpc(); return; case Phase.Lobby: if (r.Leader) r.StartRpc(); else r.ReadyRpc(!me.ready); return; }
+        }
+        private void ShowGo(RoomState r)
+        {
+            r.Me(out PlayerRow me); Phase p = r.Info.phase; int n = 0; for (int i = 0; i < r.Count; i++) if (r.Row(i).ready) n++; ready.Usable = p != Phase.Countdown || r.Leader; ready.Chosen = p == Phase.Lobby && me.ready;
+            ready.Text = p == Phase.Vote ? "Vote now" : p == Phase.Countdown ? r.Leader ? "Call it off" : "Leaving" : r.Leader ? "Start a vote" : me.ready ? "Ready" : "I\u2019m ready"; ready.Sub = p == Phase.Vote ? $"{r.Info.count} seconds left" : p == Phase.Countdown ? $"in {r.Info.count}" : $"{n} of {r.Count} ready";
         }
         public void Toggle() { if (IsOpen) Close(); else Open(); }
         public void Open() { PlayerRig p = PlayerRig.Instance; if (p.held) return; IsOpen = true; tab = 0; sure = false; opened = p.Head; people.Reset(); gameObject.SetActive(true); Place(true); Sound.Ui("ui_open", 0.8f); Dirty(); }
@@ -49,7 +60,7 @@ namespace BeyondApe
                 GoalNet o = g.Goal; Put(goal, o.title.ToString()); Put(hint, o.hint.ToString()); Put(clock, Palette.Clock(g.Limit - g.Elapsed)); for (int i = 0; i < steps.Length; i++) { steps[i].gameObject.SetActive(i < o.total); steps[i].color = i < o.done ? Palette.Accent : Palette.Off; } bool pad = g.Map == MapId.Yellow && o.stage == 1; code.SetActive(pad); if (pad) for (int i = 0; i < 4; i++) { int v = Expedition.Digits[i]; Put(digits[i], v < 0 ? "?" : v.ToString()); digits[i].color = v < 0 ? Palette.Faint : Palette.Text; } exit.Text = sure ? "Tap again to leave" : "Leave expedition"; return;
             }
             int L = Profile.Level, a = Catalog.XpFor(L), z = Catalog.XpFor(L + 1); Put(playerName, d.name); Put(level, "Level " + L); xp.anchorMax = new Vector2(Mathf.Clamp(Mathf.InverseLerp(a, z, d.xp), 0.03f, 1), 1); Put(toNext, $"{z - d.xp} XP to level {L + 1}"); int[] f = { d.games, d.escapes, d.rescues, d.caught, d.coins, d.eggs.Count }; for (int i = 0; i < 6; i++) Put(facts[i], f[i].ToString());
-            r.Me(out PlayerRow me); ready.Chosen = me.ready; ready.Text = me.ready ? "Ready" : "I\u2019m ready"; invite.gameObject.SetActive(r.Invite.HasValue); leave.gameObject.SetActive(!r.Invite.HasValue); if (r.Invite.HasValue) invite.Text = $"Join {r.Invite.Value.from}\u2019s party"; leave.Text = sure ? "Tap again to leave this lobby" : "Leave lobby " + r.Info.code;
+            ShowGo(r); invite.gameObject.SetActive(r.Invite.HasValue); leave.gameObject.SetActive(!r.Invite.HasValue); if (r.Invite.HasValue) invite.Text = $"Join {r.Invite.Value.from}\u2019s party"; leave.Text = sure ? "Tap again to leave this lobby" : "Leave lobby " + r.Info.code;
         }
     }
 }

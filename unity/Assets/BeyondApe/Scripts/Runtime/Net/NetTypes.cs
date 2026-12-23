@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace BeyondApe
 {
-    public enum Phase : byte { Lobby, Countdown, Game, Results }
+    public enum Phase : byte { Lobby, Countdown, Game, Results, Vote }
     public enum Status : byte { Lobby, Ready, Alive, Caught, Escaped, Out }
 
     /// <summary>A full body pose at one moment.</summary>
@@ -52,12 +52,14 @@ namespace BeyondApe
     public struct PlayerRow : INetworkSerializable, IEquatable<PlayerRow>
     {
         public ulong client; public byte seat; public FixedString64Bytes id; public FixedString64Bytes name; public FixedString128Bytes look; public ushort level, escapes, ping; public Status status; public bool ready, silenced; public FixedString32Bytes party;
+        /// <summary>What this player voted for: 1 to 3, or 0 for nothing yet.</summary>
+        public byte mapVote, levelVote;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
-            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party);
+            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party); s.SerializeValue(ref mapVote); s.SerializeValue(ref levelVote);
         }
-        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party;
+        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party && mapVote == o.mapVote && levelVote == o.levelVote;
     }
 
     public struct RoomInfo : INetworkSerializable, IEquatable<RoomInfo>

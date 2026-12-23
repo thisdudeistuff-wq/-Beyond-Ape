@@ -15,6 +15,12 @@ namespace BeyondApe
         private readonly RenderTexture[] pictures = new RenderTexture[2]; private readonly Matrix4x4[] seen = { Matrix4x4.identity, Matrix4x4.identity }; private Material m; private float live; private int turn;
         private static readonly int Left = Shader.PropertyToID("_LeftTex"), Right = Shader.PropertyToID("_RightTex"), Live = Shader.PropertyToID("_Live"), Seen = Shader.PropertyToID("_MirrorVP");
 
+        /// <summary>
+        /// What a mirror shows: the room and everyone in it. Not what floats in front of your own eyes (menus, messages, pointers and the
+        /// ball that darkens the edges of your view while you move): from outside, that ball is a black disc right over your reflection.
+        /// </summary>
+        public const int Reflected = ~((1 << Layers.UI) | (1 << Layers.Loading) | (1 << Layers.Mirror));
+
         private void Start() { m = glass.material; eye.enabled = false; m.SetFloat(Live, 0); }
         private void OnDestroy() { if (m) Destroy(m); foreach (RenderTexture t in pictures) if (t) t.Release(); }
 
@@ -37,7 +43,7 @@ namespace BeyondApe
             // Only the part of the glass inside the view needs drawing, which keeps the picture sharp up close.
             Matrix4x4 inv = proj.inverse; float a0 = 1e9f, a1 = -1e9f, b0 = 1e9f, b1 = -1e9f; bool all = true; for (int k = 0; k < 4; k++) { Vector3 q = inv.MultiplyPoint(new Vector3((k & 1) * 2 - 1, (k >> 1) * 2 - 1, 0.5f)); Vector3 dir = back.MultiplyVector(q); float f = Vector3.Dot(dir, n); if (f > -1e-3f * dir.magnitude) { all = false; break; } Vector3 hit = from + dir * (-Vector3.Dot(from - c, n) / f) - at; float hx = Vector3.Dot(hit, r), hy = Vector3.Dot(hit, u); a0 = Mathf.Min(a0, hx); a1 = Mathf.Max(a1, hx); b0 = Mathf.Min(b0, hy); b1 = Mathf.Max(b1, hy); }
             if (all) { float mx = (a1 - a0) * 0.06f, my = (b1 - b0) * 0.06f; x0 = Mathf.Max(x0, a0 - mx); x1 = Mathf.Min(x1, a1 + mx); y0 = Mathf.Max(y0, b0 - my); y1 = Mathf.Min(y1, b1 + my); } if (x1 - x0 < 0.02f || y1 - y0 < 0.02f) return;
-            eye.nearClipPlane = d; eye.farClipPlane = 40; eye.projectionMatrix = Matrix4x4.Frustum(x0, x1, y0, y1, d, 40); eye.cullingMask = ~((1 << Layers.Loading) | (1 << Layers.Mirror)); seen[i] = eye.projectionMatrix * eye.worldToCameraMatrix;
+            eye.nearClipPlane = d; eye.farClipPlane = 40; eye.fieldOfView = Mathf.Clamp(2 * Mathf.Atan(1 / proj.m11) * Mathf.Rad2Deg, 10, 150); /* picks how detailed the reflected apes are */ eye.projectionMatrix = Matrix4x4.Frustum(x0, x1, y0, y1, d, 40); eye.cullingMask = Reflected; seen[i] = eye.projectionMatrix * eye.worldToCameraMatrix;
             var ask = new UniversalRenderPipeline.SingleCameraRequest { destination = pictures[i] }; if (RenderPipeline.SupportsRenderRequest(eye, ask)) RenderPipeline.SubmitRenderRequest(eye, ask);
         }
     }
