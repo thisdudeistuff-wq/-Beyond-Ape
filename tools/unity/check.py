@@ -128,6 +128,19 @@ for p in YAML:
                 k = what(ids[g], int(t))
                 if not k: err('override of an object that is not there', f'{p} {path}')
                 elif k in TYPES and path.split('.')[0] not in fields_of(k) and not path.startswith('m_Enabled'): err('override of a field that is not there', f'{p} {k}.{path}')
+# ---- materials: keywords must agree with the tick boxes and lists they belong to, or Unity may switch them off again
+SH = {}
+for g, p in ids.items():
+    if not p.endswith('.shader') or 'BeyondApe' not in p: continue
+    s = open(full(p), encoding='utf-8').read(); q = s[s.index('Properties'):s.index('SubShader')]
+    SH[g] = ({m[2]: ['', m[1]] for m in re.finditer(r'\[Toggle\((\w+)\)\][^\n]*?(\w+)\("', q)} | {m[2]: [f'{m[2]}_{x.strip()}'.upper() for x in m[1].split(',')] for m in re.finditer(r'\[KeywordEnum\(([^)]*)\)\][^\n]*?(\w+)\("', q)},
+             {m[1]: float(m[2]) for m in re.finditer(r'(\w+)\("[^"]*", *(?:Float|Range\([^)]*\))\) *= *([\d.-]+)', q)})
+for p in (p for p in ids.values() if p.endswith('.mat')):
+    s = open(full(p), encoding='utf-8').read(); g = re.search(r'm_Shader: \{fileID: -?\d+(?:, guid: (\w+))?', s)[1]
+    if g not in SH: continue
+    sets, val = SH[g]; val = val | {k: float(v) for k, v in re.findall(r'^    - (\w+): ([\d.eE+-]+)$', s[s.index('m_Floats'):s.index('m_Colors')], re.M)}; n['materials'] += 1
+    on = set(re.findall(r'^  - (\w+)$', s[s.index('m_ValidKeywords'):s.index('m_InvalidKeywords')], re.M)); want = {v[int(val.get(k, 0))] for k, v in sets.items()} - {''}
+    if on != want: err('keywords and tick boxes disagree', f'{p} {sorted(on)} {sorted(want)}')
 # ---- C# names, assemblies and settings
 for g, c in script.items():
     p = ids[g]; t = open(full(p), encoding='utf-8').read()

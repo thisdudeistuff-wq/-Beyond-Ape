@@ -47,6 +47,7 @@ Material:
     - _MetallicOffset: 0
     - _RoughnessOffset: 0
     - _UVScale: 63.99902
+    - _VertexLit: 1
     m_Colors:
     - _BaseColor: {r: 0.7673756, g: 0.9162735, b: 0.7977377, a: 1}
   m_BuildTextureStacks: []

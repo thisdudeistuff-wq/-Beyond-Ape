@@ -52,7 +52,8 @@ namespace BeyondApe
         private void Update()
         {
             if (State != MicState.On || !clip) return; if (!Microphone.IsRecording(device)) { if ((retry -= Time.unscaledDeltaTime) < 0) { retry = 3; Open(); } return; }
-            int at = Microphone.GetPosition(device), n = (at - read + clip.samples) % clip.samples; if (n <= 0) return; if (chunk.Length != n * clip.channels) chunk = new float[n * clip.channels]; clip.GetData(chunk, read); read = at;
+            int at = Microphone.GetPosition(device), n = Mathf.Min((at - read + clip.samples) % clip.samples, clip.samples - read); if (n <= 0) return; // what lies past the end of the loop is read next frame
+            if (chunk.Length < clip.samples * clip.channels) chunk = new float[clip.samples * clip.channels]; clip.GetData(chunk.AsSpan(0, n * clip.channels), read); read = (read + n) % clip.samples;
             float step = (float)clip.frequency / Rate, k = Mathf.Min(1, 2 * Mathf.PI * 7000f / clip.frequency / (1 + 2 * Mathf.PI * 7000f / clip.frequency) * 1.6f), a = 1 - 2 * Mathf.PI * 90f / clip.frequency;
             for (int i = 0; i < n; i++)
             {

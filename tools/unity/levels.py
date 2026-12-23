@@ -37,18 +37,61 @@ def surface_material(L, m):
     h, N = L.h, X.pascal(L.name); d = f'{BASE}/Art/Materials/{LEVELS[L.name]}'; k, n = m['k'], m['m']; T = X.T
     baked = dict(_BakedMap=tex(X.find(f'{T}/Levels/{N}Light')), _BakedDirection=tex(X.find(f'{T}/Levels/{N}Direction'))); macro = dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))); f = dict(_LightScale=h['lmScale'])
     if k == 'em':
-        if n.startswith('sign_'): return material(f'{BASE}/Art/Materials/Signs/{X.pascal(n[5:])}.mat', shader('Glow'), dict(_BaseMap=tex(f'{BASE}/Art/Textures/Signs/{X.pascal(n[5:])}.png')), dict(_Kind=0))
-        kind = 1 if n.startswith('fluoro') else 2 if n == 'crt' else 0; return material(f'{BASE}/Art/Materials/Glow/{["Lamp", "Fluorescent", "Static"][kind]}.mat', shader('Glow'), {}, dict(_Kind=kind), keywords=[[], ['_KIND_PANEL'], ['_KIND_STATIC']][kind])
+        if n.startswith('sign_'): return material(f'{BASE}/Art/Materials/Signs/{X.pascal(n[5:])}.mat', shader('Glow'), dict(_BaseMap=tex(f'{BASE}/Art/Textures/Signs/{X.pascal(n[5:])}.png')), dict(_Kind=0), keywords=['_KIND_PLAIN'])
+        kind = 1 if n.startswith('fluoro') else 2 if n == 'crt' else 0; return material(f'{BASE}/Art/Materials/Glow/{["Lamp", "Fluorescent", "Static"][kind]}.mat', shader('Glow'), {}, dict(_Kind=kind), keywords=[['_KIND_PLAIN', '_KIND_PANEL', '_KIND_STATIC'][kind]])
     if n in ('props', 'propsA'):
-        a = n == 'propsA'; return material(f'{d}/Props{"Cutout" if a else ""}.mat', shader('World'), {**tex3(f'{T}/Levels/{N}Props'), **macro}, dict(**f, _Grime=.35, _Cull=0 if a else 2, _AlphaClip=int(a)), keywords=['_VERTEXLIT'] + (['_ALPHATEST_ON'] if a else []), queue=2450 if a else -1)
+        a = n == 'propsA'; return material(f'{d}/Props{"Cutout" if a else ""}.mat', shader('World'), {**tex3(f'{T}/Levels/{N}Props'), **macro}, dict(**f, _VertexLit=1, _Grime=.35, _Cull=0 if a else 2, _AlphaClip=int(a)), keywords=['_VERTEXLIT'] + (['_ALPHATEST_ON'] if a else []), queue=2450 if a else -1)
     if k == 'dc': return material(f'{d}/Decals.mat', shader('Decal'), dict(_BaseMap=tex(T + '/Surfaces/Decals.png'), **{q: w for q, w in tex3(T + '/Surfaces/Plaster').items() if q != '_BaseMap'}, **baked), dict(**f, _BumpScale=.15))
     q = h['materials'][n]; u = 65535 / 1024 * (1.7 if q['tex'] == 'carpet' else 1); t = q.get('tint') or [1, 1, 1]
     if isinstance(t, (int, str)): raise ValueError(t)
-    return material(f'{d}/{X.pascal(n)}{"Baked" if k == "lm" else ""}.mat', shader('World'), {**tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'), **macro, **(baked if k == 'lm' else {})}, dict(**f, _RoughnessOffset=q.get('rough') or 0, _MetallicOffset=q.get('metal') or 0, _UVScale=u, _Grime=.8), dict(_BaseColor=screen(t)), keywords=[] if k == 'lm' else ['_VERTEXLIT'])
+    return material(f'{d}/{X.pascal(n)}{"Baked" if k == "lm" else ""}.mat', shader('World'), {**tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'), **macro, **(baked if k == 'lm' else {})}, dict(**f, _RoughnessOffset=q.get('rough') or 0, _MetallicOffset=q.get('metal') or 0, _UVScale=u, _Grime=.8, _VertexLit=int(k != 'lm')), dict(_BaseColor=screen(t)), keywords=[] if k == 'lm' else ['_VERTEXLIT'])
+
+def corners(ms, light):
+    """Rounded boxes come with bevelled edges but open corners. Closes each one with a triangle, lit like the edges around it. Returns how many."""
+    from scipy.spatial import cKDTree; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    groups = {}; made = 0
+    for m in ms:
+        if m['key'][0] not in ('em', 'dc') and not m['key'][1].startswith('props'): groups.setdefault(m['key'][1], []).append(m)
+    for g in groups.values():
+        off = np.cumsum([0] + [len(m['ch'][POS][1]) for m in g]); P = np.concatenate([m['ch'][POS][1] for m in g]); T = np.concatenate([m['I'] + o for m, o in zip(g, off)]); tree = cKDTree(P); closed = []
+        for near, least in ((.0025, 0), (.0062, .022)): made += _corners(g, off, P, T, tree.query_pairs(near, output_type='ndarray'), near, least, closed, light, coo_matrix, connected_components)
+    for m in ms:
+        for add in m.pop('more', []):
+            n = len(m['ch'][POS][1]); m['ch'] = {c: (f, np.concatenate([a, np.asarray(add[c]).astype(a.dtype)]), s) for c, (f, a, s) in m['ch'].items()}; m['I'] = np.concatenate([m['I'], [[n, n + 1, n + 2]]])
+    return made
+
+def _corners(g, off, P, T, pr, near, least, closed, light, coo_matrix, connected_components):
+    """One pass over one material: `near` is how far apart two edges may be and still meet, `least` the shortest edge to look at."""
+    made = 0
+    lab = connected_components(coo_matrix((np.ones(len(pr)), (pr[:, 0], pr[:, 1])), (len(P),) * 2), False)[1]; E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); W = lab[E]; have = set(map(tuple, W.tolist()))
+    open_ = {}
+    for (a, b), (i, j) in zip(W.tolist(), E.tolist()):
+        if a != b and (b, a) not in have and least < np.linalg.norm(P[i] - P[j]) < .09: open_.setdefault(a, []).append((b, i, j))
+    done = set(); far = lambda e: np.linalg.norm(P[e[1]] - P[e[2]])
+    def loops(path, start):
+        if len(path) == 6: yield from ([path] if path[-1][0] == start else []); return
+        for e in open_.get(path[-1][0], []):
+            if e[0] not in [q[0] for q in path] and (e[0] != start or len(path) == 5): yield from loops(path + [e], start)
+    for a, es in list(open_.items()):
+        for e in es:
+            for lp in loops([e], a):
+                at = [P[q[1]] for q in lp]; k = frozenset(lab[q[1]] for q in lp)
+                if k in done or max(np.linalg.norm(at[1] - (at[0] + at[2]) / 2), np.linalg.norm(at[3] - (at[2] + at[4]) / 2), np.linalg.norm(at[5] - (at[4] + at[0]) / 2)) > .002 + near: continue
+                done.add(k); v = [lp[4][1], lp[2][1], lp[0][1]]; Q = P[v]; mid = Q.mean(0); own = lambda i: (g[np.searchsorted(off, i, 'right') - 1], i - off[np.searchsorted(off, i, 'right') - 1]); add = {}; has = lambda i: COL in own(i)[0]['ch']; both = [(lp[n][1], lp[n - 1][2]) for n in range(6)]; lit = [i for q in both for i in q if has(i)]; m = own(lit[0] if lit else v[0])[0]; ch = m['ch']
+                if np.linalg.norm(np.cross(Q[1] - Q[0], Q[2] - Q[0])) < 1e-7 or least and any(np.linalg.norm(mid - c) < .008 for c in closed): continue
+                closed.append(mid)
+                get = lambda c, i: own(i)[0]['ch'][c][1][own(i)[1]]
+                uva, uvb = get(UV0, lp[0][1]).astype('f8'), get(UV0, lp[0][2]).astype('f8'); per = np.linalg.norm(uvb - uva) / max(far(lp[0]), 1e-6); x = (Q[1] - Q[0]) / np.linalg.norm(Q[1] - Q[0]); y = Q[2] - Q[0]; y = y - x * (y @ x); y /= np.linalg.norm(y)
+                u0 = np.clip(get(UV0, v[0]).astype('f8'), 0, 65535 - per * .15); add[UV0] = [u0 + per * np.array([(q - Q[0]) @ x, (q - Q[0]) @ y]) for q in Q]; low = np.min(add[UV0], 0); add[UV0] = np.clip(np.array(add[UV0]) - np.minimum(low, 0), 0, 65535)
+                add[POS] = Q; add[NRM] = [get(NRM, i) for i in v]
+                if UV1 in ch: c = sorted((float(light(get(UV1, q[1]))), n) for n, q in enumerate(lp)); add[UV1] = [get(UV1, lp[c[3][1]][1])] * 3
+                if COL in ch: add[COL] = [next((get(COL, i) for i in both[n] if has(i)), np.mean([get(COL, i) for i in lit], 0)) for n in (4, 2, 0)]
+                m.setdefault('more', []).append(add); made += 1
+    return made
 
 def build(name):
     """Writes the map's assets and returns what the scene needs: [(object name, mesh, material, chunk, kind)], [(surface, clear, mesh)]."""
-    L = Lvl(name); h = L.h; U = LEVELS[name]; F = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}.asset'); parts = []; mats = {}; seen = {}
+    L = Lvl(name); h = L.h; U = LEVELS[name]; F = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}.asset'); parts = []; mats = {}; seen = {}; ms = []
     ce = np.array(h['center'])
     for m in h['meshes']:
         n = m['n']; P = L.flip(L.a(m['p'], '<i2', n * 4).reshape(n, 4)[:, :3] * .001 + ce); R = L.a(m['nr'], 'i1', n * 4).reshape(n, 4).copy(); R[:, 2] = -R[:, 2]
@@ -61,7 +104,10 @@ def build(name):
         I = L.a(m['idx'], '<u4' if m['w'] else '<u2', m['i']).reshape(-1, 3)[:, ::-1]; c = L.chunk(m['c']); base = f'{c:02d} {X.pascal(m["m"])}'; seen[base] = seen.get(base, 0) + 1; nm = base + (f' {seen[base]}' if seen[base] > 1 else '')
         key = (m['k'], m['m'])
         if key not in mats: mats[key] = surface_material(L, m)
-        parts.append((nm, F.add(nm, ch, I), mats[key], c, m['k']))
+        ms.append(dict(name=nm, ch=ch, I=I, key=key, chunk=c))
+    from PIL import Image; pic = np.asarray(Image.open(full(X.find(f'{X.T}/Levels/{X.pascal(name)}Light'))).convert('RGB')).astype('f8').sum(2); s = pic.shape
+    n = corners(ms, lambda q: pic[min(int((1 - q[1] / 65535) * s[0]), s[0] - 1), min(int(q[0] / 65535 * s[1]), s[1] - 1)]); print(f'{name}: closed {n} box corners')
+    for m in ms: parts.append((m['name'], F.add(m['name'], m['ch'], m['I']), mats[m['key']], m['chunk'], m['key'][0]))
     F.save(); G = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}Collision.asset'); P, I, s, q = L.col(); cols = []
     for su in np.unique(s):
         for clear in (0, 1):

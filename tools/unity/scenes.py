@@ -49,7 +49,7 @@ EGGS = dict(gnome=('ui_good', 'The gnome was facing the other way a moment ago.'
 def lobby(o):
     L, r = world('lobby'); M = L.h['markers']; g = r.node('Screens')
     for k, f in dict(leaderboard='Troop Board', console='Mission Console', party='Party Board', shop='Shop Screen', wardrobe='Wardrobe Screen', settings='Settings Screen', welcome='Welcome Board').items():
-        m = M[k][0]; q = euler(*eul(np.degrees(m.get('tilt', 0)), np.degrees(m.get('yaw', 0)))); g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
+        m = M[k][0]; q = euler(*eul(np.degrees(m.get('tilt', 0)), np.degrees(m.get('yaw', 0)))); g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012)) + (0, .4 if k == 'shop' else 0, 0)), rot=tuple(q)))   # the shop's screen hangs above the low way through to the mirrors
     g = r.node('Shop Plinths')
     for m in M['display']: g.put(Instance(o['plinth'], f'Plinth {m["slot"] + 1}', change={o['plinth'].root.get('BeyondApe.Plinth'): dict(slot=m['slot'])}, **at(L, m)))
     g = r.node('Portals')
