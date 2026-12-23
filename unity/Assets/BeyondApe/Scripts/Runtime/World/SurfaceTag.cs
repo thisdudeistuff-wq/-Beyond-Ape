@@ -14,8 +14,8 @@ namespace BeyondApe
         [Tooltip("Set on doors and other things that move, so a hand holding on goes with them.")] public bool moves;
         private Collider own;
 
-        private void OnEnable() { own = GetComponent<Collider>(); All[own] = this; }
-        private void OnDisable() { if (own) All.Remove(own); }
+        private void OnEnable() { own = GetComponent<Collider>(); All[own] = this; if (own is BoxCollider b) SolidBox.All.Add(new SolidBox(b, this)); }
+        private void OnDisable() { if (own is BoxCollider) SolidBox.All.RemoveAll(b => b.Is(own)); if (own) All.Remove(own); }
 
         public static Surface Of(Collider c, out Transform body)
         {
@@ -24,6 +24,6 @@ namespace BeyondApe
         }
         public static bool Is(Collider c, Surface s) => c != null && All.TryGetValue(c, out SurfaceTag t) && t.surface == s;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => All.Clear();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { All.Clear(); SolidBox.All.Clear(); }
     }
 }

@@ -41,7 +41,7 @@ namespace BeyondApe
 
         private void Awake()
         {
-            Current = this; File = new LevelFile(grids.bytes); Nav = File.Nav(PhysicsWorld.Instance);
+            Current = this; PhysicsWorld.Learn(this); File = new LevelFile(grids.bytes); Nav = File.Nav(PhysicsWorld.Instance);
             foreach (LevelMarker m in markerRoot.GetComponentsInChildren<LevelMarker>(true)) { if (!markers.TryGetValue(m.kind, out var l)) markers[m.kind] = l = new List<LevelMarker>(); l.Add(m); }
             for (int i = 0; i < Zones; i++) power[i] = shown[i] = 1;
             foreach (Zone z in zones) if (z.dark && !lobby) power[z.id] = shown[z.id] = map == MapId.Yellow ? 0.03f : 0.06f;

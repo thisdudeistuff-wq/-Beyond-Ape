@@ -8,8 +8,9 @@ using UnityEngine.XR;
 namespace BeyondApe
 {
     /// <summary>
-    /// The person playing. Reads the headset and controllers, lets the arm solver push a real Rigidbody around the world,
+    /// The person playing. Reads the headset and controllers, lets the arm solver push the body around the world,
     /// and works out where the head, hands, lamp and view effects end up. Lives for the whole session, across scenes.
+    /// The Rigidbody only tells the rest of Unity where the player is. It never moves them: that works even when Unity's physics does not.
     /// </summary>
     [DefaultExecutionOrder(-60), RequireComponent(typeof(Rigidbody), typeof(XROrigin))]
     public sealed class PlayerRig : MonoBehaviour
@@ -30,6 +31,8 @@ namespace BeyondApe
         public bool InHeadset { get; private set; }
         /// <summary>Metres travelled since arriving somewhere.</summary>
         public float Travelled { get; private set; }
+        /// <summary>Metres the hands have worked against something solid since arriving somewhere.</summary>
+        public float Worked { get; private set; }
 
         // ---- where everything is, in the world, after physics
         public Vector3 Head { get; private set; }
@@ -61,7 +64,7 @@ namespace BeyondApe
         private static readonly Vector3[] Palm = { Vector3.right, Vector3.left };
         private readonly float[] palm = new float[2];
         private Material veilMat; private InputAction headState;
-        private readonly Stillness worn = new Stillness(); private bool turned, springy; private float vign, safeAt, landedAt, toldAt = -99; private Vector3 lastLocal, safe;
+        private readonly Stillness worn = new Stillness(); private bool turned; private float vign, safeAt, landedAt, toldAt = -99, putAt = -99, lostAt = -99, lookAt, hang, rub; private Vector3 lastLocal, safe, mark; private readonly Vector3[] lastHand = new Vector3[2];
 
         private void Awake()
         {
@@ -77,46 +80,47 @@ namespace BeyondApe
         {
             float yaw = heading; Vector3 local = HeadLocal();
             if (InHeadset) { Vector3 f = eyes.transform.localRotation * Vector3.forward; yaw = heading - Mathf.Atan2(f.x, f.z); } else { Desk.yaw = heading * Mathf.Rad2Deg; Desk.pitch = 0; yaw = 0; }
-            Solver.Teleport(head, yaw, local); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); Body.position = Solver.rig; Body.rotation = transform.rotation;
-            if (!Body.isKinematic) Body.linearVelocity = Vector3.zero;
-            foreach (Swing s in swing) s.Clear(); Head = safe = head; Velocity = Vector3.zero; Placed = true; Travelled = 0; Physics.SyncTransforms();
+            Solver.Teleport(head, yaw, local); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); 
+            foreach (Swing s in swing) s.Clear(); Head = safe = head; Velocity = Vector3.zero; Placed = true; Travelled = Worked = hang = rub = 0; mark = Solver.rig;
         }
         /// <summary>Stand on a spawn point.</summary>
         public void Spawn(Vector3 ground, float heading) => Teleport(ground + Vector3.up * 0.75f, heading);
         public void Recentre() => Teleport(Head, Heading);
         /// <summary>Take the player out of the world while a place loads.</summary>
-        public void Lift() { Placed = false; Body.isKinematic = true; }
+        public void Lift() => Placed = false;
 
         private Vector3 HeadLocal() => InHeadset ? eyes.transform.localPosition : Desk.HeadPos;
 
         // ================================================================================================ input and pushing
         private void Update()
         {
-            float dt = Time.deltaTime; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); // first, so that nothing further on can leave the view, or the player, stuck
+            float dt = Tick; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); // first, so that nothing further on can leave the view, or the player, stuck
             if (DeskControls.Allowed && Headset.Running && DeskControls.Pressed) KeysWhileInVr();
             InHeadset = XRSettings.isDeviceActive && (was || ((InputTrackingState)headState.ReadValue<int>() & InputTrackingState.Rotation) != 0); if (InHeadset != was) Application.targetFrameRate = -1;
             Vector3 local;
             if (InHeadset)
             {
-                foreach (HandControls h in controls) h.Read(); local = eyes.transform.localPosition; worn.See(local, eyes.transform.localRotation * Vector3.forward, Time.unscaledTime);
+                foreach (HandControls h in controls) h.Read(); local = eyes.transform.localPosition; if (!Real(local)) eyes.transform.localPosition = local = lastLocal; worn.See(local, eyes.transform.localRotation * Vector3.forward, Time.unscaledTime);
                 // Putting the headset on, or resetting its centre, must not fling the player across the room.
-                if (Placed && (!was || (lastLocal - local).magnitude > 0.6f)) Teleport(Head, was ? Heading : Desk.yaw * Mathf.Deg2Rad); lastLocal = local; Turn(dt, local);
+                // At most once a second, though: tracking that never settles must not nail them to the spot either.
+                if (Placed && (!was || (lastLocal - local).magnitude > 0.6f && Time.unscaledTime - putAt > 1)) { putAt = Time.unscaledTime; Teleport(Head, was ? Heading : Desk.yaw * Mathf.Deg2Rad); } lastLocal = local; Turn(dt, local);
             }
             else
             {
-                float down = Physics.SphereCast(Head, 0.05f, Vector3.down, out RaycastHit a, 2, Layers.Solid) ? a.distance : 2, ahead = Physics.SphereCast(Head, 0.05f, Forward, out RaycastHit b, 1.2f, Layers.Solid) ? b.distance : 1.2f;
+                float down = PhysicsWorld.Instance.Sweep(Head, 0.05f, Vector3.down * 2, 0, out SweepHit a) ? a.distance : 2, ahead = PhysicsWorld.Instance.Sweep(Head, 0.05f, Forward * 1.2f, 0, out SweepHit b) ? b.distance : 1.2f;
                 // A near-empty scene can run at a thousand frames a second here, too thin a slice to push off in.
                 if (Application.targetFrameRate != 120 && !Application.isMobilePlatform) Application.targetFrameRate = 120;
                 if (DeskControls.Allowed) Desk.Read(controls, dt, down, ahead, Grounded || Solver.hands[0].touching || Solver.hands[1].touching);
                 eyes.transform.SetLocalPositionAndRotation(Desk.HeadPos, Desk.HeadRot); local = Desk.HeadPos;
             }
-            bool free = Blocked.Length == 0; if (Body.isKinematic == free) { Body.isKinematic = !free; if (free) Body.linearVelocity = Vector3.zero; }
-            Solver.enabled = free; Solver.rig = transform.position; Solver.velocity = free ? Body.linearVelocity : Vector3.zero;
-            Solver.Fall(dt, Grounded && !springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
+            Solver.enabled = Blocked.Length == 0; if (!Solver.enabled) Solver.velocity = Vector3.zero; Solver.rig = transform.position;
+            Solver.Fall(dt, Solver.grounded && !Solver.springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
             Solver.Step(dt, local, controls[0].ToSolver(carrying[0]), controls[1].ToSolver(carrying[1]));
-            transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); Body.position = Solver.rig; Body.rotation = transform.rotation; if (free) Body.linearVelocity = Solver.velocity;
+            Solver.Carry(dt); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0));
             headBall.center = local; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z);
             for (int i = 0; i < Solver.contactCount; i++) { Contact c = Solver.contacts[i]; controls[c.hand].Pulse(Mathf.Min(1, 0.15f + c.speed * 0.14f), 0.018f + Mathf.Min(0.04f, c.speed * 0.007f)); if (Placed) try { Slapped?.Invoke(c); } catch (Exception e) { Debug.LogException(e); } } // sounds and dust follow from moving; if one fails, moving carries on
+            if (Solver.impact > 2.4f && Placed && Time.time - landedAt > 0.12f) { landedAt = Time.time; try { Landed?.Invoke(Solver.impact, Solver.struck); } catch (Exception e) { Debug.LogException(e); } }
+            Unstick(dt);
         }
 
         /// <summary>
@@ -142,18 +146,38 @@ namespace BeyondApe
         }
         private void Pivot(float angle, Vector3 local) { Solver.rig = transform.position; Solver.Turn(angle, local); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); }
 
-        private void OnCollisionEnter(Collision c)
+        /// <summary>The length of this frame. Never nothing: a game clock that has been stopped must not stop the player.</summary>
+        private static float Tick => Time.deltaTime > 0 ? Time.deltaTime : Mathf.Min(0.05f, Time.unscaledDeltaTime);
+        private static bool Real(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && !float.IsInfinity(v.x + v.y + v.z);
+
+        /// <summary>
+        /// The last word on being frozen, whatever the reason. Hanging in the air, or hands that work against the ground without moving anything,
+        /// cannot happen when all is well. First stop believing Unity's physics, then stand the player on the nearest floor.
+        /// </summary>
+        private void Unstick(float dt)
         {
-            float v = c.relativeVelocity.magnitude; if (v < 2.6f || Time.time - landedAt < 0.12f || !Placed) return;
-            landedAt = Time.time; Landed?.Invoke(v, SurfaceTag.Of(c.collider, out _));
+            bool touch = false; if (Placed && (lookAt -= dt) < 0) { lookAt = 0.4f; PhysicsWorld.Watch(Head); }
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 at = controls[i].pos; if (Solver.hands[i].touching && Solver.enabled) { touch = true; float d = Mathf.Min(0.2f, (at - lastHand[i]).magnitude); if (d > 0.002f) { rub += d; Worked += d; } } lastHand[i] = at;
+            }
+            if (!Solver.enabled || (Solver.rig - mark).sqrMagnitude > 0.0016f) { mark = Solver.rig; hang = rub = 0; return; }
+            hang = Solver.grounded || touch || Solver.submerged > 0 ? 0 : hang + Mathf.Min(0.05f, dt);
+            if (hang < 1 && rub < 4) return; bool air = hang >= 1; string why = air ? "you were hanging in the air" : "your hands were pushing but you did not move";
+            if (PhysicsWorld.TakeOver(why)) { hang = rub = 0; return; } if (!air) { rub = 0; return; } // leaning on a wall in a corner looks the same, and that is fine
+            if (hang < 3) return; hang = 0; if (Ground(Head, out Vector3 floor)) { Debug.LogWarning($"Beyond Ape: {why}, so you have been put on the floor."); Teleport(floor + Vector3.up * 0.75f, Heading); }
+        }
+        private static bool Ground(Vector3 near, out Vector3 floor)
+        {
+            floor = Vector3.zero; Level l = Level.Current; if (!l) return false; int c = l.Nav.Nearest(near.x, near.z, 8); if (c >= 0) { floor = l.Nav.CellPos(c); return true; }
+            LevelMarker s = l.One("spawn"); if (s) floor = s.transform.position; return s;
         }
 
         // ================================================================================================ after physics
         private void LateUpdate()
         {
-            float dt = Time.deltaTime; Quaternion turn = transform.rotation; Vector3 drift = transform.position - Solver.rig;
-            Vector3 from = Head; Head = eyes.transform.position; if (Placed && !held) { Vector3 d = Head - from; d.y = 0; Travelled += Mathf.Min(d.magnitude, 0.5f); } HeadRot = eyes.transform.rotation; Velocity = Body.isKinematic ? Vector3.zero : Body.linearVelocity;
-            Grounded = Physics.SphereCast(transform.TransformPoint(torso.center), torso.radius * 0.9f, Vector3.down, out RaycastHit under, torso.radius * 0.1f + 0.04f, Layers.Solid, QueryTriggerInteraction.Ignore) && under.normal.y > 0.55f; springy = Grounded && SurfaceTag.Is(under.collider, Surface.Bouncy);
+            float dt = Tick; Quaternion turn = transform.rotation; Vector3 drift = Solver.carried;
+            Vector3 from = Head; Head = eyes.transform.position; if (Placed && !held) { Vector3 d = Head - from; d.y = 0; Travelled += Mathf.Min(d.magnitude, 0.5f); } HeadRot = eyes.transform.rotation; Velocity = Solver.velocity; Grounded = Solver.grounded;
             for (int i = 0; i < 2; i++)
             {
                 HandState h = Solver.hands[i]; HandControls c = controls[i]; Quaternion q = turn * c.rot; palm[i] += ((h.touching && !h.latched ? 1 : 0) - palm[i]) * Mathf.Min(1, dt * 26);
@@ -172,7 +196,12 @@ namespace BeyondApe
         {
             Level l = Level.Current; if (!l || !Placed) return;
             bool lost = Head.y < l.Nav.bottom - 2 || Head.x < -1 || Head.z < -1 || Head.x > l.File.sizeX + 1 || Head.z > l.File.sizeZ + 1 || float.IsNaN(Head.x);
-            if (lost) { Teleport(safe, float.IsNaN(Heading) ? 0 : Heading); return; }
+            if (lost)
+            {
+                // Falling out twice in a row means the floor is not there for us, or the spot we go back to is no good.
+                bool again = Time.unscaledTime - lostAt < 6; lostAt = Time.unscaledTime; if (again) { PhysicsWorld.TakeOver("you fell through the floor"); if (Ground(safe, out Vector3 floor)) safe = floor + Vector3.up * 0.75f; }
+                Teleport(safe, float.IsNaN(Heading) ? 0 : Heading); return;
+            }
             if ((safeAt -= dt) < 0 && (Grounded || Solver.hands[0].touching || Solver.hands[1].touching)) { safeAt = 0.5f; safe = Head; }
         }
 

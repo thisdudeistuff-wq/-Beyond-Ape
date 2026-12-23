@@ -82,8 +82,8 @@ namespace BeyondApe.Core
     /// <summary>
     /// Arm-driven locomotion, the way Gorilla Tag does it. Each hand is a small ball swept from where it was to where the controller now is.
     /// When a sweep is blocked the hand stays planted and the player moves by the part of the reach the wall refused. Recent movement is
-    /// averaged, so letting go launches you with the speed your arms really had. The body itself is an ordinary Rigidbody:
-    /// this class only tells the caller where to put it and how fast it should be going.
+    /// averaged, so letting go launches you with the speed your arms really had. Between pushes the body falls, flies, slides along
+    /// walls and lands here too, so nothing outside this class decides whether you can move.
     /// </summary>
     public sealed class ArmSolver
     {
@@ -98,6 +98,12 @@ namespace BeyondApe.Core
         public bool enabled = true;
         /// <summary>0 dry, 1 fully under.</summary>
         public float submerged;
+        /// <summary>Standing on something level enough to stop on, and whether that something throws you back up.</summary>
+        public bool grounded, springy;
+        /// <summary>How hard the body hit something in the last <see cref="Carry"/>, and what it was. 0 when it hit nothing.</summary>
+        public float impact; public Surface struck;
+        /// <summary>How far the last <see cref="Carry"/> took the body.</summary>
+        public Vector3 carried;
         public readonly Contact[] contacts = new Contact[4];
         public int contactCount;
 
@@ -133,7 +139,7 @@ namespace BeyondApe.Core
         }
 
         /// <summary>
-        /// One frame. Before the call set <see cref="rig"/> and <see cref="velocity"/> from the Rigidbody; afterwards write both back.
+        /// The hands' half of a frame. <see cref="Fall"/> and <see cref="Swim"/> come before it, <see cref="Carry"/> after.
         /// </summary>
         public void Step(float dtIn, Vector3 headLocal, in HandInput left, in HandInput right)
         {
@@ -165,8 +171,8 @@ namespace BeyondApe.Core
         }
 
         /// <summary>
-        /// The body's own weight, and the ground's grip on it while it rests on something. Nothing else in the game pulls the player down:
-        /// the Rigidbody's own gravity is off. Call every frame, before <see cref="Swim"/> and <see cref="Step"/>.
+        /// The body's own weight, and the ground's grip on it while it rests on something. Nothing else in the game pulls the player down.
+        /// Call every frame, before <see cref="Swim"/> and <see cref="Step"/>.
         /// </summary>
         public void Fall(float dt, bool grounded)
         {
@@ -199,6 +205,57 @@ namespace BeyondApe.Core
                 if (s > 0.4f) velocity -= h.velocity * (Mathf.Min(s, 5f) * tune.swimThrust * 0.16f * dt);
             }
             if (velocity.sqrMagnitude > tune.terminalSpeed * tune.terminalSpeed) velocity = velocity.normalized * tune.terminalSpeed;
+        }
+
+        // ================================================================================================ the body
+        private const float Skin = 0.004f;
+        private Vector3 Torso => head + Vector3.down * tune.torsoDrop;
+        private void Shift(Vector3 by) { rig += by; head += by; }
+        private static bool Fine(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && !float.IsInfinity(v.x + v.y + v.z);
+
+        /// <summary>Whatever the head or the torso would meet first on the way.</summary>
+        private bool Meets(Vector3 way, out SweepHit hit)
+        {
+            bool a = world.Sweep(head, tune.headRadius, way, Skin, out hit); if (!world.Sweep(Torso, tune.torsoRadius, way, Skin, out SweepHit t) || a && hit.distance <= t.distance) return a; hit = t; return true;
+        }
+
+        /// <summary>
+        /// The body's half of a frame: go on at the speed it has, slide along what is in the way, bounce off what is springy, stop on the ground.
+        /// Call after <see cref="Step"/> with the real length of the frame.
+        /// </summary>
+        public void Carry(float dt)
+        {
+            Vector3 from = rig; impact = 0; carried = Vector3.zero; if (!Fine(velocity)) velocity = Vector3.zero; dt = Mathf.Clamp(dt, 0, 0.05f);
+            if (enabled)
+            {
+                float left = dt; Vector3 last = Vector3.zero;
+                for (int i = 0; i < 5 && left > 1e-5f; i++)
+                {
+                    Vector3 way = velocity * left; float len = way.magnitude; if (len < 1e-6f) break; if (!Meets(way, out SweepHit hit)) { Shift(way); break; }
+                    float go = Mathf.Clamp(hit.distance - Skin, 0, len) / len; Shift(way * go); left *= 1 - go; Vector3 n = hit.normal; float into = -Vector3.Dot(velocity, n);
+                    if (into < 1e-5f) { Shift(n * (Skin * 0.5f)); continue; } // only brushing past: step aside, so that it can never hold on to us
+                    if (into > impact) { impact = into; struck = hit.surface; }
+                    if (hit.surface == Surface.Bouncy && into > 2) { velocity += n * (into * 1.85f); last = Vector3.zero; continue; }
+                    velocity += n * into; if (last != Vector3.zero && Vector3.Dot(velocity, last) < 0) { Vector3 along = Vector3.Cross(n, last); velocity = along.sqrMagnitude > 1e-6f ? Vector3.Project(velocity, along) : Vector3.zero; } last = n;
+                }
+                Loosen(Mathf.Max(0.02f, dt * 10)); carried = rig - from;
+            }
+            grounded = world.Sweep(Torso, tune.torsoRadius * 0.9f, Vector3.down * (tune.torsoRadius * 0.1f + 0.04f), 0, out SweepHit under) && under.normal.y > 0.55f; springy = grounded && under.surface == Surface.Bouncy;
+        }
+
+        /// <summary>Ease the body out of anything it is in, a door that closed on it or a table it leaned into, but never through something else.</summary>
+        private void Loosen(float most)
+        {
+            for (int k = 0; k < 4 && most > 1e-4f; k++)
+            {
+                bool any = false;
+                for (int i = 0; i < 2; i++)
+                {
+                    if (!world.Overlap(i == 0 ? head : Torso, (i == 0 ? tune.headRadius : tune.torsoRadius) - 0.002f, out Vector3 away, out float depth) || depth < 1e-5f || !Fine(away)) continue;
+                    Vector3 by = away * Mathf.Min(depth, most); if (world.Sweep(i == 0 ? Torso : head, tune.headRadius * 0.5f, by, 0, out _)) continue; Shift(by); most -= by.magnitude; any = true;
+                }
+                if (!any) return;
+            }
         }
 
         private void Reset(in HandInput left, in HandInput right)

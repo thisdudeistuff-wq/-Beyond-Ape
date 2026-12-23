@@ -38,7 +38,7 @@ namespace BeyondApe
         /// <summary>Straight ahead at a comfortable distance, or closer and just as much smaller when something solid is in the way.</summary>
         private void Aim()
         {
-            PlayerRig p = PlayerRig.Instance; Vector3 f = p.Forward; f.y = 0; f = f.sqrMagnitude < 1e-4f ? Vector3.forward : f.normalized; float far = Physics.SphereCast(p.Head, 0.1f, f, out RaycastHit h, Away, Layers.Solid, QueryTriggerInteraction.Ignore) ? Mathf.Clamp(h.distance, Near, Away) : Away;
+            PlayerRig p = PlayerRig.Instance; Vector3 f = p.Forward; f.y = 0; f = f.sqrMagnitude < 1e-4f ? Vector3.forward : f.normalized; float far = PhysicsWorld.Instance.Sweep(p.Head, 0.1f, f * Away, 0, out SweepHit h) ? Mathf.Clamp(h.distance, Near, Away) : Away;
             size = far / Away; goal = p.Head + f * far + Vector3.up * (0.04f * size); face = Quaternion.LookRotation(f);
         }
         protected override void LateUpdate()

@@ -23,7 +23,7 @@ namespace BeyondApe.Core
 
     /// <summary>
     /// The only things the rules, the monsters and the arm movement need to ask the physics engine.
-    /// The game answers with UnityEngine.Physics; the tests can answer with something simpler.
+    /// The game answers with <see cref="UnityEngine.Physics"/>, or with a <see cref="MeshWorld"/> where that is switched off.
     /// </summary>
     public interface IWorldQuery
     {
@@ -31,6 +31,8 @@ namespace BeyondApe.Core
         bool Sweep(Vector3 from, float radius, Vector3 motion, float extra, out SweepHit hit);
         /// <summary>Nearest climbable surface within reach.</summary>
         bool ClosestClimb(Vector3 at, float reach, out SweepHit hit);
+        /// <summary>The solid thing a ball is furthest into: which way out, and how far.</summary>
+        bool Overlap(Vector3 at, float radius, out Vector3 away, out float depth);
         /// <summary>True when nothing opaque stands between two points.</summary>
         bool Sees(Vector3 a, Vector3 b);
     }

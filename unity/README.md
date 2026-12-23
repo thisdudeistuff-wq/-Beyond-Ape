@@ -49,11 +49,13 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
+- **Look at the version first.** The loading screen starts with it, for example "Version 1.5". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
 - **A headset is plugged in or SteamVR is open, but you want the keyboard:** lay the headset down for a few seconds and press W. VR switches off and the keyboard takes over until you next press Play. To skip VR every time, tick **Beyond Ape > Play Without Headset**.
 - **You are wearing the headset:** there is no stick walking. Pick up both controllers, reach down, touch the floor and push it behind you.
 - **You are still in the loading room:** it is a small copy of one of the maps with a name and a loading bar in front of you. You can look around there but not move. If it lasts longer than 30 seconds, the Console says what it is waiting for. After about a minute and a half the game gives up on that place and starts you in a new lobby.
-- **Anything else:** the game notices when you should be able to move but can't, frees you after a few seconds, and says why in the Console.
+- **Anything else:** the game notices when you should be able to move but can't, frees you after a few seconds, and says why in the Console. If you have not moved for a while, a short line in front of you says what the game sees: the version, the floor and your hands.
 
 If it still happens, keep the game running, open the **Beyond Ape** menu at the top of Unity and choose **Copy Report For Help**. That copies where you are, what is moving you, what is holding you and the last errors, ready to paste to whoever is helping.
 
@@ -117,7 +119,7 @@ You should not need to change any of this. **Check Project** tells you if someth
 | OpenXR on Android | Meta Quest Support (Quest 2, 3, 3S) and Foveated Rendering |
 | Android player | IL2CPP, ARM64, Vulkan, Android 12L (API 32) or newer |
 | Rendering | URP Forward, linear colour, 4x MSAA. `Settings/Rendering/Quest` and `PC` hold the two quality levels |
-| Physics | simulated once per drawn frame, so hands never lag behind the headset |
+| Physics | PhysX. The player is moved by the game itself once per drawn frame, so hands never lag behind the headset, and the game keeps its own copy of each place's floors and walls in case Unity's physics is off |
 | Input | Input System only; every binding is in `Settings/Controls` |
 
 | Folder in `Assets/BeyondApe` | |

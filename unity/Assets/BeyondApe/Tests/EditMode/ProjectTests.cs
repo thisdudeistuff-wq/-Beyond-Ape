@@ -28,5 +28,13 @@ namespace BeyondApe.Tests
             }
             Assert.GreaterOrEqual(n, Catalog.MaxPlayers, $"{scene} has room for {n} players");
         }
+
+        /// <summary>The game's own copy of the floors and walls has to say the same as Unity's physics, or movement would change when it takes over.</summary>
+        [Test]
+        public void OurOwnFloorsMatchUnitys([Values("Lobby", "YellowHalls", "Pipeworks", "DrownedBaths")] string scene)
+        {
+            Level l = TestLevels.OpenScene(scene); Physics.SyncTransforms(); PhysicsWorld.Learn(l); Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => PhysicsWorld.Ready, 20000), "the copy was never made");
+            PhysicsWorld.Judge(l.One("spawn").transform.position + Vector3.up * 0.75f, l.Nav); Assert.IsFalse(PhysicsWorld.Backup, PhysicsWorld.Verdict); StringAssert.Contains("answers right", PhysicsWorld.Verdict);
+        }
     }
 }

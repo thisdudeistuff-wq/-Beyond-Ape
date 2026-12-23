@@ -139,8 +139,8 @@ namespace BeyondApe
             for (int i = 0; i < contactShadows.Length; i++)
             {
                 Vector3 p = i == 0 ? headPos : hands[i - 1]; float max = i == 0 ? 1.7f : 0.5f, r = i == 0 ? 0.24f : 0.075f; Transform t = contactShadows[i];
-                bool on = shown && Physics.Raycast(p, Vector3.down, out RaycastHit h, max, Layers.Solid, QueryTriggerInteraction.Ignore) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
-                Physics.Raycast(p, Vector3.down, out h, max, Layers.Solid, QueryTriggerInteraction.Ignore); float k = Mathf.Max(0, 1 - h.distance / max); t.SetPositionAndRotation(h.point + h.normal * 0.006f, Quaternion.FromToRotation(Vector3.up, h.normal)); t.localScale = Vector3.one * (r * 2 * (1 + h.distance * 0.5f) * (0.35f + 0.65f * k));
+                SweepHit h = default; bool on = shown && PhysicsWorld.Instance.Sweep(p, 0, Vector3.down * max, 0, out h) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
+                float k = Mathf.Max(0, 1 - h.distance / max); t.SetPositionAndRotation(h.point + h.normal * 0.006f, Quaternion.FromToRotation(Vector3.up, h.normal)); t.localScale = Vector3.one * (r * 2 * (1 + h.distance * 0.5f) * (0.35f + 0.65f * k));
             }
         }
 

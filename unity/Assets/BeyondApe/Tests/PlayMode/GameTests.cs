@@ -45,6 +45,13 @@ namespace BeyondApe.Tests
             InputSystem.QueueStateEvent(keys, new KeyboardState()); Assert.Greater(high, 0.25f, "both hands down is a jump");
         }
 
+        /// <summary>Unity's physics can be switched off for a whole project. Then the game's own floors have to carry you just as well. Runs last in the lobby: the copy stays in use there.</summary>
+        [UnityTest, Order(3)]
+        public IEnumerator YouCanMoveWithoutUnitysPhysics()
+        {
+            Assert.IsTrue(PhysicsWorld.Backup || PhysicsWorld.TakeOver("this is a test"), "there is no copy of the lobby to stand on"); yield return ArmsPushYouAlongAndUp();
+        }
+
         [UnityTest, Order(1)]
         public IEnumerator TheLobbyComputerNeverKeepsTheKeyboard()
         {

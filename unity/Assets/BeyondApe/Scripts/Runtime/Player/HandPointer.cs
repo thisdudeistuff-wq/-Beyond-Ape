@@ -1,3 +1,4 @@
+using BeyondApe.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
@@ -33,7 +34,7 @@ namespace BeyondApe
             if (point)
             {
                 Quaternion q = p.transform.rotation * c.rot * Quaternion.AngleAxis(Tilt, Vector3.right); Vector3 o = p.hands[i] + q * new Vector3(0, 0.01f, 0.05f), d = q * Vector3.forward; ray.transform.SetPositionAndRotation(o, q);
-                ray.maxRaycastDistance = Physics.Raycast(o, d, out RaycastHit wall, reach, Layers.Solid, QueryTriggerInteraction.Ignore) ? wall.distance + 0.08f : reach; if (App.Instance.vote.IsOpen) ray.maxRaycastDistance = Mathf.Max(ray.maxRaycastDistance, VoteScreen.Reach); // never through a wall, except to the screen that floats in front of you
+                ray.maxRaycastDistance = PhysicsWorld.Instance.Sweep(o, 0, d * reach, 0, out SweepHit wall) ? wall.distance + 0.08f : reach; if (App.Instance.vote.IsOpen) ray.maxRaycastDistance = Mathf.Max(ray.maxRaycastDistance, VoteScreen.Reach); // never through a wall, except to the screen that floats in front of you
                 if (ray.TryGetCurrentUIRaycastResult(out RaycastResult r) && r.gameObject)
                 {
                     Transform t = r.gameObject.transform; float slope = Vector3.Dot(d, t.forward), k = slope > 0.02f ? Vector3.Dot(t.position - o, t.forward) / slope : 0;

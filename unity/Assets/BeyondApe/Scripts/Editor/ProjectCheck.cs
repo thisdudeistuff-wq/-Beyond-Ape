@@ -41,7 +41,7 @@ namespace BeyondApe.EditorTools
         {
             var bad = new List<string>(); void Need(bool ok, string s) { if (!ok) bad.Add(s); }
             Need(PlayerSettings.colorSpace == ColorSpace.Linear, "Player settings: Color Space must be Linear.");
-            Need(Physics.simulationMode == SimulationMode.Update, "Physics settings: Simulation Mode must be Update, so hands move in step with the headset.");
+            Need(PhysicsSwitch.On, "Physics settings: GameObject SDK must be PhysX. Set to None, no floor or wall is solid.");
             for (int i = 6; i <= 11; i++) Need(LayerMask.LayerToName(i).Length > 0, $"Tags and Layers: layer {i} has no name.");
             Need(Layer("World", Layers.World) && Layer("See Through", Layers.SeeThrough) && Layer("Player", Layers.Player) && Layer("Own Head", Layers.OwnHead) && Layer("Loading", Layers.Loading) && Layer("Mirror", Layers.Mirror), "Tags and Layers: the layers are not in the order the game expects.");
             for (int i = 0; i < Scenes.Length; i++) Need(i < EditorBuildSettings.scenes.Length && EditorBuildSettings.scenes[i].enabled && EditorBuildSettings.scenes[i].path == $"{Root}/Scenes/{Scenes[i]}.unity", $"Build Profiles: scene {i} must be {Scenes[i]}.");

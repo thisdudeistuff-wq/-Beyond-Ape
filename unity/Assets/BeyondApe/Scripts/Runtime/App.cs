@@ -24,6 +24,8 @@ namespace BeyondApe
             "Slap softly. Everything that lives here has ears, eyes or patience.", "Bottles make a better decoy than your friends do.", "Two hands down at once is a jump. Two hands on opposite walls is a ladder.",
             "Your lamp is on your chest, so your hands stay free. It also gives you away.", "If someone is taken, find the cage. It opens from the outside.",
         };
+        /// <summary>Shown while loading and when asking for help, so nobody has to guess which copy of the game is running.</summary>
+        public static string Version => "Version " + Application.version;
         public static string Tip => Tips[Random.Range(0, Tips.Length)];
         public bool InLobby => Level.Current && Level.Current.lobby;
         /// <summary>Standing in a place, rather than on the way to one.</summary>
@@ -55,7 +57,7 @@ namespace BeyondApe
 
         private void Start()
         {
-            rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); slow = StartCoroutine(Slow()); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
+            Debug.Log($"Beyond Ape {Version.ToLowerInvariant()}, Unity {Application.unityVersion}."); rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); slow = StartCoroutine(Slow()); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
         }
         private string Progress() => $"Scene {SceneManager.GetActiveScene().name}; {(session.Busy ? "still connecting" : session.InRoom ? "connected" : "not connected")}; player {(NetPlayer.Mine ? "ready" : "missing")}, room {(RoomState.Instance ? "ready" : "missing")}.";
         /// <summary>
@@ -73,13 +75,13 @@ namespace BeyondApe
         /// <summary>There is no walking in this game, so whoever has not moved yet is told how, until they do.</summary>
         private IEnumerator FirstSteps()
         {
-            Level here = Level.Current; bool map = !InLobby; yield return new WaitForSeconds(map ? 9 : 1.5f); float again = 0, began = Time.time; bool wrote = false;
+            Level here = Level.Current; bool map = !InLobby; yield return new WaitForSeconds(map ? 9 : 1.5f); float again = 0, began = Time.time; bool wrote = false; int asked = 0;
             while (There && here && here == Level.Current && rig.Travelled < (map ? 0.5f : 1.5f))
             {
                 if (!wrote && Time.time - began > 10) { wrote = true; Debug.LogWarning("Beyond Ape: you have not moved yet. If you can't, copy this message. " + Report()); }
                 if (Time.time >= again)
                 {
-                    again = Time.time + 11; bool hands = rig.controls[0].tracked || rig.controls[1].tracked;
+                    again = Time.time + 11; bool hands = rig.controls[0].tracked || rig.controls[1].tracked; if (wrote && ++asked % 2 == 1) { Say(Brief()); yield return null; continue; }
                     Say(!rig.InHeadset ? "Click the game picture, then hold W to move. Space pushes off." : hands ? "Your hands move you. Reach down, touch the floor and push it behind you." : "Pick up both controllers. Your hands move you.");
                 }
                 yield return null;
@@ -129,7 +131,8 @@ namespace BeyondApe
         {
             There = false; arriving = true; stuck = 0; Step("the loading room", () => { if (!loading.On) { rig.fade = rig.fadeTo = 1; loading.Open(RandomMap(), "Beyond Ape", Tip); } }); rig.Lift(); Step("forgetting the last place", NetPlayer.ForgetAll); Level l = Level.Current; loading.Progress(0.6f); yield return null;
             float give = Time.realtimeSinceStartup + 20; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out _))) { if (Time.realtimeSinceStartup > give) { Debug.LogWarning($"Beyond Ape: {l.name} opened but the lobby did not let you in within 20 seconds, so a new one is being made. {Progress()}"); session.Alone("That lobby didn't answer."); yield break; } yield return null; }
-            Vector3 at = Spot(l).transform.position; Step("lighting the rooms", () => l.Jump(at)); Step("the reflections", () => { ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at + Vector3.up * 1.4f); }); loading.Progress(1);
+            Vector3 at = Spot(l).transform.position; Step("lighting the rooms", () => l.Jump(at)); Step("the reflections", () => { ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at + Vector3.up * 1.4f); }); loading.Progress(0.9f);
+            for (float t = 0; t < 8 && !PhysicsWorld.Ready; t += Time.unscaledDeltaTime) yield return null; Step("checking the floor", () => PhysicsWorld.Judge(at + Vector3.up * 0.75f, l.Nav)); loading.Progress(1);
             yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; Stand(l); yield return loading.Close(); Enter(l);
             Debug.Log($"Beyond Ape: you are in {(l.lobby ? "the lobby" : l.map.ToString())}. " + (rig.InHeadset ? $"The headset moves you. Left controller {(rig.controls[0].tracked ? "on" : "not found")}, right controller {(rig.controls[1].tracked ? "on" : "not found")}." : DeskControls.Allowed ? "The keyboard moves you: click the game picture, then W A S D and Space." : "No headset found."));
             if (!l.lobby) yield return FirstSteps(); else if (!greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
@@ -149,13 +152,22 @@ namespace BeyondApe
             Say("You were stuck. You can move now.", Tone.Good);
         }
 
+        private static string Floor(Vector3 head) => PhysicsWorld.Instance.Sweep(head, 0, Vector3.down * 9, 0, out SweepHit f) ? f.distance.ToString("0.00") + " m below" : "not found";
+        /// <summary>The same as the report, short enough to read inside the headset.</summary>
+        private string Brief()
+        {
+            ArmSolver s = rig.Solver; string Hand(int i) => !rig.controls[i].tracked ? "not found" : s.hands[i].touching ? "touching" : "on";
+            return $"{Version}. Floor {Floor(rig.Head)}. Left hand {Hand(0)}, right hand {Hand(1)}. {(PhysicsWorld.Backup ? "Own floors" : "Unity floors")}. {(rig.Blocked.Length == 0 ? "Free to move" : "Stopped: " + rig.Blocked)}.";
+        }
+
         /// <summary>Everything that decides whether you can move, in one piece of text, for when somebody says they can't.</summary>
         public string Report()
         {
             RoomState r = RoomState.Instance; ArmSolver s = rig.Solver; var b = new System.Text.StringBuilder(); string way = rig.InHeadset ? "headset (" + UnityEngine.XR.XRSettings.loadedDeviceName + ")" : "keyboard";
-            b.Append($"[Report: {SceneManager.GetActiveScene().name}, Unity {Application.unityVersion} on {Application.platform}, moved by {way}. ");
+            b.Append($"[Report: {Version.ToLowerInvariant()}, {SceneManager.GetActiveScene().name}, Unity {Application.unityVersion} on {Application.platform}, moved by {way}. ");
             b.Append(There ? "In the place" : loading.On ? "In the loading room" : "On the way").Append($", {(session.Busy ? "connecting" : session.InRoom ? "connected" : "not connected")}, player {(NetPlayer.Mine ? "ready" : "missing")}, room {(r ? r.Info.phase + (r.Me(out PlayerRow me) ? " " + me.status : " without you") : "missing")}, expedition {(GameDirector.Instance ? GameDirector.Instance.Running ? "running" : "not running" : "none")}. ");
-            b.Append($"Free to move: {(rig.Blocked.Length == 0 ? "yes" : "no, " + rig.Blocked)}; fade {rig.fade:0.00} to {rig.fadeTo:0}, body {(rig.Body.isKinematic ? "fixed" : "loose")}, head at {rig.Head}, speed {rig.Velocity.magnitude:0.0}, moved {rig.Travelled:0.0} m, floor {(Physics.Raycast(rig.Head, Vector3.down, out RaycastHit f, 9, Layers.Solid) ? f.distance.ToString("0.00") + " m below" : "not found")}. ");
+            b.Append($"Free to move: {(rig.Blocked.Length == 0 ? "yes" : "no, " + rig.Blocked)}; fade {rig.fade:0.00} to {rig.fadeTo:0}, {(rig.Grounded ? "standing" : "in the air")}, head at {rig.Head}, speed {rig.Velocity.magnitude:0.0}, moved {rig.Travelled:0.0} m for {rig.Worked:0.0} m of pushing, floor {Floor(rig.Head)}. ");
+            b.Append($"Floors and walls: {(PhysicsWorld.Backup ? "the game's own" : "Unity's")}, {PhysicsWorld.Verdict}. Clock {Time.timeScale:0.##}, last frame {Time.deltaTime * 1000:0.0} ms. ");
             for (int i = 0; i < 2; i++) b.Append($"{(i == 0 ? "Left" : "Right")} hand {(rig.controls[i].tracked ? "tracked" : "not tracked")}, {(rig.hands[i] - rig.Head).y:0.00} from the head{(s.hands[i].touching ? ", touching" : "")}{(rig.carrying[i] ? ", carrying" : "")}. ");
             return b.Append($"Frames {1 / Mathf.Max(0.001f, Time.smoothDeltaTime):0} a second. Errors: {Faults.Text}]").ToString();
         }
