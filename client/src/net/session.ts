@@ -35,7 +35,7 @@ export class Session {
     });
   }
   private retry(url: string): void { const d = Math.min(8000, 600 * 2 ** this.tries++); setTimeout(() => { if (this.closed) return; void this.dial(url, 5000).then((ok) => { if (ok) return; if (this.tries >= 6) { this.goLocal(); } else this.retry(url); }); }, d); }
-  private hello(): C2S { return { t: 'hello', v: PROTOCOL, token: settings.token, name: settings.name || 'Ape', ...(this.was ? { again: true } : {}) }; }
+  private hello(): C2S { return { t: 'hello', v: PROTOCOL, token: settings.token, name: settings.name, ...(this.was ? { again: true } : {}) }; }
   private ping(): void { this.send({ t: 'ping', at: Date.now(), rtt: Math.round(this.rtt) }); }
   private goLocal(): void {
     this.online = false; this.offset = 0; this.hub ??= new Hub({ level: this.level, store: localStore(), now: () => Date.now(), trust: this.trust }); const queue: (() => void)[] = []; let on = true;

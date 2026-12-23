@@ -1,9 +1,9 @@
 import { Quaternion, Vector3 } from 'three';
 import {
-  Bin, Flag, MAPS, MAX_PLAYERS, MON_BYTES, POSE_BYTES, PROTOCOL, REPORT_REASONS, newPose, readPose, writeMon, writePose,
+  Bin, Flag, MAPS, MAX_PLAYERS, MON_BYTES, POSE_BYTES, PROTOCOL, REPORT_REASONS, cleanCode, newPose, readPose, writeMon, writePose,
   type C2S, type Look, type MapId, type Phase, type PlaceId, type PlayerInfo, type PlayerStatus, type Pose, type Profile, type ResultRow, type RoomInfo, type S2C, type V3,
 } from '../net/protocol.ts';
-import { FURS, cosmetic, levelOf, sanitizeLook } from './catalog.ts';
+import { cosmetic, levelOf, sanitizeLook } from './catalog.ts';
 import { Game } from './game.ts';
 import type { LevelSim } from './nav.ts';
 
@@ -157,7 +157,7 @@ export class Hub {
     };
   }
   private drop(p: Player): void { this.players.delete(p); this.leaveParty(p); p.room?.remove(p); this.o.store.save(p.profile); }
-  private create(pub: boolean): Room { const c = this.code(4, this.rooms), r = new Room(this, c, pub); this.rooms.set(c, r); this.log(`lobby ${c} opened`); return r; }
+  private create(pub: boolean, c = this.code(4, this.rooms)): Room { const r = new Room(this, c, pub); this.rooms.set(c, r); this.log(`lobby ${c} opened`); return r; }
   /** Move a player and, when they lead a party, everyone in it. */
   private move(p: Player, r: Room): void {
     const why = r.canJoin(p); if (why) { p.send({ t: 'error', code: 'join', msg: why }); return; } if (p.room !== r) { p.room?.remove(p); r.add(p); }
@@ -169,14 +169,14 @@ export class Hub {
   private handle(p: Player, m: C2S): void {
     const f = p.profile;
     switch (m.t) {
-      case 'quick': this.quick(p); break; case 'create': this.move(p, this.create(!!m.public)); break; case 'join': { const r = this.rooms.get(String(m.code).toUpperCase().trim()); if (r) this.move(p, r); else p.send({ t: 'error', code: 'join', msg: 'No lobby has that code.' }); break; }
+      case 'quick': this.quick(p); break; case 'create': this.move(p, this.create(!!m.public)); break; case 'join': { const c = cleanCode(m.code), r = this.rooms.get(c); if (r) this.move(p, r); else if (!m.open) p.send({ t: 'error', code: 'join', msg: 'No lobby has that code.' }); else if (c.length < 3 || BAD.test(c)) p.send({ t: 'error', code: 'join', msg: 'That code can\u2019t be used. Try another.' }); else this.move(p, this.create(false, c)); break; }
       case 'rooms': p.send({ t: 'rooms', rooms: [...this.rooms.values()].filter((r) => r.isPublic && r.players.size).map((r) => r.info()).sort((a, b) => b.count - a.count).slice(0, 20) }); break;
       case 'leave': if (p.room) { p.room.remove(p, 'left'); this.lonely(p); } break;
       case 'name': f.name = cleanName(m.name); this.o.store.save(f); p.send({ t: 'profile', profile: f }); p.room?.touch(); break;
       case 'ping': p.ping = Math.max(0, Math.min(999, (p.ping * 3 + (Number(m.rtt) || 0)) / 4)); p.send({ t: 'pong', at: m.at, now: this.o.now() }); break;
       case 'mute': { const q = p.room?.players.get(m.pid); if (q) { if (m.on) p.mutes.add(q.profile.id); else p.mutes.delete(q.profile.id); } break; }
       case 'report': this.report(p, m.pid, m.reason); break;
-      case 'buy': { const c = cosmetic(m.id), i = /^fur(\d+)$/.exec(m.id), fur = i ? FURS[+i[1]!] : undefined, price = c?.price ?? fur?.price; if (price === undefined || f.owned.includes(m.id)) break; if (c && levelOf(f.xp) < c.level) { p.toast(`Needs level ${c.level}.`, 'bad'); break; } if (f.coins < price) { p.toast('Not enough amber.', 'bad'); break; } f.coins -= price; f.owned.push(m.id); if (c) f.look = { ...f.look, [c.slot]: c.id }; else if (i) f.look = { ...f.look, fur: +i[1]! }; this.o.store.save(f); p.send({ t: 'profile', profile: f }); p.toast(`${c?.name ?? fur!.name} is yours`, 'good'); p.room?.touch(); break; }
+      case 'buy': { const c = cosmetic(m.id); if (!c || f.owned.includes(m.id)) break; if (levelOf(f.xp) < c.level) { p.toast(`Needs level ${c.level}.`, 'bad'); break; } if (f.coins < c.price) { p.toast('Not enough amber.', 'bad'); break; } f.coins -= c.price; f.owned.push(m.id); f.look = { ...f.look, [c.slot]: c.id }; this.o.store.save(f); p.send({ t: 'profile', profile: f }); p.toast(`${c.name} is yours`, 'good'); p.room?.touch(); break; }
       case 'equip': if (['fur', 'hat', 'face', 'neck', 'back'].includes(m.slot)) { f.look = sanitizeLook({ ...f.look, [m.slot]: m.id } as Partial<Look>, f.owned); this.o.store.save(f); p.send({ t: 'profile', profile: f }); p.room?.touch(); } break;
       case 'egg': if (['gnome', 'cat', 'bananas', 'tv', 'orb0', 'orb1', 'orb2', 'orb3'].includes(m.id) && !f.eggs.includes(m.id)) { f.eggs.push(m.id); f.coins += 25; if (f.eggs.length === 8) f.coins += 200; this.o.store.save(f); p.send({ t: 'profile', profile: f }); p.toast(f.eggs.length === 8 ? 'Every secret found. +225 amber' : `Secret ${f.eggs.length} of 8. +25 amber`, 'good'); } break;
       case 'party.new': if (!p.party) this.party(p); break;

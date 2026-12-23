@@ -30,6 +30,15 @@ npm start          # http://localhost:8080
 
 Browsers only allow VR on `https://` or `localhost`, so a SteamVR headset on that computer works straight away. For a Quest on the same network, put a tunnel such as `cloudflared tunnel --url http://localhost:8080` in front, or use the Dockerfile on any host with HTTPS.
 
+## Your name, color and lobby code
+
+Type them on the computer beside the arch where you arrive. Poke the keys with a fingertip, or point and pull the trigger. In a headset on a PC, the PC's own keyboard types there too.
+
+- **NAME:** type it, then press `ENTER`.
+- **COLOR:** press a number from 0 to 9 for red, green and blue.
+- **CODE:** type any code of 3 to 8 letters and numbers, then press `ENTER`. If friends are using it you join them; if not, you open a private lobby with that code.
+- **PUBLIC:** takes you to an open lobby.
+
 If no server answers, the game carries on by itself: the lobby and every expedition work solo.
 
 **On SteamVR:** start SteamVR first. In its settings, under OpenXR, make SteamVR the active runtime. Then open the link in Chrome or Edge.
@@ -57,14 +66,15 @@ There is no thumbstick walking anywhere.
 ## What is in it
 
 - **The lobby.** A concrete atrium around a climbing tree, with a gym of things to swing on, a lounge, a shop, a mirror hall, settings, a leaderboard with a Report button beside every player, a party board and three portals. It also has secrets.
-- **Lobbies and parties.** Public and private lobbies of up to 12, four-letter codes, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty, and removing or muting players. Latecomers can follow a running expedition, and a dropped connection keeps your seat for a minute.
+- **Lobbies and parties.** Public and private lobbies of up to 12, codes you choose yourself, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty, and removing or muting players. Latecomers can follow a running expedition, and a dropped connection keeps your seat for a minute.
 - **Voice.** Proximity chat that fades with distance, echoes in the room you are in and is muffled by walls.
 - **Three expeditions**, each with its own puzzles, tapes, amber to collect and hidden rooms:
   - *The Yellow Halls*: restore the power, read the walls, punch in the code. The **Lank** watches from around corners, creeps in from outside your view, cuts off your escape and, in a group, goes for whoever strayed.
   - *The Pipeworks*: bleed the valves in order, fuel the generators, pull two levers together. The **Hark** is blind. Every slap of your hands tells it where you are, and it stops falling for the same decoy twice.
   - *The Drowned Baths*: return the idols and sing back the floor. The **Bather** only moves when nobody is looking. Count who is looking.
 - **Being caught** puts you in a cage. Friends can let you out. The third time you stay.
-- **Amber and cosmetics.** Furs, hats, glasses, scarves and backpacks to buy, wear and admire in the mirror.
+- **Loading rooms.** While the game or a map loads you stand inside one of the horror maps, and the lights do not stay on.
+- **Amber and cosmetics.** Hats, glasses, scarves and backpacks to buy, wear and admire in the mirror. Fur can be any color, free.
 - **Tuned per headset.** Quest 2 runs at 72 frames a second and Quest 3 and 3S at 90, with detail that steps down by itself if a headset falls behind.
 - **Comfort.** Snap or smooth turning, vignette, captions for sounds, softer scares, left-handed menu, brightness and quality settings.
 
@@ -75,6 +85,7 @@ npm run dev         # live-reloading client; also plays with keys or touch, for 
 npm run check       # type check and tests
 npm run build:test  # the same, built into dist-test/; serve it with DIST_DIR=dist-test npm start
 npm run build:solo  # static single-player build in dist-solo/, for any plain web host; plays with keys or touch
+node tools/loading.mjs  # photograph the maps again for the loading rooms; needs the test build on port 8081
 npm run bots -- --n 11 --talk 2 --start yellow    # fill a lobby with simulated players
 ```
 

@@ -7,6 +7,7 @@ import type { LevelView } from '../render/level.ts';
 import { newAmbient, uber } from '../render/uber.ts';
 import { C, Panel } from '../ui/panel.ts';
 import type { Screens } from '../ui/screens.ts';
+import { Computer } from './computer.ts';
 import type { GearKits } from './props.ts';
 import type { LocalPlayer } from './player.ts';
 import type { AppApi } from './state.ts';
@@ -18,11 +19,13 @@ function boxOf(g: THREE.BufferGeometry): THREE.Box3 { const b = new THREE.Box3()
 
 /** Everything alive in the hub: screens, shop plinths, portals, mirror, toys and secrets. */
 export class LobbyScene {
-  readonly group = new THREE.Group(); readonly mirror: Mirror; private readonly toys: Toy[] = []; private readonly plinths: { holder: THREE.Group; items: THREE.Mesh[]; label: Panel; slot: number; pos: THREE.Vector3; shown: number; amb: THREE.Vector3[] }[] = []; private readonly portals: { map: MapId; m: THREE.ShaderMaterial; pos: THREE.Vector3; cool: number; w: number; snd: Emitter | null }[] = []; private readonly orbs: { id: string; m: THREE.Mesh; p: THREE.Vector3; mt: THREE.ShaderMaterial }[] = []; private radio: Emitter | null = null; radioOn = false; private readonly api: AppApi; private readonly sc: Screens; private readonly player: LocalPlayer; private readonly fx: Particles; private readonly mx: Mixer; private near: (string | null)[] = [null, null]; private readonly radioAt = V(); hint: (t: string, p: THREE.Vector3) => void = () => {};
+  readonly group = new THREE.Group(); readonly mirror: Mirror; readonly computer: Computer; private readonly toys: Toy[] = []; private readonly plinths: { holder: THREE.Group; items: THREE.Mesh[]; label: Panel; slot: number; pos: THREE.Vector3; shown: number; amb: THREE.Vector3[] }[] = []; private readonly portals: { map: MapId; m: THREE.ShaderMaterial; pos: THREE.Vector3; cool: number; w: number; snd: Emitter | null }[] = []; private readonly orbs: { id: string; m: THREE.Mesh; p: THREE.Vector3; mt: THREE.ShaderMaterial }[] = []; private radio: Emitter | null = null; radioOn = false; private readonly api: AppApi; private readonly sc: Screens; private readonly player: LocalPlayer; private readonly fx: Particles; private readonly mx: Mixer; private near: (string | null)[] = [null, null]; private readonly radioAt = V(); hint: (t: string, p: THREE.Vector3) => void = () => {};
   constructor(level: LevelView, kits: GearKits, sc: Screens, api: AppApi, player: LocalPlayer, fx: Particles, mx: Mixer) {
     this.api = api; this.sc = sc; this.player = player; this.fx = fx; this.mx = mx; const M = level.data.head.markers, one = (k: string) => M[k]![0]!; const put = (p: Panel, k: string): void => { const m = one(k); p.place(m.pos, m.yaw, Number(m['tilt'] ?? 0)); p.mesh.translateZ(0.012); this.group.add(p.mesh); };
     put(sc.board, 'leaderboard'); put(sc.console, 'console'); put(sc.party, 'party'); put(sc.shop, 'shop'); put(sc.wardrobe, 'wardrobe'); put(sc.settings, 'settings'); put(sc.welcome, 'welcome'); for (const p of [sc.board, sc.console, sc.party, sc.shop, sc.wardrobe, sc.settings, sc.welcome]) p.mesh.material.uniforms['gain']!.value = 0.92;
     const m = one('mirror'); this.mirror = new Mirror(level, m.pos, m.yaw, Number(m['w']), Number(m['h'])); this.group.add(this.mirror.group);
+    // ---- the computer, on the wall you face when you arrive
+    this.computer = new Computer(level, kits.computer, api, [28.45, 0, 30.72], -0.34); this.group.add(this.computer.group);
     // ---- portals
     for (const [i, p] of M['portal']!.entries()) { const col = p['color'] as number[], mt = portalMaterial(new THREE.Color().setRGB(col[0]! * 0.9, col[1]! * 0.9, col[2]! * 0.9), i * 7.3), q = new THREE.Mesh(new THREE.PlaneGeometry(Number(p['w']), Number(p['h'])), mt); q.position.set(...p.pos); q.rotation.y = p.yaw; this.group.add(q); this.portals.push({ map: p['map'] as MapId, m: mt, pos: V(...p.pos), cool: 0, w: Number(p['w']), snd: null }); }
     // ---- plinths
@@ -40,7 +43,7 @@ export class LobbyScene {
   stop(): void { for (const p of this.portals) { p.snd?.stop(); p.snd = null; } this.radio?.stop(); this.radio = null; this.radioOn = false; }
 
   update(dt: number, t: number, cam: THREE.Camera): void {
-    const s = this.api.s, P = this.player; this.mirror.update(P.head, cam); const off = Math.floor(Date.now() / 300000) % COSMETICS.length;
+    const s = this.api.s, P = this.player; this.mirror.update(P.head, cam); this.computer.update(t, dt, P.head, P.tips); const off = Math.floor(Date.now() / 300000) % COSMETICS.length;
     for (const p of this.plinths) { const far = p.pos.distanceTo(P.head) > 14; p.holder.visible = !far; p.label.mesh.visible = !far; if (far) continue; const k = (p.slot + off) % COSMETICS.length; if (k !== p.shown) { p.items.forEach((q, i) => (q.visible = i === k)); if (p.shown >= 0) this.fx.sparkle(p.pos, new THREE.Color(1, 0.8, 0.4), 16); p.shown = k; p.label.redraw(); } p.holder.rotation.y = t * 0.5 + p.slot; p.holder.position.y = p.pos.y + Math.sin(t * 1.3 + p.slot) * 0.012; p.label.update(t, dt, P.head); }
     for (const p of this.portals) { const sel = s.room?.map === p.map, go = s.room?.phase === 'countdown' && sel; p.m.uniforms['on']!.value += ((go ? 1.5 + Math.sin(t * 9) * 0.3 : sel ? 0.75 : 0.18) - p.m.uniforms['on']!.value) * Math.min(1, dt * 3); if (p.snd) p.snd.gain = go ? 1.0 : sel ? 0.6 : 0.25; p.cool -= dt; const near = Math.abs(P.head.x - p.pos.x) < p.w / 2 && Math.abs(P.head.z - p.pos.z) < 0.75; if (near && p.cool <= 0 && s.room?.phase === 'game') { p.cool = 3; if (sel) this.api.send({ t: 'follow' }); else this.api.toast('The troop took another door.'); } if (near && p.cool <= 0 && s.room?.phase === 'lobby') { p.cool = 3; if (s.host && s.room.map !== p.map) this.api.send({ t: 'map', map: p.map, difficulty: s.room.difficulty }); if (sel || s.host) { if (!s.me?.ready) this.api.send({ t: 'ready', on: true }); this.mx.play('ui_good', p.pos, { gain: 0.7 }); this.api.toast(s.host ? 'Destination set. Start from the console when everyone is ready.' : 'You\u2019re ready.', 'good'); } else this.api.toast('The leader has picked another door.'); } if (Math.random() < dt * (go ? 40 : sel ? 5 : 1.5) && p.pos.distanceTo(P.head) < 12) { const c = p.m.uniforms['col']!.value as THREE.Color; this.fx.emit(p.pos.x + (Math.random() - 0.5) * p.w, p.pos.y + (Math.random() - 0.5) * 2.8, p.pos.z + 0.05, { shape: 2, vz: 0.25 + Math.random() * 0.5, vy: 0.1, size: 0.012, life: 1.6, drag: 0.8, r: c.r * 2.4, g: c.g * 2.4, b: c.b * 2.4, a: 0.7, add: 1 }); } }
     for (const o of this.orbs) { const got = s.profile?.eggs.includes(o.id) ?? false; o.m.visible = !got; o.m.rotation.y = t * 0.8; o.m.position.y = o.p.y + Math.sin(t + o.p.x) * 0.05; }
@@ -49,5 +52,5 @@ export class LobbyScene {
     let hd = 1.1, hint: Toy | null = null; for (const h of [0, 1] as const) { let hit: string | null = null; for (const y of this.toys) { const d = Math.min(P.hands[h].distanceTo(y.pos), P.tips[h].distanceTo(y.pos)); if (d < hd && y.label) { hd = d; hint = y; } if (d < y.r * (P.input.xr ? 1 : 1.3)) { hit = y.id; if (this.near[h] !== y.id && t > y.cool) { y.cool = t + 1.2; y.on(h); P.buzz(h, 0.5, 40); } } } this.near[h] = hit; } if (hint && !hint.id.startsWith('plinth')) this.hint(hint.label, v1.copy(hint.pos).addScaledVector(UP, 0.32)); void this.sc;
   }
   /** Screens hands can point at. */
-  panels(): Panel[] { return this.plinths.map((p) => p.label); }
+  panels(): Panel[] { return [this.computer.screen, this.computer.keys, ...this.plinths.map((p) => p.label)]; }
 }

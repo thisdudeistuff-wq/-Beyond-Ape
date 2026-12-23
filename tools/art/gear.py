@@ -1,4 +1,4 @@
-"""Hard-surface kits: interactive machinery and pick-ups (gear), and everything the shop sells (wear). usage: gear.py [gear wear]"""
+"""Hard-surface kits: interactive machinery and pick-ups (gear), and everything the shop sells (wear). usage: gear.py [gear wear computer]"""
 import sys
 from sdf import *
 from characters import _compact2, norm_, uv_sphere
@@ -229,6 +229,32 @@ def wear():
     def buoy(q, n): r = np.hypot(q[:, 0], q[:, 1] + .285); b = (np.abs(r - .175) < .049) & (np.hypot(r - .175, q[:, 2] - .245) < .0497); return np.where((b & (np.abs(ang(q) - math.pi / 4) < .40))[:, None], col('c8301a'), np.where(b[:, None], col('e6dfcd'), col('c9bfa2')))
     add(S, .0052, 3200, finish(S, buoy, .45, 0, .25, 'bdb39a', .6, 0, dirt=.6, dcol='4a4a30', bump=.0002), 'lifebuoy', .8)
     build('wear', P, [['root', -1, (0, 0, 0)]], dict(kit=1), 2048, (1, .34, .12), ao=.03)
-KITS = dict(gear=gear, wear=wear)
+def computer():
+    """The lobby's terminal: a one-piece kiosk with a picture tube and a sloped key deck. Floor at y=0, the player stands at +z."""
+    P = []; add = lambda *a, **k: P.append(part(*a, **k)); T = rot('x', math.radians(32)); M = rot('x', math.radians(-5)); D = V(0, .305, .150); H = V(0, .640, -.135); dk = lambda x, y, z: tuple(D + T @ V(x, y, z)); mo_ = lambda x, y, z: tuple(H + M @ V(x, y, z)); inv = lambda q, C, R: (q - C) @ R
+    # ---- shell: foot, column, deck and housing flow into each other
+    S = Sculpt().box((0, .030, -.050), (.300, .030, .235), .022, 0).box((0, .140, -.075), (.200, .125, .130), .045, .055).box((0, .260, -.060), (.330, .075, .135), .050, .050)
+    S.box(dk(0, -.030, 0), (.492, .038, .188), .026, .030, R=T).box(mo_(0, 0, 0), (.372, .262, .165), .050, .030, R=M).box(mo_(0, .010, -.190), (.270, .200, .075), .050, .060, R=M)
+    S.box(dk(0, .016, .004), (.458, .012, .156), .010, .003, cut=True, R=T)                                     # key well
+    S.box(mo_(-.030, .012, .172), (.292, .214, .030), .030, .006, cut=True, R=M).box(mo_(-.030, .012, .120), (.272, .196, .060), .024, .004, cut=True, R=M)      # stepped screen recess
+    for i in range(9): S.box(mo_(-.24 + i * .060, .262, -.040), (.016, .014, .085), .006, .003, cut=True, R=M)      # vents
+    for s in (-1, 1):
+        for i in range(6): S.box(mo_(s * .372, .090 - i * .030, -.030), (.010, .006, .080), .004, .002, cut=True, R=M)
+        S.box((s * .200, .125, -.075), (.012, .055, .080), .010, .004, cut=True)
+    S.path([mo_(-.372, -.215, .166), mo_(.372, -.215, .166)], .0032, .002, cut=True).box(mo_(.318, .012, .168), (.030, .205, .008), .012, .004, cut=True, R=M)
+    def shell(q, n, c):
+        if c is None: return None
+        a, r, m, x = c; d, h = inv(q, D, T), inv(q, H, M); brown = col('3b2a1d'); w = (d[:, 1] > -.006) & (np.abs(d[:, 0]) < .462) & (np.abs(d[:, 2]) < .160) & (h[:, 2] > .02); b = (h[:, 2] > .100) & (np.abs(h[:, 0] + .030) < .296) & (np.abs(h[:, 1] - .012) < .218) | (h[:, 2] > .155) & (np.abs(h[:, 0] - .318) < .031) & (np.abs(h[:, 1] - .012) < .206); f = (q[:, 1] < .064) | (h[:, 1] < -.217) & (h[:, 2] > -.2) & (np.abs(h[:, 0]) < .40) & (q[:, 1] > .34)
+        k = (w | b | f)[:, None]; g = (.55 + .45 * x['ao'])[:, None]; a = np.where(k, np.where(b[:, None], col('17140f'), brown) * g * (1 + .2 * fbm(q, 60, 3, 9))[:, None], a); return a, np.where(k[:, 0], .62, r), m
+    add(S, .0056, 9000, finish(S, 'cdbd97', .46, 0, .30, 'efe3c4', .5, 0, dirt=.62, dcol='4a3a22', bump=.00022, bf=420, extra=shell, vary=.10), 'body', .8)
+    # ---- brass trim, knobs, cable
+    S = Sculpt(); hw, hh, z = .300, .222, .163; c = [(-.030 + sx * hw, .012 + sy * hh, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]; S.path([mo_(*p) for p in c], .0052, .002)
+    for i, y in enumerate((.150, .085)): S.cone(mo_(.318, y, .150), mo_(.318, y, .186), .0195, .0170, .001).cone(mo_(.318, y, .186), mo_(.318, y, .189), .0150, .0140, .002).box(mo_(.318, y + .010, .189), (.0022, .008, .002), .001, .001, R=M)
+    add(S, .0030, 2600, finish(S, 'a87c34', .28, 1, .4, 'e0b55a', .18, dirt=.45), 'body', 1.5)
+    S = Sculpt().path([(.10, .30, -.17), (.115, .18, -.225), (.125, .08, -.245), (.150, .012, -.275), (.24, .009, -.330)], .0095, .004); add(S, .0034, 500, finish(S, '1a1816', .7, 0, 0, dirt=.5), 'body')
+    S = Sculpt(); [S.box(mo_(.318, -.020 - i * .022, .158), (.018, .0050, .006), .002, 0, R=M) for i in range(8)]; add(S, .0024, 700, finish(S, '0d0c0a', .8, 0, 0, dirt=.2), 'body')
+    S = Sculpt().ell(mo_(.318, .200, .160), (.0085, .0085, .0060), 0); add(S, .0018, 160, finish(None, 'ff5a1e', .2, 0, 0, dirt=0), 'lamp', .6)
+    build('computer', P, [['root', -1, (0, 0, 0)]], dict(deck=[*D.tolist(), 32], face=[*mo_(-.030, .012, .078), -5]), 2048, (1, .40, .15), ao=.07)
+KITS = dict(gear=gear, wear=wear, computer=computer)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or KITS): t = time.time(); KITS[n](); print(f'  {n} {time.time() - t:.0f}s', flush=True)

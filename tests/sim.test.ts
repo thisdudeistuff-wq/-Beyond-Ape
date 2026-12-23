@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Vector3 } from 'three';
 import { LevelData } from '../shared/level/format.ts';
 import { Bin, Flag, MAX_PLAYERS, POSE_BYTES, PROTOCOL, newPose, readMon, readPose, writeMon, writePose, type C2S, type MapId, type PlaceId, type Profile, type S2C, type V3 } from '../shared/net/protocol.ts';
+import { FURS, furColor, furDigits, nearestDigits, typedFur } from '../shared/sim/catalog.ts';
 import { cleanName, Hub, newProfile, type Player, type ReportRecord } from '../shared/sim/hub.ts';
 import { Bather, Hark, Lank, MS, type MonWorld, type Prey } from '../shared/sim/monsters.ts';
 import { LevelSim, rng } from '../shared/sim/nav.ts';
@@ -82,6 +83,16 @@ test('falling out of the world puts you back on your last solid footing', async 
 });
 
 test('names are cleaned', () => { assert.equal(cleanName('  Koko  <b> '), 'Koko b'); assert.match(cleanName(''), /^Ape\d+/); assert.match(cleanName('F u c k'), /^Ape\d+/); assert.equal(cleanName('x'.repeat(50)).length, 16); });
+
+test('a typed code joins the lobby using it, or opens a private one with that code', async () => {
+  const w = new World(), a = w.bot('Ada'), c = w.bot('Bo'); a.say({ t: 'join', code: ' monke-7 ', open: true }); assert.equal(a.last('joined').room.code, 'MONKE7'); assert.equal(a.last('joined').room.public, false); c.say({ t: 'join', code: 'MONKE7', open: true }); assert.equal(c.last('joined').room.code, 'MONKE7'); await w.run(0.1); assert.equal(a.last('players').players.length, 2);
+  for (const code of ['AB', 'FUCK', '!!']) { c.say({ t: 'join', code, open: true }); assert.equal(c.last('error').code, 'join'); assert.equal(c.p.room!.code, 'MONKE7', 'still in the lobby'); } c.say({ t: 'join', code: 'NOPE' }); assert.equal(c.last('error').code, 'join'); assert.equal(c.p.room!.code, 'MONKE7');
+});
+
+test('typed colours are kept, shown to everyone and never out of range', async () => {
+  const { w, b } = await lobby(2); b[0]!.say({ t: 'equip', slot: 'fur', id: typedFur(9, 0, 4) }); await w.run(0.1); assert.equal(b[1]!.last('players').players.find((p) => p.pid === b[0]!.pid)!.look.fur, 1904); for (const id of [999, 2000, -4, 1e9, NaN]) { b[0]!.say({ t: 'equip', slot: 'fur', id }); assert.equal(b[0]!.last('profile').profile.look.fur, 0); }
+  for (let i = 0; i < 1000; i++) { const d = furDigits(1000 + i)!; assert.equal(typedFur(...d), 1000 + i); assert.deepEqual(nearestDigits(1000 + i), d); assert.ok(furColor(1000 + i).every((v) => v > 0 && v < 1)); } assert.equal(furDigits(3), null); assert.deepEqual(furColor(3), FURS[3]!.color);
+});
 
 // ---- full playthroughs -----------------------------------------------------------------------------------------
 const need = { yellow: 'fuse', pipes: 'canister', baths: 'idol' } as const;

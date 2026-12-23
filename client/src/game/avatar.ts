@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Look, Pose } from '../../../shared/net/protocol.ts';
 import { Flag, newPose } from '../../../shared/net/protocol.ts';
-import { cosmetic, FURS } from '../../../shared/sim/catalog.ts';
+import { cosmetic, furColor } from '../../../shared/sim/catalog.ts';
 import type { LevelView } from '../render/level.ts';
 import { frameRotation, MeshAsset, Rig, setWorldPosition, setWorldRotation, solveLimb } from '../render/mesh.ts';
 import { uber } from '../render/uber.ts';
@@ -35,7 +35,7 @@ export class Avatar {
   }
   /** Fur colour and cosmetics. */
   dress(l: Look): void {
-    this.look = { ...l }; const f = FURS[l.fur]?.color ?? FURS[0]!.color; (this.rig.material.uniforms['tint']!.value as THREE.Color).setRGB(f[0] * 1.35, f[1] * 1.35, f[2] * 1.35); for (const m of this.gear) m.removeFromParent(); this.gear.length = 0;
+    this.look = { ...l }; const f = furColor(l.fur); (this.rig.material.uniforms['tint']!.value as THREE.Color).setRGB(f[0] * 1.35, f[1] * 1.35, f[2] * 1.35); for (const m of this.gear) m.removeFromParent(); this.gear.length = 0;
     for (const id of [l.hat, l.face, l.neck, l.back]) { const c = cosmetic(id); if (!c) continue; const g = this.kits.wear.lods[0]![id]; if (!g) continue; const bone = c.slot === 'hat' || c.slot === 'face' ? 'head' : 'chest', m = new THREE.Mesh(g, this.wearMat); m.position.copy(this.at[bone]!).negate(); m.name = id; m.userData['slot'] = c.slot; m.frustumCulled = false; if (this.own && bone === 'head') m.visible = false; this.rig.bone[bone]!.add(m); this.gear.push(m); } this.onChange();
   }
   get wearMaterial(): THREE.ShaderMaterial { return this.wearMat; }

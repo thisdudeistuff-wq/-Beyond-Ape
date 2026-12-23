@@ -33,21 +33,20 @@
     <p id="gnote" aria-live="polite"></p>
   </section>
   <aside id="fits" hidden><h2>Plays on</h2><ul><li>Quest 2</li><li>Quest 3S</li><li>Quest 3</li><li>SteamVR <span>headsets on a Windows PC</span></li></ul></aside>
-  <section id="load" hidden aria-live="polite"><div id="bar"><i></i></div><p id="status">Loading the Canopy</p></section>
-  <form id="start" hidden autocomplete="off">
-    <div class="row"><label for="name">Your name</label><label for="code">Lobby code</label>
-    <input id="name" maxlength="16" spellcheck="false" autocapitalize="off" placeholder="What friends call you">
-    <input id="code" maxlength="4" spellcheck="false" autocapitalize="characters" placeholder="Optional"></div>
+  <form id="start" hidden>
     <button id="vr" class="primary" type="submit">Enter VR</button>
-    <!--screen--><button id="flat" type="submit">Play on this screen</button><!--/screen-->
-    <button id="solo" type="submit">Play offline, alone</button>
+    <!--screen--><button id="flat" type="submit">Play on this screen</button>
+    <button id="solo" type="submit">Play offline, alone</button><!--/screen-->
     <p id="note"></p>
+    <div id="load" aria-live="polite"><div id="bar"><i></i></div><p id="status">Loading</p></div>
   </form>
   <aside id="how" hidden>
     <h2>How to move</h2>
     <p>Push off the floor and walls with your hands. Both hands down at once is a jump. Hold grip to climb and carry.</p>
     <h2>Before you start</h2>
-    <p>Play standing or sitting with room to swing both arms. Your name and voice are shared with the players around you.</p>
+    <p>Play standing or sitting with room to swing both arms. Players near you hear your voice.</p>
+    <h2>Name, color and lobby code</h2>
+    <p>Type them on the computer inside the lobby.</p>
     <!--screen--><h2>On a screen</h2>
     <p id="keys"><kbd>W A S D</kbd> run on your knuckles <kbd>Space</kbd> jump <kbd>Mouse</kbd> reach, grab, throw <kbd>F</kbd> lamp <kbd>M</kbd> menu <kbd>V</kbd> talk</p><!--/screen-->
   </aside>

@@ -1,5 +1,5 @@
 /** Wire format. High-rate traffic (poses, snapshots, voice) is binary; everything else is small JSON messages. */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const MAX_PLAYERS = 12;
 export const POSE_HZ = 24;
 export const TICK_HZ = 24;
@@ -86,11 +86,15 @@ export const DEFAULT_LOOK: Look = { fur: 0, hat: '', face: '', neck: '', back: '
 export interface Profile { id: string; name: string; xp: number; coins: number; owned: string[]; look: Look; tapes: string[]; eggs: string[]; stats: { games: number; escapes: number; rescues: number; caught: number } }
 export interface RoomInfo { code: string; name: string; public: boolean; phase: Phase; map: MapId; difficulty: number; hostPid: number; count: number }
 
+/** Lobby codes are 3 to 8 letters or digits. The lobby computer lets players make up their own. */
+export const CODE_MAX = 8, NAME_MAX = 16;
+export const cleanCode = (s: unknown): string => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_MAX);
+
 /** Client to server. */
 export type C2S =
   /** `again`: the same page dialling back in after its connection dropped. */
   | { t: 'hello'; v: number; token: string; name: string; again?: boolean }
-  | { t: 'quick' } | { t: 'create'; public: boolean } | { t: 'join'; code: string } | { t: 'rooms' } | { t: 'leave' }
+  | { t: 'quick' } | { t: 'create'; public: boolean } | { t: 'join'; code: string; open?: boolean } | { t: 'rooms' } | { t: 'leave' }
   | { t: 'name'; name: string } | { t: 'ready'; on: boolean } | { t: 'map'; map: MapId; difficulty: number } | { t: 'start' } | { t: 'cancel' } | { t: 'public'; on: boolean }
   | { t: 'kick'; pid: number } | { t: 'host'; pid: number } | { t: 'report'; pid: number; reason: ReportReason } | { t: 'mute'; pid: number; on: boolean }
   | { t: 'party.new' } | { t: 'party.invite'; pid: number } | { t: 'party.join'; code: string } | { t: 'party.leave' } | { t: 'party.kick'; id: string }

@@ -20,6 +20,10 @@ export class Assets {
     this.aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   }
 
+  /** Remember this, and later ask `since` how much of what was requested after it has arrived. */
+  get count(): number { return this.total; }
+  since(at: number): number { const n = this.total - at; return n > 0 ? Math.max(0, 1 - (this.total - this.done) / n) : 0; }
+
   private track<T>(p: Promise<T>): Promise<T> {
     this.total++; this.onProgress(this.done, this.total);
     return p.finally(() => { this.done++; this.onProgress(this.done, this.total); });
