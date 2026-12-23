@@ -1,0 +1,37 @@
+// Dust, steam, sparks, drops and chips. Colour alpha fades; _Additive goes from ordinary blending (0) to pure light (1).
+Shader "Beyond Ape/Particle"
+{
+    Properties { [MainTexture] _BaseMap("Shape", 2D) = "white" {} _Additive("Additive", Range(0, 1)) = 0 _Gain("Brightness", Float) = 1 }
+    SubShader
+    {
+        Tags { "RenderType" = "Transparent" "RenderPipeline" = "UniversalPipeline" "Queue" = "Transparent" "PreviewType" = "Plane" }
+        Pass
+        {
+            Name "Forward" Tags { "LightMode" = "UniversalForward" }
+            Blend One OneMinusSrcAlpha, Zero One ZWrite Off Cull Off
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #include "Beyond.hlsl"
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST; half _Additive, _Gain;
+            CBUFFER_END
+            TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+            struct In { float4 positionOS : POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Out { float4 positionCS : SV_POSITION; half4 color : COLOR; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
+            Out Vert(In v)
+            {
+                Out o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); o.positionWS = TransformObjectToWorld(v.positionOS.xyz); o.positionCS = TransformWorldToHClip(o.positionWS); o.color = v.color; o.uv = v.uv;
+                o.color.a *= smoothstep(0.12, 0.5, distance(o.positionWS, GetCameraPositionWS())); return o; // nothing pops in your face
+            }
+            half4 Frag(Out i) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * i.color.a; half3 c = Film(AddFog(i.color.rgb * _Gain, i.positionWS)); return half4(c * a, a * (1.0 - _Additive));
+            }
+            ENDHLSL
+        }
+    }
+}
