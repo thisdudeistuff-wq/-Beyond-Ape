@@ -20,14 +20,24 @@ def signs():
     for f in sorted(os.listdir(PICS + '/signs')): put(Image.open(f'{PICS}/signs/{f}'), f'{T}/Signs/{X.pascal(f[:-4])}', png=True, wrap=1, aniso=8, android=48)
 def sprites():
     """Icons and nine-slice boxes, then the photographs the menus show."""
-    for f in sorted(os.listdir(PICS + '/ui')): put(Image.open(f'{PICS}/ui/{f}'), f'{UI}/{X.pascal(f[:-4])}', png=True, wrap=1, aniso=1, android=48, sprite=34 if f[:3] in ('box', 'edg') else True)
-    w = Image.open(WEB + '/ui/wear.webp'); s = w.width // 5
-    for i, n in enumerate(WEAR): put(w.crop((i % 5 * s, i // 5 * s, i % 5 * s + s, i // 5 * s + s)), f'{UI}/Pictures/Wear{X.pascal(n)}', wrap=1, aniso=1, android=48, sprite=True, png=True)
+    # One picture for everything small, so a whole screen costs a handful of draw calls: icons on the left, shop pictures on the right.
+    A = Image.new('RGBA', (2048, 1024)); cuts = []
+    def cell(n, im, x, y, border=0, solid=0): A.paste(im, (x, y)); cuts.append((n, x + solid, 1024 - y - im.height + solid, im.width - 2 * solid, im.height - 2 * solid, border))
+    for i, f in enumerate(sorted(os.listdir(PICS + '/ui'))):
+        n, im = X.pascal(f[:-4]), Image.open(f'{PICS}/ui/{f}').convert('RGBA'); x, y = 16 + i % 6 * 164, 16 + i // 6 * 164
+        if n == 'White': im = Image.new('RGBA', (64, 64), 'white')
+        cell(n, im, x, y, 34 if n[:3] in ('Box', 'Edg') else 0, 24 if n == 'White' else 0)
+    w = Image.open(WEB + '/ui/wear.webp').convert('RGBA'); s = w.width // 5
+    for i, n in enumerate(WEAR): cell('Wear' + X.pascal(n), w.crop((i % 5 * s, i // 5 * s, i % 5 * s + s, i // 5 * s + s)).resize((248, 248), Image.LANCZOS), 1028 + i % 4 * 255, 4 + i // 4 * 255)
+    p = SHEET; os.makedirs(os.path.dirname(full(p)), exist_ok=True); A.save(full(p), optimize=True); written.add(p); meta_tex(p, 'color', wrap=1, aniso=2, android=48, sprite=True, alpha=True, sheet=cuts); CUT.update({c[0] for c in cuts})
     for f, names in (('maps', ['MapYellowHalls', 'MapPipeworks', 'MapDrownedBaths']), ('moves', ['MovePush', 'MoveJump', 'MoveClimb', 'MoveLamp'])):
         w = Image.open(f'{WEB}/ui/{f}.webp'); s = w.width // len(names)
         for i, n in enumerate(names): put(w.crop((i * s, 0, i * s + s, w.height)), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
-def icon(n): return sprite(f'{UI}/{X.pascal(n)}.png')
+SHEET, CUT = UI + '/Interface.png', set()
+def icon(n):
+    n = X.pascal(n); assert n in CUT, n; return cut(SHEET, n)
 def picture(n):
+    if n in CUT: return cut(SHEET, n)
     for e in ('.jpg', '.png'):
         if os.path.exists(full(f'{UI}/Pictures/{n}{e}')): return sprite(f'{UI}/Pictures/{n}{e}')
     raise FileNotFoundError(n)

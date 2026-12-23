@@ -16,13 +16,22 @@ namespace BeyondApe
     [DefaultExecutionOrder(55)]
     public sealed class LoadingRoom : MonoBehaviour
     {
-        public LoadingScene[] scenes = new LoadingScene[3]; public Transform card; public CanvasGroup cardGroup; public TMP_Text title, tip; public RectTransform bar; public ParticleSystem dust;
+        public LoadingScene[] scenes = new LoadingScene[3]; public Transform card; public CanvasGroup cardGroup; public TMP_Text title, tip; public RectTransform bar; [Tooltip("The glowing speck that hangs in the air.")] public Material speck;
         public bool On { get; private set; }
         public string Bed => pack != null ? pack.bed : "hum";
         private static readonly int Power = Shader.PropertyToID("_Power"), Fade = Shader.PropertyToID("_Fade"), Strength = Shader.PropertyToID("_Strength");
-        private LoadingScene pack; private MaterialPropertyBlock block; private float glow, glowTo, shownAt, actAt, k, kShown; private int act, mask; private bool placed; private Vector3 anchor; private float flat;
+        private ParticleSystem dust; private LoadingScene pack; private MaterialPropertyBlock block; private float glow, glowTo, shownAt, actAt, k, kShown; private int act, mask; private bool placed; private Vector3 anchor; private float flat;
 
-        private void Awake() { block = new MaterialPropertyBlock(); foreach (LoadingScene s in scenes) s.root.SetActive(false); card.gameObject.SetActive(false); dust.gameObject.SetActive(false); }
+        private void Awake() { block = new MaterialPropertyBlock(); foreach (LoadingScene s in scenes) s.root.SetActive(false); card.gameObject.SetActive(false); dust = Specks(); }
+
+        /// <summary>Dust in the air, close enough to give the picture depth.</summary>
+        private ParticleSystem Specks()
+        {
+            var g = new GameObject("Dust") { layer = Layers.Loading }; g.SetActive(false); g.transform.SetParent(transform, false); ParticleSystem p = g.AddComponent<ParticleSystem>(); ParticleSystem.MainModule a = p.main; a.loop = true; a.prewarm = true; a.playOnAwake = false; a.duration = 10; a.maxParticles = 260; a.simulationSpace = ParticleSystemSimulationSpace.Local; a.startSpeed = 0; a.startLifetime = new ParticleSystem.MinMaxCurve(7, 13); a.startSize = new ParticleSystem.MinMaxCurve(0.004f, 0.011f); a.startColor = new Color(0.75f, 0.70f, 0.58f, 0.5f);
+            ParticleSystem.EmissionModule e = p.emission; e.rateOverTime = 26; ParticleSystem.ShapeModule s = p.shape; s.shapeType = ParticleSystemShapeType.Box; s.scale = new Vector3(6, 3.2f, 6); ParticleSystem.VelocityOverLifetimeModule v = p.velocityOverLifetime; v.enabled = true; v.x = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f); v.y = new ParticleSystem.MinMaxCurve(-0.035f, 0.02f); v.z = new ParticleSystem.MinMaxCurve(-0.05f, 0.05f);
+            ParticleSystem.ColorOverLifetimeModule c = p.colorOverLifetime; c.enabled = true; var k = new Gradient(); k.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.2f), new GradientAlphaKey(1, 0.8f), new GradientAlphaKey(0, 1) }); c.color = k;
+            ParticleSystemRenderer r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = speck; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; r.minParticleSize = 0; r.applyActiveColorSpace = false; return p;
+        }
 
         /// <summary>Put a place on show. The dark comes first.</summary>
         public void Open(MapId map, string name, string advice)

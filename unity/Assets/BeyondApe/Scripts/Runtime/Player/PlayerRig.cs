@@ -21,7 +21,6 @@ namespace BeyondApe
         public SphereCollider headBall;
         public CapsuleCollider torso;
         public Renderer veil;
-        [Tooltip("The pointers that press buttons on screens.")] public GameObject[] pointers = new GameObject[0];
         public ArmTuning feel = new ArmTuning();
 
         public readonly HandControls[] controls = new HandControls[2];

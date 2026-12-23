@@ -64,8 +64,32 @@ def meta_audio(path, load=0, fmt=1, quality=.7, mono=0, preload=1, bg=0): meta(p
   3D: 1
 ''' + TAIL)
 
-def meta_tex(path, kind='color', size=2048, wrap=0, mips=1, aniso=4, android=50, sprite=False, alpha=False, filt=1, uncompressed=False, coverage=False):
-    """kind: color (sRGB), data (linear) or normal. `android` is the ASTC block format; PCs get high-quality BC7 or BC5 by default."""
+def meta_tex(path, kind='color', size=2048, wrap=0, mips=1, aniso=4, android=50, sprite=False, alpha=False, filt=1, uncompressed=False, coverage=False, sheet=None):
+    """kind: color (sRGB), data (linear) or normal. `android` is the ASTC block format; PCs get high-quality BC7 or BC5 by default.
+    `sheet` = [(name, x, y from the bottom, w, h, border)] cuts the picture into several sprites."""
+    cuts = '    sprites: []\n' if not sheet else '    sprites:\n' + ''.join(f'''    - serializedVersion: 2
+      name: {n}
+      rect:
+        serializedVersion: 2
+        x: {x}
+        y: {y}
+        width: {w}
+        height: {h}
+      alignment: 0
+      pivot: {{x: 0.5, y: 0.5}}
+      border: {{x: {b}, y: {b}, z: {b}, w: {b}}}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: {guid(path + '|' + n)}
+      internalID: {cut_id(path, n)}
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+''' for n, x, y, w, h, b in sheet)
+    table = '    nameFileIdTable: {}\n' if not sheet else '    nameFileIdTable:\n' + ''.join(f'      {n}: {cut_id(path, n)}\n' for n, *_ in sorted(sheet))
     comp = 0 if uncompressed else 2
     def plat(t, over, fmt): return f'''  - serializedVersion: 3
     buildTarget: {t}
@@ -124,7 +148,7 @@ def meta_tex(path, kind='color', size=2048, wrap=0, mips=1, aniso=4, android=50,
   nPOTScale: 0
   lightmap: 0
   compressionQuality: 50
-  spriteMode: {1 if sprite else 0}
+  spriteMode: {2 if sheet else 1 if sprite else 0}
   spriteExtrude: 1
   spriteMeshType: 0
   alignment: 0
@@ -150,8 +174,7 @@ def meta_tex(path, kind='color', size=2048, wrap=0, mips=1, aniso=4, android=50,
   platformSettings:
 ''' + plat('DefaultTexturePlatform', 0, -1) + plat('Standalone', 0, -1) + plat('Android', 0 if uncompressed else 1, -1 if uncompressed else android) + f'''  spriteSheet:
     serializedVersion: 2
-    sprites: []
-    outline: []
+{cuts}    outline: []
     physicsShape: []
     bones: []
     spriteID: {guid(path + '|sprite') if sprite else ''}
@@ -161,11 +184,12 @@ def meta_tex(path, kind='color', size=2048, wrap=0, mips=1, aniso=4, android=50,
     edges: []
     weights: []
     secondaryTextures: []
-    nameFileIdTable: {{}}
-  mipmapLimitGroupName: 
+{table}  mipmapLimitGroupName: 
   pSDRemoveMatte: 0
 ''' + TAIL)
 def sprite(path): return Ref(21300000, guid(path), 3)
+def cut_id(path, name): return int(hashlib.md5(f'{path}|cut|{name}'.encode()).hexdigest()[:8], 16) & 0x7fffffff | 1
+def cut(path, name): return Ref(cut_id(path, name), guid(path), 3)
 
 def num(v):
     if isinstance(v, (bool, np.bool_)): return '1' if v else '0'

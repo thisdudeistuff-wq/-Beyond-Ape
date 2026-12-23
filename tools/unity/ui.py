@@ -1,0 +1,270 @@
+"""Every screen of the game, as prefabs."""
+from uikit import *
+FOLDER = BASE + '/Prefabs/UI'
+FURS = 12; REASONS = ['Harassment', 'Cheating or exploiting', 'Inappropriate behaviour', 'Voice chat abuse', 'Something else']
+WORLD, FRONT = 0, 5                  # layers: Default for screens in the world, UI for what follows the player
+
+# ================================================================================================ the troop list
+def troop(u, x, y, w, h, compact):
+    root = u.node('Troop', x, y, w, h); L = root.comp('TroopList'); rh = h / 12.6; f = rh * .52; cx = lambda k: x + w * k; R = []
+    rank, name, lvl, esc, stat, act = cx(.035), cx(.10), cx(.45 if compact else .415), cx(.52), cx(.56 if compact else .61), cx(.70 if compact else .755); hy = y + rh * .3
+    with u.inside(root):
+        with u.group('List', x, y, w, h) as lst:
+            T = dict(color=DIM, space=2); s = f * .66; u.text('#', rank, hy, s, align='center', **T); u.text('PLAYER', name, hy, s, **T); u.text('LEVEL', lvl, hy, s, align='center', **T); u.text('STATUS', stat, hy, s, **T)
+            if not compact: u.text('ESCAPES', esc, hy, s, align='center', **T)
+            for i in range(12):
+                Y = y + rh * .62 + i * rh; my = Y + rh / 2; b = u.box(x, Y + 3, w, rh - 6, EMPTY, 10, LINE, name=f'Row {i + 1}'); b.line.set(m_Enabled=0); r = dict(back=b, edge=b.line)
+                with u.inside(b.node):
+                    r['rank'] = u.text(str(i + 1), rank, my, f, FAINT, 'Head', 'center', max=w * .06, name='Rank')
+                    line = u.node('Who', name, my - f * .75, lvl - name - f * 1.1, f * 1.5); line.comp('HorizontalLayoutGroup', m_Spacing=round(f * .25, 1), m_ChildAlignment=3, m_ChildControlWidth=1, m_ChildControlHeight=1, m_ChildForceExpandWidth=0, m_ChildForceExpandHeight=0)
+                    with u.inside(line):
+                        def tag(k, c, nm, on=False): q = u.icon(k, name + f, my, f * .85, c, nm); d = q.node.rect[2]; q.node.active = on; q.node.comp('LayoutElement', m_MinWidth=d, m_MinHeight=d, m_PreferredWidth=d, m_PreferredHeight=d); return q
+                        r['leader'] = tag('crown', ACCENT, 'Leader'); r['mate'] = tag('people', INFO, 'Party'); r['name'] = u.text('Open spot', name, my, f, FAINT, max=200, name='Name'); r['voice'] = tag('mic', GOOD, 'Voice', True); r['voice'].set(m_Enabled=0)
+                    with u.group('Filled', x, Y, w, rh, active=False) as g:
+                        r['filled'] = g; r['level'] = u.text('1', lvl, my, f, kind='Head', align='center', max=w * .08, name='Level'); r['escapes'] = None if compact else u.text('0', esc, my, f, align='center', max=w * .1, name='Escapes'); r['dot'] = u.icon('dot', stat + f * .2, my, f * .9, DIM, 'Dot'); r['status'] = u.text('In the lobby', stat + f * .65, my, f * .86, DIM, max=act - stat - f, name='Status'); r['you'] = u.text('You', x + w - 18, my, f * .86, ACCENT, align='right', max=w * .15, name='You')
+                        bw = (x + w - act - 10) / (2.5 if compact else 2.75); bh = rh - 14; by = Y + 7
+                        with u.group('Buttons', act, by, x + w - act, bh) as g2: r['buttons'] = g2; r['mute'] = u.button('', act, by, bw * .62, bh, icon='mic', size=f * .9, name='Mute'); r['more'] = u.button('', act + bw * .68, by, bw * .62, bh, icon='plus', size=f * .9, name='More'); r['report'] = u.button('Report', act + bw * 1.36, by, x + w - 8 - act - bw * 1.36, bh, 'danger', f * .8, 'flag')
+                R.append(r)
+        if not compact: y -= 64; h += 64      # the heading above the list is hidden while a dialog is open
+        k = h / 760
+        with u.group('Reason', x, y, w, h, active=False) as pr:
+            rt = u.text('Report', x, y + 34 * k, 58 * k, kind='Head', max=w); u.text('What happened?', x, y + 96 * k, 34 * k, DIM); rb = [u.button(l, x, y + (138 + i * 92) * k, w, 78 * k, size=38 * k) for i, l in enumerate(REASONS)]; rc = u.button('Cancel', x, y + h - 84 * k, w * .32, 78 * k, size=34 * k, icon='back')
+        with u.group('Confirm', x, y, w, h, active=False) as pc:
+            u.text('Send this report?', x, y + 34 * k, 58 * k, kind='Head'); u.box(x, y + 100 * k, w, 170 * k, CARD, 16, LINE); cn = u.text('Player', x + 34 * k, y + 154 * k, 46 * k, max=w - 60 * k); cr = u.text('Reason', x + 34 * k, y + 214 * k, 36 * k, BAD, max=w - 60 * k); u.wrap('The report is saved with the lobby code and the time. You will stop hearing this player, and they are not told who reported them.', x, y + 326 * k, w, 31 * k, lines=4)
+            cs = u.button('Send report', x, y + h - 116 * k, w * .58, 100 * k, 'danger', 42 * k, 'flag'); cb = u.button('Go back', x + w * .62, y + h - 116 * k, w * .38, 100 * k, size=38 * k)
+        with u.group('Sent', x, y, w, h, active=False) as ps:
+            u.icon('check', x + w / 2, y + 190 * k, 130 * k, GOOD); u.text('Report sent', x + w / 2, y + 330 * k, 60 * k, kind='Head', align='center'); st = u.wrap('Thank you.', x + w / 2, y + 400 * k, w * .9, 34 * k, align='center', lines=2); sb = u.button('Back to the list', x + w * .25, y + h - 130 * k, w * .5, 96 * k, size=38 * k)
+        with u.group('Manage', x, y, w, h, active=False) as pm:
+            who = u.text('Player', x, y + 34 * k, 58 * k, kind='Head', max=w); facts = u.text('Level 1', x, y + 98 * k, 32 * k, DIM, max=w); m = [u.button(l, x, y + (140 + 96 * i) * k, w, 82 * k, d, 38 * k, ic) for i, (l, ic, d) in enumerate((('Invite to party', 'people', 'plain'), ('Mute for me', 'muted', 'plain'), ('Report', 'flag', 'danger'), ('Make leader', 'crown', 'plain'), ('Remove from lobby', 'cross', 'danger')))]; mb = u.button('Back', x, y + h - 84 * k, w * .32, 78 * k, size=34 * k, icon='back')
+    return L.set(list=lst, reasons=pr, confirm=pc, sent=ps, manage=pm, rows=R, reasonTitle=rt, reasonButtons=rb, reasonBack=rc, confirmName=cn, confirmReason=cr, confirmSend=cs, confirmBack=cb, sentText=st, sentBack=sb, who=who, facts=facts, invite=m[0], muteMe=m[1], reportMe=m[2], promote=m[3], remove=m[4], manageBack=mb, mic=PC.icon('icon_mic'), muted=PC.icon('icon_muted'), flag=PC.icon('icon_flag'), check=PC.icon('icon_check'))
+
+def board():
+    u = Ui('Troop Board', (1480, 968), 3.7, 'TroopBoard')
+    with u.group('Top', 0, 0, u.w, 112) as top:
+        u.text('Who\u2019s here', 44, 62, 66, kind='Head'); n = u.text('1 of 12', 420, 66, 40, DIM, max=240, name='Count'); code = u.text('APE123', u.w - 44, 60, 72, ACCENT, 'Head', 'right', space=8, max=420, fit=.6, name='Code'); kind = u.text('Private lobby', u.w - 490, 64, 32, DIM, align='right', max=430, name='Kind')
+    u.script.set(top=top, count=n, code=code, kind=kind, list=troop(u, 40, 112, u.w - 80, u.h - 142, False)); return u
+
+def console():
+    u = Ui('Mission Console', (1500, 646), 2.6, 'MissionConsole'); W = 300; M = []; u.text('Departures', 36, 52, 52, kind='Head'); lead = u.text('You choose where the troop goes.', 300, 56, 30, DIM, max=640, name='Lead')
+    for i, (p, t, m, b) in enumerate((('MapYellowHalls', 'Yellow Halls', 'The Lank', ''), ('MapPipeworks', 'Pipeworks', 'The Hark', ''), ('MapDrownedBaths', 'Drowned Baths', 'The Bather', ''))):
+        x = 36 + i * (W + 16); c = u.card(t, x, 92, W, 424, 18)
+        with u.inside(c.node): pic = u.picture(p, x + 10, 102, W - 20, 158); pic.set(m_PreserveAspect=0); u.box(x + 10, 254, W - 20, 6, MAPS[i], 3); M.append(dict(card=c, picture=pic, title=u.text(t, x + 20, 296, 42, kind='Head', max=W - 40, fit=.6, name='Title'), monster=u.text(m, x + 20, 342, 28, MAPS[i], max=W - 40, name='Monster'), blurb=u.wrap('What to expect there.', x + 20, 384, W - 40, 25, lines=4, name='Blurb')))
+    d = u.choice(['Uneasy', 'Dreadful', 'Nightmare'], 36, 532, 3 * (W + 16), 78, 32, 16); X = 1000; w = u.w - X - 36; rc = u.text('0 of 1 ready', X, 122, 40, max=w, name='Ready Count'); dots = [u.icon('dot', X + 14 + i * 36, 168, 40, OFF, f'Dot {i + 1}') for i in range(12)]
+    with u.group('Waiting', X, 200, w, 430) as wait: ready = u.button('I\u2019m ready', X, 216, w, 124, size=46, keep=True, name='Ready'); go = u.button('Start expedition', X, 362, w, 134, 'main', 44, sub='Everyone goes together', name='Start'); pub = u.switch('Public lobby', X, 571, w)
+    with u.group('Leaving', X, 200, w, 430, active=False) as leave: n = u.text('10', X + w / 2, 330, 170, ACCENT, 'Head', 'center', name='Countdown'); stop = u.button('Cancel', X, 480, w, 110, size=40)
+    u.script.set(lead=lead, readyCount=rc, countdown=n, maps=M, difficulty=d, dots=dots, waiting=wait, leaving=leave, ready=ready, start=go, cancel=stop, open=pub, check=PC.icon('icon_check')); return u
+
+def party():
+    u = Ui('Party Board', (1240, 968), 3.1, 'PartyBoard'); X, W = 40, u.w - 80; S = u.script; S.set(tabs=dict(options=[u.button(l, 36 + i * 392, 30, 380, 78, size=36) for i, l in enumerate(('Lobbies', 'Join by code', 'Party'))]))
+    with u.group('Lobbies Page') as p0:
+        S.set(quick=u.button('Quick play', X, 134, W * .48, 100, 'main', 42, sub='Join the busiest open lobby'), newOpen=u.button('New public', X + W * .5, 134, W * .24, 100, size=34), newPrivate=u.button('New private', X + W * .76, 134, W * .24, 100, size=34, icon='lock'), refresh=u.button('Refresh', X + W - 190, 254, 190, 48, size=26), reach=u.text('Open lobbies', X, 278, 32, DIM, max=W - 210, name='Reach'), none=u.wrap('No other public lobbies right now. Start one and share the code.', X, 350, W, 34, lines=2, name='None')); L = []
+        for i in range(7):
+            y = 316 + i * 88; b = u.box(X, y, W, 78, CARD, 12, LINE, name=f'Lobby {i + 1}'); b.node.active = False
+            with u.inside(b.node): L.append(dict(row=b.node, code=u.text('ABC123', X + 22, y + 39, 42, ACCENT, 'Head', space=4, max=330, fit=.6, name='Code'), what=u.text('Waiting in the lobby', X + 370, y + 39, 32, max=360, name='What'), count=u.text('1/12', X + W - 210, y + 39, 38, align='right', max=140, name='Count'), join=u.button('Join', X + W - 184, y + 9, 172, 60, size=32)))
+        y = u.h - 270; b = u.box(X, y, W, 230, CARD, 18, LINE, name='Here')
+        with u.inside(b.node): pic = u.picture('MapYellowHalls', X + 16, y + 16, 374, 198); pic.set(m_PreserveAspect=0); u.text('You are here', X + 418, y + 46, 30, DIM); S.set(here=b.node, herePicture=pic, hereCode=u.text('APE123', X + 418, y + 112, 92, ACCENT, 'Head', space=12, max=480, fit=.5, name='Code'), hereCount=u.text('1 of 12 players, private', X + 418, y + 176, 30, max=420, name='Count'), hereNext=u.text('Next stop: Yellow Halls', X + W - 24, y + 46, 30, align='right', max=340, name='Next'), leaveHere=u.button('Leave', X + W - 214, y + 136, 190, 72, size=32, icon='door'))
+        S.set(lobbies=L)
+    with u.group('Code Page', active=False) as p1:
+        u.text('Type a lobby code', X, 168, 48, kind='Head'); y = 216; sw = 92; bx, let = [], []
+        for i in range(8): b = u.box(X + i * (sw + 8), y, sw, 92, CARD, 12, LINE, name=f'Letter {i + 1}'); bx.append(b.line); u.stack.append(u.at); u.at = b.node; let.append(u.text('', X + i * (sw + 8) + sw / 2, y + 46, 62, kind='Head', align='center', name='Letter')); u.at = u.stack.pop()
+        gx = X + 8 * (sw + 8) + 6; join = u.button('Join', gx, y, X + W - gx, 92, 'main', 36); kw, kh = W / 9, 64; keys = [u.button(k, X + i % 9 * kw, y + 108 + i // 9 * kh, kw - 6, kh - 6, size=34, name=f'Key {k}') for i, k in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')]
+        S.set(letters=let, boxes=bx, keys=keys, join=join, erase=u.button('Delete', X, y + 108 + 4 * kh, W * .5 - 6, kh - 6, size=30, icon='back'), clear=u.button('Clear', X + W * .5, y + 108 + 4 * kh, W * .5 - 6, kh - 6, size=30), codeHelp=u.wrap('This lobby\u2019s code is here.', X, 700, W, 30, lines=3, name='Code Help'), leave=u.button('Leave this lobby', X, u.h - 116, W * .44, 78, 'danger', 34, 'door'))
+    with u.group('Party Page', active=False) as p2:
+        with u.group('Alone') as alone:
+            Y = 136; u.text('Stay together', X, Y + 34, 48, kind='Head'); u.wrap('A party moves between lobbies as one, so nobody gets left behind.', X, Y + 92, W, 32, lines=1); cw = (W - 32) / 3
+            for i, (ic, h, t) in enumerate((('people', 'Start a party', 'Press the button below. You are its leader.'), ('plus', 'Invite friends', 'On the player board, press + next to anyone in this lobby.'), ('door', 'Go anywhere', 'When you change lobby, your whole party comes with you.'))):
+                x = X + i * (cw + 16); b = u.box(x, Y + 140, cw, 322, CARD, 16, LINE, name=h)
+                with u.inside(b.node): u.icon(ic, x + 62, Y + 208, 72, ACCENT); u.text(h, x + 26, Y + 292, 40, kind='Head', max=cw - 40, fit=.6); u.wrap(t, x + 26, Y + 344, cw - 48, 27, lines=3)
+            begin = u.button('Start a party', X, Y + 490, W * .48, 96, 'main', 40, 'people', name='Begin')
+        with u.group('Together', active=False) as tog:
+            u.text('Your party', X, Y + 34, 48, kind='Head'); quit_ = u.button('Leave party', X + W - 260, Y, 260, 70, 'danger', 32); mates = []
+            for i in range(12):
+                cx, yy = X + i % 2 * (W / 2 + 6), Y + 96 + i // 2 * 82; b = u.box(cx, yy, W / 2 - 6, 72, CARD, 12, LINE, name=f'Mate {i + 1}')
+                with u.inside(b.node): mates.append(dict(row=b.node, name=u.text('Friend', cx + 60, yy + 36, 34, max=W / 2 - 220, name='Name'), dot=u.icon('dot', cx + 32, yy + 36, 34, GOOD, 'Dot'), remove=u.button('', cx + W / 2 - 86, yy + 9, 66, 54, icon='cross', size=26, name='Remove')))
+            ph = u.wrap('Invite people with the + button on the player board.', X, 770, W, 29, lines=2, name='Party Help')
+        b = u.box(X, u.h - 148, W, 108, CHOSEN, 14, ACCENT, name='Invitation'); b.node.active = False
+        with u.inside(b.node): y = u.h - 94; inv = u.text('A friend invited you to a party', X + 24, y, 36, max=W - 440, name='Inviter'); yes = u.button('Join', X + W - 380, y - 36, 180, 72, 'main', 34); no = u.button('No thanks', X + W - 190, y - 36, 174, 72, size=30)
+        S.set(alone=alone, together=tog, begin=begin, quit=quit_, mates=mates, partyHelp=ph, invited=b.node, inviter=inv, yes=yes, no=no)
+    S.set(pages=[p0, p1, p2]); return u
+
+def shop():
+    u = Ui('Shop Screen', (1360, 760), 3.4, 'ShopScreen'); u.text('Oddities', 40, 60, 62, kind='Head'); u.icon('amber', u.w - 60, 58, 48, AMBER); am = u.text('0', u.w - 96, 60, 58, ACCENT, 'Head', 'right', max=400, name='Amber'); u.text('amber', u.w - 40, 104, 26, DIM, align='right'); cells = []; cw = 148
+    for i in range(len(PC.WEAR)):
+        x, y = 40 + i % 5 * (cw + 10), 140 + i // 5 * 190; c = u.card(f'Ware {i + 1}', x, y, cw, 178, 14)
+        with u.inside(c.node): cells.append(dict(cell=c, picture=u.picture('Wear' + PC.X.pascal(PC.WEAR[i]), x + cw / 2 - 46, y + 4, 92, 92), name=_mid(u, 'Name', x + 8, y + 92, cw - 16, 52, 23, 23), amber=u.icon('amber', x + 26, y + 154, 24, AMBER, 'Amber'), tick=u.icon('check', x + 26, y + 154, 24, GOOD, 'Owned'), state=u.text('0', x + 46, y + 154, 27, max=70, fit=.7, name='State'), level=u.text('', x + cw - 10, y + 154, 22, BAD, align='right', max=46, fit=.6, name='Level')))
+    X = 860; W = u.w - X - 40; b = u.box(X, 140, W, u.h - 180, CARD, 18, LINE, name='Detail')
+    with u.inside(b.node):
+        pic = u.picture('WearHardhat', X + W / 2 - 110, 140, 220, 220); t = u.text('Site Helmet', X + 28, 384, 46, kind='Head', max=W - 50, fit=.6, name='Title'); wh = u.text('Worn on the head', X + 28, 426, 27, DIM, max=W - 50, name='Where'); bl = u.wrap('A few words about it.', X + 28, 466, W - 56, 28, TEXT, lines=3, name='Blurb')
+        with u.group('Cost', X + 28, 540, 170, 60) as cost: u.icon('amber', X + 46, 569, 40, AMBER); pr = u.text('0', X + 76, 570, 46, ACCENT, 'Head', max=120, name='Price')
+        ms = u.text('', X + W - 28, 570, 29, BAD, align='right', max=250, fit=.7, name='Missing'); buy = u.button('Buy', X + 28, u.h - 150, W - 56, 90, 'main', 42)
+    u.text('Pick anything to try it on in the mirror.', 40, u.h - 34, 27, DIM); u.script.set(amber=am, cells=cells, picture=pic, title=t, where=wh, blurb=bl, price=pr, missing=ms, cost=cost, buy=buy); return u
+def _mid(u, name, x, y, w, h, size, lead, color=TEXT, kind='Label'): return u.words(u.node(name, x, y, w, h), name, size, color, kind, 'center', wrap=True, lead=lead, middle=True, fit=.8)
+
+def wardrobe():
+    u = Ui('Wardrobe Screen', (1360, 760), 3.4, 'WardrobeScreen'); S = u.script; u.text('Wardrobe', 40, 60, 62, kind='Head'); S.set(tabs=dict(options=[u.button(l, 340 + i * 196, 28, 186, 68, size=34) for i, l in enumerate(('Fur', 'Head', 'Face', 'Neck', 'Back'))])); X, W = 40, u.w - 80
+    with u.group('Furs') as furs:
+        cw = (W - 50) / 6; F = []
+        for i in range(FURS):
+            x, y = X + i % 6 * (cw + 10), 122 + i // 6 * 278; c = u.card(f'Fur {i + 1}', x, y, cw, 266)
+            with u.inside(c.node): F.append(dict(cell=c, swatch=u.box(x + 18, y + 18, cw - 36, 136, '6b5038', 14, name='Swatch'), name=u.text('Fur', x + cw / 2, y + 184, 34, align='center', max=cw - 16, fit=.6, name='Name'), state=u.text('Wear', x + cw / 2, y + 228, 30, DIM, align='center', max=cw - 16, name='State')))
+        u.text('Want another color? Type any mix on the computer in Arrivals.', X, u.h - 42, 29, DIM)
+    with u.group('Wear', active=False) as wear:
+        cw = (W - 30) / 4; G = []
+        for i in range(8):
+            x, y = X + i % 4 * (cw + 10), 124 + i // 4 * 300; c = u.card(f'Item {i + 1}', x, y, cw, 288)
+            with u.inside(c.node): G.append(dict(cell=c, picture=u.picture('WearHardhat', x + cw / 2 - 80, y + 6, 160, 160), nothing=u.icon('cross', x + cw / 2, y + 84, 64, '4c4c3b', 'Nothing'), name=u.text('Item', x + cw / 2, y + 190, 33, align='center', max=cw - 30, fit=.6, name='Name'), blurb=u.wrap('', x + cw / 2, y + 226, cw - 36, 23, lead=28, align='center', lines=2, name='Blurb'), amber=u.icon('amber', x + cw / 2 - 34, y + 238, 28, AMBER, 'Amber'), price=u.text('0', x + cw / 2 - 12, y + 239, 32, DIM, max=90, name='Price')))
+    S.set(furs=furs, wear=wear, furCells=F, wearCells=G); return u
+
+def settings(u, X, Y, W, H):
+    """The settings pages, on the wall or in the wrist menu."""
+    S = u.script; S.set(tabs=dict(options=[u.button(l, X + i * (W / 3), Y, W / 3 - 10, 64, size=32) for i, l in enumerate(('Movement', 'Sound', 'Game'))])); st = (H - 100) / 6.2; y = lambda i: Y + 108 + i * st
+    with u.group('Movement Page', X, Y + 70, W, H - 70) as a:
+        t = u.row('Turning', X, y(0), W, ['Snap', 'Smooth', 'Off'])[1]; ar, an = u.row('Snap angle', X, y(1), W, ['30\u00b0', '45\u00b0', '60\u00b0', '90\u00b0']); ts = u.slide('Turn speed', X, y(1), W); ts['row'].active = False; S.set(turn=t, angle=an, angleRow=ar, turnSpeed=ts, vignette=u.slide('Comfort vignette', X, y(2), W), haptics=u.slide('Hand vibration', X, y(3), W), menuHand=u.row('Menu hand', X, y(4), W, ['Left', 'Right'])[1]); u.wrap('The vignette darkens the edges of your view while you move fast. Turn it up if swinging makes you queasy.', X, y(5) - 8, W, 23, lines=2)
+    with u.group('Sound Page', X, Y + 70, W, H - 70, active=False) as b: S.set(master=u.slide('Everything', X, y(0), W), voice=u.slide('Voices', X, y(1), W), effects=u.slide('Effects', X, y(2), W), ambience=u.slide('Ambience', X, y(3), W), mic=u.switch('Microphone', X, y(4), W, 'Turn on for voice chat'), pushToTalk=u.switch('Push to talk', X, y(5), W, 'Hold a button to speak'))
+    with u.group('Game Page', X, Y + 70, W, H - 70, active=False) as c:
+        S.set(detail=u.row('Detail', X, y(0), W, ['Auto', 'Low', 'Medium', 'High'])[1], brightness=u.slide('Brightness', X, y(1), W), names=u.switch('Name tags', X, y(2), W), captions=u.switch('Sound captions', X, y(3), W, 'Describes nearby sounds in text'), softScares=u.switch('Gentler scares', X, y(4), W, 'Quieter stings, no faces up close'), speed=u.text('72 frames a second', X, y(5), 28, DIM, max=W, name='Speed'))
+    S.set(pages=[a, b, c])
+def settings_wall(): u = Ui('Settings Screen', (1200, 670), 2.4, 'SettingsScreen'); settings(u, 36, 32, u.w - 72, u.h - 50); return u
+
+def welcome():
+    u = Ui('Welcome Board', (1500, 610), 3.2, 'WelcomeBoard', press=False); u.text('Your arms are your legs', 44, 56, 60, kind='Head'); W = 344; q = None
+    for i, (p, h, t) in enumerate((('MovePush', 'Push', 'Put a palm on the floor and pull it back past you. Your body goes the other way.'), ('MoveJump', 'Jump', 'Slap down with both hands at once. Faster hands, higher jump.'), ('MoveClimb', 'Climb', 'Hold grip on pipes, ladders and shelves. Squeeze a wall between two hands to go up it.'), ('MoveLamp', 'Lamp', 'Press the lamp button for your chest lamp. Monsters can see it too.'))):
+        x = 44 + i * (W + 12); b = u.box(x, 104, W, 404, CARD, 16, LINE, name=h)
+        with u.inside(b.node): u.picture(p, x + 10, 114, W - 20, 176).set(m_PreserveAspect=0); u.text(h, x + 22, 324, 42, ACCENT, 'Head'); q = u.wrap(t, x + 22, 366, W - 40, 26, TEXT, 32, lines=5, name='How')
+    u.script.set(lamp=q, more=u.wrap('The computer by the arch sets your name, color and lobby code. The console by the portals starts an expedition.', 44, 542, u.w - 88, 29, lead=36, lines=2, name='More')); return u
+
+# ================================================================================================ screens that follow the player
+def wrist():
+    u = Ui('Wrist Menu', (1120, 840), .40, 'WristMenu', order=40, over=True, layer=FRONT, bga=.97); S = u.script; S.set(tabs=dict(options=[u.button(l, 28 + i * 238, 24, 228, 70, size=34) for i, l in enumerate(('You', 'Players', 'Tapes', 'Settings'))]), close=u.button('', u.w - 96, 24, 68, 70, icon='cross', size=32, name='Close', silent=1)); X, W = 32, u.w - 64; Y = 120; H = u.h - Y - 24; on, off = PC.icon('icon_mic'), PC.icon('icon_muted')
+    with u.group('You Page') as p0:
+        S.set(playerName=u.text('Ape', X, Y + 36, 58, kind='Head', max=W * .6, name='Name'), level=u.text('Level 1', X + W, Y + 36, 46, ACCENT, 'Head', 'right', max=300, name='Level'), xp=u.bar(X, Y + 84, W, 22, OFF, ACCENT, name='XP', at=.3), toNext=u.text('100 XP to level 2', X, Y + 134, 28, DIM, name='To Next')); F = []
+        for i, l in enumerate(('Expeditions', 'Escapes', 'Rescues', 'Times caught', 'Amber', 'Secrets')):
+            cw = W / 3 - 8; x, y = X + i % 3 * (cw + 12), Y + 170 + i // 3 * 128; b = u.box(x, y, cw, 116, CARD, 12, LINE, name=l)
+            with u.inside(b.node): F.append(u.text('0', x + 24, y + 46, 52, kind='Head', max=cw - 40, name='Number')); u.text(l, x + 24, y + 90, 27, DIM)
+        by = Y + H - 200; S.set(facts=F, mic=u.button('Mic off', X, by, W * .32, 88, size=34, icon='muted', name='Mic'), ready=u.button('I\u2019m ready', X + W * .34, by, W * .32, 88, size=34, name='Ready'), recentre=u.button('Recentre', X + W * .68, by, W * .32, 88, size=34), leave=u.button('Leave lobby', X, by + 100, W, 88, size=34, icon='door'), invite=u.button('Join party', X, by + 100, W, 88, 'main', 36, 'people', name='Invitation', active=False))
+    with u.group('Mission Page', active=False) as p1:
+        S.set(goal=u.text('Find a way out', X, Y + 34, 54, kind='Head', max=W - 170, fit=.6, name='Goal'), clock=u.text('20:00', X + W, Y + 34, 46, DIM, align='right', max=160, name='Clock'), hint=u.wrap('What to do next.', X, Y + 92, W, 32, lines=3, name='Hint'), steps=[u.box(X + i * 112, Y + 238, 100, 24, OFF, 8, name=f'Step {i + 1}') for i in range(8)]); D = []
+        with u.group('Lift Code', X, Y + 296, W, 90) as code:
+            u.text('Lift code', X, Y + 340, 30, DIM)
+            for i in range(4):
+                b = u.box(X + 150 + i * 92, Y + 298, 80, 84, CARD, 12, LINE, name=f'Digit {i + 1}')
+                with u.inside(b.node): D.append(u.text('?', X + 190 + i * 92, Y + 340, 54, FAINT, 'Head', 'center', name='Digit'))
+        by = Y + H - 100; S.set(code=code, digits=D, missionMic=u.button('Mic off', X, by, W * .32, 92, size=36, icon='muted', name='Mic'), exit=u.button('Leave expedition', X + W * .34, by, W * .66, 92, 'danger', 36, 'door', name='Exit'))
+    with u.group('Players Page', active=False) as p2: S.set(people=troop(u, X, Y, W, H, True))
+    with u.group('Tapes Page', active=False) as p3:
+        S.set(tapeCount=u.text('0 of 12 found', X, Y + 20, 34, DIM, name='Count')); T = []
+        for i in range(12):
+            cw = W / 3 - 8; x, y = X + i % 3 * (cw + 12), Y + 50 + i // 3 * 152; b = u.box(x, y, cw, 142, CARD, 12, LINE, name=f'Tape {i + 1}')
+            with u.inside(b.node): T.append(dict(icon=u.icon('tape', x + cw - 30, y + 27, 34, '3f4034', 'Tape'), title=u.text('Tape', x + 16, y + 28, 27, ACCENT, max=cw - 70, fit=.7, name='Title'), text=u.wrap('', x + 16, y + 57, cw - 30, 18.5, TEXT, 23, lines=4, name='Words'), unknown=u.text('Yellow Halls', x + cw / 2, y + 84, 27, DIM, align='center', max=cw - 30, name='Unknown')))
+        S.set(tapes=T)
+    with u.group('Settings Page', active=False) as p4:
+        n = p4.node('Settings', rect=(0, 0, u.w, u.h)); n.abs = (0, 0); v = Ui('', (u.w, u.h), .4, 'SettingsScreen', over=True, bg=None, node=n); settings(v, X, Y, W, H)
+    S.set(pages=[p0, p1, p2, p3, p4], micOn=on, micOff=off); return u
+
+def results():
+    u = Ui('Results', (1200, 800), 1.5, 'ResultsScreen', order=40, over=True, layer=FRONT, bga=.97, press=False); m = u.w / 2; S = u.script; S.set(title=u.text('You got out', m, 58, 74, ACCENT, 'Head', 'center', name='Title'), place=u.text('The Yellow Halls', m, 126, 30, DIM, align='center', name='Place'), home=u.text('Back to the lobby in 30', m, u.h - 40, 30, DIM, align='center', name='Home')); L = []; col = [48, 560, 760, 950, 1150]
+    for i, t in enumerate(('PLAYER', 'AMBER FOUND', 'RESCUES', 'EARNED', 'XP')): u.text(t, col[i], 164, 23, DIM, align='right' if i else 'left', space=2, max=190)
+    n = u.node('Lines', 36, 184, u.w - 72, 462); n.comp('VerticalLayoutGroup', m_Spacing=5, m_ChildAlignment=1, m_ChildControlWidth=1, m_ChildControlHeight=1, m_ChildForceExpandWidth=1, m_ChildForceExpandHeight=0)
+    def tall(node, x, w, right=False): node.ui.update(m_AnchorMin=(0, 0), m_AnchorMax=(0, 1), m_AnchoredPosition=(x, 0), m_SizeDelta=(w, 0), m_Pivot=(1 if right else 0, .5)); return node
+    with u.inside(n):
+        for i in range(12):
+            b = u.box(36, 184 + i * 38, u.w - 72, 34, CARD, 10, name=f'Line {i + 1}'); r = b.node; r.comp('LayoutElement', m_MinHeight=32, m_PreferredHeight=61); q = r.node('Icon', rect=(0, 0, 30, 30)); tall(q, 14, 30); d = dict(row=r, back=b, icon=u.graphic(q, m_Sprite=PC.icon('icon_door'), m_PreserveAspect=1, m_Color=rgba(GOOD)))
+            for k, nm in enumerate(('name', 'shards', 'rescues', 'coins', 'xp')): t = r.node(nm.title(), rect=(0, 0, 330 if not k else 150, 30)); tall(t, 60 if not k else col[k] - 36, t.rect[2], k > 0); t.ui.update(m_SizeDelta=(t.rect[2], -10)); d[nm] = u.words(t, '0' if k else 'Ape', 34, ACCENT if k > 2 else TEXT, align='right' if k else 'left', fit=.5)
+            L.append(d)
+        t = u.node('Tiles', 36, 420, u.w - 72, 200); t.comp('LayoutElement', m_MinHeight=130, m_PreferredHeight=230); V4 = []
+        with u.inside(t):
+            for i, l in enumerate(('Time inside', 'Got out', 'Amber found', 'Friends freed')):
+                b = t.node(l, rect=(0, 0, 10, 10)); b.ui.update(m_AnchorMin=(i / 4, 0), m_AnchorMax=((i + 1) / 4, 1), m_AnchoredPosition=(0, 0), m_SizeDelta=(-12, -10), m_Pivot=(.5, .5)); u.sliced(b, 'box', 14, rgba(CARD)); u.rim(b, LINE, 14); a = b.node('Number', rect=(0, 0, 10, 10)); a.ui.update(m_AnchorMin=(0, .3), m_AnchorMax=(1, .92), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); V4.append(u.words(a, '0', 84, kind='Head', align='center', fit=.4)); c = b.node('Label', rect=(0, 0, 10, 10)); c.ui.update(m_AnchorMin=(0, .06), m_AnchorMax=(1, .3), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); u.words(c, l, 27, DIM, align='center', fit=.6)
+    y = 700; S.set(level=u.text('Level 1', 48, y, 42, ACCENT, 'Head', max=190, name='Level'), toNext=u.text('100 XP to level 2', u.w - 44, y, 27, DIM, align='right', max=200, fit=.7, name='To Next')); a = u.bar(250, y - 13, u.w - 500, 26, CARD, ACCENT, LINE, 'XP', .6); S.set(after=a, before=u.part(a.parent, '8f7a2a', 13, .3, 'Before'), lines=L, tiles=t, totals=V4, door=PC.icon('icon_door'), skull=PC.icon('icon_skull')); a.parent.children.sort(key=lambda c: c.name == 'Edge'); return u
+
+def hud():
+    root = Node('Hud', layer=FRONT); H = root.comp('Hud'); u = Ui('View', (1100, 924), 1.0, None, order=60, over=True, bg=None, press=False); root.put(u.root); m = u.w / 2
+    def pill(name, y, h, size, dot, a):
+        n = u.node(name, m - 300, y - h / 2, 600, h); n.ui.update(m_AnchorMin=(.5, 1), m_AnchorMax=(.5, 1), m_AnchoredPosition=(0, -y), m_SizeDelta=(600, h), m_Pivot=(.5, .5)); u.sliced(n, 'box', h / 2, rgba('0e0f0b', a)); g = n.comp('CanvasGroup', m_Alpha=0, m_Interactable=0, m_BlocksRaycasts=0); q = None
+        if dot: d = n.node('Dot', rect=(0, 0, 38, 38)); d.ui.update(m_AnchorMin=(0, .5), m_AnchorMax=(0, .5), m_AnchoredPosition=(32, 0), m_SizeDelta=(38, 38), m_Pivot=(.5, .5)); q = u.graphic(d, m_Sprite=PC.icon('icon_dot'), m_Color=rgba(ACCENT))
+        t = n.node('Words', rect=(0, 0, 10, 10)); t.ui.update(m_AnchorMin=(0, 0), m_AnchorMax=(1, 1), m_AnchoredPosition=(16 if dot else 0, 0), m_SizeDelta=(-72 if dot else -36, 0), m_Pivot=(.5, .5)); return dict(group=g, box=n, text=u.words(t, 'Message', size, align='center', dots=True), dot=q)
+    caps = [pill(f'Caption {i + 1}', u.h - 40 - 46 * i, 42, 32, False, .72) for i in range(3)]; notes = [pill(f'Note {i + 1}', u.h - 184 - 70 * i, 60, 38, True, .86) for i in range(4)]
+    n = u.node('Title', 0, 0, u.w, 380); tg = n.comp('CanvasGroup', m_Alpha=0, m_Interactable=0, m_BlocksRaycasts=0)
+    with u.inside(n): big = u.text('BEYOND APE', m, 118, 82, ACCENT, 'Head', 'center', max=u.w - 40, fit=None, name='Big'); big.set(m_overflowMode=0); small = u.wrap('', m, 262, u.w * .8, 34, TEXT, kind='Label', align='center', lines=3, name='Small')
+    p = Ui('Prompt', (720, 96), .56, None, order=50, over=True, bg=None, press=False); root.put(p.root); b = p.node('Pill', 40, 8, 640, 80); b.ui.update(m_AnchorMin=(.5, .5), m_AnchorMax=(.5, .5), m_AnchoredPosition=(0, 0), m_SizeDelta=(640, 80), m_Pivot=(.5, .5)); p.sliced(b, 'box', 40, rgba('0e0f0b', .82)); p.rim(b, LINE, 40); t = stretch(b.node('Words', rect=(0, 0, 10, 10))); t.ui.update(m_SizeDelta=(-40, 0)); ht = p.words(t, 'Prompt', 50, align='center', dots=True)
+    H.set(view=u.canvas, prompt=p.canvas, notes=notes, captions=caps, big=big, small=small, title=tg, hintBox=b, hint=ht); return root
+
+def watch():
+    u = Ui('Watch Face', (460, 237), .1112, 'WatchFace', bg='10140f', press=False, r=20); u.script.set(canvas=u.canvas, goal=u.wrap('Find a way out', 24, 46, u.w - 48, 38, TEXT, 40, 'Label', lines=2, name='Goal'), steps=[u.box(24 + i * 52, u.h - 100, 44, 16, '33352a', 6, name=f'Step {i + 1}') for i in range(8)], clock=u.text('20:00', u.w - 22, u.h - 42, 52, ACCENT, 'Head', 'right', max=190, name='Clock'), small=u.text('1 exploring', 24, u.h - 42, 32, DIM, max=220, name='Small'), code=u.text('_ _ _ _', 24, u.h - 42, 56, kind='Head', max=250, name='Code')); return u
+
+def nametag():
+    u = Ui('Name Tag', (512, 112), .46, 'NameTag', order=8, bg=None, press=False); g = u.root.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0); b = u.node('Pill', 40, 14, 432, 84); b.ui.update(m_AnchorMin=(.5, .5), m_AnchorMax=(.5, .5), m_AnchoredPosition=(0, 0), m_SizeDelta=(432, 84), m_Pivot=(.5, .5)); u.sliced(b, 'box', 42, rgba('0e0f0b', .78)); e = u.rim(b, GOOD, 42)
+    def left(name, x, w, h, px=0): n = b.node(name, rect=(0, 0, w, h)); n.ui.update(m_AnchorMin=(0, .5), m_AnchorMax=(0, .5), m_AnchoredPosition=(x, 0), m_SizeDelta=(w, h), m_Pivot=(px, .5)); return n
+    lv = u.words(left('Level', 48, 60, 60, .5), '1', 40, ACCENT, 'Head', 'center', fit=.6); cr = u.graphic(left('Leader', 103, 36, 36, .5), m_Sprite=PC.icon('icon_crown'), m_PreserveAspect=1, m_Color=rgba(ACCENT)); nm = u.words(left('Name', 86, 330, 70), 'Ape', 54, dots=True); vo = u.graphic(left('Voice', 380, 40, 40, .5), m_Sprite=PC.icon('icon_mic'), m_PreserveAspect=1, m_Color=rgba(GOOD))
+    u.script.set(canvas=u.canvas, group=g, box=b, edge=e, crown=cr, voice=vo, level=lv, label=nm, mic=PC.icon('icon_mic'), muted=PC.icon('icon_muted')); return u
+
+def loading_card():
+    """Not a Panel: the loading room drives it. Returns (root, group, title, tip, bar)."""
+    u = Ui('Card', (1200, 420), 1.2, None, order=45, over=True, bg='0e0f0b', bga=.80, r=34, rim=False, press=False); g = u.root.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0); t = u.text('THE YELLOW HALLS', 600, 104, 124, ACCENT, 'Head', 'center', max=1120, fit=.4, name='Title'); p = u.wrap('A tip for the road.', 600, 222, 1010, 46, TEXT, 58, align='center', lines=2, name='Tip'); b = u.bar(120, 380, 960, 12, '4a4838', ACCENT, name='Progress', at=.02); return u, g, t, p, b
+
+# ================================================================================================ screens on things
+def plinth():
+    u = Ui('Label', (440, 130), .56, None, bg=None); c = u.card('Pick', 0, 0, 440, 130, 24)
+    with u.inside(c.node): t = u.text('Site Helmet', 220, 44, 42, align='center', max=410, fit=.6, name='Title'); a = u.icon('amber', 186, 92, 34, AMBER, 'Amber'); p = u.text('0', 212, 93, 42, ACCENT, 'Head', max=150, name='Price'); o = u.text('Owned', 220, 93, 36, GOOD, align='center', name='Owned')
+    return u, dict(label=u.canvas, title=t, price=p, owned=o, amber=a, pick=c)
+
+TUBE, SOFT, LOW = 'ffc247', 'd59a3a', '5a3c14'
+def tube_art():
+    """The glow and scan lines of an old terminal, painted once."""
+    from PIL import Image, ImageDraw
+    w, h = 1000, 722; y, x = np.mgrid[0:h, 0:w]; d = np.hypot((x - w / 2), (y - h * .46)); g = np.clip((d - 60) / (w * .66 - 60), 0, 1); base = np.array([13, 8, 3]) * (1 - .55 * g[..., None]) + np.array([255, 150, 30]) * .055 * (1 - g[..., None]); m = Image.new('L', (w * 2, h * 2), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w * 2 - 1, h * 2 - 1), 68, fill=255); m = np.asarray(m.resize((w, h), Image.LANCZOS)); T = PC.T + '/Lobby'; os.makedirs(full(T), exist_ok=True)
+    def out(name, rgb, a): p = f'{T}/{name}.png'; q = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), np.clip(a, 0, 255)]).astype('u1')); q.save(full(p), optimize=True); written.add(p); meta_tex(p, 'color', wrap=1, aniso=4, android=50, sprite=True, alpha=True); return sprite(p)
+    e = np.clip((np.hypot(x - w / 2, y - h / 2) - w * .36) / (w * .32), 0, 1) * .45; s = np.where(y % 6 < 2, .16, 0); return out('TubeBack', base, m), out('TubeGlass', np.zeros((h, w, 3)), (1 - (1 - e) * (1 - s)) * m)
+def computer_screen(root_fields):
+    """The lobby computer's screen. `root_fields` collects what LobbyComputer needs."""
+    F = root_fields; back, glass = tube_art(); u = Ui('Screen', (1000, 722), .546, None, bg=None); W, H = u.w, u.h; n = u.node('Tube', 0, 0, W, H); u.graphic(n, m_Sprite=back, m_Color=rgba('ffffff'), ray=1)
+    with u.group('Idle') as idle:
+        u.text('TYPE HERE', W / 2, H * .34, 168, TUBE, 'Head', 'center')
+        for i, t in enumerate(('Your name', 'Your color', 'Lobby code')): u.text(t, W / 2, H * (.58 + .13 * i), 78, TUBE, align='center')
+    with u.group('Work', active=False) as work:
+        tabs = []; w = (W - 100) / 3
+        for i, t in enumerate(('NAME', 'COLOR', 'CODE')): tabs.append(u.button(t, 40 + i * (w + 10), 34, w, 84, 'tube', size=50, silent=1, r=10)); tabs[-1].f['label'].set(m_fontAsset=FT.ref('Head'), m_sharedMaterial=FT.matref('Head')); tabs[-1].f['label'].node.kind = 'Head'
+        with u.group('Name Page') as pn: u.text('Your name', 48, 196, 46, SOFT); tn = u.text('APE_', 48, 312, 132, TUBE, 'Head', max=W - 96, fit=.38, space=2, name='Typed', rich=True); u.text('This is what friends see above your head.', 48, 446, 40, SOFT, 'Body', max=W - 96, fit=.7)
+        with u.group('Color Page', active=False) as pc:
+            rows, labels, values, bars, hits = [], [], [], [], []
+            for i, l in enumerate(('RED', 'GREEN', 'BLUE')):
+                y = 190 + i * 118; rows.append(u.box(30, y - 50, W - 330, 100, 'ffb938', 12, a=.12, name=f'{l.title()} Row')); labels.append(u.text(l, 52, y + 2, 46, SOFT, 'Head', max=150, fit=.7))
+                for k in range(9):
+                    x = 212 + k * 39; b = u.box(x, y - 26, 32, 52, 'ffb938', 5, a=.1, name=f'{l.title()} {k + 1}', ray=1); b.set(m_RaycastPadding=(-3, -18, -3, -18)); bars.append(b); bt = b.node.comp('Button', m_Transition=0, m_TargetGraphic=b, m_Navigation=dict(NAV)); hits.append(b.node.comp('UiButton', button=bt, face=None, style=0, silent=1))
+                values.append(u.text('5', 604, y + 2, 72, TUBE, 'Head', 'center', max=80, name=f'{l.title()} Value'))
+            you = u.box(W - 276, 152, 236, 296, '6b5038', 18, SOFT, name='You')
+            with u.inside(you.node): yt = u.text('YOU', W - 158, 300, 74, 'fff3d8', 'Head', 'center')
+        with u.group('Code Page', active=False) as pk: u.text('Lobby code', 48, 196, 46, SOFT); tc = u.text('_', 48, 312, 132, TUBE, 'Head', max=W - 96, fit=.38, space=14, name='Typed', rich=True); rm = u.text('You\u2019re in a lobby', 48, 420, 44, TUBE, max=W - 96, fit=.6, name='Room'); u.text('A new code opens a private lobby. PUBLIC finds an open one.', 48, 476, 34, SOFT, 'Body', max=W - 96, fit=.6)
+        u.box(40, H - 168, W - 80, 3, LOW, 0, name='Rule'); note = u.wrap('Type your name, then press ENTER.', 48, H - 116, W - 96, 44, TUBE, 50, 'Label', lines=2, name='Note')
+    u.graphic(u.node('Glass', 0, 0, W, H), m_Sprite=glass, m_Color=rgba('ffffff'))
+    F.update(idle=idle, work=work, namePage=pn, colorPage=pc, codePage=pk, tabs=tabs, typedName=tn, typedCode=tc, room=rm, note=note, values=values, labels=labels, rows=rows, bars=bars, barButtons=hits, you=you, youText=yt); return u
+def key_deck(keys, metres, depth):
+    """Something for pointers to press over each keycap. `keys` = [(id, label, x, z, w, d)] in metres from the deck's middle."""
+    W = 1024; H = round(W * depth / metres); u = Ui('Key Pads', (W, H), metres, None, bg=None); k = W / metres; out = []
+    for id, label, x, z, w, d in keys:
+        n = u.node(f'Key {label or id}', (x + metres / 2) * k - w * k / 2, H / 2 - z * k - d * k / 2, w * k, d * k); g = u.sliced(n, 'box', 8, rgba('ffffff'), ray=1); T = lambda a: C((1, 1, 1, a)); n.comp('Selectable', m_Transition=1, m_TargetGraphic=g, m_Navigation=dict(NAV), m_Colors=dict(m_NormalColor=T(0), m_HighlightedColor=T(.22), m_PressedColor=T(.42), m_SelectedColor=T(0), m_DisabledColor=T(0), m_ColorMultiplier=1, m_FadeDuration=.06)); out.append(n.comp('ComputerKey', id=id))
+    return u, out
+
+VALVES = [('Red', 'd8432c', (.78, .10, .05), 'circle'), ('Blue', '3f86d8', (.07, .28, .72), 'square'), ('Green', '4fae52', (.10, .50, .12), 'triangle'), ('Yellow', 'e8bc2a', (.86, .58, .04), 'hexagon')]
+def keypad_screen():
+    u = Ui('Screen', (520, 157), .172, None, bg=None, press=False); q = u.box(0, 0, 520, 157, '0a1d12', 0, name='Glass'); d = [u.text('\u2013', 520 * (.17 + .22 * i), 82, 116, '2b5a40', 'Head', 'center', max=110, name=f'Digit {i + 1}') for i in range(4)]; w = u.text('ACCEPTED', 260, 82, 88, '7dffb0', 'Head', 'center', max=500, fit=.6, space=8, name='Word'); w.node.active = False; return u, dict(screen=q, digits=d, word=w)
+def key_legends(at): u = Ui('Legends', (360, 400), .18, None, bg=None, press=False); [u.text(str(k), (x + .09) * 2000, (.1 - (y + .04)) * 2000, 56, '26251f', 'Head', 'center', max=80) for k, (x, y) in enumerate(at)]; return u
+def valve_plate(): u = Ui('Plate', (420, 148), .34, None, bg=None, press=False); u.box(0, 0, 420, 148, 'a89f88', 14, '2a2a22', name='Card'); s = u.icon('shape_circle', 74, 74, 88, VALVES[0][1], 'Shape'); return u, dict(shape=s, label=u.text('Red', 140, 75, 82, '1d1c16', 'Head', max=268, fit=.6, name='Name'))
+def bleed_board():
+    u = Ui('Panel', (2000, 463), 5.4, None, bg='1c241d', press=False, rim=True); u.text('Bleed order', 60, 78, 78, kind='Head'); u.wrap('Turn each wheel fully, left to right. A wrong wheel resets them all.', 60, 146, 34, 34, DIM, lines=1).node.rect = (60, 146 - .65 * 34, 1080, 50); sh, tk, nm = [], [], []
+    for i in range(4):
+        x, y = 150 + i * 272, 290
+        if i: u.box(x - 186, y - 5, 84, 10, '69705f', 5, name='Pipe'); a = u.icon('back', x - 104, y, 44, '69705f', 'Arrow'); n = a.node; X, Y, w, h = n.rect; n.ui.update(m_Pivot=(.5, .5), m_AnchoredPosition=(X + w / 2, -(Y + h / 2))); n.scale = (-1, 1, 1)
+        sh.append(u.icon('shape_' + VALVES[i][3], x, y, 122, VALVES[i][1], f'Shape {i + 1}')); tk.append(u.icon('check', x, y, 80, GOOD, f'Tick {i + 1}')); tk[-1].set(m_Enabled=0); nm.append(u.text(VALVES[i][0], x, y + 112, 46, kind='Head', align='center', max=240, name=f'Name {i + 1}'))
+    S = 400; X = u.w - S - 380; Y = 32; b = u.box(X, Y, S, S, '141a15', 12, '69705f', name='Plan'); pl = b.node.node('Floor', rect=(0, 0, S, S)); stretch(pl).ui.update(m_SizeDelta=(-12, -12)); pl.comp('CanvasRenderer'); raw = pl.comp('RawImage', m_RaycastTarget=0, m_Color=rgba('ffffff')); pins = []
+    for i, v in enumerate(VALVES): n = pl.node(f'{v[0]} Pin', rect=(0, 0, 30, 30)); n.ui.update(m_AnchorMin=(.5, .5), m_AnchorMax=(.5, .5), m_AnchoredPosition=(0, 0), m_SizeDelta=(30, 30), m_Pivot=(.5, .5)); pins.append(u.graphic(n, m_Sprite=PC.icon('shape_' + v[3]), m_Color=rgba(v[1])))
+    n = pl.node('You', rect=(0, 0, 36, 36)); n.ui.update(m_AnchorMin=(.5, .5), m_AnchorMax=(.5, .5), m_AnchoredPosition=(0, 0), m_SizeDelta=(36, 36), m_Pivot=(.5, .5)); u.graphic(n, m_Sprite=PC.icon('icon_dot'), m_Color=rgba(TEXT)); u.icon('dot', X + S + 52, 74, 44, TEXT); u.text('You are here', X + S + 92, 74, 36, DIM)
+    for i, v in enumerate(VALVES): u.icon('shape_' + v[3], X + S + 52, 146 + i * 66, 40, v[1]); u.text(v[0], X + S + 92, 146 + i * 66, 38)
+    return u, dict(shapes=sh, ticks=tk, names=nm, plan=raw, pins=pins, here=n)
+
+SCREENS = dict(TroopBoard=board, MissionConsole=console, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag)
+def build():
+    out = {}
+    for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()
+    have = set(map(chr, FT.CHARS)) | {'\n'}; assert ALL_TEXT <= have, sorted(ALL_TEXT - have); return out
+if __name__ == '__main__': PC.sprites(); print(len(build()), 'screens')
