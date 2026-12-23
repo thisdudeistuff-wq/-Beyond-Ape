@@ -29,7 +29,7 @@ namespace BeyondApe
         public Rigidbody Body { get; private set; }
         public DeskControls Desk { get; } = new DeskControls();
         public bool InHeadset { get; private set; }
-        /// <summary>Metres travelled since arriving somewhere.</summary>
+        /// <summary>Metres the arms have carried the player since arriving somewhere. Leaning and walking about the room do not count.</summary>
         public float Travelled { get; private set; }
         /// <summary>Metres the hands have worked against something solid since arriving somewhere.</summary>
         public float Worked { get; private set; }
@@ -114,9 +114,10 @@ namespace BeyondApe
                 eyes.transform.SetLocalPositionAndRotation(Desk.HeadPos, Desk.HeadRot); local = Desk.HeadPos;
             }
             Solver.enabled = Blocked.Length == 0; if (!Solver.enabled) Solver.velocity = Vector3.zero; Solver.rig = transform.position;
+            Vector3 look = eyes.transform.forward; look.y = 0; Solver.facing = InHeadset && look.sqrMagnitude > 0.04f ? look.normalized : Vector3.zero;
             Solver.Fall(dt, Solver.grounded && !Solver.springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
             Solver.Step(dt, local, controls[0].ToSolver(carrying[0]), controls[1].ToSolver(carrying[1]));
-            Solver.Carry(dt); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0));
+            Solver.Carry(dt); if (Solver.enabled) { Vector3 went = Solver.rig - transform.position; went.y = 0; Travelled += Mathf.Min(went.magnitude, 0.5f); } transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0));
             headBall.center = local; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z);
             for (int i = 0; i < Solver.contactCount; i++) { Contact c = Solver.contacts[i]; controls[c.hand].Pulse(Mathf.Min(1, 0.15f + c.speed * 0.14f), 0.018f + Mathf.Min(0.04f, c.speed * 0.007f)); if (Placed) try { Slapped?.Invoke(c); } catch (Exception e) { Debug.LogException(e); } } // sounds and dust follow from moving; if one fails, moving carries on
             if (Solver.impact > 2.4f && Placed && Time.time - landedAt > 0.12f) { landedAt = Time.time; try { Landed?.Invoke(Solver.impact, Solver.struck); } catch (Exception e) { Debug.LogException(e); } }
@@ -177,7 +178,7 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Tick; Quaternion turn = transform.rotation; Vector3 drift = Solver.carried;
-            Vector3 from = Head; Head = eyes.transform.position; if (Placed && !held) { Vector3 d = Head - from; d.y = 0; Travelled += Mathf.Min(d.magnitude, 0.5f); } HeadRot = eyes.transform.rotation; Velocity = Solver.velocity; Grounded = Solver.grounded;
+            Head = eyes.transform.position; HeadRot = eyes.transform.rotation; Velocity = Solver.velocity; Grounded = Solver.grounded;
             for (int i = 0; i < 2; i++)
             {
                 HandState h = Solver.hands[i]; HandControls c = controls[i]; Quaternion q = turn * c.rot; palm[i] += ((h.touching && !h.latched ? 1 : 0) - palm[i]) * Mathf.Min(1, dt * 26);

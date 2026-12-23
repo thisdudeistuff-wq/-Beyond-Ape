@@ -70,8 +70,12 @@ namespace BeyondApe.Core
         public Vector3 normal = Vector3.up;
         public Vector3 velocity;
         public bool touching, latched, wasTouching, tracked, inWater;
-        /// <summary>Set after a tracking jump; the hand exerts no force until the controller is somewhere reachable again.</summary>
-        public bool suspended;
+        /// <summary>
+        /// How far the controller is inside something the hand cannot enter. Arms that hang down reach below the floor of a game played this close
+        /// to the ground, so this is normal: the hand rests on the surface and pushes from there, and eases onto its controller.
+        /// </summary>
+        public float buried;
+        internal Vector3 outward;
         public Surface surface;
         public float slideSpeed;
         internal Vector3 anchor;
@@ -94,6 +98,8 @@ namespace BeyondApe.Core
         public float yaw;
         public Vector3 velocity;
         public Vector3 head;
+        /// <summary>The way the player looks, level with the ground. Zero when it should not matter.</summary>
+        public Vector3 facing;
         /// <summary>While false the player is held in place by the game (caught, loading) but can still look around.</summary>
         public bool enabled = true;
         /// <summary>0 dry, 1 fully under.</summary>
@@ -157,8 +163,8 @@ namespace BeyondApe.Core
                     if (arm.sqrMagnitude > tune.maxArmLength * tune.maxArmLength) target[i] = head + arm.normalized * tune.maxArmLength;
                     // A tracking glitch is not a swing: put the hand back instead of launching the player across the room.
                     float jump = (target[i] - h.prevTarget - (rig - lastRig)).magnitude;
-                    if (!h.tracked || h.suspended || jump > tune.maxHandSpeed * dt + 0.12f) Seat(h, target[i]);
-                    h.velocity = (target[i] - h.prevTarget) / dt;
+                    if (!h.tracked || jump > tune.maxHandSpeed * dt + 0.12f) Seat(h, target[i]); else Ease(h, target[i], dt);
+                    h.velocity = (target[i] - h.prevTarget) / dt; target[i] += h.outward * h.buried;
                 }
                 else { h.velocity = Vector3.zero; h.touching = h.wasTouching = h.latched = false; }
                 h.tracked = inp.tracked;
@@ -265,20 +271,37 @@ namespace BeyondApe.Core
             ready = true;
         }
 
-        /// <summary>Place a hand at its target, but never on the far side of a wall.</summary>
+        /// <summary>Place a hand at its target without pushing off anything, but never on the far side of a wall.</summary>
         private void Seat(HandState h, Vector3 at)
         {
-            h.touching = h.wasTouching = h.latched = false;
-            Vector3 m = at - head;
-            if (world.Sweep(head, tune.handRadius * 0.9f, m, 0, out SweepHit hit)) h.pos = head + m.normalized * Mathf.Max(0, hit.distance - 0.002f);
-            else h.pos = at;
-            h.suspended = (h.pos - at).magnitude > 0.18f;
-            h.prevTarget = at;
+            h.touching = h.wasTouching = h.latched = false; h.prevTarget = at; h.buried = 0;
+            if (!Under(at, out Vector3 near, out Vector3 n, out float deep)) { h.pos = at; return; }
+            h.outward = n; h.buried = deep; Vector3 m = at + n * deep - near; float r = tune.handRadius * 0.9f; near += n * 0.002f;
+            h.pos = world.Sweep(near, r, m, 0, out SweepHit hit) ? near + m.normalized * Mathf.Max(0, hit.distance - 0.002f) : near + m;
         }
+
+        /// <summary>Is a controller inside something, seen from the head? Says where the hand has to stop, which way is out and how far.</summary>
+        private bool Under(Vector3 at, out Vector3 stop, out Vector3 normal, out float deep)
+        {
+            Vector3 m = at - head; stop = at; normal = Vector3.up; deep = 0; if (!world.Sweep(head, tune.handRadius * 0.9f, m, 0, out SweepHit hit)) return false;
+            stop = head + m.normalized * Mathf.Max(0, hit.distance - 0.002f); normal = hit.normal; deep = Vector3.Dot(stop - at, normal); return deep > 1e-4f;
+        }
+
+        /// <summary>
+        /// Bring a buried hand and its controller back together: at once as far as the controller comes out by itself, and otherwise slowly,
+        /// which lifts the body until it stands on its hands. Moving the arm pushes all the while.
+        /// </summary>
+        private void Ease(HandState h, Vector3 at, float dt)
+        {
+            if (h.buried <= 0) return; if (!Under(at, out _, out Vector3 n, out float deep)) { h.buried = 0; return; }
+            if (Vector3.Dot(n, h.outward) < 0.9f) { Seat(h, at); return; } h.outward = n; h.buried = Mathf.Max(0, Mathf.Min(deep, h.buried - EaseSpeed * dt));
+        }
+        /// <summary>Slower than the slowest push that launches anybody.</summary>
+        private const float EaseSpeed = 0.3f;
 
         private void Latch(int i, HandState h, in HandInput inp, Vector3 at)
         {
-            if (!(inp.tracked && !h.suspended && inp.grip > 0.6f && enabled))
+            if (!(inp.tracked && inp.grip > 0.6f && enabled))
             {
                 if (h.latched) h.pos += h.normal * (tune.handRadius * 0.4f); // back to resting on the surface, not sunk into it
                 h.latched = false; return;
@@ -305,7 +328,7 @@ namespace BeyondApe.Core
             {
                 HandState h = hands[i];
                 reach[i] = Vector3.zero; colliding[i] = false;
-                if (!h.tracked || h.suspended) continue;
+                if (!h.tracked) continue;
                 if (h.latched) { reach[i] = h.pos - target[i]; colliding[i] = true; continue; }
                 // The small downward bias keeps a resting hand in contact while gravity works on the body.
                 Vector3 travel = target[i] - h.pos + Vector3.down * (2f * tune.gravity * dt * dt);
@@ -315,7 +338,7 @@ namespace BeyondApe.Core
 
             bool bothPlanted = (colliding[0] || L.wasTouching) && (colliding[1] || R.wasTouching);
             Vector3 move = reach[0] + reach[1];
-            if (bothPlanted) move *= 0.5f;
+            if (bothPlanted) move = move * 0.5f + Striding();
 
             // The head must be able to make the trip, including the part the player physically walked.
             if (SweepHand(lastHead, tune.headRadius, head + move - lastHead, out Vector3 stop, false))
@@ -330,7 +353,7 @@ namespace BeyondApe.Core
             {
                 HandState h = hands[i];
                 target[i] += move;
-                if (!h.tracked || h.suspended) { if (h.suspended) h.pos += move; else h.pos = target[i]; h.touching = false; h.slideSpeed = 0; continue; }
+                if (!h.tracked) { h.pos = target[i]; h.touching = false; h.slideSpeed = 0; continue; }
                 if (h.latched) { h.touching = true; h.slideSpeed = 0; continue; }
                 Vector3 travel = target[i] - h.pos; float speed = travel.magnitude / dt;
                 if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, !bothPlanted))
@@ -360,6 +383,16 @@ namespace BeyondApe.Core
                     !world.Sweep(head, tune.handRadius * tune.precision, target[i] - head, -tune.handRadius, out _)) { h.pos = target[i]; colliding[i] = false; }
                 h.touching = colliding[i];
             }
+        }
+
+        /// <summary>
+        /// Arms that swing in turn without ever leaving the floor cancel out, and whoever tries to walk like that gets nowhere.
+        /// Then the arm that pulls the player the way they look wins.
+        /// </summary>
+        private Vector3 Striding()
+        {
+            if (facing == Vector3.zero || !hands[0].wasTouching || !hands[1].wasTouching || hands[0].latched || hands[1].latched || hands[0].normal.y < 0.7f || hands[1].normal.y < 0.7f) return Vector3.zero;
+            float a = Vector3.Dot(reach[0], facing), b = Vector3.Dot(reach[1], facing); return a * b < 0 ? facing * (0.5f * Mathf.Min(Mathf.Abs(a), Mathf.Abs(b))) : Vector3.zero;
         }
 
         private void Emit(int hand, Surface surface, float speed, Vector3 point, Vector3 normal)

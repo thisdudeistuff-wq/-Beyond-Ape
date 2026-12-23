@@ -271,6 +271,29 @@ namespace BeyondApe.Tests
             var look = new Look { fur = 1234, hat = "crown", face = "crown", neck = "", back = "backpack" }; Look o = Catalog.Sanitize(look, new[] { "crown" }); Assert.AreEqual("crown", o.hat); Assert.AreEqual("", o.face); Assert.AreEqual("", o.back); Assert.AreEqual(look, Look.Unpack(look.Pack()));
         }
 
+        // ================================================================================================ moving
+        /// <summary>How far somebody gets in six seconds who stands up straight, eyes at a real height, and paddles with arms that hang the given distance below the eyes.</summary>
+        private static float Paddle(float down, float hz, bool lift)
+        {
+            var body = new ArmSolver(new MeshWorld(new[] { MeshWorld.Box(new Vector3(0, -0.5f, 0), new Vector3(90, 1, 90), Surface.Carpet, true) }), new ArmTuning()) { facing = Vector3.forward }; var eyes = new Vector3(0, 1.65f, 0); body.Teleport(Vector3.up * 0.75f, 0, eyes); Vector3 from = Vector3.zero;
+            for (float t = -1.5f; t < 6; t += 1 / hz)
+            {
+                HandInput Hand(int i)
+                {
+                    float c = Mathf.Repeat(t * 1.1f + i * 0.5f, 1), k = Mathf.Clamp01(t * 3); bool pull = c < 0.5f; float z = pull ? 0.36f - 1.3f * c : -0.29f + 1.3f * (c - 0.5f), y = pull || !lift ? -0.04f : 0.14f * Mathf.Sin((c - 0.5f) * 2 * Mathf.PI);
+                    return new HandInput { pos = eyes + new Vector3(i == 0 ? -0.21f : 0.21f, y * k - down, z * k), tracked = true };
+                }
+                body.Fall(1 / hz, body.grounded); body.Step(1 / hz, eyes, Hand(0), Hand(1)); body.Carry(1 / hz); if (t < 0) from = body.head;
+            }
+            Vector3 way = body.head - from; return new Vector2(way.x, way.z).magnitude;
+        }
+        /// <summary>The floor of the game is half a metre below the eyes, and hanging arms are longer than that. Hands that start out under the floor have to push like any other.</summary>
+        [Test]
+        public void SomebodyStandingUpCanMove()
+        {
+            foreach (float hz in new[] { 72f, 90f, 120f }) foreach (float down in new[] { 0.6f, 0.75f, 0.9f, 1.05f }) { Assert.Greater(Paddle(down, hz, true), 3, $"hands {down} m below the eyes at {hz} Hz"); Assert.Greater(Paddle(down, hz, false), 1, $"never lifting a hand, {down} m below the eyes at {hz} Hz"); }
+        }
+
         private static Vector3 Throw(float rate, float late) { var s = new Swing(); Vector3 p = Vector3.zero; double t = 0; for (; t < 0.5; t += 1 / rate) { if (t > 0.2) p.x += 6 / rate; s.Add(p, t); } for (double e = t + late; t < e; t += 1 / rate) s.Add(p, t); return s.Release(t); }
         [Test]
         public void ThrowsKeepTheirSpeed()
