@@ -51,6 +51,23 @@ namespace BeyondApe.Core
     /// <summary>What a beast can do besides grabbing people.</summary>
     public enum Power : byte { Leap, Howl, Dread, Mask }
 
+    /// <summary>The three monsters a player can be. The ape is still in there somewhere.</summary>
+    public enum BeastKind : byte { Howler, Skulk, Goliath }
+
+    /// <summary>One of the monsters a player can be: when it is unlocked, how it moves, and what its three powers are called.</summary>
+    public sealed class BeastInfo
+    {
+        public string name, line, strong, weak; public int level;
+        public string The => "The " + name;
+        /// <summary>How much bigger than an ape, how hard its arms throw it, how fast it runs when nobody is playing it, and how long a hit leaves it helpless.</summary>
+        public float size, push, pace, stun;
+        /// <summary>For Leap, Howl and Dread, in that order: what this one calls them, what they do, and seconds to wait afterwards.</summary>
+        public string[] powers, does; public float[] waits;
+        public string step, breath, roar, leap; public float voice;
+        /// <summary>How loud it is when it moves, and from how many metres away it can be heard.</summary>
+        public float loud, carry;
+    }
+
     public sealed class ModeInfo
     {
         public readonly string title, line; public readonly string[] rules; public readonly int minutes, beasts, crowd;
@@ -79,8 +96,32 @@ namespace BeyondApe.Core
             new ModeInfo("Infection", "Everyone you catch joins you.", 3, 1, 7, "The dead rise as monsters", "There is no lift", "They win if one lasts three minutes"),
             new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "Lamplight in your eyes gives you away"),
         };
-        /// <summary>Two hunters share what one has alone, so each is a little weaker.</summary>
-        public static readonly string[] Powers = { "Pounce", "Howl", "Lights out", "Disguise" };
+        /// <summary>One for each BeastKind, in the same order. Two hunters share what one has alone, so their waits are longer.</summary>
+        public static readonly BeastInfo[] Beasts =
+        {
+            new BeastInfo
+            {
+                name = "Howler", line = "It was an ape once. It remembers how to climb.", level = 1, size = 1.62f, push = 1, pace = 1, stun = 3.6f, strong = "Good at everything", weak = "One slap makes it let go",
+                powers = new[] { "Pounce", "Howl", "Lights out" }, does = new[] { "Leap at whoever you look at", "See everyone through the walls", "Kill the lamps and the lights" }, waits = new[] { 5f, 20, 34 }, step = "beast_step", breath = "beast_breath", roar = "beast_roar", leap = "leap", voice = 1, loud = 1, carry = 46,
+            },
+            new BeastInfo
+            {
+                name = "Skulk", line = "Thin, quick, and very quiet.", level = 4, size = 1.42f, push = 1.12f, pace = 1.1f, stun = 5.5f, strong = "Fast, and nobody hears it walk", weak = "A hit leaves it helpless for longer",
+                powers = new[] { "Spring", "Vanish", "Whisper" }, does = new[] { "The longest leap of the three", "Almost invisible for six seconds", "Find the nearest ape, and let it know" }, waits = new[] { 4f, 22, 18 }, step = "skulk_step", breath = "skulk_breath", roar = "skulk_roar", leap = "skulk_leap", voice = 1.24f, loud = 0.36f, carry = 15,
+            },
+            new BeastInfo
+            {
+                name = "Goliath", line = "There is a fire where its heart was.", level = 8, size = 1.86f, push = 0.82f, pace = 0.88f, stun = 2.6f, strong = "Takes two hits to make it let go", weak = "Slow, and heard from far away",
+                powers = new[] { "Charge", "Ground slam", "Rage" }, does = new[] { "Straight ahead, very hard", "Knock down everyone close by", "Nothing can stop you for eight seconds" }, waits = new[] { 7f, 16, 36 }, step = "goliath_step", breath = "goliath_breath", roar = "goliath_roar", leap = "goliath_charge", voice = 0.78f, loud = 1.35f, carry = 68,
+            },
+        };
+        public static BeastInfo Of(BeastKind k) => Beasts[Mathf.Min((int)k, Beasts.Length - 1)];
+        public static bool Unlocked(BeastKind k, int level) => (int)k < Beasts.Length && level >= Beasts[(int)k].level;
+        /// <summary>What somebody of this level may be, when this is what they asked for.</summary>
+        public static BeastKind Allowed(BeastKind k, int level) => Unlocked(k, level) ? k : BeastKind.Howler;
+        /// <summary>The monster that comes next, or null when there are none left to unlock.</summary>
+        public static BeastInfo NextBeast(int level) { foreach (BeastInfo b in Beasts) if (b.level > level) return b; return null; }
+        public const string MaskName = "Disguise";
         public static readonly string[] Difficulty = { "Uneasy", "Dreadful", "Nightmare" };
         public static readonly string[] ReportReasons = { "Harassment", "Cheating or exploiting", "Inappropriate behaviour", "Voice chat abuse", "Something else" };
         public static readonly string[] Eggs = { "gnome", "cat", "bananas", "tv", "orb0", "orb1", "orb2", "orb3" };

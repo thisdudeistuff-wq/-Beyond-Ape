@@ -32,6 +32,7 @@ namespace BeyondApe.Tests
 
         private sealed class Host : IGameHost
         {
+            public BeastKind kind; public BeastKind KindOf(int pid) => kind; public readonly List<(Fx k, int n, int about, int onlyTo)> told = new List<(Fx, int, int, int)>(); public readonly List<(int pid, Power k, float wait)> used = new List<(int, Power, float)>();
             public readonly List<(Fx k, Vector3 pos, int n)> cues = new List<(Fx, Vector3, int)>();
             public readonly List<int> saved = new List<int>(), killing = new List<int>(), died = new List<int>(), back = new List<int>(), backBy = new List<int>(), roles = new List<int>(); public readonly List<float> waits = new List<float>(); public readonly List<Vector3> fell = new List<Vector3>(); public Action<int, Vector3, float> moved;
             public bool finished, win; public List<ResultRow> rows; public Dictionary<int, List<string>> tapes; public Objective goal;
@@ -39,7 +40,7 @@ namespace BeyondApe.Tests
             public void ItemChanged(Item i) { }
             public void ObjectiveChanged(Objective o) => goal = o;
             public void PowerChanged(int zone, float power) { }
-            public void Cue(Fx k, Vector3 pos, int n, int zone, int about, int onlyTo) => cues.Add((k, pos, n));
+            public void Cue(Fx k, Vector3 pos, int n, int zone, int about, int onlyTo) { cues.Add((k, pos, n)); told.Add((k, n, about, onlyTo)); }
             public void EntityAdded(Entity e) { }
             public void Saved(int pid, int by) => saved.Add(pid);
             public readonly List<(int pid, Grip l, Grip r)> held = new List<(int, Grip, Grip)>(); public readonly List<(int pid, Vector3 at, float yaw)> torn = new List<(int, Vector3, float)>();
@@ -49,7 +50,7 @@ namespace BeyondApe.Tests
             public void Died(int pid, int monster, Vector3 at, float wait) { died.Add(pid); fell.Add(at); waits.Add(wait); }
             public void Returned(int pid, int by, Vector3 head, float yaw) { back.Add(pid); backBy.Add(by); moved?.Invoke(pid, head, yaw); }
             public void RoleChanged(GamePlayer p) => roles.Add(p.pid);
-            public void PowerUsed(int pid, Power k, float wait) { }
+            public void PowerUsed(int pid, Power k, float wait) => used.Add((pid, k, wait));
             public void Escaped(int pid) { }
             public void MonsterAppeared(Monster m) { }
             public void Finished(bool w, List<ResultRow> r, Dictionary<int, List<string>> t) { finished = true; win = w; rows = r; tapes = t; }
@@ -257,6 +258,54 @@ namespace BeyondApe.Tests
             // A bottle in flight stops it too.
             Item b = g.items.First(i => i.kind == ItemKind.Bottle); b.pos = a + Vector3.forward * 1.2f; Assert.IsTrue(g.Take(3, b.id, 0)); g.Drop(3, b.id, a + Vector3.forward * 1.2f, (Vector3.back + Vector3.up * 0.35f) * 8); All(0.4f); Assert.IsTrue(g.players[1].body.Stunned, "the bottle hit it"); g.Leave(1); Assert.IsTrue(r.host.finished); Assert.IsTrue(r.host.win, "no monster left");
         }
+        // ================================================================================================ the three monsters
+        [Test]
+        public void MonstersAreUnlockedByLevel()
+        {
+            Assert.AreEqual(3, Catalog.Beasts.Length); Assert.AreEqual(1, Catalog.Of(BeastKind.Howler).level, "everybody starts with one"); for (int i = 1; i < Catalog.Beasts.Length; i++) Assert.Greater(Catalog.Beasts[i].level, Catalog.Beasts[i - 1].level);
+            for (int i = 0; i < Catalog.Beasts.Length; i++)
+            {
+                var kind = (BeastKind)i; int level = Catalog.Of(kind).level; Assert.AreEqual(kind, Catalog.Allowed(kind, level)); Assert.AreEqual(kind, Catalog.Allowed(kind, 99)); if (level > 1) Assert.AreEqual(BeastKind.Howler, Catalog.Allowed(kind, level - 1), "one level short");
+            }
+            Assert.AreEqual(BeastKind.Howler, Catalog.Allowed((BeastKind)200, 99), "nonsense from the network");
+        }
+        /// <summary>A hunt with one monster of a kind and three survivors who stand where they are told.</summary>
+        private static Game Den(BeastKind kind, Func<Vector3, Vector3[]> places, out HuntRun r, out Action<float> pass)
+        {
+            HuntRun run = r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; g.players[1].kind = kind; r.host.kind = kind; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; Vector3[] at = places(a);
+            pass = s => run.Play(s, () => { for (int i = 0; i < 4; i++) Stand(run, i + 1, at[i], i == 0 ? Vector3.right : Vector3.left); }); pass(Game.Head + 1); return g;
+        }
+        [Test]
+        public void TheSkulkVanishesUntilItStrikes()
+        {
+            Game g = Den(BeastKind.Skulk, a => new[] { a + Vector3.up * 0.3f, a + Vector3.right * 1.2f, a + Vector3.forward * 1.2f, a + Vector3.forward * 1.4f }, out HuntRun r, out Action<float> pass); Assert.IsTrue(g.Use(1, Power.Howl)); Assert.IsTrue(r.host.told.Any(c => c.k == Fx.Vanish && c.n == Game.VeilFor && c.about == 1)); Assert.IsFalse(r.host.told.Any(c => c.k == Fx.Howl), "it never howls");
+            pass(Game.VeilFor - 1); Assert.IsFalse(r.host.told.Any(c => c.k == Fx.Appear)); pass(1.5f); Assert.AreEqual(1, r.host.told.Count(c => c.k == Fx.Appear)); pass(Catalog.Of(BeastKind.Skulk).waits[(int)Power.Howl]); Assert.IsTrue(g.Use(1, Power.Howl)); Assert.IsTrue(g.Seize(1, 2)); Assert.AreEqual(2, r.host.told.Count(c => c.k == Fx.Appear), "taking hold of somebody shows it");
+            g.Slapped(3, 1, 4); Assert.AreEqual(PlayerState.Alive, g.players[2].status, "one slap is enough"); pass(Catalog.Of(BeastKind.Skulk).stun - 0.5f); Assert.IsTrue(g.players[1].body.Stunned); pass(1); Assert.IsFalse(g.players[1].body.Stunned);
+        }
+        [Test]
+        public void OnlyTheNearestHearsTheSkulkWhisper()
+        {
+            Game g = Den(BeastKind.Skulk, a => new[] { a, a + Vector3.right * 3, a + Vector3.right * 1.5f, a + Vector3.right * 4 }, out HuntRun r, out _); Assert.IsTrue(g.Use(1, Power.Dread)); var heard = r.host.told.Where(c => c.k == Fx.Murmur).ToList(); Assert.AreEqual(2, heard.Count); Assert.IsTrue(heard.All(c => c.about == 3)); CollectionAssert.AreEquivalent(new[] { 1, 3 }, heard.Select(c => c.onlyTo));
+        }
+        [Test]
+        public void TheGoliathShakesThoseNearIt()
+        {
+            Game g = Den(BeastKind.Goliath, a => new[] { a, a + Vector3.right * 1.2f, a + Vector3.right * 2.2f, a + Vector3.right * (Game.QuakeReach + 2) }, out HuntRun r, out _); Assert.IsTrue(g.Use(1, Power.Howl)); var hit = r.host.told.Where(c => c.k == Fx.Shaken).ToDictionary(c => c.onlyTo, c => c.n); CollectionAssert.AreEquivalent(new[] { 2, 3 }, hit.Keys); Assert.Greater(hit[2], hit[3], "closer is worse"); Assert.IsTrue(g.players.Values.Where(p => !p.beast).All(p => p.status == PlayerState.Alive), "it kills nobody");
+        }
+        [Test]
+        public void TheGoliathNeedsTwoSlapsAndNoneWorkInARage()
+        {
+            Game g = Den(BeastKind.Goliath, a => new[] { a + Vector3.up * 0.4f, a + Vector3.right * 1.2f, a + Vector3.forward * 1.2f, a + Vector3.forward * 1.4f }, out HuntRun r, out Action<float> pass); Assert.IsTrue(g.Seize(1, 2)); pass(1.4f); g.Slapped(3, 1, 4); Assert.AreEqual(PlayerState.Held, g.players[2].status, "one is not enough"); pass(0.8f); Assert.AreEqual(PlayerState.Held, g.players[2].status, "but it buys time"); g.Slapped(4, 1, 4); Assert.AreEqual(PlayerState.Alive, g.players[2].status); Assert.IsTrue(g.players[1].body.Stunned); pass(3.2f);
+            Assert.IsTrue(g.Seize(1, 2)); g.Slapped(3, 1, 4); pass(1.65f); g.Slapped(3, 1, 4); Assert.AreEqual(PlayerState.Held, g.players[2].status, "too long after the first"); g.Slapped(4, 1, 4); Assert.AreEqual(PlayerState.Alive, g.players[2].status); pass(3.2f);
+            Assert.IsTrue(g.Use(1, Power.Dread)); Assert.IsTrue(r.host.told.Any(c => c.k == Fx.Rage && c.n == Game.RageFor)); Assert.IsTrue(g.Seize(1, 2)); for (int i = 0; i < 5; i++) { g.Slapped(3, 1, 4); g.Slapped(4, 1, 4); pass(0.2f); } Assert.AreEqual(PlayerState.Held, g.players[2].status); pass(5); Assert.AreEqual(PlayerState.Lost, g.players[2].status, "nothing stops a rage");
+        }
+        [Test]
+        public void ThoseWhoAreTurnedBecomeTheirOwnMonster()
+        {
+            var r = Quiet(GameMode.Infection, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; void All(float s) => r.Play(s, () => { Stand(r, 1, a, Vector3.right); Stand(r, 2, a + Vector3.right * 1.2f, Vector3.left); Stand(r, 3, a + Vector3.forward * 1.2f, Vector3.back); Stand(r, 4, a + Vector3.forward * 1.4f, Vector3.back); });
+            r.host.moved = null; All(Game.Head + 1); Assert.AreEqual(BeastKind.Howler, g.players[1].kind); r.host.kind = BeastKind.Goliath; Assert.IsTrue(g.Seize(1, 2)); All(12); Assert.IsTrue(g.players[2].beast); Assert.AreEqual(BeastKind.Goliath, g.players[2].kind); Assert.AreEqual(BeastKind.Howler, g.players[1].kind, "nobody else changes"); Assert.IsFalse(g.Can(2, Power.Dread), "the third power is for the first monster");
+        }
+
         [Test]
         public void ADisguiseHoldsUntilALampFindsItsEyes()
         {

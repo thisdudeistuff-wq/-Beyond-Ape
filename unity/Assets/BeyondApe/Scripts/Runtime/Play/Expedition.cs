@@ -28,9 +28,11 @@ namespace BeyondApe
         public static void Role(out string big, out string small)
         {
             GameMode m = d.Mode; Hunter.Me(out PlayerRow me); string wait = $"You are loose in {Mathf.CeilToInt(Hunter.Until)} seconds.";
-            if (me.beast) { big = m == GameMode.Shapeshifter ? "You are the shapeshifter" : m == GameMode.TwoPlayers ? "You are one of the monsters" : "You are the monster"; small = (m == GameMode.Shapeshifter ? "You look like one of them. Drop the disguise to kill." : m == GameMode.Infection ? "Close a hand on them. Whoever you kill joins you." : "Close a hand on them. Leave nobody.") + (Hunter.Until > 1 ? " " + wait : ""); return; }
-            big = m == GameMode.Shapeshifter ? "One of you is not an ape" : m == GameMode.TwoPlayers ? "Two of them are coming" : m == GameMode.Infection ? "Do not let them touch you" : "It used to be one of you"; small = m == GameMode.Infection ? "Whoever dies gets up again on their side. Last three minutes." : m == GameMode.Shapeshifter ? "Hold your lamp on their eyes. If they shine, hit it. Find amber to call the lift." : "Run. Find amber to call the lift.";
+            if (me.beast) { big = m == GameMode.Shapeshifter ? "You are the shapeshifter" : $"You are {Catalog.Of(me.kind).The}"; small = (m == GameMode.Shapeshifter ? "You look like one of them. Drop the disguise to kill." : m == GameMode.Infection ? "Close a hand on them. Whoever you kill joins you." : m == GameMode.TwoPlayers ? "There are two of you. Close a hand on them. Leave nobody." : "Close a hand on them. Leave nobody.") + (Hunter.Until > 1 ? " " + wait : ""); return; }
+            big = m == GameMode.Shapeshifter ? "One of you is not an ape" : m == GameMode.TwoPlayers ? "Two of them are coming" : m == GameMode.Infection ? "Do not let them touch you" : Foe(out BeastInfo foe) ? $"{foe.The} is hunting you" : "It used to be one of you"; small = m == GameMode.Infection ? "Whoever dies gets up again on their side. Last three minutes." : m == GameMode.Shapeshifter ? "Hold your lamp on their eyes. If they shine, hit it. Find amber to call the lift." : m == GameMode.OnePlayer && Foe(out BeastInfo it) ? it.weak + ". Find amber to call the lift." : "Run. Find amber to call the lift.";
         }
+        /// <summary>The monster everybody is running from.</summary>
+        private static bool Foe(out BeastInfo b) { b = null; RoomState r = RoomState.Instance; for (int i = 0; i < r.Count; i++) if (r.Row(i).beast) { b = Catalog.Of(r.Row(i).kind); return true; } return false; }
         /// <summary>What to do right now, told from this player's side.</summary>
         public static void Goal(out string title, out string hint)
         {
@@ -62,7 +64,7 @@ namespace BeyondApe
         /// <summary>Something has closed its hands on somebody, or closed a second one.</summary>
         public static void Held(int seat, int monster, int beast, Grip l, Grip r)
         {
-            bool again = held.TryGetValue(seat, out float since) && Time.time - since < 6 && Killing.By(beast, out _, out _); Killing.Hold(seat, monster, beast, l, r); if (again) return; held[seat] = Time.time; bool soft = Settings.Data.softScares; string who = beast > 0 ? "beast_roar" : Names[(int)d.Map] + "_grab"; NetPlayer b = beast > 0 ? NetPlayer.BySeat(beast) : null, v = NetPlayer.BySeat(seat); Vector3 p = b && b.Seen ? b.Shown.head : v && v.HasShown ? v.Shown.head : P.Head;
+            bool again = held.TryGetValue(seat, out float since) && Time.time - since < 6 && Killing.By(beast, out _, out _); Killing.Hold(seat, monster, beast, l, r); if (again) return; held[seat] = Time.time; bool soft = Settings.Data.softScares; string who = beast > 0 ? NetPlayer.BySeat(beast)?.Form?.roar ?? "beast_roar" : Names[(int)d.Map] + "_grab"; NetPlayer b = beast > 0 ? NetPlayer.BySeat(beast) : null, v = NetPlayer.BySeat(seat); Vector3 p = b && b.Seen ? b.Shown.head : v && v.HasShown ? v.Shown.head : P.Head;
             if (Me(seat)) { P.held = true; P.hurt = 1; props.DropAll(); App.Instance.wrist.Close(); Sound.Play(who, p, soft ? 0.3f : 1, 1, 3); P.Buzz(1, 0.4f); return; }
             Sound.Play(who, p, soft ? 0.35f : 0.9f, 1, 2, 45); if (Hunter.Is) { if (Me(beast)) P.Buzz(1, 0.3f); } else App.Say($"{Name(seat)} has been grabbed. Hit it!", Tone.Bad);
         }
@@ -123,11 +125,25 @@ namespace BeyondApe
                 case Fx.Slam: At("hark_slam", p, 1, 45, 3); fx.Impact(p, Vector3.up, Footfall.Under(p + Vector3.up * 0.4f, p), 1); if ((p - P.Head).sqrMagnitude < 64) P.Buzz(0.5f, 0.09f); break; case Fx.Freeze: At("bather_freeze", p, 0.8f, 26, 1.6f); break; case Fx.Stun: At("stun", p, 0.95f, 40, 2.4f); if (mine) { P.Buzz(1, 0.5f); P.hurt = 0.7f; P.dazed = 3.6f; App.Say("You were hit. Wait for it to pass.", Tone.Bad); } break; case Fx.Smack: At("smack", p, 1, 34, 2); fx.Flesh(p, (p - P.Head).normalized, 1); break;
                 case Fx.Loose: Hunter.Loose(d); Sound.Play("loose", p, soft ? 0.5f : 1, 1, 14, 120, 0.6f); if (Hunter.Is) App.Title("Hunt", "", 1.6f); else if (about != 0) App.Say("It is loose", Tone.Bad); else App.Say("One of you has stopped pretending inside", Tone.Bad); break;
                 case Fx.Howl: Sound.Play("howl", p, soft ? 0.6f : 1.1f, 1, 9, 110, 0.5f); if (Hunter.Shows && (mine || d.Mode == GameMode.TwoPlayers || d.Mode == GameMode.Infection)) Hunter.Instance.Sense(n); if (!Hunter.Is && (p - P.Head).magnitude < 30) { P.Buzz(0.5f, 0.5f); P.hurt = Mathf.Max(P.hurt, 0.25f); } break;
-                case Fx.Leap: At("leap", p, 1, 40, 2.6f); if (mine) Hunter.Instance.Leap(); fx.Impact(p + Vector3.down, Vector3.up, Footfall.Under(p, p + Vector3.down * 0.9f), 0.8f); break;
+                case Fx.Leap: BeastKind leaper = (BeastKind)Mathf.Clamp(n, 0, Catalog.Beasts.Length - 1); At(Catalog.Of(leaper).leap, p, leaper == BeastKind.Skulk ? 0.6f : 1, leaper == BeastKind.Skulk ? 18 : 40, 2.6f); if (mine) Hunter.Instance.Leap(leaper); fx.Impact(p + Vector3.down, Vector3.up, Footfall.Under(p, p + Vector3.down * 0.9f), 0.8f); break;
                 case Fx.Dread: At("dread", p, soft ? 0.6f : 1, 45, 4); fx.Smoke(p, 26, 2.4f); if (!Hunter.Is && (p - P.Head).magnitude < 16) { if (P.torch) App.Say("Your lamp has died", Tone.Bad); dread = n; Sound.Ui("whisper", soft ? 0.2f : 0.6f); } break;
                 case Fx.Mask: if (mine) App.Say("You look like one of them again"); break;
                 case Fx.Reveal: NetPlayer.BySeat(about)?.Startle(); At("reveal", p, soft ? 0.5f : 1, 50, 3); break;
                 case Fx.Eyes: NetPlayer.BySeat(about)?.Shine(n); At("eyes", p, 0.9f, 18, 1.4f); if (mine) App.Say("Your eyes are shining. Get away from the light.", Tone.Bad); break;
+                case Fx.Vanish: NetPlayer.BySeat(about)?.Vanish(n); At("vanish", p, 0.8f, 16, 1.6f); fx.Smoke(p + Vector3.down * 0.3f, 12, 1.2f); if (mine) App.Say("They can hardly see you"); break;
+                case Fx.Appear: NetPlayer.BySeat(about)?.Vanish(0); At("appear", p, 0.8f, 20, 1.6f); if (mine) App.Say("You can be seen again"); break;
+                case Fx.Murmur: // only the Skulk and the one it found are told
+                    if (mine) { Sound.Play("murmur", P.Head - P.Forward * 0.55f + Vector3.up * 0.05f, soft ? 0.5f : 1.1f, 1, 1.2f, 20, 0.2f); P.Buzz(0.35f, 0.5f); P.hurt = Mathf.Max(P.hurt, 0.3f); App.Say("It knows where you are", Tone.Bad); }
+                    else if (Hunter.Instance) { Hunter.Instance.Know(about, n); Sound.Ui("murmur", 0.6f); App.Say($"{Name(about)} is {Mathf.RoundToInt((p - P.Head).magnitude)} metres away", Tone.Good); }
+                    break;
+                case Fx.Quake:
+                    Sound.Play("quake", p, soft ? 0.7f : 1.25f, 1, 7, 85, 0.6f); Surface ground = Footfall.Under(p + Vector3.up * 0.6f, p + Vector3.up * 0.1f); fx.Impact(p, Vector3.up, ground, 1); for (int i = 0; i < 14; i++) { Vector3 way = Angle.Forward(i * Mathf.PI / 7); fx.Dust(p + way * 1.1f + Vector3.up * 0.1f, (way + Vector3.up * 0.35f).normalized, 3.4f, Effects.DustOf(ground)); }
+                    float off = (p - P.Head).magnitude; if (off < 18) P.Buzz(1 - off / 24, 0.35f); if (off < 12 && !mine) P.Jolt(Vector3.down); Level.Current.Flicker(Level.Current.Nav.ZoneAt(p + Vector3.up), 0.6f);
+                    if (Hunter.Shows && (mine || d.Mode is GameMode.TwoPlayers or GameMode.Infection)) foreach (NetPlayer q in NetPlayer.All) if (q.HasShown && !q.Row.beast && (q.Shown.head - p).magnitude < 14) Hunter.Instance.Know(q.Seat, 4);
+                    break;
+                case Fx.Shaken: float hard = n / 100f; Vector3 from = P.Head - p; from.y = 0; from = from.sqrMagnitude < 0.01f ? P.Forward : from.normalized; P.Throw(from * (4.6f * hard) + Vector3.up * (3.4f * hard)); P.dazed = 0.45f + hard; P.hurt = Mathf.Max(P.hurt, 0.5f); P.Buzz(1, 0.4f); Sound.Ui("shaken", 0.9f); App.Say("The ground threw you. Get up and run.", Tone.Bad); break;
+                case Fx.Rage: NetPlayer.BySeat(about)?.Rage(n); Sound.Play("rage", p, soft ? 0.6f : 1.2f, 1, 8, 90, 0.5f); if (mine) { App.Title("Rage", "Nothing can make you let go.", 1.8f); P.Buzz(1, 0.6f); } else if (!Hunter.Is && (p - P.Head).magnitude < 26) { P.Buzz(0.5f, 0.5f); App.Say("It is raging. Hitting it will not help.", Tone.Bad); } break;
+                case Fx.Shrug: At("shrug", p, 1, 34, 2.4f); if (mine) P.Buzz(0.8f, 0.2f); if (n == 0) { if (mine) App.Say("One more hit and you will let go", Tone.Bad); else if (!Hunter.Is && (p - P.Head).magnitude < 14) App.Say("It hardly noticed. Hit it again!", Tone.Bad); } break;
                 case Fx.Rise: At("rise", p, soft ? 0.5f : 1, 45, 3); fx.Smoke(p + Vector3.up * 0.4f, 20, 1.6f); break;
             }
         }

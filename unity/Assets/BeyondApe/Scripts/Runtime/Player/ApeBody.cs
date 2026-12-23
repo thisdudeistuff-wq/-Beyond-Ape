@@ -19,6 +19,7 @@ namespace BeyondApe
         [Tooltip("How much bigger than an ape this one was modelled.")] public float size = 1;
         [Tooltip("The monster a player turns into. It wears no hats, and its fur is a dark memory of the player's own.")] public bool beast;
         public Renderer[] fur = new Renderer[0]; public Renderer[] headParts = new Renderer[0];
+        [Tooltip("Eyes, and whatever else burns by itself.")] public Renderer[] burning = new Renderer[0]; [Tooltip("What a monster is made of while it cannot be seen.")] public Material vanished;
         public ProbeLit lighting; public Renderer lens; public Transform lamp, watch; public Light beam; public LODGroup lods; public Transform[] contactShadows = new Transform[0];
 
         // ---- inputs, set before LateUpdate
@@ -29,6 +30,8 @@ namespace BeyondApe
         [NonSerialized] public bool own, watchOn, beamAllowed = true;
         /// <summary>How far the mouth hangs open by itself, how much it shakes, and how limp it is.</summary>
         [NonSerialized] public float snarl, tremble, limp;
+        /// <summary>How hard this one is to see, and how hot it burns inside. Both from 0 to 1.</summary>
+        [NonSerialized] public float faint, heat;
         // ---- what a monster's hands do to it. Set again every frame by whoever has hold of it; it all lets go by itself.
         /// <summary>How much the body hangs from somebody's hands instead of from its own head, and which way round.</summary>
         [NonSerialized] public float hang; [NonSerialized] public Quaternion hung = Quaternion.identity;
@@ -41,7 +44,7 @@ namespace BeyondApe
         public Look Look { get; private set; }
         public Vector3 Mouth => headPos + headRot * new Vector3(0, -0.05f, 0.12f);
 
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor"), GoreAt = Shader.PropertyToID("_GoreAt");
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor"), GoreAt = Shader.PropertyToID("_GoreAt"), Faint = Shader.PropertyToID("_Faint");
         private Vector4 shownGore; private float coat; private Dictionary<string, Transform> named; private Vector3 bellyAt;
         private struct Grip { public Vector3 f, t, p, curl, thumb; }
         private readonly Grip[] bind = new Grip[2]; private readonly Limb[] limb = new Limb[2];
@@ -92,8 +95,28 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Time.deltaTime; clock += dt; Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
-            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
+            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); Fade(); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
         }
+
+        // ---- not being seen, and burning
+        private Renderer[] all; private Material[][] solid; private Material thin; private float shownFaint, shownHeat; private readonly List<Color> embers = new List<Color>();
+        /// <summary>Swaps everything it wears for something close to nothing, and back. To its own eyes it stays a little clearer.</summary>
+        private void Fade()
+        {
+            if (vanished && !Mathf.Approximately(faint, shownFaint))
+            {
+                bool was = shownFaint > 0, now = faint > 0; shownFaint = faint; if (now != was)
+                {
+                    if (now) { all = Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r is SkinnedMeshRenderer); solid = Array.ConvertAll(all, r => r.sharedMaterials); if (!thin) thin = new Material(vanished) { name = "Vanished" }; foreach (Renderer r in all) r.sharedMaterial = thin; }
+                    else for (int i = 0; i < all.Length; i++) all[i].sharedMaterials = solid[i];
+                    if (!now) shownGore = -Vector4.one; // blood may have fallen on it in the meantime
+                }
+                if (now) thin.SetFloat(Faint, own ? faint * 0.72f : faint);
+            }
+            if (Mathf.Approximately(heat, shownHeat) || shownFaint > 0) return; shownHeat = heat; int n = 0; foreach (Renderer r in burning) foreach (Material m in r.sharedMaterials) { if (embers.Count <= n) embers.Add(m.GetColor(Emission)); m.SetColor(Emission, embers[n++] * (1 + heat * 2.2f)); }
+        }
+        private void OnDisable() { faint = heat = 0; Fade(); }
+        private void OnDestroy() { if (thin) Destroy(thin); }
 
         /// <summary>Blood dries slowly, and washes off quickly.</summary>
         private void Stained(float dt)
@@ -168,7 +191,7 @@ namespace BeyondApe
             for (int i = 0; i < contactShadows.Length; i++)
             {
                 Vector3 p = i == 0 ? headPos : hands[i - 1]; float max = (i == 0 ? 1.7f : 0.5f) * size, r = (i == 0 ? 0.24f : 0.075f) * size; Transform t = contactShadows[i];
-                SweepHit h = default; bool on = shown && PhysicsWorld.Instance.Sweep(p, 0, Vector3.down * max, 0, out h) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
+                SweepHit h = default; bool on = shown && faint < 0.5f && PhysicsWorld.Instance.Sweep(p, 0, Vector3.down * max, 0, out h) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
                 float k = Mathf.Max(0, 1 - h.distance / max); t.SetPositionAndRotation(h.point + h.normal * 0.006f, Quaternion.FromToRotation(Vector3.up, h.normal)); t.localScale = Vector3.one * (r * 2 * (1 + h.distance * 0.5f) * (0.35f + 0.65f * k));
             }
         }

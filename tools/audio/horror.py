@@ -150,6 +150,54 @@ def _(i):
 @sfx('role_prey')
 def _(i): d = 4.6; t = T(d); x = np.zeros((N(d), 2)); s = sum(saw(f * (1 + .002 * slow(d, 6))) for f in (np.full(N(d), q) for q in (277.2, 293.7, 415.3, 587.3))) * (t / 2.6) ** 2 * (t < 2.6); x += stereo(filt(s, 200, 4200), 700) * .16; put(x, pan(SF('knock').mean(1), .3), .2, .4); put(x, pan(SF('blackout').mean(1), 0), 2.58, .8); return norm(fade(verb(x, 3, .35, 4200), .01, 1.4), .88)
 
+# ---------------------------------------------------------------------------------------------- the Skulk: dry, thin and close
+def nails(d, n, at=0., gap=.016, g=.5): o = box(d); [put(o, noise(.022, 2200, 9500) * env(.022, .0004, 260) + modal(.022, [R.uniform(2400, 3800)], [240], [.7]), at + gap * k + R.uniform(0, .005), g * R.uniform(.6, 1)) for k in range(n)]; return o
+@sfx('skulk_step', 4)
+def _(i): d = .30; x = nails(d, 4, .004, .013 + .002 * i, .9) + noise(d, 200, 1500) * env(d, .003, 60) * .22; put(x, heel(128 + 9 * i, 52, .25), 0, .30); return norm(fade(x, .0008, .06), .78)
+@loop('skulk_breath', 5.2)
+def _(d):     # drawn in through teeth, with a rattle at the bottom of it
+    t = T(d); a = np.maximum(0, np.sin(TAU * t / 2.6)) ** 1.1; b = np.maximum(0, -np.sin(TAU * t / 2.6)) ** 2; r = (np.sin(TAU * per(23, d) * t) > .55) * 1.; x = form(wrapnoise(d, 700, 9000), [1500, 3100, 5200], .28, (1, .7, .4)) * a * .8 + form(wrapnoise(d, 200, 6000), [620, 1500, 2900], .30, (1, .6, .3)) * b * (.35 + .9 * filt(np.tile(r, 2), 8, 300)[len(r):]); return norm(x, .62)
+@sfx('skulk_roar', 2)
+def _(i):     # a hiss that tears into a shriek
+    d = 2.4; t = T(d); u = np.clip(t / 1.9, 0, 1); f = (330 + 60 * i) * (1 + 1.5 * u ** 1.6) * (1 + .09 * slow(d, 31)); x = form(noise(d), [1900, 3600, 6200], .25, (1, .8, .5)) * bell(d, 0, .92) ** .7 * .9; x += throat(f, d, [900, 2100, 3600, 4800], 1.1, 5) * np.clip((t - .22) / .25, 0, 1) * np.clip((2. - t) / .4, 0, 1) * .8; x += form(saw(f * 2.02 + 60 * slow(d, 47)), [2600, 4300], .2) * bell(d, .15, .85) * .35; return close(loud(x, 2), 1.8, .24, 8000, .5, .95)
+@sfx('skulk_leap', 2)
+def _(i): d = .8; x = filt(noise(d), 700 + 160 * i, 5200) * bell(d, .02, .7) ** 3 * .8 + nails(d, 5, .0, .010, .6); put(x, form(noise(.5), [1700, 3500], .3) * bell(.5) ** 2, .06, .6); put(x, heel(96, 30), 0, .4); return norm(fade(x, .001, .15), .8)
+@sfx('vanish')
+def _(i): d = 1.9; t = T(d); f = np.linspace(1, .32, N(d)); x = sum(sine(q * f) for q in (523., 554., 831., 1109.)) * bell(d, 0, .9) * .10; n = noise(d); x += filt(n, 300, 6000) * env(d, .10, 3.4) * .6 + form(noise(d), [800, 2300], .3) * bell(d, .1, .9) ** 2 * .7; return close(x, 2, .4, 6000, .5, .78)
+@sfx('appear')
+def _(i): d = 1.5; x = form(noise(d), [620, 1500, 3000], .3) * np.linspace(0, 1, N(d)) ** 2.4 * (T(d) < 1.05); put(x, nails(.3, 6, 0, .014, .8), 1.0, .8); put(x, throat(np.linspace(210, 140, N(.45)), .45, [700, 1700, 2900], 1.1, 4) * bell(.45), 1.02, .6); return close(loud(x, 1.4), 1.3, .24, 6500, .3, .85)
+@sfx('murmur', 2)
+def _(i):     # words that are nearly words, from right behind an ear
+    d = 2.7; x = box(d); a = .12
+    for k in range(6 + i):
+        l = R.uniform(.16, .30); v = [(320, 2100), (640, 1700), (500, 950), (380, 1250), (720, 1250)][(k * 3 + i) % 5]; w = form(noise(l), [v[0], v[1], 2900], .24, (1, .8, .4)) * bell(l) ** .8; put(x, w, a, R.uniform(.7, 1)); put(x, filt(noise(.09), 3800, 9500) * bell(.09) ** 2, a + l * .82, R.uniform(.3, .8)); a += l + R.uniform(.03, .13)
+    x += throat(np.full(N(d), 58.) * (1 + .1 * slow(d, 8)), d, [260, 700, 1500], 1., 3) * bell(d) * .16; return norm(fade(verb(x, .5, .08, 7000), .01, .3), .9)
+
+# ---------------------------------------------------------------------------------------------- the Goliath: weight, and a furnace
+@sfx('goliath_step', 4)
+def _(i): d = 1.15; x = heel(33 + 3 * i, 6.5, d) * 1.4 + noise(d, 40, 420) * env(d, .002, 11) * .7 + noise(d, 300, 3200) * env(d, .0012, 34) * .35; put(x, heel(52, 14, .7), .055, .8); x += grains(d, 26, lambda: noise(.03, 900, 6500) * env(.03, .0008, 150), 1.8, (.05, .28), .05); [put(x, modal(.35, [R.uniform(1300, 2100), R.uniform(2700, 3900)], [17, 26], [1, .5]), a, .09) for a in (.09, .16, .21)]; return norm(fade(loud(x, 2.4), .001, .3), .97)
+@loop('goliath_breath', 6.4)
+def _(d):     # bellows, with something burning at the back of them
+    t = T(d); a = np.maximum(0, np.sin(TAU * t / 3.2)) ** 1.2; b = np.maximum(0, -np.sin(TAU * t / 3.2)) ** 1.4; g = shape(saw(np.full(len(t), per(27, d)) * 1.) * (1 + .5 * wrapslow(d, 7)), 2.4); x = form(wrapnoise(d, 60, 3600), [190, 520, 1250], .30, (1, .6, .25)) * a + form(wrapnoise(d, 60, 3000), [150, 430, 980], .32, (1, .7, .25)) * b * 1.4 + filt(np.tile(g, 2), 40, 520)[len(g):] * b * .55
+    c = box(d); [put(c, noise(.02, 1200, 8000) * env(.02, .0004, 260), R.uniform(0, d - .05), R.uniform(.05, .3)) for _ in range(46)]; return norm(x + c * .5, .74)
+@sfx('goliath_roar', 2)
+def _(i): d = 3.6; x = roar(3.4, 50 - 5 * i, [300, 680, 1500, 2500], .5, 1.1, 5, .10, 2.2); x += filt(R.normal(size=len(x)), 40, 260) * np.minimum(1, np.arange(len(x)) / SR / .15) * np.exp(-np.arange(len(x)) / SR * .9) * .5; return close(loud(x, 2.6), 3.4, .32, 4200, 1.2, .98)
+@sfx('goliath_charge')
+def _(i): d = 1.9; x = roar(1.7, 66, [380, 820, 1800], .5, 1.1, 5, .03, 3.2); x = np.pad(x, (0, max(0, N(d) - len(x))))[:N(d)]; [put(x, SF('goliath_step', k)[:N(.7)], a, g) for k, (a, g) in enumerate(((0, 1), (.24, .8), (.44, .8), (.62, .7)))]; x += filt(noise(d), 90, 1400) * bell(d, .02, .8) ** 2 * .7; return close(loud(x, 2.2), 1.6, .20, 5000, .5, .97)
+@sfx('quake')
+def _(i):
+    d = 4.4; t = T(d); x = heel(25, 1.7, d) * 1.6 + noise(d, 28, 260) * env(d, .004, 2.2) * 1.1 + noise(d, 200, 4200) * env(d, .0015, 13) * .9; put(x, SF('land_hard', 0), 0, 1.2); x += grains(d, 150, lambda: noise(.05, 500, 6500) * env(.05, .001, 90), 1.9, (.06, .5), .04); x += filt(noise(d), 40, 150) * (1 + slow(d, 9)) * np.exp(-t * 1.1) * .8; return close(loud(x, 2.8), 3.6, .34, 4200, 1.2, .98)
+@sfx('shaken')
+def _(i): d = 2.2; t = T(d); x = np.zeros((N(d), 2)); put(x, pan(SF('land_hard', 1), 0), 0, 1); x += stereo(sum(np.sin(TAU * f * t) for f in (2950, 3105)) * env(d, .03, 1.9), 300) * .10; x += stereo(filt(noise(d), 60, 420) * env(d, .01, 3), 260) * .8; return norm(fade(x, .001, .4), .85)
+@sfx('rage')
+def _(i):
+    d = 4.2; t = T(d); x = box(d); a = roar(2.2, 58, [340, 760, 1700, 2700], .7, 1.2, 6, .08, 2.2); b = roar(2.6, 71, [420, 900, 2000, 3100], .9, 1.3, 6.5, .05, 2); put(x, a[:N(d)], 0, .9); put(x, b[:N(d) - N(1.05)], 1.05, 1.2); x += filt(noise(d), 60, 900) * bell(d, .0, 1.) ** .7 * (1 + .8 * slow(d, 24)) * .55; x += grains(d, 80, lambda: noise(.02, 1500, 9000) * env(.02, .0005, 230), 1, (.05, .4)); return close(loud(x, 2.8), 3., .28, 5000, 1., .98)
+@sfx('shrug', 2)
+def _(i): d = 1.2; x = np.pad(form(noise(.5), [240, 640, 1500], .3, (1, .7, .3)) * env(.5, .012, 9) * 1.4, (0, N(d) - N(.5))); r = throat(np.linspace(62 + 6 * i, 40, N(.9)), .9, [280, 660, 1500], 1., 4) * bell(.9) ** .8; put(x, r, .14, 1.1); put(x, heel(70, 20), 0, .7); return close(loud(x, 2), .8, .14, 4800, .3, .94)
+@sfx('unlock')
+def _(i):     # a new monster in the Den: a chain, a door, and something waking up behind it
+    d = 5.6; x = np.zeros((N(d), 2)); [put(x, pan(SF('slap_metal', k % 3), (-.5, .4, -.2, .5)[k]), .0 + .13 * k, .45) for k in range(4)]; put(x, pan(SF('clunk', 1), 0), .62, 1); put(x, pan(SF('goliath_roar', 0), 0)[:N(d) - N(1.)], 1.0, .55); c = SF('level'); put(x, (c if c.ndim > 1 else pan(c, 0))[:N(d) - N(1.6)], 1.6, .75); return norm(fade(verb(x, 2.6, .22, 5200), .002, 1.2), .9)
+
 # ---------------------------------------------------------------------------------------------- the Den in the lobby
 @loop('den_breath', 8.4)
 def _(d): t = T(d); a = np.maximum(0, np.sin(TAU * t / 4.2)) ** 1.2; b = np.maximum(0, -np.sin(TAU * t / 4.2)) ** 1.5; x = form(wrapnoise(d, 60, 3000), [150, 420, 980], .35, (1, .6, .25)) * (a * .8 + b); return norm(wrapverb(x, 3., .4, 1500).mean(1), .7)
@@ -215,4 +263,4 @@ for _k in ('cage_open', 'cage_shut', 'caught'): SFX.pop(_k, None)
 # Whatever comes from a place in the world is one channel: the game puts it in the room, and half the memory is enough.
 def single(f): return lambda i: (lambda x: x if x.ndim == 1 else norm(x.mean(1), np.abs(x).max()))(f(i))
 for _k in list(SFX):
-    if SFX[_k][0].__code__.co_filename == 'horror.py' and _k not in ('dying', 'role_beast', 'role_prey', 'return'): SFX[_k] = (single(SFX[_k][0]), *SFX[_k][1:])
+    if SFX[_k][0].__code__.co_filename == 'horror.py' and _k not in ('dying', 'role_beast', 'role_prey', 'return', 'shaken', 'unlock'): SFX[_k] = (single(SFX[_k][0]), *SFX[_k][1:])

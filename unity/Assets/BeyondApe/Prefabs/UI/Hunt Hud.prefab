@@ -117,6 +117,16 @@ MonoBehaviour:
     title: {fileID: 3755771444348005883}
     key: {fileID: 3806265261448816767}
     wait: {fileID: 1577163552142800077}
+  pictures:
+  - {fileID: 1021205911, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 854228515, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 1854067885, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 1021205911, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 1884318163, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 1879732951, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 795162661, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 94525291, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 2055009473, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
 --- !u!225 &3476266167553420723
 CanvasGroup:
   m_ObjectHideFlags: 0

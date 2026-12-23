@@ -100,14 +100,14 @@ def ape(shape=False):
     build('ape', parts, B, dict(hands=hb, eye=.0235), 2048, (1, .36, .12), ao=.05)
 
 # ================================================================================================ what a player turns into
-def paw(S, wr, f, t, p, hb, b, big=1.0, claw=.0, curl=0.0, nails=None):
-    """An ape's hand in its own frame: f along the fingers, t to the thumb, p out of the palm. b(name) gives the bone of a joint, and is told where it is."""
+def paw(S, wr, f, t, p, hb, b, big=1.0, claw=.0, curl=0.0, nails=None, long=1.0):
+    """An ape's hand in its own frame: f along the fingers, t to the thumb, p out of the palm. b(name) gives the bone of a joint, and is told where it is. long: stretches the fingers alone."""
     X = lambda a, b_, c: wr + (f * a + t * b_ + p * c) * big; Rm = np.stack([f, t, p], 1); k = big; out = []
     S.ell(X(.046, 0, .001), (.056 * k, .047 * k, .022 * k), .022, hb, R=Rm).ell(X(.020, .024, .010), (.030 * k, .022 * k, .018 * k), .016, hb, R=Rm).ell(X(.026, -.026, .009), (.030 * k, .018 * k, .016 * k), .016, hb, R=Rm).cone(X(-.01, 0, 0), X(.03, 0, 0), .034 * k, .030 * k, .02, hb)
     for nm, by, ln, r in (('index', .036, .084, .0140), ('middle', .012, .094, .0145), ('ring', -.012, .088, .0140), ('pinky', -.035, .070, .0125)):
-        r *= k; a, m, e = X(.088 - abs(by) * .12, by, .002), X(.088 + ln * .52, by * 1.14, .006 + curl * .030), X(.088 + ln * (1 - curl * .25), by * 1.24, .016 + curl * .070); b1, b2 = b(nm + '1', a), b(nm + '2', m)
+        ln *= long; r *= k; a, m, e = X(.088 - abs(by) * .12, by, .002), X(.088 + ln * .52, by * 1.14, .006 + curl * .030), X(.088 + ln * (1 - curl * .25), by * 1.24, .016 + curl * .070); b1, b2 = b(nm + '1', a), b(nm + '2', m)
         S.cone(X(.066, by * .92, 0), a, r, r * 1.04, .009, hb).ell(a - p * r * .35, (r * 1.08,) * 3, .006, b1).cone(a, m, r * .98, r * .84, .005, b1).ell(m - p * r * .25, (r * 1.02,) * 3, .005, b2).cone(m, e, r * .90, r * .74, .004, b2); out.append((m, e, r, p, b2))
-    a, m, e = X(.022, .040, .010), X(.052, .072, .016), X(.082, .088, .023); b1, b2 = b('thumb1', a), b('thumb2', m); S.cone(X(.010, .020, .006), a, .020 * k, .019 * k, .014, hb).cone(a, m, .0175 * k, .0150 * k, .008, b1).cone(m, e, .0155 * k, .0125 * k, .004, b2); out.append((m, e, .0145 * k, p, b2)); return out
+    a, m, e = X(.022, .040, .010), X(.022 + .030 * long, .040 + .032 * long, .016), X(.022 + .060 * long, .040 + .048 * long, .023); b1, b2 = b('thumb1', a), b('thumb2', m); S.cone(X(.010, .020, .006), a, .020 * k, .019 * k, .014, hb).cone(a, m, .0175 * k, .0150 * k, .008, b1).cone(m, e, .0155 * k, .0125 * k, .004, b2); out.append((m, e, .0145 * k, p, b2)); return out
 def talon(S, m, e, r, p, bone, ln):
     d = norm_(e - m); S.path([e - d * r * .5 - p * r * .15, e + d * ln * .40 - p * ln * .10, e + d * ln * .78 + p * ln * .04, e + d * ln + p * ln * .30], [r * .74, r * .62, r * .36, r * .07], .002, bone=bone)
 def meat(q, n, seed=0):

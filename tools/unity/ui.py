@@ -61,9 +61,10 @@ def vote():
     u.script.set(seconds=sec, voted=voted, say=say, left=left, maps=M, levels=L, close=shut, cancel=stop); return u
 
 RED = 'c4281c'
+BEASTS = (('BeastHowler', 'The Howler', ('leap', 'howl', 'dark')), ('BeastSkulk', 'The Skulk', ('leap', 'vanish', 'whisper')), ('BeastGoliath', 'The Goliath', ('charge', 'slam', 'rage')))
 MODES = (('HuntOne', 'One Player'), ('HuntTwo', 'Two Players'), ('HuntInfection', 'Infection'), ('HuntShapeshifter', 'Shapeshifter'))
 def hunt():
-    """Be the Monster: how to hunt, then where. It hangs in the Den."""
+    """Be the Monster: how to hunt, as which monster, then where. It hangs in the Den."""
     u = Ui('Hunt Screen', (1560, 900), 3.5, 'HuntScreen', bg='120c0a'); X, W = 44, u.w - 88; S = u.script; u.icon('claw', X + 34, 62, 74, RED, 'Claw'); u.text('Be the Monster', X + 90, 62, 66, kind='Head', max=640, name='Heading'); S.set(step=u.text('1. How do you hunt?', X + W, 62, 38, 'e88a72', align='right', max=640, name='Step')); u.box(X, 112, W, 4, '4a1812', 2, name='Line')
     cw = (W - 3 * 18) / 4; M = []
     with u.group('Mode Page') as p0:
@@ -73,8 +74,22 @@ def hunt():
                 q = u.picture(pic, x + 10, y + 10, cw - 20, 210); q.set(m_PreserveAspect=0); u.box(x + 10, y + 214, cw - 20, 6, RED, 3); d = dict(card=c, title=u.text(t, x + 22, y + 262, 42, kind='Head', max=cw - 40, name='Title'), crowd=u.text('1 monster, 7 minutes', x + 22, y + 306, 27, 'e88a72', max=cw - 40, name='Crowd'), line=u.wrap('You against everybody.', x + 22, y + 352, cw - 40, 30, TEXT, 34, 'Label', lines=2, name='Line')); R = []
                 for j in range(3): yy = y + 428 + j * 62; u.icon('dot', x + 30, yy, 34, RED, f'Mark {j + 1}'); R.append(u.wrap('One monster, at full strength', x + 50, yy, cw - 66, 25, DIM, 28, lines=2, name=f'Rule {j + 1}'))
                 d['rules'] = R; M.append(d)
+    with u.group('Monster Page', active=False) as pm:
+        bw = (W - 36) / 3; Q = []
+        for i, (pic, t, ics) in enumerate(BEASTS):
+            x, y = X + i * (bw + 18), 130; c = u.card(t, x, y, bw, 644, 18); d = dict(card=c)
+            with u.inside(c.node):
+                q = u.picture(pic, x + 10, y + 10, bw - 20, 262); q.set(m_PreserveAspect=0); u.box(x + 10, y + 267, bw - 20, 6, RED, 3); d['picture'] = q
+                with u.group('Locked', x + 10, y + 10, bw - 20, 257, active=False) as lk: u.box(x + bw / 2 - 166, y + 192, 332, 60, '0e0f0b', 30, ACCENT, .92, name='Needs'); u.icon('lock', x + bw / 2 - 122, y + 221, 38, ACCENT, 'Padlock'); d['needs'] = u.text('Reach level 4', x + bw / 2 + 22, y + 222, 36, ACCENT, 'Head', 'center', max=250, name='Level')
+                d['locked'] = lk; d['title'] = u.text(t, x + 22, y + 304, 44, kind='Head', max=bw - 40, name='Title'); d['line'] = u.text('It remembers how to climb.', x + 22, y + 346, 27, 'e88a72', max=bw - 40, fit=.7, name='Line'); A, B = [], []
+                with u.group('Facts', x, y + 366, bw, 276) as fc:
+                    fc.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0)
+                    for j, ic in enumerate(ics): yy = y + 399 + j * 58; u.icon(ic, x + 44, yy, 44, TEXT, f'Power {j + 1}'); A.append(u.text('Pounce', x + 82, yy - 11, 28, kind='Head', max=bw - 90, name=f'Name {j + 1}')); B.append(u.text('Leap at whoever you look at', x + 82, yy + 16, 24, DIM, max=bw - 98, fit=.7, name=f'What {j + 1}'))
+                    u.icon('check', x + 44, y + 577, 26, GOOD, 'Good'); d['strong'] = u.text('Good at everything', x + 82, y + 577, 25, GOOD, max=bw - 90, fit=.7, name='Strong'); u.icon('cross', x + 44, y + 612, 22, BAD, 'Bad'); d['weak'] = u.text('One slap makes it let go', x + 82, y + 612, 25, BAD, max=bw - 90, fit=.7, name='Weak')
+                d.update(facts=fc.get('UnityEngine.CanvasGroup'), powers=A, does=B); Q.append(d)
+        S.set(beasts=Q, beastBack=u.button('Back', X, 792, 210, 72, size=32, icon='back'), level=u.text('Level 1', X + 240, 814, 40, ACCENT, 'Head', max=200, name='Level'), xp=u.bar(X + 430, 803, W - 430, 22, OFF, ACCENT, name='XP', at=.3), next=u.text('160 XP to level 2. The Skulk unlocks at level 4.', X + 240, 850, 28, DIM, max=W - 240, name='Next'))
     with u.group('Map Page', active=False) as p1:
-        S.set(chosen=u.text('One Player', X, 162, 46, kind='Head', max=420, name='Mode'), chosenLine=u.text('You against everybody.', X + 440, 162, 32, DIM, max=W - 440, name='Mode Line')); mw = (W - 36) / 3; P = []
+        cp = u.picture('BeastHowler', X, 128, 118, 68); cp.set(m_PreserveAspect=0); S.set(chosenPicture=cp, faces=[PC.picture(b[0]) for b in BEASTS], chosen=u.text('One Player, The Howler', X + 138, 162, 42, kind='Head', max=590, fit=.7, name='Mode'), chosenLine=u.text('You against everybody.', X + W, 162, 30, DIM, align='right', max=W - 760, name='Mode Line')); mw = (W - 36) / 3; P = []
         for i, (p, t, m) in enumerate((('MapYellowHalls', 'Yellow Halls', 'Long sight lines, thin walls'), ('MapPipeworks', 'Pipeworks', 'Dark, loud and close'), ('MapDrownedBaths', 'Drowned Baths', 'Wide water, long echoes'))):
             x, y = X + i * (mw + 18), 204; c = u.card(t, x, y, mw, 318, 18)
             with u.inside(c.node): q = u.picture(p, x + 10, y + 10, mw - 20, 206); q.set(m_PreserveAspect=0); u.box(x + 10, y + 210, mw - 20, 6, MAPS[i], 3); u.text(t, x + 22, y + 252, 38, kind='Head', max=mw - 40, name='Title'); u.text(m, x + 22, y + 292, 27, DIM, max=mw - 40, name='About')
@@ -84,7 +99,7 @@ def hunt():
     with u.group('Busy Page', active=False) as p2: S.set(busyText=u.text('One Player, Yellow Halls', u.w / 2, 440, 60, kind='Head', align='center', name='Where')); u.text('Hold on', u.w / 2, 520, 34, DIM, align='center')
     o = u.box(X, 780, W, 82, '241310', 16, '5a2018', name='Another Hunt')
     with u.inside(o.node): u.icon('skull', X + 44, 821, 44, 'e88a72'); t = u.text('A hunt is waiting', X + 86, 821, 34, max=W - 340, name='What'); j = u.button('Join', X + W - 226, 791, 214, 60, 'main', 32)
-    o.node.active = False; S.set(modePage=p0, mapPage=p1, busyPage=p2, modes=M, other=o.node, otherText=t, join=j); return u
+    o.node.active = False; S.set(modePage=p0, beastPage=pm, mapPage=p1, busyPage=p2, modes=M, other=o.node, otherText=t, join=j); return u
 
 def hunt_hud():
     """Low in the view while a hunt gathers or runs."""
@@ -93,7 +108,7 @@ def hunt_hud():
         for i, (ic, t) in enumerate((('leap', 'Pounce'), ('howl', 'Howl'), ('dark', 'Lights out'), ('mask', 'Disguise'))):
             x, y, w = 7 + i * 250, 84, 236; q = u.box(x, y, w, 160, '160f0d', 18, LINE, .86, name=t); n = q.node; n.comp('LayoutElement', m_MinWidth=w, m_PreferredWidth=w); cg = n.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0)
             with u.inside(n): k = u.icon(ic, x + 44, y + 48, 56, TEXT); P.append(dict(group=cg, back=q, edge=q.line, icon=k, wait=u.text('', x + w - 18, y + 48, 46, ACCENT, 'Head', 'right', max=100, name='Wait'), title=u.text(t, x + 16, y + 100, 30, max=w - 30, fit=.7, name='Title'), key=u.text('Grip and trigger', x + 16, y + 128, 23, DIM, max=w - 30, fit=.6, name='Key'), charge=u.bar(x + 14, y + 145, w - 28, 7, OFF, RED, name='Charge', at=1)))
-    cards.active = False; u.script.set(canvas=u.canvas, all=g, cards=cards, strip=b, line=line, clock=clock, powers=P); return u
+    cards.active = False; u.script.set(canvas=u.canvas, all=g, cards=cards, strip=b, line=line, clock=clock, powers=P, pictures=[PC.icon('icon_' + ic) for b in BEASTS for ic in b[2]]); return u
 
 def door_tally():
     """The votes for one door, hanging in the doorway. Returns (panel, number, word)."""
@@ -184,7 +199,7 @@ def welcome():
 def wrist():
     u = Ui('Wrist Menu', (1120, 840), .40, 'WristMenu', order=40, over=True, layer=FRONT, bga=.97); S = u.script; S.set(tabs=dict(options=[u.button(l, 28 + i * 238, 24, 228, 70, size=34) for i, l in enumerate(('You', 'Players', 'Tapes', 'Settings'))]), close=u.button('', u.w - 96, 24, 68, 70, icon='cross', size=32, name='Close', silent=1)); X, W = 32, u.w - 64; Y = 120; H = u.h - Y - 24; on, off = PC.icon('icon_mic'), PC.icon('icon_muted')
     with u.group('You Page') as p0:
-        S.set(playerName=u.text('Ape', X, Y + 36, 58, kind='Head', max=W * .6, name='Name'), level=u.text('Level 1', X + W, Y + 36, 46, ACCENT, 'Head', 'right', max=300, name='Level'), xp=u.bar(X, Y + 84, W, 22, OFF, ACCENT, name='XP', at=.3), toNext=u.text('100 XP to level 2', X, Y + 134, 28, DIM, name='To Next')); F = []
+        S.set(playerName=u.text('Ape', X, Y + 36, 58, kind='Head', max=W * .6, name='Name'), level=u.text('Level 1', X + W, Y + 36, 46, ACCENT, 'Head', 'right', max=300, name='Level'), xp=u.bar(X, Y + 84, W, 22, OFF, ACCENT, name='XP', at=.3), toNext=u.text('100 XP to level 2', X, Y + 134, 28, DIM, max=W * .45, name='To Next'), nextBeast=u.text('The Skulk unlocks at level 4', X + W, Y + 134, 28, 'e88a72', align='right', max=W * .53, name='Next Monster')); F = []
         for i, l in enumerate(('Expeditions', 'Escapes', 'Rescues', 'Times killed', 'Amber', 'Secrets')):
             cw = W / 3 - 8; x, y = X + i % 3 * (cw + 12), Y + 170 + i // 3 * 128; b = u.box(x, y, cw, 116, CARD, 12, LINE, name=l)
             with u.inside(b.node): F.append(u.text('0', x + 24, y + 46, 52, kind='Head', max=cw - 40, name='Number')); u.text(l, x + 24, y + 90, 27, DIM)
@@ -223,7 +238,7 @@ def results():
         with u.inside(t):
             for i, l in enumerate(('Time inside', 'Got out', 'Amber found', 'Friends saved')):
                 b = t.node(l, rect=(0, 0, 10, 10)); b.ui.update(m_AnchorMin=(i / 4, 0), m_AnchorMax=((i + 1) / 4, 1), m_AnchoredPosition=(0, 0), m_SizeDelta=(-12, -10), m_Pivot=(.5, .5)); u.sliced(b, 'box', 14, rgba(CARD)); u.rim(b, LINE, 14); a = b.node('Number', rect=(0, 0, 10, 10)); a.ui.update(m_AnchorMin=(0, .3), m_AnchorMax=(1, .92), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); V4.append(u.words(a, '0', 84, kind='Head', align='center', fit=.4)); c = b.node('Label', rect=(0, 0, 10, 10)); c.ui.update(m_AnchorMin=(0, .06), m_AnchorMax=(1, .3), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); last = u.words(c, l, 27, DIM, align='center', fit=.6)
-    y = 700; S.set(level=u.text('Level 1', 48, y, 42, ACCENT, 'Head', max=190, name='Level'), toNext=u.text('100 XP to level 2', u.w - 44, y, 27, DIM, align='right', max=200, fit=.7, name='To Next')); a = u.bar(250, y - 13, u.w - 500, 26, CARD, ACCENT, LINE, 'XP', .6); S.set(after=a, before=u.part(a.parent, '8f7a2a', 13, .3, 'Before'), lines=L, tiles=t, totals=V4, door=PC.icon('icon_door'), skull=PC.icon('icon_skull'), claw=PC.icon('icon_claw'), freedHead=heads[2], freedTile=last); a.parent.children.sort(key=lambda c: c.name == 'Edge'); return u
+    y = 690; S.set(nextBeast=u.text('The Skulk unlocks at level 4', m, y + 34, 25, DIM, align='center', max=u.w - 100, name='Next Monster'), level=u.text('Level 1', 48, y, 42, ACCENT, 'Head', max=190, name='Level'), toNext=u.text('100 XP to level 2', u.w - 44, y, 27, DIM, align='right', max=200, fit=.7, name='To Next')); a = u.bar(250, y - 13, u.w - 500, 26, CARD, ACCENT, LINE, 'XP', .6); S.set(after=a, before=u.part(a.parent, '8f7a2a', 13, .3, 'Before'), lines=L, tiles=t, totals=V4, door=PC.icon('icon_door'), skull=PC.icon('icon_skull'), claw=PC.icon('icon_claw'), freedHead=heads[2], freedTile=last); a.parent.children.sort(key=lambda c: c.name == 'Edge'); return u
 
 def hud():
     root = Node('Hud', layer=FRONT); H = root.comp('Hud'); u = Ui('View', (1100, 924), 1.0, None, order=60, over=True, bg=None, press=False); root.put(u.root); m = u.w / 2

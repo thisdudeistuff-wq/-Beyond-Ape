@@ -12,6 +12,7 @@ def eul(x=0, y=0, z=0): return (-x, -y, z)                    # a web rotation, 
 def save(name, root): return File(f'{P}/{name}.prefab', [root]).save()
 
 # ================================================================================================ small parts
+FIENDS = dict(beast=1.62, skulk=1.42, goliath=1.86)      # the three monsters a player can be, and how much bigger than an ape they are. Catalog.Beasts has the same numbers.
 class Art:
     """Converted meshes and the materials that go on them."""
     def __init__(s):
@@ -19,7 +20,7 @@ class Art:
         for n in CH.ALL: s.msh[n], s.mesh[n] = CH.build(n)
         s.msh['torn'], s.mesh['torn'] = CH.torn(); gore = tex(PC.put(PC.gore(), f'{X.T}/Effects/Gore', wrap=0, aniso=2, android=50))
         c = CH.character_material; em = lambda n: tex(X.find(f'{X.T}/Characters/{X.pascal(n)}Color'))
-        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), beast=c('beast', tint=1, _Rim=.35, _TintMask=1, gore=gore), statue=c('beast', 'BeastStatue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055)), beasteyes=c('beast', 'BeastEyes', _Rim=0, emission=lin(0xff5a1c), glow=em('beast')), innards=c('innards', _Rim=.12, bleeds=tex(PC.put(PC.flow(), f'{X.T}/Effects/Flow', kind='data', wrap=0, aniso=4, android=50))), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
+        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), **{k: v for n in FIENDS for k, v in ((n, c(n, tint=1, _Rim=.35, _TintMask=1, gore=gore)), (n + 'statue', c(n, X.pascal(n) + 'Statue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055))))}, **{n + 'eyes': c(n, X.pascal(n) + 'Eyes', _Rim=0, emission=[v * k for v in lin(h)[:3]] + [1], glow=em(n)) for n, h, k in (('beast', 0xff5a1c, 1), ('skulk', 0xdce8ff, 1.4), ('goliath', 0xff8a3c, 1.6))}, innards=c('innards', _Rim=.12, bleeds=tex(PC.put(PC.flow(), f'{X.T}/Effects/Flow', kind='data', wrap=0, aniso=4, android=50))), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
             lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
@@ -131,10 +132,10 @@ def ape(root):
     k = Kit(root); chest = np.array(at['chest']); p = tuple(map(float, np.array([.07, -.205, .092]) - chest)); L = k.part(N['chest'], 'lamp', p, eul(np.degrees(-.08), np.degrees(-.12)), .82, name='Lamp'); G = k.part(L, 'lamp_lens', mat='lens', name='Lens'); w = k.part(root, 'watch', name='Watch'); w.active = False
     beam = root.node('Beam').comp('Light', m_Type=0, m_Range=17, m_SpotAngle=61.4, m_InnerSpotAngle=34.5, m_Intensity=4.4, m_Color=C((1, .9, .72, 1)), m_Enabled=0, m_Shadows=dict(m_Type=1, m_Resolution=-1, m_CustomResolution=-1, m_Strength=1, m_Bias=.02, m_NormalBias=.35, m_NearPlane=.12, m_CullingMatrixOverride=MTX, m_UseCullingMatrixOverride=0)); beam.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=0, m_AdditionalLightsShadowResolutionTier=2)
     lod = lods(N['chest'], [(4.5, [R['body', 0], R['head', 0]] + k.lod[0]), (11, [R['body', 1], R['head', 1]] + k.lod[1]), (70, [R['body', 2], R['head', 2]])], 1.4); return posed(root, N, R, lens=G.rs[0], lamp=L, watch=w, beam=beam, lods=lod)
-def beast(root):
-    """The monster a player turns into: the same bones, one and three fifths the size, eyes that burn by themselves."""
-    s = A.msh['beast']; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, 'beast', dict(body='beast', head='beast', eyes='beasteyes'), (0, 0, 0, 2.1, 2.1, 2.1)); lod = lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((7, 16, 90))], 2.3)
-    return posed(root, N, R, lods=lod, size=1.62, beast=1)
+def beast(root, name='beast'):
+    """A monster a player turns into: the ape's own bones, bigger, with eyes that burn by themselves."""
+    s = A.msh[name]; z = FIENDS[name]; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, name, dict(body=name, head=name, eyes=name + 'eyes'), (0, 0, 0) + (round(1.3 * z, 2),) * 3); lod = lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((7, 16, 90))], round(1.42 * z, 2))
+    return posed(root, N, R, lods=lod, size=z, beast=1, burning=[R['eyes', l] for l in range(3)], vanished=A.mt['vanish'])
 def posed(root, N, R, **more):
     fingers = [N[f'{f}{j}{h}'] for h in 'LR' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for j in (1, 2)]; sh = [shadow(root, n, .3) for n in ('Head Shadow', 'Left Hand Shadow', 'Right Hand Shadow')]
     return root.comp('ApeBody', **{n: N[n] for n in ('chest', 'belly', 'neck', 'head', 'jaw', 'eyeL', 'eyeR', 'lidL', 'lidR')}, arms=[N[a + h] for h in 'LR' for a in ('up', 'fore', 'hand')], fingers=fingers, fur=[r for (g, _), r in R.items() if g != 'eyes'], headParts=[r for (g, _), r in R.items() if g != 'body'], lighting=lit(root, (0, 0, 0), every=.066), contactShadows=sh, **more)
@@ -147,23 +148,32 @@ def turned(a, b):
     """The shortest turn that takes direction a to direction b."""
     a, b = (np.array(v, 'f8') / np.linalg.norm(v) for v in (a, b)); v = np.cross(a, b); K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / (1 + float(a @ b))
 def about(axis, deg): a = np.radians(deg); u = np.array(axis, 'f8') / np.linalg.norm(axis); K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
-def stand(s, N, arms, turns):
-    """Poses a skeleton for good. arms = {'L': (where the hand goes, where the elbow points, finger direction, palm direction, curl)} in web space, from the head."""
-    at = {n: np.array(a, 'f8') * (1, 1, -1) for n, _, a in s.bones}
+def stand(s, N, arms, turns, flat=False):
+    """Poses a skeleton for good. arms = {'L': (where the hand goes, where the elbow points, finger direction, palm direction, curl)} in web space, from the head.
+    flat: the hands are aimed in the room, not in a chest that leans, so they can rest on something."""
+    at = {n: np.array(a, 'f8') * (1, 1, -1) for n, _, a in s.bones}; Q = np.array(turns['chest'], 'f8').T if flat else np.eye(3); o_ = at['chest']
     for n, R in turns.items(): N[n].rot = unity(R)
     for h, (to, out, along, palm, curl) in arms.items():
+        to, out, along, palm = o_ + Q @ (np.array(to, 'f8') - o_), Q @ np.array(out, 'f8'), Q @ np.array(along, 'f8'), Q @ np.array(palm, 'f8')
         a, b, c = at['up' + h], at['fore' + h], at['hand' + h]; l, m = np.linalg.norm(b - a), np.linalg.norm(c - b); d = np.array(to, 'f8') - a; k = min(np.linalg.norm(d), (l + m) * .995); d /= np.linalg.norm(d); x = (l * l - m * m + k * k) / (2 * k); o = np.array(out, 'f8'); o -= d * (o @ d); o /= np.linalg.norm(o); e = a + d * x + o * np.sqrt(max(0, l * l - x * x)); w = a + d * k
         U, F = turned(b - a, e - a), turned(c - b, w - e); B = np.array(s.h['hands'][h], 'f8').T; f = np.array(along, 'f8'); f /= np.linalg.norm(f); q = np.array(palm, 'f8'); q -= f * (q @ f); q /= np.linalg.norm(q); g = np.cross(q, f) if np.linalg.det(B) > 0 else np.cross(f, q); H = np.stack([f, g, q], 1) @ B.T
         N['up' + h].rot, N['fore' + h].rot, N['hand' + h].rot = unity(U), unity(U.T @ F), unity(F.T @ H); hinge = np.cross(B[:, 0], B[:, 2])
         for t in ('index', 'middle', 'ring', 'pinky', 'thumb'):
             for j in (1, 2): N[f'{t}{j}{h}'].rot = unity(about(hinge, curl * (.6 if t == 'thumb' else 1) * (1.15 if j == 2 else .8)))
+# How each of them stands on the plinth: how much bigger than itself, how high the eyes are, the hands, how far it leans and how far the mouth hangs open.
+STAND = dict(
+    beast=(1.62, 1.052, dict(L=((-.46, -.745, -.30), (-1, .30, .6), (-.25, -.12, -1), (.05, -1, .1), 8), R=((.62, -.02, -.80), (1, -.5, .45), (-.12, .22, -1), (-.25, -.95, -.2), 26)), -10, -24),
+    skulk=(1.50, 1.10, dict(L=((-.52, -.98, -.42), (-1, .45, .5), (-.25, -.06, -1), (.05, -1, .05), 4), R=((.60, .02, -.74), (1, -.6, .4), (-.10, .35, -1), (-.15, -.95, -.30), 24)), -14, -16),
+    goliath=(1.10, 1.21, dict(L=((-.72, -1.08, -.36), (-1, .40, .5), (-.05, .06, -1), (.05, -1, -.05), 12), R=((.72, -1.08, -.42), (1, .40, .5), (.05, .06, -1), (-.05, -1, -.05), 12)), -8, -16))
 def den():
-    """What moves in the Den: the thing on the plinth, and two lights that breathe with the room."""
-    r = Node('Den'); z = 1.62; q = r.node('Watcher', pos=(4.30, .56 + 1.052 * z, 0), rot=tuple(yaw(-np.pi / 2)), scale=z); s = A.msh['beast']; B = skeleton(s, q.node('Skeleton')); N = {n: b for (n, _, _), b in zip(s.bones, B)}; R = skins(q, B, 'beast', dict(body='statue', head='statue', eyes='beasteyes'), (0, 0, 0, 1.4, 1.4, 1.4)); rx = lambda a: about((1, 0, 0), a)
-    stand(s, N, dict(L=((-.46, -.745, -.30), (-1, .30, .6), (-.25, -.12, -1), (.05, -1, .1), 8), R=((.62, -.02, -.80), (1, -.5, .45), (-.12, .22, -1), (-.25, -.95, -.2), 26)), dict(chest=rx(-10), neck=rx(4), head=rx(2), jaw=rx(-24)))
-    lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((6, 13, 60))], 2.3); lit(q, (0, 0, -.5), renderers=[c for (g, _), c in R.items() if g != 'eyes']); shadow(r, 'Shadow', 2.4, (4.15, .572, 0))
+    """What moves in the Den: the thing on the plinth, which is whichever monster this player has chosen, and two lights that breathe with the room."""
+    r = Node('Den'); rx = lambda a: about((1, 0, 0), a); st, hd, ey = [], [], []; shadow(r, 'Shadow', 2.4, (4.15, .572, 0))
+    for name, (z, up, arms, chest, jaw) in STAND.items():
+        q = r.node(f'Watcher {X.pascal(name)}', pos=(4.30, .56 + up * z, 0), rot=tuple(yaw(-np.pi / 2)), scale=z); s = A.msh[name]; B = skeleton(s, q.node('Skeleton')); N = {n: b for (n, _, _), b in zip(s.bones, B)}; R = skins(q, B, name, dict(body=name + 'statue', head=name + 'statue', eyes=name + 'eyes'), (0, 0, 0, 1.4, 1.4, 1.4))
+        stand(s, N, arms, dict(chest=rx(chest), neck=rx(4), head=rx(2), jaw=rx(jaw)), flat=name != 'beast')
+        lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((6, 13, 60))], 2.3); lit(q, (0, 0, -.5), renderers=[c for (g, _), c in R.items() if g != 'eyes']); q.active = name == 'beast'; st.append(q); hd.append(N['head']); ey.append(R['eyes', 0])
     def glow(n, p, reach, power): l = r.node(n, pos=p).comp('Light', m_Type=2, m_Range=reach, m_Intensity=power, m_Color=C((1, .14, .06, 1)), m_Shadows=dict(m_Type=0)); l.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); return l
-    r.comp('Den', glow=[glow('Glow Behind', (5.3, 1.9, 0), 4.2, 2.6), glow('Glow Below', (2.4, .7, 0), 3.4, 1.5)], mouth=r.node('Mouth', pos=(-6.0, 1.9, 0)), watcher=N['head'], turn=38, eyes=R['eyes', 0]); return r
+    r.comp('Den', glow=[glow('Glow Behind', (5.3, 1.9, 0), 4.2, 2.6), glow('Glow Below', (2.4, .7, 0), 3.4, 1.5)], mouth=r.node('Mouth', pos=(-6.0, 1.9, 0)), statues=st, heads=hd, eyes=ey, turn=38); return r
 def light_all(root, comp): comp.set(renderers=[c for n in root.walk() for c in n.comps if c.short in ('MeshRenderer', 'SkinnedMeshRenderer') and not n.name.endswith('Shadow')])
 BODY_OF = dict(lank=('LankBody', 'The Lank', 2.31, 1.15), hark=('HarkBody', 'The Hark', 1.04, 1.5), bather=('BatherBody', 'The Bather', 1.72, .95))
 def monster(k, real):
@@ -194,7 +204,9 @@ def save_net(name, root):
     """Netcode finds a prefab on every device by a hash of its asset id; the Editor would compute the same one."""
     f = File(f'{P}/{name}.prefab', [root]); c = root.get('Unity.Netcode.NetworkObject'); c.set(GlobalObjectIdHash=xxh32(f'GlobalObjectId_V1-1-{guid(f.path)}-{f.idof(c)}-0'.encode())); return f.save()
 def player():
-    r = Node('Ape Player'); network(r, 0); b = r.node('Body'); body = ape(b); light_all(b, body.f['lighting']); g = r.node('Beast'); big = beast(g); light_all(g, big.f['lighting']); eyes = solid(r, 'Eyeshine', A.sh['eyes'], A.fx['glow'], shadow=0); t = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); m = r.node('Mouth'); m.comp('AudioSource', m_PlayOnAwake=0, Loop=1, m_Volume=0); v = m.comp('VoiceOut'); v.set(muffle=m.comp('AudioLowPassFilter')); r.comp('NetPlayer', ape=body, beast=big, tag=t, mouth=v, glare=eyes); return r
+    r = Node('Ape Player'); network(r, 0); b = r.node('Body'); body = ape(b); light_all(b, body.f['lighting']); big = []
+    for k, n in zip(FIENDS, ('Howler', 'Skulk', 'Goliath')): g = r.node(n); g.active = False; big.append(beast(g, k)); light_all(g, big[-1].f['lighting'])
+    eyes = solid(r, 'Eyeshine', A.sh['eyes'], A.fx['glow'], shadow=0); t = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); m = r.node('Mouth'); m.comp('AudioSource', m_PlayOnAwake=0, Loop=1, m_Volume=0); v = m.comp('VoiceOut'); v.set(muffle=m.comp('AudioLowPassFilter')); r.comp('NetPlayer', ape=body, beasts=big, tag=t, mouth=v, glare=eyes); return r
 def room(director): r = Node('Room State'); network(r, 0); r.comp('RoomState', directorPrefab=director); return r
 def director(monsters): r = Node('Game Director'); network(r, 0); r.comp('GameDirector', monsterPrefabs=monsters); return r
 

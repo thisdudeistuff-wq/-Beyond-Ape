@@ -97,7 +97,7 @@ namespace BeyondApe
         private void Introduce()
         {
             if (!IsSpawned) return; ProfileData p = Profile.Data;
-            IntroduceRpc(new Introduction { id = new FixedString64Bytes(p.id), name = new FixedString64Bytes(p.name), look = new FixedString128Bytes(p.look), level = (ushort)Profile.Level, escapes = (ushort)Mathf.Min(65535, p.escapes), party = new FixedString32Bytes(Party.Code), wants = Session.WantsBeast });
+            IntroduceRpc(new Introduction { id = new FixedString64Bytes(p.id), name = new FixedString64Bytes(p.name), look = new FixedString128Bytes(p.look), level = (ushort)Profile.Level, escapes = (ushort)Mathf.Min(65535, p.escapes), party = new FixedString32Bytes(Party.Code), wants = Session.WantsBeast, kind = Profile.Monster });
         }
         [Rpc(SendTo.Server)]
         private void IntroduceRpc(Introduction w, RpcParams q = default)
@@ -109,7 +109,7 @@ namespace BeyondApe
                 if (c != NetworkManager.ServerClientId) SayRpc(new FixedString128Bytes(name + " joined"), (byte)Tone.Dim, RpcTarget.ClientsAndHost);
             }
             else r = rows[i];
-            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; if (!r.beast) r.wants = w.wants; if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
+            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; if (!r.beast) { r.wants = w.wants; r.kind = Catalog.Allowed(w.kind, w.level); } if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
         }
         /// <summary>A real player is coming in: one of the strays makes room for them.</summary>
         private void Yield()
@@ -293,7 +293,7 @@ namespace BeyondApe
             var spare = new List<string>(Stray.Names); luck.Shuffle(spare); int seat = 1; while (rows.Count < Catalog.MaxPlayers && (beasts.Count < need || others.Count < m.crowd))
             {
                 while (Seat(seat, out _)) seat++; string name = spare[rows.Count % spare.Count]; var look = new FixedString128Bytes(Look.Random(luck).Pack());
-                rows.Add(new PlayerRow { client = StrayId(seat), seat = (byte)seat, id = new FixedString64Bytes("stray" + seat), name = new FixedString64Bytes(name), look = look, level = (ushort)(1 + luck.Range(9)), status = Status.Alive, stray = true }); if (beasts.Count < need) beasts.Add(seat); else others.Add(seat); NetPlayer.Summon(NetworkManager, seat);
+                int level = 1 + luck.Range(12); rows.Add(new PlayerRow { client = StrayId(seat), seat = (byte)seat, id = new FixedString64Bytes("stray" + seat), name = new FixedString64Bytes(name), look = look, level = (ushort)level, status = Status.Alive, stray = true, kind = Catalog.Allowed((BeastKind)luck.Range(Catalog.Beasts.Length), level) }); if (beasts.Count < need) beasts.Add(seat); else others.Add(seat); NetPlayer.Summon(NetworkManager, seat);
             }
             Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); for (int i = 0; i < rows.Count; i++) { PlayerRow w = rows[i]; w.ready = false; w.status = Status.Alive; if (!w.Equals(rows[i])) rows[i] = w; } Direct(beasts);
         }
@@ -310,7 +310,7 @@ namespace BeyondApe
         private void ResultsRpc(ResultNet[] list, bool win, float seconds)
         {
             Results = list; Won = win; ResultsUntil = Time.time + 14; ExpeditionTime = seconds; int me = MySeat;
-            foreach (ResultNet r in list) if (r.seat == me && Profile.Reward(r.coins, r.xp, r.rescues, r.escaped)) App.Say($"Level {Profile.Level}!", Tone.Good, "level");
+            foreach (ResultNet r in list) if (r.seat == me && Profile.Reward(r.coins, r.xp, r.rescues, r.escaped)) { App.Say($"Level {Profile.Level}!", Tone.Good, "level"); for (int i = 1; i < Catalog.Beasts.Length; i++) if (Profile.News(i)) App.Say($"New monster unlocked: {Catalog.Beasts[i].The}", Tone.Good, "unlock"); }
             ResultsIn?.Invoke(); Changed?.Invoke();
         }
         [Rpc(SendTo.SpecifiedInParams)] private void TapesRpc(FixedString512Bytes ids, RpcParams to = default) { foreach (string id in ids.ToString().Split(',')) Profile.Tape(id); }

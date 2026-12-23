@@ -10,6 +10,8 @@ namespace BeyondApe
     public sealed class ProfileData
     {
         public string id, name; public int xp, coins = Catalog.StartCoins, games, escapes, rescues, caught; public string look = "";
+        /// <summary>The monster this player likes to be, and the ones they have already been told about.</summary>
+        public int monster, met;
         public List<string> owned = new List<string>(), tapes = new List<string>(), eggs = new List<string>();
         public List<string> muted = new List<string>(); public List<string> learnt = new List<string>();
     }
@@ -22,6 +24,17 @@ namespace BeyondApe
         public static event Action Changed;
         public static Look Look { get => Core.Look.Unpack(Data.look); private set => Data.look = value.Pack(); }
         public static int Level => Catalog.LevelOf(Data.xp);
+        /// <summary>The monster this player will be. Never one that is still locked, whatever the file says.</summary>
+        public static BeastKind Monster => Catalog.Allowed((BeastKind)Mathf.Clamp(Data.monster, 0, Catalog.Beasts.Length - 1), Level);
+        public static void Choose(BeastKind k) { if (!Catalog.Unlocked(k, Level) || Data.monster == (int)k) return; Data.monster = (int)k; Commit(); }
+        /// <summary>How far along the way to the next level, from 0 to 1, and how much is still missing.</summary>
+        public static float Progress(out int left) { int l = Level, from = Catalog.XpFor(l), to = Catalog.XpFor(l + 1); left = Mathf.Max(0, to - Data.xp); return Mathf.Clamp01((Data.xp - from) / (float)Mathf.Max(1, to - from)); }
+        /// <summary>Has this monster been unlocked without anybody being told?</summary>
+        public static bool News(int i) => i > 0 && i < Catalog.Beasts.Length && Level >= Catalog.Beasts[i].level && (Data.met & 1 << i) == 0;
+        /// <summary>The monsters nobody has been told about yet, by name, or nothing. After this they have been.</summary>
+        public static string Unlocked() { string s = null; int was = Data.met; for (int i = 1; i < Catalog.Beasts.Length; i++) if (News(i)) { s = s == null ? Catalog.Beasts[i].The : s + " and " + Catalog.Beasts[i].The; Data.met |= 1 << i; } if (Data.met != was) Commit(); return s; }
+        /// <summary>What comes next, in a few words, for the screens that show a level.</summary>
+        public static string NextBeast() { BeastInfo b = Catalog.NextBeast(Level); return b == null ? "All three monsters unlocked" : $"{b.The} unlocks at level {b.level}"; }
 
         private static string FilePath
         {

@@ -124,6 +124,7 @@ namespace BeyondApe
         void IGameHost.Killing(int pid, int monster) => KillingRpc((byte)pid, (byte)monster, Player(monster));
         void IGameHost.Died(int pid, int monster, Vector3 at, float back) { DiedRpc((byte)pid, at, back); RoomState.Instance.SetStatus(pid, back > 0 ? Status.Dead : Status.Out); }
         void IGameHost.RoleChanged(GamePlayer p) => RoomState.Instance.SetRole(p.pid, p.beast, p.masked, p.face);
+        BeastKind IGameHost.KindOf(int pid) => RoomState.Instance && RoomState.Instance.Seat(pid, out PlayerRow r) ? r.kind : BeastKind.Howler;
         void IGameHost.PowerUsed(int pid, Power k, float wait) { if (!Nobody(pid)) ReadyRpc(k, wait, To(pid)); }
         void IGameHost.Returned(int pid, int by, Vector3 head, float yaw)
         {

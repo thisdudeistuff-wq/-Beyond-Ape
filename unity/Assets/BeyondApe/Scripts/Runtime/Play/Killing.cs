@@ -42,7 +42,7 @@ namespace BeyondApe
         public static void Begin(int seat, int monster, int beast)
         {
             Scene s = Of(seat); if (s == null) { s = new Scene { seat = seat, held = Time.time, r = Grip.Chest }; scenes.Add(s); } s.monster = monster; s.beast = beast; s.killing = true; s.at = Time.time; s.beat = 0; Vector3 at = At(s);
-            string who = beast > 0 ? "beast" : ((MonsterKind)(int)(GameDirector.Instance ? GameDirector.Instance.Map : 0)).ToString().ToLowerInvariant(); Sound.Play("maul_" + who, at, Soft ? 0.4f : 1, 1, 2.5f, 48); Sound.Play("scream" + seat % 3, at, Soft ? 0.25f : 0.9f, 0.94f + seat % 5 * 0.03f, 2, 55);
+            string who = beast > 0 ? "beast" : ((MonsterKind)(int)(GameDirector.Instance ? GameDirector.Instance.Map : 0)).ToString().ToLowerInvariant(); Sound.Play("maul_" + who, at, Soft ? 0.4f : 1, beast > 0 && NetPlayer.BySeat(beast)?.Form is BeastInfo f ? f.voice : 1, 2.5f, 48); Sound.Play("scream" + seat % 3, at, Soft ? 0.25f : 0.9f, 0.94f + seat % 5 * 0.03f, 2, 55);
         }
 
         /// <summary>The body gives. From here on it is pieces.</summary>
@@ -89,7 +89,7 @@ namespace BeyondApe
         /// <summary>The face of whatever is doing it, and the way it looks.</summary>
         private static bool Jaws(Scene s, out Vector3 at, out Vector3 way, out float size)
         {
-            size = 1; if (s.beast > 0) { NetPlayer b = NetPlayer.BySeat(s.beast); size = Beast.Size; if (b && b.Seen) { at = b.Shown.head; way = b.Shown.headRot * Vector3.forward; return true; } }
+            size = 1; if (s.beast > 0) { NetPlayer b = NetPlayer.BySeat(s.beast); if (b) size = b.Size; if (b && b.Seen) { at = b.Shown.head; way = b.Shown.headRot * Vector3.forward; return true; } }
             else foreach (MonsterActor m in MonsterActor.All) if (m.State.id == s.monster) { m.Body.Jaws(out at, out way); return true; }
             at = way = Vector3.zero; return false;
         }

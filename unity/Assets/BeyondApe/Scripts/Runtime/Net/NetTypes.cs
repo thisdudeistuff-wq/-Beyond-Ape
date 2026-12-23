@@ -57,14 +57,16 @@ namespace BeyondApe
         public byte mapVote, levelVote;
         /// <summary>A monster in a hunt; one that looks like the player in seat <see cref="face"/>; an ape nobody controls; somebody who would like to be the monster.</summary>
         public bool beast, masked, stray, wants; public byte face;
+        /// <summary>Which of the three monsters this player is, or would be. The host only ever writes one their level allows.</summary>
+        public BeastKind kind;
         /// <summary>A monster, and looking like one.</summary>
         public bool Shows => beast && !masked;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
-            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party); s.SerializeValue(ref mapVote); s.SerializeValue(ref levelVote); s.SerializeValue(ref beast); s.SerializeValue(ref masked); s.SerializeValue(ref stray); s.SerializeValue(ref wants); s.SerializeValue(ref face);
+            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party); s.SerializeValue(ref mapVote); s.SerializeValue(ref levelVote); s.SerializeValue(ref beast); s.SerializeValue(ref masked); s.SerializeValue(ref stray); s.SerializeValue(ref wants); s.SerializeValue(ref face); s.SerializeValue(ref kind);
         }
-        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party && mapVote == o.mapVote && levelVote == o.levelVote && beast == o.beast && masked == o.masked && stray == o.stray && wants == o.wants && face == o.face;
+        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party && mapVote == o.mapVote && levelVote == o.levelVote && beast == o.beast && masked == o.masked && stray == o.stray && wants == o.wants && face == o.face && kind == o.kind;
     }
 
     public struct RoomInfo : INetworkSerializable, IEquatable<RoomInfo>
@@ -81,8 +83,8 @@ namespace BeyondApe
     /// <summary>What a player says about themselves when they arrive or change something.</summary>
     public struct Introduction : INetworkSerializable
     {
-        public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party; public bool wants;
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); s.SerializeValue(ref wants); }
+        public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party; public bool wants; public BeastKind kind;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); s.SerializeValue(ref wants); s.SerializeValue(ref kind); }
     }
 
     public struct EntityNet : INetworkSerializable, IEquatable<EntityNet>

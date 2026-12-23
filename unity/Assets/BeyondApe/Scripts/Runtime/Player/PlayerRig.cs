@@ -53,11 +53,13 @@ namespace BeyondApe
         [NonSerialized] public readonly bool[] carrying = new bool[2];
         [NonSerialized] public float fade = 1, fadeTo = 1, fadeRate = 3, hurt;
         /// <summary>1 while dead: the world goes cold and pale. Dazed: seconds until a stunned beast can push again.</summary>
-        [NonSerialized] public float spirit, dazed;
+        [NonSerialized] public float spirit, dazed; private bool thrown;
         /// <summary>Drops of somebody else's blood at the edges of the view.</summary>
         [NonSerialized] public float spatter;
         /// <summary>How big this player is. A beast is larger, and so are its reach and its strength.</summary>
         public float Size { get; private set; } = 1;
+        /// <summary>Which monster this player is shaped like right now, or nothing.</summary>
+        [NonSerialized] public BeastInfo form;
         public bool Placed { get; private set; }
         /// <summary>The view has been blacked out on purpose, and stays that way. A fade that is on its way back to clear does not count.</summary>
         private bool Dark => fade >= 0.98f && fadeTo >= 0.98f;
@@ -110,12 +112,12 @@ namespace BeyondApe
             else if (next > Size && !Room(next)) { cramped += dt; if (cramped > 1) { cramped = -4; App.Say("There is no room to change. Move into the open.", Tone.Bad); } return; }
             Vector3 head = Head + Vector3.up * ((next - Size) * 0.7f); Size = next; Copy(small, feel, Size); transform.localScale = Vector3.one * Size; if (Placed) { Vector3 local = HeadLocal(); Vector3 keep = Solver.velocity; Solver.Teleport(head, Solver.yaw, local); Solver.velocity = keep; transform.position = Solver.rig; }
         }
-        private static void Copy(ArmTuning from, ArmTuning to, float k)
+        private void Copy(ArmTuning from, ArmTuning to, float k)
         {
-            float strong = 1 + (k - 1) * 0.42f; to.handRadius = from.handRadius * k; to.headRadius = from.headRadius * k; to.maxArmLength = from.maxArmLength * k; to.torsoRadius = from.torsoRadius * k; to.torsoDrop = from.torsoDrop * k; to.gripReach = from.gripReach * k; to.maxLaunchSpeed = from.maxLaunchSpeed * strong; to.launchMultiplier = from.launchMultiplier; to.maxHandSpeed = from.maxHandSpeed * k;
+            float push = form == null ? 1 : Mathf.Lerp(1, form.push, Mathf.InverseLerp(1, form.size, k)), strong = (1 + (k - 1) * 0.42f) * push; to.handRadius = from.handRadius * k; to.headRadius = from.headRadius * k; to.maxArmLength = from.maxArmLength * k; to.torsoRadius = from.torsoRadius * k; to.torsoDrop = from.torsoDrop * k; to.gripReach = from.gripReach * k; to.maxLaunchSpeed = from.maxLaunchSpeed * strong; to.launchMultiplier = from.launchMultiplier * (1 + (push - 1) * 0.6f); to.maxHandSpeed = from.maxHandSpeed * k;
         }
         /// <summary>Thrown by something other than their own arms.</summary>
-        public void Throw(Vector3 v) { if (!Placed) return; for (int i = 0; i < 2; i++) Solver.hands[i].touching = false; Solver.velocity = v; }
+        public void Throw(Vector3 v) { if (!Placed) return; for (int i = 0; i < 2; i++) Solver.hands[i].touching = false; Solver.velocity = v; thrown = true; }
         /// <summary>Being pulled along by whatever is holding them, never through a wall. On a flat screen the view turns to face it too.</summary>
         public void Drag(Vector3 to, Vector3 face, float dt)
         {
@@ -130,7 +132,7 @@ namespace BeyondApe
         // ================================================================================================ input and pushing
         private void Update()
         {
-            float dt = Tick; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); spatter = Mathf.Max(0, spatter - dt * (Solver.submerged > 0.8f ? 2 : 0.16f)); dazed = Mathf.Max(0, dazed - dt); // first, so that nothing further on can leave the view, or the player, stuck
+            float dt = Tick; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); spatter = Mathf.Max(0, spatter - dt * (Solver.submerged > 0.8f ? 2 : 0.16f)); dazed = Mathf.Max(0, dazed - dt); if (dazed <= 0) thrown = false; // first, so that nothing further on can leave the view, or the player, stuck
             if (DeskControls.Allowed && Headset.Running && DeskControls.Pressed) KeysWhileInVr();
             InHeadset = XRSettings.isDeviceActive && (was || ((InputTrackingState)headState.ReadValue<int>() & InputTrackingState.Rotation) != 0); if (InHeadset != was) Application.targetFrameRate = -1;
             Vector3 local;
@@ -149,10 +151,11 @@ namespace BeyondApe
                 if (DeskControls.Allowed) Desk.Read(controls, dt, down / Size, ahead / Size, Grounded || Solver.hands[0].touching || Solver.hands[1].touching);
                 eyes.transform.SetLocalPositionAndRotation(Desk.HeadPos, Desk.HeadRot); local = Desk.HeadPos * Size;
             }
-            Solver.enabled = Blocked.Length == 0; if (!Solver.enabled) Solver.velocity = Vector3.zero; Solver.rig = transform.position;
+            bool tumbling = thrown && dazed > 0 && Placed && !held && !Dark; Solver.enabled = tumbling || Blocked.Length == 0; if (!Solver.enabled) Solver.velocity = Vector3.zero; Solver.rig = transform.position;
             Vector3 look = eyes.transform.forward; look.y = 0; Solver.facing = InHeadset && look.sqrMagnitude > 0.04f ? look.normalized : Vector3.zero;
             Solver.Fall(dt, Solver.grounded && !Solver.springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
-            Solver.Step(dt, local, controls[0].ToSolver(carrying[0], Size), controls[1].ToSolver(carrying[1], Size));
+            HandInput lh = controls[0].ToSolver(carrying[0], Size), rh = controls[1].ToSolver(carrying[1], Size); if (tumbling) lh.tracked = rh.tracked = false; // knocked off their hands: they fly and land, but cannot push or catch themselves
+            Solver.Step(dt, local, lh, rh);
             Solver.Carry(dt); if (Solver.enabled) { Vector3 went = Solver.rig - transform.position; went.y = 0; Travelled += Mathf.Min(went.magnitude, 0.5f); } transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0));
             headBall.center = local / Size; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z) / Size;
             for (int i = 0; i < Solver.contactCount; i++) { Contact c = Solver.contacts[i]; controls[c.hand].Pulse(Mathf.Min(1, 0.15f + c.speed * 0.14f), 0.018f + Mathf.Min(0.04f, c.speed * 0.007f)); if (Placed) try { Slapped?.Invoke(c); } catch (Exception e) { Debug.LogException(e); } } // sounds and dust follow from moving; if one fails, moving carries on

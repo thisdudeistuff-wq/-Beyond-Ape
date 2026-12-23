@@ -31,7 +31,7 @@ namespace BeyondApe
         /// <summary>Standing in a place, rather than on the way to one.</summary>
         public bool There { get; private set; }
 
-        private Coroutine trip, slow; private bool leaving, arriving, greeted; private float stuck; private float noiseAt, fiveAt, gloom; private int nudges; private Loop slide, wind, pant; private float pushed = -9, jumped = -9, rose; private readonly float[] swished = new float[2]; private Surface on; private readonly bool[] wet = new bool[2]; private bool under;
+        private Coroutine trip, slow; private bool leaving, arriving, greeted; private float stuck; private float noiseAt, fiveAt, gloom; private int nudges; private Loop slide, wind, pant; private string pants; private float pushed = -9, jumped = -9, rose; private readonly float[] swished = new float[2]; private Surface on; private readonly bool[] wet = new bool[2]; private bool under;
 
         private void Awake()
         {
@@ -139,6 +139,12 @@ namespace BeyondApe
             yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; Stand(l); yield return loading.Close(); Enter(l);
             Debug.Log($"Beyond Ape: you are in {(l.lobby ? "the lobby" : l.map.ToString())}. " + (rig.InHeadset ? $"The headset moves you. Left controller {(rig.controls[0].tracked ? "on" : "not found")}, right controller {(rig.controls[1].tracked ? "on" : "not found")}." : DeskControls.Allowed ? "The keyboard moves you: click the game picture, then W A S D and Space." : "No headset found."));
             if (!l.lobby) yield return FirstSteps(); else if (!greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
+            if (l.lobby) yield return News();
+        }
+        /// <summary>A monster has been unlocked since the last time in the lobby. Say so where nobody can miss it.</summary>
+        private IEnumerator News()
+        {
+            yield return new WaitForSeconds(1); if (!There || !InLobby) yield break; string who = Profile.Unlocked(); if (who == null) yield break; Title("New monster", $"{who} {(who.Contains(" and ") ? "are" : "is")} waiting in the Den.", 6); Sound.Ui("unlock", 1);
         }
 
         // ================================================================================================ never stuck
@@ -199,13 +205,13 @@ namespace BeyondApe
 
         private void Slap(Contact c)
         {
-            on = c.surface; float body = rig.Velocity.magnitude; Footfall.Step(c.surface, c.point, c.speed, body, rig.Size, true); if (c.speed > 1.6f && Effects.Instance) { if (c.speed > 4.4f) Effects.Instance.Impact(c.point, c.normal, c.surface, (c.speed - 4) * 0.12f * rig.Size); else Effects.Instance.Dust(c.point, c.normal, c.speed * 0.6f, Effects.DustOf(c.surface)); }
+            on = c.surface; float body = rig.Velocity.magnitude; Footfall.Step(c.surface, c.point, c.speed, body, rig.form, true); if (c.speed > 1.6f && Effects.Instance) { if (c.speed > 4.4f) Effects.Instance.Impact(c.point, c.normal, c.surface, (c.speed - 4) * 0.12f * rig.Size); else Effects.Instance.Dust(c.point, c.normal, c.speed * 0.6f, Effects.DustOf(c.surface)); }
             if (NetPlayer.Mine) Blood.Step(ref NetPlayer.Mine.body.ink[c.hand], c.hand, c.point, c.normal, rig.handRots[c.hand] * Vector3.forward, rig.Size);
             if (GameDirector.Instance && c.speed > 1.1f && Time.time - noiseAt > 0.09f) { noiseAt = Time.time; GameDirector.Instance.NoiseRpc(c.point, Mathf.Min(0.75f, (c.speed - 0.7f) * 0.115f)); }
         }
         private void Land(float speed, Surface s)
         {
-            Footfall.Land(s, rig.Head + Vector3.down * (0.45f * rig.Size), speed, rig.Size); if (speed > 4.5f && Effects.Instance) Effects.Instance.Impact(rig.Head + Vector3.down * (0.6f * rig.Size), Vector3.up, s, (speed - 4) * 0.12f); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(rig.Head, Mathf.Min(0.6f, speed * 0.06f));
+            Footfall.Land(s, rig.Head + Vector3.down * (0.45f * rig.Size), speed, rig.form); if (speed > 4.5f && Effects.Instance) Effects.Instance.Impact(rig.Head + Vector3.down * (0.6f * rig.Size), Vector3.up, s, (speed - 4) * 0.12f); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(rig.Head, Mathf.Min(0.6f, speed * 0.06f));
         }
         public static void Splash(Vector3 p, float s)
         {
@@ -221,9 +227,9 @@ namespace BeyondApe
                 HandState h = s.hands[i]; if (h.inWater != wet[i]) { wet[i] = h.inWater; float v = h.velocity.magnitude; if (v > 0.8f && There) Splash(h.pos, Mathf.Min(2, v * 0.25f)); }
                 if (h.touching && h.slideSpeed > sl) { sl = h.slideSpeed; which = i; }
             }
-            bool pushing = s.hands[0].touching || s.hands[1].touching; if (pushing) pushed = Time.time; float up = rig.Velocity.y; if (There && !pushing && Time.time - pushed < 0.09f && up > 2.3f && up - rose > -0.6f && Time.time - jumped > 0.35f) { jumped = Time.time; Footfall.Jump(on, rig.Head + Vector3.down * (0.6f * rig.Size), up, rig.Size); } rose = up;
+            bool pushing = s.hands[0].touching || s.hands[1].touching; if (pushing) pushed = Time.time; float up = rig.Velocity.y; if (There && !pushing && Time.time - pushed < 0.09f && up > 2.3f && up - rose > -0.6f && Time.time - jumped > 0.35f) { jumped = Time.time; Footfall.Jump(on, rig.Head + Vector3.down * (0.6f * rig.Size), up, rig.form); } rose = up;
             for (int i = 0; i < 2; i++) { float v = rig.handVel[i].magnitude; if (There && v > 5.2f && !s.hands[i].touching && Time.time - swished[i] > 0.4f) { swished[i] = Time.time; Sound.Play("swish", rig.hands[i], Mathf.Min(0.5f, (v - 4) * 0.08f), rig.Size > 1.2f ? 0.7f : 1, 1, 8, 0.2f); } }
-            if (rig.Size > 1.3f && pant == null) pant = Sound.Loop("beast_breath", rig.Head, 0, 1.2f, 6); if (pant != null) { pant.pos = rig.Head + rig.Forward * 0.2f; pant.gain = There ? 0.22f + Mathf.Clamp01(rig.Velocity.magnitude / 7) * 0.2f : 0; if (rig.Size < 1.3f) { pant.Stop(0.5f); pant = null; } }
+            BeastInfo form = rig.form; if (form != null && pant == null) { pants = form.breath; pant = Sound.Loop(pants, rig.Head, 0, 1.2f, 6); } if (pant != null) { pant.pos = rig.Head + rig.Forward * 0.2f; pant.gain = There ? 0.22f + Mathf.Clamp01(rig.Velocity.magnitude / 7) * 0.2f : 0; if (form == null || form.breath != pants) { pant.Stop(0.5f); pant = null; } }
             bool u = s.submerged > 0.35f; if (u != under) { under = u; if (There) Splash(rig.Head, Mathf.Min(3, 0.8f + Mathf.Abs(rig.Velocity.y) * 0.4f)); }
             if (sl > 0.7f && slide == null) slide = Sound.Loop("slide", s.hands[which].pos, 0, 1.2f, 5); if (slide != null) { slide.gain = Mathf.Min(0.5f, Mathf.Max(0, sl - 0.5f) * 0.18f); slide.rate = 0.8f + sl * 0.08f; slide.pos = s.hands[which].pos; if (sl < 0.3f) { slide.Stop(0.1f); slide = null; } }
             float fast = rig.Velocity.magnitude; if (fast > 5.5f && wind == null) wind = Sound.Loop("wind", rig.Head, 0, 1.2f, 5, 0); if (wind != null) { wind.pos = rig.Head; wind.gain = Mathf.Min(0.55f, Mathf.Max(0, fast - 5) * 0.07f); wind.rate = 0.8f + fast * 0.03f; if (fast < 4.2f) { wind.Stop(0.4f); wind = null; } }

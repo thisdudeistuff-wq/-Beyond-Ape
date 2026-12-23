@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 2.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 2.1". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -83,16 +83,28 @@ The red mouth in the lobby, next to the door of the Drowned Baths, leads to the 
 | Infection | 1, then more | Whoever dies gets up as a monster. There is no lift: the last apes have to last three minutes. |
 | Shapeshifter | 1 | The monster looks and sounds like one of the others until it drops the disguise. A lamp held on its eyes for a moment makes them shine, and a slap then forces it out. |
 
-2. **Pick a map and how scary it is**, then **Become the monster** or **Survive one instead**.
-3. **You leave for a lobby of its own**, standing in that map. Friends you left behind see the hunt on the Den's screen and on their own, and can join it. If you lead a lobby with others in it, they come along, and a private lobby stays private. After a short wait the hunt begins; simulated apes fill empty places.
-4. **The survivors get a 9 second head start.** Then the monster can use its hands: close one on somebody and hold on. Friends can slap it off before the first bite, and a thrown bottle stuns it.
+2. **Pick your monster.** There are three, and new ones unlock as you level up. You earn XP in every round, on either side.
 
-| Power | Quest, Index | Keyboard | |
-|---|---|---|---|
-| Pounce | B | 1 | a leap where you look |
-| Howl | Y (Index: left B) | 2 | shows you everybody through the walls for a few seconds |
-| Lights out | press the left stick | 3 | the lights and lamps around you die |
-| Disguise | press the right stick | 4 | Shapeshifter only |
+| Monster | Unlocks at | What it is like |
+|---|---|---|
+| The Howler | level 1 | Loud and fair at everything. |
+| The Skulk | level 4 | Thin, pale and quiet. It can vanish for 6 seconds, but one slap puts it down for longer than the others. |
+| The Goliath | level 8 | Huge and horned. It takes two slaps to get somebody out of its hands, and nothing stops it while it rages. |
+
+   The host checks that the level you arrive with allows your monster, and gives you the Howler if it does not. Levels are kept in your own save on your headset or PC. In Infection, everybody who is turned gets up as the monster they picked last.
+
+3. **Pick a map and how scary it is**, then **Become the monster** or **Survive one instead**.
+4. **You leave for a lobby of its own**, standing in that map. Friends you left behind see the hunt on the Den's screen and on their own, and can join it. If you lead a lobby with others in it, they come along, and a private lobby stays private. After a short wait the hunt begins; simulated apes fill empty places.
+5. **The survivors get a 9 second head start.** Then the monster can use its hands: close one on somebody and hold on. Friends can slap it off before the first bite, and a thrown bottle stuns it.
+
+| Button: Quest, Index | Keyboard | The Howler | The Skulk | The Goliath |
+|---|---|---|---|---|
+| B | 1 | Pounce: a leap where you look | Spring: a longer, higher leap | Charge: a low, fast rush |
+| Y (Index: left B) | 2 | Howl: shows you everybody through the walls for a few seconds | Vanish: nobody can see you for 6 seconds, or until you grab somebody or are slapped | Ground slam: throws and dazes everybody within 7.5 metres |
+| press the left stick | 3 | Lights out: the lights and lamps around you die | Whisper: the nearest ape hears you behind them, and you see where they are | Rage: for 8 seconds nothing can stop you |
+| press the right stick | 4 | Disguise (Shapeshifter only) | Disguise (Shapeshifter only) | Disguise (Shapeshifter only) |
+
+The third power is only for whoever started the round as a monster, not for those who were turned.
 
 When the round is over everyone returns to a lobby together, as apes.
 

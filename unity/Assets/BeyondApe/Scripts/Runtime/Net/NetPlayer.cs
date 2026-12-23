@@ -18,10 +18,13 @@ namespace BeyondApe
         public static NetPlayer Mine { get; private set; }
         private const float Rate = 1f / 30;
 
-        [Tooltip("The ape, and the monster it can become. Only one is awake at a time.")] public ApeBody ape; public ApeBody beast; public NameTag tag; public VoiceOut mouth;
+        [Tooltip("The ape, and the three monsters it can become. Only one is awake at a time, and a monster nobody has been yet costs nothing.")] public ApeBody ape; public ApeBody[] beasts = new ApeBody[3]; public NameTag tag; public VoiceOut mouth;
         [Tooltip("Two points of light, for eyes that catch a lamp the wrong way.")] public GameObject glare;
         /// <summary>Whichever body this player has right now.</summary>
-        public ApeBody body => big ? beast : ape;
+        public ApeBody body => big ? beasts[(int)shape] : ape;
+        /// <summary>Which monster this body is right now, or nothing for an ape.</summary>
+        public BeastInfo Form => big ? Catalog.Of(shape) : null;
+        public float Size => big ? Catalog.Of(shape).size : 1;
         /// <summary>Has the shape of a monster.</summary>
         public bool Big => big;
         public bool HasShown { get; private set; }
@@ -42,11 +45,11 @@ namespace BeyondApe
         public ulong Client => IsStray ? RoomState.StrayId(stray.Value) : OwnerClientId;
         private readonly NetworkVariable<byte> stray = new NetworkVariable<byte>(); private byte wantStray;
         public readonly float[] handSpeed = new float[2];
-        private readonly Vector3[] lastHand = new Vector3[2]; private float acc; private string dressed; private bool ghost, big, startled; private float turnAt = -9, shineUntil; private bool turning; private const float Slow = 1.5f, Quick = 0.75f; private readonly FriendSteps steps = new FriendSteps();
+        private readonly Vector3[] lastHand = new Vector3[2]; private float acc; private string dressed; private bool ghost, big, startled; private BeastKind shape; private float turnAt = -9, shineUntil, faintUntil, rageUntil; private bool turning; private const float Slow = 1.5f, Quick = 0.75f; private readonly FriendSteps steps = new FriendSteps();
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer && wantStray != 0) stray.Value = wantStray; All.Add(this); if (!IsStray) DontDestroyOnLoad(gameObject); if (Local) { Mine = this; ape.MakeOwn(); beast.MakeOwn(); } beast.gameObject.SetActive(false); if (glare) glare.SetActive(false); ape.Shown = beast.Shown = false; tag.gameObject.SetActive(!Local); RoomState.Changed += Refresh; Refresh();
+            if (IsServer && wantStray != 0) stray.Value = wantStray; All.Add(this); if (!IsStray) DontDestroyOnLoad(gameObject); if (Local) { Mine = this; ape.MakeOwn(); } foreach (ApeBody b in beasts) b.gameObject.SetActive(false); if (glare) glare.SetActive(false); ape.Shown = false; tag.gameObject.SetActive(!Local); RoomState.Changed += Refresh; Refresh();
         }
         public override void OnNetworkDespawn() { All.Remove(this); if (Mine == this) Mine = null; RoomState.Changed -= Refresh; }
 
@@ -54,7 +57,7 @@ namespace BeyondApe
         {
             if (!RoomState.Instance || !RoomState.Instance.Find(Client, out PlayerRow r)) return; Row = r; Seat = r.seat; ghost = r.status is Status.Out or Status.Dead; mouth.Off = r.silenced;
             // A monster in disguise borrows somebody's name and fur along with their shape.
-            PlayerRow face = r.masked && RoomState.Instance.Seat(r.face, out PlayerRow f) ? f : r; tag.Set(face); string look = Local && Preview != null ? Preview : face.look.ToString(); if (look != dressed) { dressed = look; ape.Dress(Look.Unpack(look)); beast.Dress(Look.Unpack(r.look.ToString())); }
+            PlayerRow face = r.masked && RoomState.Instance.Seat(r.face, out PlayerRow f) ? f : r; tag.Set(face); string look = Local && Preview != null ? Preview : face.look.ToString(); if (look != dressed) { dressed = look; ape.Dress(Look.Unpack(look)); if (big) body.Dress(Look.Unpack(r.look.ToString())); }
             if (r.Shows != big && !turning) { turning = true; turnAt = Time.time; Vector3 at = Local && PlayerRig.Instance ? PlayerRig.Instance.Head : Shown.head; if (r.Shows && HasShown) Sound.Play("turn", at, startled ? 0.7f : 1, startled ? 1.4f : 1, 2, 40); }
         }
         // ---- becoming the other thing
@@ -62,12 +65,17 @@ namespace BeyondApe
         public void Startle() => startled = true;
         /// <summary>Eyes that give a disguise away.</summary>
         public void Shine(float seconds) => shineUntil = Time.time + seconds;
+        /// <summary>Hard to see for this long. Zero ends it.</summary>
+        public void Vanish(float seconds) => faintUntil = seconds > 0 ? Time.time + seconds : 0;
+        /// <summary>Burning with rage for this long.</summary>
+        public void Rage(float seconds) => rageUntil = Time.time + seconds;
         private void Turn(float dt)
         {
-            bool shine = HasShown && Seen && (big || Time.time < shineUntil); if (glare && glare.activeSelf != shine) glare.SetActive(shine); if (shine) { Vector3 e = (body.eyeL.position + body.eyeR.position) / 2; glare.transform.SetPositionAndRotation(e, body.headRot); glare.transform.localScale = Vector3.one * (body.size * (big ? 1 : 0.8f + 0.2f * Mathf.Sin(Time.time * 9))); }
-            body.snarl = big ? 0.12f + 0.06f * Mathf.Sin(Time.time * 1.9f + Seat) : 0; body.tremble = 0; if (!turning) return; float t = Time.time - turnAt, full = startled || !Row.Shows ? Quick : Slow; body.tremble = Row.Shows ? Mathf.Clamp01(t / full) : 0.3f; if (Row.Shows) body.snarl = Mathf.Clamp01(t / full);
+            if (!big) faintUntil = rageUntil = 0; else { body.faint = Mathf.MoveTowards(body.faint, Time.time < faintUntil ? 1 : 0, dt * 1.7f); body.heat = Mathf.MoveTowards(body.heat, Time.time < rageUntil ? 1 : 0, dt * 2.5f); if (body.heat > 0.3f && Seen && Effects.Instance && Random.value < dt * 16) Effects.Instance.Ember(Shown.head + Vector3.down * (0.35f * Size) + Random.insideUnitSphere * 0.4f, new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.6f), Random.Range(-0.5f, 0.5f)), new Color(1.4f, 0.4f, 0.06f)); }
+            bool shine = HasShown && Seen && (big ? body.faint < 0.4f : Time.time < shineUntil); if (glare && glare.activeSelf != shine) glare.SetActive(shine); if (shine) { Vector3 e = (body.eyeL.position + body.eyeR.position) / 2; glare.transform.SetPositionAndRotation(e, body.headRot); glare.transform.localScale = Vector3.one * (body.size * (big ? 1 : 0.8f + 0.2f * Mathf.Sin(Time.time * 9))); }
+            body.snarl = big ? 0.12f + 0.06f * Mathf.Sin(Time.time * 1.9f + Seat) + 0.6f * body.heat : 0; body.tremble = 0; if (!turning) return; float t = Time.time - turnAt, full = startled || !Row.Shows ? Quick : Slow; body.tremble = Row.Shows ? Mathf.Clamp01(t / full) : 0.3f; if (Row.Shows) body.snarl = Mathf.Clamp01(t / full);
             Effects fx = Effects.Instance; if (fx && Seen && Random.value < dt * 26) fx.Smoke(Shown.head + Vector3.down * 0.35f, 1, 0.8f); if (t < full) return;
-            ApeBody old = body; big = Row.Shows; turning = startled = false; old.Shown = false; old.gameObject.SetActive(false); body.gameObject.SetActive(true); body.Snap(); body.Shown = Seen; if (fx && HasShown) { fx.Smoke(Shown.head + Vector3.down * 0.3f, 22, 1.5f); if (big && Blood.Instance) Blood.Instance.Burst(Shown.head + Vector3.down * 0.4f, Vector3.up, 7, 0.9f); } if (big && HasShown) Sound.Play("beast_roar", Shown.head, Settings.Data.softScares ? 0.4f : 0.9f, 1, 3, 60);
+            ApeBody old = body; big = Row.Shows; if (big) shape = (BeastKind)Mathf.Min((int)Row.kind, beasts.Length - 1); turning = startled = false; old.Shown = false; old.gameObject.SetActive(false); body.gameObject.SetActive(true); if (big) { if (Local && !body.own) body.MakeOwn(); body.Dress(Look.Unpack(Row.look.ToString())); body.faint = body.heat = 0; } body.Snap(); body.Shown = Seen; if (fx && HasShown) { fx.Smoke(Shown.head + Vector3.down * 0.3f, 22, 1.5f); if (big && Blood.Instance) Blood.Instance.Burst(Shown.head + Vector3.down * 0.4f, Vector3.up, 7, 0.9f); } if (big && HasShown) Sound.Play(Form.roar, Shown.head, Settings.Data.softScares ? 0.4f : 0.9f, 1, 3, 60);
         }
         /// <summary>Something being tried on in the shop, seen only by you until it is bought.</summary>
         public string Preview { get => preview; set { if (preview == value) return; preview = value; Refresh(); } }
@@ -115,7 +123,7 @@ namespace BeyondApe
 
         private void Friend(float dt)
         {
-            bool on = Track.Sample(Time.realtimeSinceStartupAsDouble * 1000, out BodyPose p) && !ghost && !Killing.Gone(Seat); Seen = HasShown = on; body.Shown = on; tag.gameObject.SetActive(on && Settings.Data.names && !Row.Shows); steps.Tick(p, handSpeed, big ? Beast.Size : 1, on, dt, body); if (!on) return;
+            bool on = Track.Sample(Time.realtimeSinceStartupAsDouble * 1000, out BodyPose p) && !ghost && !Killing.Gone(Seat); Seen = HasShown = on; body.Shown = on; tag.gameObject.SetActive(on && Settings.Data.names && !Row.Shows); steps.Tick(p, handSpeed, Form, on, dt, body); if (!on) return;
             PlayerRig rig = PlayerRig.Instance; Vector3 me = rig ? rig.Head : p.head; p.voice = mouth.Place(p.head + p.headRot * new Vector3(0, -0.05f, 0.12f), Profile.Muted(Row.id.ToString()), dt);
             for (int i = 0; i < 2; i++) { Vector3 h = i == 0 ? p.left : p.right; if (dt > 0) handSpeed[i] = Mathf.Lerp(handSpeed[i], (h - lastHand[i]).magnitude / dt, 0.4f); lastHand[i] = h; }
             body.lookAt = (me - p.head).sqrMagnitude < 36 ? me : (Vector3?)null; Apply(p, dt); body.aim = (p.headRot * Vector3.forward + Vector3.down * 0.06f).normalized; body.beamAllowed = BeamBudget.Allows(this, me); tag.Follow(p.head, me, mouth.Live, Profile.Muted(Row.id.ToString()));

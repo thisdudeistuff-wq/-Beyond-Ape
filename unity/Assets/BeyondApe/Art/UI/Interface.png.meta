@@ -614,10 +614,31 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconClaw
+      name: IconCharge
       rect:
         serializedVersion: 2
         x: 16
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0ea8005b4e81ae69024981f84516686a
+      internalID: 795162661
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconClaw
+      rect:
+        serializedVersion: 2
+        x: 180
         y: 224
         width: 128
         height: 128
@@ -638,7 +659,7 @@ TextureImporter:
       name: IconDark
       rect:
         serializedVersion: 2
-        x: 180
+        x: 344
         y: 224
         width: 128
         height: 128
@@ -659,7 +680,7 @@ TextureImporter:
       name: IconHowl
       rect:
         serializedVersion: 2
-        x: 344
+        x: 508
         y: 224
         width: 128
         height: 128
@@ -680,7 +701,7 @@ TextureImporter:
       name: IconLeap
       rect:
         serializedVersion: 2
-        x: 508
+        x: 672
         y: 224
         width: 128
         height: 128
@@ -701,7 +722,7 @@ TextureImporter:
       name: IconMask
       rect:
         serializedVersion: 2
-        x: 672
+        x: 836
         y: 224
         width: 128
         height: 128
@@ -714,6 +735,90 @@ TextureImporter:
       bones: []
       spriteID: 5aa20a2ef5ee8a62a8583b51ca782e27
       internalID: 891789351
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconRage
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 60
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 94a57de6e5cbc4da1022f59e5e5499e9
+      internalID: 2055009473
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconSlam
+      rect:
+        serializedVersion: 2
+        x: 180
+        y: 60
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 971dca1f1dc5ce6d5fdd1ab00b7ceaf3
+      internalID: 94525291
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconVanish
+      rect:
+        serializedVersion: 2
+        x: 344
+        y: 60
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dcbf5aadcb6cae7510c35f1a1a9fa240
+      internalID: 1884318163
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconWhisper
+      rect:
+        serializedVersion: 2
+        x: 508
+        y: 60
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: de6f27888755b0a6027d03ec9f57111e
+      internalID: 1879732951
       vertices: []
       indices: 
       edges: []
@@ -1028,6 +1133,7 @@ TextureImporter:
       EdgeThin: 911702999
       IconAmber: 1481036045
       IconBack: 367336943
+      IconCharge: 795162661
       IconCheck: 154328351
       IconClaw: 1570993397
       IconCross: 62251183
@@ -1045,8 +1151,12 @@ TextureImporter:
       IconMuted: 2103796233
       IconPeople: 1738298739
       IconPlus: 790737677
+      IconRage: 2055009473
       IconSkull: 1106824349
+      IconSlam: 94525291
       IconTape: 1882552975
+      IconVanish: 1884318163
+      IconWhisper: 1879732951
       ShapeCircle: 1233491439
       ShapeHexagon: 412516023
       ShapeSquare: 499946167

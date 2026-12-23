@@ -12,7 +12,7 @@ namespace BeyondApe
     public sealed class WristMenu : Panel
     {
         public UiChoice tabs = new UiChoice(); public UiButton close; public GameObject[] pages = new GameObject[5];
-        [Header("You")] public TMP_Text playerName; public TMP_Text level, toNext; public RectTransform xp; public TMP_Text[] facts = new TMP_Text[6]; public UiButton mic, ready, recentre, leave, invite;
+        [Header("You")] public TMP_Text playerName; public TMP_Text level, toNext, nextBeast; public RectTransform xp; public TMP_Text[] facts = new TMP_Text[6]; public UiButton mic, ready, recentre, leave, invite;
         [Header("Mission")] public TMP_Text goal; public TMP_Text hint, clock; public Image[] steps = new Image[8]; public GameObject code; public TMP_Text[] digits = new TMP_Text[4]; public UiButton missionMic, exit;
         [Header("Lists")] public TroopList people; public TMP_Text tapeCount; public TapeCell[] tapes = new TapeCell[12]; public Sprite micOn, micOff;
         private int tab; private bool sure; private float sureAt; private Vector3 opened; private Canvas canvas; private Vector3 full;
@@ -59,7 +59,7 @@ namespace BeyondApe
             {
                 GoalNet o = g.Goal; Expedition.Goal(out string big, out string small); Put(goal, big); Put(hint, small); Put(clock, Palette.Clock(g.Limit - g.Elapsed)); for (int i = 0; i < steps.Length; i++) { steps[i].gameObject.SetActive(i < o.total); steps[i].color = i < o.done ? Palette.Accent : Palette.Off; } bool pad = g.Mode == GameMode.Expedition && g.Map == MapId.Yellow && o.stage == 1; code.SetActive(pad); if (pad) for (int i = 0; i < 4; i++) { int v = Expedition.Digits[i]; Put(digits[i], v < 0 ? "?" : v.ToString()); digits[i].color = v < 0 ? Palette.Faint : Palette.Text; } exit.Text = sure ? "Tap again to leave" : g.Mode == GameMode.Expedition ? "Leave expedition" : "Leave the hunt"; return;
             }
-            int L = Profile.Level, a = Catalog.XpFor(L), z = Catalog.XpFor(L + 1); Put(playerName, d.name); Put(level, "Level " + L); xp.anchorMax = new Vector2(Mathf.Clamp(Mathf.InverseLerp(a, z, d.xp), 0.03f, 1), 1); Put(toNext, $"{z - d.xp} XP to level {L + 1}"); int[] f = { d.games, d.escapes, d.rescues, d.caught, d.coins, d.eggs.Count }; for (int i = 0; i < 6; i++) Put(facts[i], f[i].ToString());
+            int L = Profile.Level, a = Catalog.XpFor(L), z = Catalog.XpFor(L + 1); Put(playerName, d.name); Put(level, "Level " + L); xp.anchorMax = new Vector2(Mathf.Clamp(Mathf.InverseLerp(a, z, d.xp), 0.03f, 1), 1); Put(toNext, $"{z - d.xp} XP to level {L + 1}"); Put(nextBeast, Profile.NextBeast()); int[] f = { d.games, d.escapes, d.rescues, d.caught, d.coins, d.eggs.Count }; for (int i = 0; i < 6; i++) Put(facts[i], f[i].ToString());
             ShowGo(r); invite.gameObject.SetActive(r.Invite.HasValue); leave.gameObject.SetActive(!r.Invite.HasValue); if (r.Invite.HasValue) invite.Text = $"Join {r.Invite.Value.from}\u2019s party"; leave.Text = sure ? "Tap again to leave this lobby" : "Leave lobby " + r.Info.code;
         }
     }

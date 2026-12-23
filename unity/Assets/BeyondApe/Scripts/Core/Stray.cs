@@ -29,7 +29,7 @@ namespace BeyondApe.Core
         /// <summary>One step of the clock. Before the hunt has begun there is no game yet, and it just looks around.</summary>
         public void Tick(float dt)
         {
-            clock += dt; think -= dt; rest -= dt; GamePlayer me = Me; Vector3 was = pos; float want = 0; torch = me != null && !me.beast && game.Lit(nav.ZoneAt(pos)) < 0.3f; size += ((me != null && me.beast && !me.masked ? Beast.Size : 1) - size) * Mathf.Min(1, dt * 3);
+            clock += dt; think -= dt; rest -= dt; GamePlayer me = Me; Vector3 was = pos; float want = 0; torch = me != null && !me.beast && game.Lit(nav.ZoneAt(pos)) < 0.3f; size += ((me != null && me.beast && !me.masked ? me.body.Size : 1) - size) * Mathf.Min(1, dt * 3);
             if (me == null) want = Idle(dt);
             else if (me.status == PlayerState.Held || me.status == PlayerState.Dying) { Caught(me, dt); return; }
             else if (me.status != PlayerState.Alive) { speed = 0; vel = Vector3.zero; return; }
@@ -44,7 +44,7 @@ namespace BeyondApe.Core
         // ---- running away and getting things done ---------------------------------------------------------------------
         private float Survive(GamePlayer me, float dt)
         {
-            GamePlayer worst = null; float near = 15; foreach (GamePlayer q in game.players.Values) { if (!q.beast || q.masked || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; if (d < near && (d < 4 || nav.Sees(head, q.prey.head))) { near = d; worst = q; } }
+            if (game.Time < me.shakenUntil) { speed = 0; scared = Mathf.Max(scared, 2); return 0; } GamePlayer worst = null; float near = 15; foreach (GamePlayer q in game.players.Values) { if (!q.beast || q.masked || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; if (d > 2.4f && game.Time < q.veiledUntil) continue; if (d < near && (d < 4 || nav.Sees(head, q.prey.head))) { near = d; worst = q; } }
             if (worst != null) { if (scared <= 0) { spot = null; wait = 0.25f + rand.Next() * 0.45f; } scared = 3.5f + rand.Next() * 2; seen = worst.prey.head; } // it takes a moment to understand what you are looking at
             if (scared > 0)
             {
@@ -95,10 +95,15 @@ namespace BeyondApe.Core
             if (best != null)
             {
                 float d = (best.prey.head - head).magnitude; goal = seen + best.prey.vel * Mathf.Min(0.7f, d / 8); if (d < 1.9f && acted < clock) { acted = clock + 0.4f; hands[1] = best.prey.head; lift[1] = 0; Tell(0); if (game.Seize(pid, best.pid)) return 0; }
-                if (d > 3.5f && d < 8 && rand.Next() < dt * 0.7f && game.Use(pid, Power.Leap)) wait = clock + 0.6f; if (d < 9 && rand.Next() < dt * 0.12f) game.Use(pid, Power.Dread); return wait > clock ? 7.5f : (me.first ? 3.6f : 2.2f) + game.Difficulty * 0.3f;
+                if (d > 3.5f && d < 8 && rand.Next() < dt * 0.7f && game.Use(pid, Power.Leap)) wait = clock + 0.6f; Trick(me, d, dt); return wait > clock ? 7.5f : ((me.first ? 3.6f : 2.2f) + game.Difficulty * 0.3f) * me.body.Info.pace;
             }
-            if (lost < 4 && prey != 0) { goal = seen; return 3.5f; } if (rand.Next() < dt * 0.05f && game.Use(pid, Power.Howl)) { GamePlayer q = Anyone(); if (q != null) { seen = q.prey.head; spot = nav.Spot(rand, seen, 0, 9); } }
+            if (lost < 4 && prey != 0) { goal = seen; return 3.5f; } if (rand.Next() < dt * 0.05f && me.kind != BeastKind.Goliath && game.Use(pid, me.kind == BeastKind.Skulk ? Power.Dread : Power.Howl)) { GamePlayer q = Anyone(); if (q != null) { seen = q.prey.head; spot = nav.Spot(rand, seen, 0, 9); } }
             if (!spot.HasValue || Near(spot.Value, 1) || think < -9) { think = 0; GamePlayer q = rand.Next() < (me.first ? 0.3f : 0.12f) ? Anyone() : null; spot = nav.Spot(rand, q != null ? q.prey.head : pos, 4, 20); } if (spot.HasValue) goal = spot.Value; return me.first ? 2.4f : 1.9f;
+        }
+        /// <summary>Each of the three has a favourite moment for its other powers.</summary>
+        private void Trick(GamePlayer me, float d, float dt)
+        {
+            float luck = rand.Next(); if (me.kind == BeastKind.Skulk) { if (d > 4 && luck < dt * 0.35f) game.Use(pid, Power.Howl); } else if (me.kind == BeastKind.Goliath) { if (d < 5 && luck < dt * 0.6f) game.Use(pid, Power.Howl); else if (d < 7 && luck > 1 - dt * 0.15f) game.Use(pid, Power.Dread); } else if (d < 9 && luck < dt * 0.12f) game.Use(pid, Power.Dread);
         }
         /// <summary>Pretending: wander like the rest, and drop the act once somebody is alone.</summary>
         private float Prowl(GamePlayer me, GamePlayer near)

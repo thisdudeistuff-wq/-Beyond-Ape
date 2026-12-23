@@ -13,7 +13,7 @@ namespace BeyondApe
     [DefaultExecutionOrder(61)]
     public sealed class HuntHud : MonoBehaviour
     {
-        public Canvas canvas; public CanvasGroup all; public GameObject cards; public Image strip; public TMP_Text line, clock; public PowerCard[] powers = new PowerCard[4]; private Vector3 at; private bool first = true; private float next, seen; private Vector3 full; private int before = -1;
+        public Canvas canvas; public CanvasGroup all; public GameObject cards; public Image strip; public TMP_Text line, clock; public PowerCard[] powers = new PowerCard[4]; [Tooltip("Three pictures for each monster, in the order of their powers.")] public Sprite[] pictures = new Sprite[9]; private Vector3 at; private bool first = true; private float next, seen; private Vector3 full; private int before = -1;
         private void Awake() { full = transform.localScale; all.alpha = 0; canvas.enabled = false; }
 
         private void LateUpdate()
@@ -33,7 +33,7 @@ namespace BeyondApe
             for (int i = 0; i < 4; i++)
             {
                 Power k = (Power)i; PowerCard c = powers[i]; bool on = (k != Power.Mask || shape) && (k != Power.Dread || RoomState.Instance.Info.mode != GameMode.Infection || me.wants); if (c.group.gameObject.activeSelf != on) c.group.gameObject.SetActive(on); if (!on) continue; float left = Mathf.Max(h.Left(k), Hunter.Until), charge = Hunter.Until > 0 ? 0 : h.Charge(k); bool can = h.Has(k), ready = can && left <= 0;
-                c.group.alpha = can ? 1 : 0.35f; c.charge.anchorMax = new Vector2(charge, 1); c.edge.color = ready ? Palette.Bad : Palette.Line; c.icon.color = ready ? Palette.Text : Palette.Dim; c.title.color = ready ? Palette.Text : Palette.Dim; Put(c.title, k == Power.Mask && !me.masked ? "Hide again" : k == Power.Mask ? "Show yourself" : Catalog.Powers[i]); Put(c.key, ControlNames.Of(k, p.controls[0].style)); Put(c.wait, left > 0.4f && can ? Mathf.CeilToInt(left).ToString() : "");
+                c.group.alpha = can ? 1 : 0.35f; c.charge.anchorMax = new Vector2(charge, 1); c.edge.color = ready ? Palette.Bad : Palette.Line; c.icon.color = ready ? Palette.Text : Palette.Dim; c.title.color = ready ? Palette.Text : Palette.Dim; if (k != Power.Mask) { Sprite pic = pictures[(int)me.kind * 3 + i]; if (c.icon.sprite != pic) c.icon.sprite = pic; } Put(c.title, k == Power.Mask ? me.masked ? "Show yourself" : "Hide again" : Catalog.Of(me.kind).powers[i]); Put(c.key, ControlNames.Of(k, p.controls[0].style)); Put(c.wait, left > 0.4f && can ? Mathf.CeilToInt(left).ToString() : "");
             }
         }
         private static void Put(TMP_Text t, string s) { if (t.text != s) t.text = s; }

@@ -11,6 +11,7 @@ namespace BeyondApe.Core
         Notice, Withdraw, Charge, Lost, Screech, Listen, Slam, Freeze, Stun, Smack, Arrive,
         Shatter, Clunk, Insert, Ready, PowerUp, Key, Denied, Valve, Burst, Lever, Release, Tone, Chime, YourTurn, Drain, Lift, Doors, Departing, Scald,
         Turn, Howl, Leap, Dread, Mask, Reveal, Eyes, Loose, Rise,
+        Vanish, Appear, Murmur, Quake, Shaken, Rage, Shrug,
     }
     public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad }
     public enum ItemKind : byte { Fuse, Canister, Idol, Bottle }
@@ -79,6 +80,8 @@ namespace BeyondApe.Core
         void Escaped(int pid);
         /// <summary>A player's part in the hunt changed: they became a beast, or put on or dropped a disguise.</summary>
         void RoleChanged(GamePlayer p);
+        /// <summary>Which of the three monsters this player is, if they are one.</summary>
+        BeastKind KindOf(int pid);
         /// <summary>A beast used one of its powers and has to wait before the next time.</summary>
         void PowerUsed(int pid, Power k, float wait);
         void MonsterAppeared(Monster m);
