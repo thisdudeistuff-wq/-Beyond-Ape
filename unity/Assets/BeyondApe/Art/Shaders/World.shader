@@ -13,12 +13,10 @@ Shader "Beyond Ape/World"
         _UVScale("Texture tiles across the UV range", Float) = 1
         [NoScaleOffset] _MacroMap("Large-scale grime", 2D) = "black" {}
         _Grime("Grime", Range(0, 1)) = 0.8
-        [Header(Baked light)]
         [Toggle(_VERTEXLIT)] _VertexLit("Light stored in vertex colours", Float) = 0
         [NoScaleOffset] _BakedMap("Light", 2D) = "grey" {}
         [NoScaleOffset] _BakedDirection("Light direction", 2D) = "grey" {}
         _LightScale("Light strength", Float) = 1
-        [Header(Cut-out)]
         [Toggle(_ALPHATEST_ON)] _AlphaClip("Cut out holes", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
     }

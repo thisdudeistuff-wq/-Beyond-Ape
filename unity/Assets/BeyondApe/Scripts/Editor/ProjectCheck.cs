@@ -65,11 +65,12 @@ namespace BeyondApe.EditorTools
             var bad = new List<string>();
             foreach (string p in Paths("t:Prefab")) { var g = AssetDatabase.LoadAssetAtPath<GameObject>(p); if (!g) { bad.Add($"{p}: does not load."); continue; } Object(g, p, bad); }
             foreach (string p in Paths("t:Material")) { var m = AssetDatabase.LoadAssetAtPath<Material>(p); if (!m || !m.shader || m.shader.name == "Hidden/InternalErrorShader") bad.Add($"{p}: its shader is missing."); }
-            foreach (string p in Paths("t:Shader")) { var s = AssetDatabase.LoadAssetAtPath<Shader>(p); if (!s || ShaderUtil.ShaderHasError(s)) bad.Add($"{p}: does not compile."); }
+            foreach (string p in Paths("t:Shader")) { var s = AssetDatabase.LoadAssetAtPath<Shader>(p); if (!s || ShaderUtil.ShaderHasError(s)) bad.Add($"{p}: does not compile. {Why(s)}"); }
             foreach (string p in Paths("t:ScriptableObject")) foreach (UnityEngine.Object o in AssetDatabase.LoadAllAssetsAtPath(p)) { if (!o) bad.Add($"{p}: a script is missing."); else if (o is ScriptableObject) Links(o, p, bad); }
             var net = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>(Root + "/Settings/NetworkPrefabs.asset"); if (!net || net.PrefabList.Count == 0 || net.PrefabList.Any(e => !e.Prefab || !e.Prefab.GetComponent<NetworkObject>())) bad.Add("Settings/NetworkPrefabs.asset: a network prefab is missing.");
             return bad;
         }
+        private static string Why(Shader s) => !s ? "" : string.Join(" ", ShaderUtil.GetShaderMessages(s).Where(m => m.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error).Take(3).Select(m => $"{m.message} ({System.IO.Path.GetFileName(m.file)} line {m.line})."));
         private static IEnumerable<string> Paths(string what) => AssetDatabase.FindAssets(what, new[] { Root }).Select(AssetDatabase.GUIDToAssetPath).Distinct();
 
         // ================================================================================================ scenes

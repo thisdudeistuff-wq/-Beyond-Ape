@@ -17,7 +17,6 @@ Shader "Beyond Ape/Character"
         [HideInInspector] _SrcBlend("", Float) = 1
         [HideInInspector] _DstBlend("", Float) = 0
         [HideInInspector] _ZWrite("", Float) = 1
-        [Header(Ambient light, normally set by ProbeLit)]
         _AmbientXP("+X", Vector) = (0.30, 0.30, 0.30, 1)
         _AmbientXN("-X", Vector) = (0.30, 0.30, 0.30, 1)
         _AmbientYP("+Y", Vector) = (0.42, 0.42, 0.42, 1)

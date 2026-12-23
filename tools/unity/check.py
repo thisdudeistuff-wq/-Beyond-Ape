@@ -132,6 +132,8 @@ for p in YAML:
 SH = {}
 for g, p in ids.items():
     if not p.endswith('.shader') or 'BeyondApe' not in p: continue
+    for m in re.finditer(r'\[(\w+)\(([^\]]*)\)\]', open(full(p), encoding='utf-8').read()):
+        if not re.fullmatch(r'[A-Za-z0-9_. ]+(, *[A-Za-z0-9_. ]+)*', m[2]) or (m[1] == 'Header' and ',' in m[2]): err('symbols in a shader property label (Unity then rejects the whole shader)', f'{p}: {m[0]}')
     s = open(full(p), encoding='utf-8').read(); q = s[s.index('Properties'):s.index('SubShader')]
     SH[g] = ({m[2]: ['', m[1]] for m in re.finditer(r'\[Toggle\((\w+)\)\][^\n]*?(\w+)\("', q)} | {m[2]: [f'{m[2]}_{x.strip()}'.upper() for x in m[1].split(',')] for m in re.finditer(r'\[KeywordEnum\(([^)]*)\)\][^\n]*?(\w+)\("', q)},
              {m[1]: float(m[2]) for m in re.finditer(r'(\w+)\("[^"]*", *(?:Float|Range\([^)]*\))\) *= *([\d.-]+)', q)})
