@@ -47,6 +47,37 @@ def enamel(text, seed):
     streak = np.asarray(Image.fromarray((r.random((3, w // 9)) * 255).astype('u1')).resize((w, h), Image.BICUBIC), 'f4')[..., None] / 255; c *= 1 - .42 * np.clip(streak * 1.8 - 1.0, 0, 1); chip = np.clip((wear(7) * .55 + wear(22) * .45 - .70) * 14, 0, 1); c = c * (1 - chip) + np.array((.10, .045, .022), 'f4') * chip; return Image.fromarray((np.clip(c, 0, 1) * 255).astype('u1')).convert('RGBA')
 def metres(n):
     w, h = 512, 256; im = Image.new('RGB', (w, h), (16, 17, 19)); d = ImageDraw.Draw(im); d.rectangle((10, 10, w - 11, h - 11), outline=(236, 176, 40), width=8); letters(d, f'{n} M', w / 2, h * .49, font(176), (250, 224, 170), 8, 'm'); return im.convert('RGBA')
-def draw(): return dict(monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)}, **{f'sb_{k}': board(*v) for k, v in BOARDS.items()}, **{f'sb_m{n}': metres(n) for n in range(5, 36, 5)}, **{f'sn_{k}': enamel(v, i) for i, (k, v) in enumerate(PARK.items())}, sandbox=board('SANDBOX', (1.0, .62, .20)))
+NIGHT = dict(market=('THE NIGHT MARKET', (1.0, .52, .16)), way=('ARRIVALS', (1.0, .70, .36)), gambit=('GORILLA GAMBIT', (.20, 1.0, .46)), mods=('MODS', (.72, .28, 1.0)), vault=('THE VAULT', (1.0, .72, .14)), cafe=('LATE CAFE', (1.0, .22, .52)), outfit=('OUTFITTER', (1.0, .60, .14)), mine=('THE AMBER MINE', (1.0, .60, .10)))
+CAVE = dict(crusher=('THE CRUSHER', (.98, .72, .20)), drift=('THE SILVER DRIFT', (.80, .88, 1.0)), heart=('THE HEART', (1.0, .46, .16)))
+def tube(text, c):
+    """A shop sign of the Night Market: bent glass letters with a thin second tube around them."""
+    w, h = 1536, 256; n = 168
+    while sum(ImageDraw.Draw(Image.new('L', (8, 8))).textlength(q, font(n)) + 18 for q in text) > w - 210: n -= 4
+    m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle((24, 22, w - 25, h - 23), 46, outline=255, width=7); a = np.asarray(m, 'f4')[..., None] / 255; halo = np.asarray(m.filter(ImageFilter.GaussianBlur(9)), 'f4')[..., None] / 255
+    g = np.array(c, 'f4'); core = np.minimum(1, .55 + .5 * g); x = neon(text, n, w, h, list(g), list(core), (.020, .016, .024), 18); x = x + halo * g * .55 * (1 - a); x = x * (1 - a) + a * (core * .92); return Image.fromarray((np.clip(x, 0, 1) * 255).astype('u1')).convert('RGBA')
+def plank(text, c, seed):
+    """A name burnt into a mine timber and painted over by somebody with a steady hand and a bad brush."""
+    w, h = 1536, 256; n = 158; r = np.random.default_rng(seed)
+    while sum(ImageDraw.Draw(Image.new('L', (8, 8))).textlength(q, font(n)) + 12 for q in text) > w - 200: n -= 4
+    m = Image.new('L', (w, h), 0); letters(ImageDraw.Draw(m), text, w / 2, h * .49, font(n), 255, 12, 'm'); a = np.asarray(m, 'f4')[..., None] / 255; soft = np.asarray(m.filter(ImageFilter.GaussianBlur(12)), 'f4')[..., None] / 255
+    blur = lambda sx, sy: np.asarray(Image.fromarray((r.random((max(2, h // sy), max(2, w // sx))) * 255).astype('u1')).resize((w, h), Image.BICUBIC), 'f4')[..., None] / 255
+    grain = blur(90, 3) * .6 + blur(30, 5) * .4; base = np.array((.23, .135, .070), 'f4') * (.45 + .85 * grain); y = np.arange(h)[:, None, None]
+    for cut in (86, 170): base = base * np.where(np.abs(y - cut) < 3, .18, 1)
+    wear = np.clip((blur(5, 4) * .5 + grain * .5 - .30) * 7, 0, 1); paint = np.array(c, 'f4') * (.80 + .20 * blur(50, 6)); x = base * (1 - .45 * soft); x = x * (1 - a * wear) + paint * a * wear; edge = np.minimum(y, h - 1 - y); x = x * np.clip(edge / 12, .25, 1); return Image.fromarray((np.clip(x, 0, 1) * 255).astype('u1')).convert('RGBA')
+def digging():
+    """How the mine pays, on one poster: dig, carry, crush, spend."""
+    w, h = 640, 960; r = np.random.default_rng(12); y, x = np.mgrid[0:h, 0:w]; P = np.full((h, w, 3), (.055, .034, .020), 'f4'); d0 = np.hypot((x - 320) / 420, (y - 300) / 400)
+    P += np.clip(1 - d0, 0, 1)[..., None] ** 1.4 * np.array((.62, .30, .06), 'f4'); ang = np.arctan2(y - 300, x - 320); P += (np.sin(ang * 14) > 0)[..., None] * np.clip(1.15 - d0, 0, 1)[..., None] * np.array((.16, .075, .012), 'f4'); P *= .92 + .12 * r.random((h, w, 1)); im = Image.fromarray((np.clip(P, 0, 1) * 255).astype('u1')); d = ImageDraw.Draw(im)
+    d.polygon([(0, 560), (120, 500), (230, 540), (360, 486), (500, 548), (640, 500), (640, 600), (0, 600)], fill=(20, 13, 9)); q = 4; I = Image.new('RGBA', (w * 2, 1200), (0, 0, 0, 0)); g = ImageDraw.Draw(I)
+    def gem(cx, cy, s, c):
+        p = [(0, -1.25), (.62, -.55), (.52, .75), (0, 1.1), (-.55, .70), (-.62, -.50)]; k = lambda i: (cx + p[i][0] * s, cy + p[i][1] * s); m = (cx + s * .08, cy - s * .18); shade = (1.15, .82, .52, .42, .68, .98)
+        for i in range(6): g.polygon([k(i), k((i + 1) % 6), m], fill=tuple(min(255, int(v * shade[i])) for v in c) + (255,))
+    for cx, cy, s, c in ((640, 520, 250, (246, 150, 30)), (330, 720, 130, (240, 130, 24)), (950, 740, 150, (250, 164, 44)), (480, 860, 86, (214, 104, 20)), (800, 880, 96, (240, 140, 30))): gem(cx, cy, s, c)
+    a, b = (250, 990), (1040, 170); g.line((a, b), fill=(94, 60, 34, 255), width=44); g.line(((262, 978), (1030, 180)), fill=(140, 94, 54, 255), width=12); g.polygon([(800, 60), (900, 120), (1120, 300), (1200, 470), (1090, 350), (960, 235), (830, 150)], fill=(150, 156, 164, 255)); g.polygon([(800, 60), (900, 120), (1120, 300), (1200, 470), (1130, 340), (930, 168)], fill=(206, 212, 220, 255)); I = I.resize((w, 600), Image.LANCZOS); im.paste(I, (0, 0), I)
+    d = ImageDraw.Draw(im); letters(d, 'DIG FOR AMBER', w / 2, 668, font(82), (250, 176, 52), 4, 'm'); f = font(35, 'barlow-condensed-latin-600-normal')
+    for i, t in enumerate(('Swing at the shining stones.', 'Carry them back to the Crusher.', 'It pays in amber and XP.', 'Better picks reach deeper rock.')):
+        yy = 748 + i * 48; d.ellipse((62, yy - 17, 96, yy + 17), fill=(250, 176, 52)); letters(d, str(i + 1), 79, yy, font(26), (32, 18, 8), 0, 'm'); letters(d, t, 116, yy, f, (236, 218, 190), 1)
+    d.rectangle((14, 14, w - 15, h - 15), outline=(196, 128, 40), width=4); return im.convert('RGBA')
+def draw(): return dict(poster_mine=digging(), **{k: tube(*v) for k, v in NIGHT.items()}, **{k: plank(*v, i) for i, (k, v) in enumerate(CAVE.items())}, monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)}, **{f'sb_{k}': board(*v) for k, v in BOARDS.items()}, **{f'sb_m{n}': metres(n) for n in range(5, 36, 5)}, **{f'sn_{k}': enamel(v, i) for i, (k, v) in enumerate(PARK.items())}, sandbox=board('SANDBOX', (1.0, .62, .20)))
 if __name__ == '__main__':
     o = draw(); s = Image.new('RGB', (1536, 760)); s.paste(o['monster'].convert('RGB'), (0, 0)); [s.paste(o[f'hunt{i + 1}'].convert('RGB').resize((320, 488)), (i * 330, 264)) for i in range(4)]; s.save(sys.argv[1])

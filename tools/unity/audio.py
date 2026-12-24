@@ -4,8 +4,9 @@ from multiprocessing import Pool
 import numpy as np
 from uy import *
 spec = importlib.util.spec_from_file_location('make', os.path.join(ROOT, 'tools', 'audio', 'make.py')); M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
-with open(os.path.join(ROOT, 'tools', 'audio', 'horror.py')) as fh: exec(compile(fh.read(), 'horror.py', 'exec'), M.__dict__)      # sounds only this version has
-A = BASE + '/Art/Audio'
+for n in ('horror.py', 'mine.py'):
+    with open(os.path.join(ROOT, 'tools', 'audio', n)) as fh: exec(compile(fh.read(), n, 'exec'), M.__dict__)      # sounds only this version has
+M.NEW = [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename == 'mine.py']; A = BASE + '/Art/Audio'
 def job(q):
     kind, name = q; M.R = np.random.default_rng(zlib.crc32(name.encode()))
     if kind == 's': f, i, _ = M.SFX[name]; x = f(i); p = f'{A}/Effects/{name}.wav'; codec = ['-c:a', 'pcm_s16le', '-f', 'wav']
@@ -31,4 +32,8 @@ def clips():
     out = []
     for d, e in (('Effects', 'wav'), ('Loops', 'ogg')): out += [f'{A}/{d}/{f}' for f in sorted(os.listdir(full(f'{A}/{d}'))) if f.endswith('.' + e)]
     return out
-if __name__ == '__main__': r = run(); print(len(r), 'sounds')
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) > 1: r = [job(('s' if n in M.SFX else 'l', n)) for n in M.__dict__['NEW'] if sys.argv[1] == 'new']      # only those from mine.py
+    else: r = run()
+    print(len(r), 'sounds')

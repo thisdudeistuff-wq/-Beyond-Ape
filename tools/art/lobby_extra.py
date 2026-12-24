@@ -103,7 +103,7 @@ def finish(L, ATR, SHP, MIR, LNG, GYM, DEP, ENT):
     for x in (15.12, 15.56, 30.44, 30.86): q(x - .014, 10.4, x + .014, 27.34, 'brass')
     line(L, [(22.67, 12.5), (22.67, 11.3), (16.0, 11.3), (16.0, 4.5)], 'line_yellow'); line(L, [(22.89, 12.5), (22.89, 9.24)], 'line_orange'); line(L, [(23.0, 5.36), (23.0, 4.5)], 'line_orange'); line(L, [(23.11, 12.5), (23.11, 11.0), (30.0, 11.0), (30.0, 4.5)], 'line_aqua'); line(L, [(23.33, 12.5), (23.33, 11.3), (31.6, 11.3), (31.6, 6.0), (33.3, 6.0)], 'line_red')
     # ---- a carpet from Arrivals to the tree
-    L.box((21.72, 0, 27.5), (24.28, .014, 36.4), 'velour', 'carpet', skip='y-', bevel=.005); [L.box((x - .03, 0, 27.5), (x + .03, .017, 36.4), 'brass', 'metal', skip='y-', bevel=.004, density=.5) for x in (21.72, 24.28)]
+    L.box((21.72, 0, 27.5), (24.28, .014, 38.2), 'velour', 'carpet', skip='y-', bevel=.005); [L.box((x - .03, 0, 27.5), (x + .03, .017, 38.2), 'brass', 'metal', skip='y-', bevel=.004, density=.5) for x in (21.72, 24.28)]
     for s in (-1, 1):
         x = 23 + s * 1.62
         for z in (27.95, 30.05): L.lathe((x, 0, z), [(.17, 0), (.17, .018), (.12, .035), (.030, .05), (.026, .06), (.026, .80), (.045, .82), (.052, .87), (.030, .92), (0, .93)], 'brass', seg=16, surf='metal', density=.6)

@@ -1,12 +1,13 @@
 """The Canopy: the lobby. A forgotten mall atrium the apes have made their own."""
+import props as PR
 from build import *
 from dress import *
 from level_pipes import railing
-import lobby_extra as LX
+import lobby_extra as LX, cavern as CV
 TUNG = (1.0, .76, .48); MOON = (.50, .70, 1.0); PINK = (1.0, .36, .55); AMB = (1.0, .62, .22)
 
 def make():
-    L = Level('lobby', UVS); P = Plan(24, 20); rng = np.random.default_rng(8)
+    L = Level('lobby', UVS); P = Plan(24, 44); rng = np.random.default_rng(8)
     ATR, SHP, MIR, LNG, GYM, DEP, ENT, SEC, VNT, DEN = range(1, 11)
     t = dict(wall='plaster_warm', wsurf='default', floor='terrazzo_fine', fsurf='tile', ceil='plaster', trim='brass', base=(.14, 'paint_brown'), casing=False, fog=.006, fogColor=(.16, .13, .10), ambience='lobby', reverb='hall')
     Z = {ATR: dict(t, name='The Canopy', h=11.0, dado=(4.15, 'woodslat', 'brass'), wsurf='wood'), SHP: dict(t, name='Oddities', h=3.9, wall='velour', floor='parquet', fsurf='wood', dado=(1.1, 'woodslat', 'brass'), ceil='paint_brown', reverb='room', ambience='shop', crown=(.1, 'brass')), MIR: dict(t, name='Mirror Hall', h=4.4, floor='parquet', fsurf='wood', dado=(1.1, 'woodslat', 'brass'), reverb='room', crown=(.08, 'brass')),
@@ -22,7 +23,7 @@ def make():
     for x in range(7, 16): D(x, 5, x + 1, 5, None)
     for x in range(9, 14): D(x, 15, x + 1, 15, None)
     P.z[16:17, 15:16] = VNT; D(15, 16, 15, 17, 'vent'); D(16, 16, 16, 17, None); D(18, 16, 18, 17, 'vent'); D(3, 10, 4, 10, 'low'); D(20, 10, 21, 10, 'low')
-    P.build(L, Z, t=.30)
+    CV.plan(P, Z); P.build(L, Z, t=.30); CV.hollow(Z)
     cx, cz = 23, 20    # tree centre
     # ------------- piers, fascia and gallery around the atrium (x 12..34, z 10..30)
     def pier(x, z, h=11.0, w=.34): L.box((x - w, 0, z - w), (x + w, h, z + w), 'concrete', 'concrete', bevel=.05); [L.box((x - w - .02, y, z - w - .02), (x + w + .02, y + .05, z + w + .02), 'brass', bevel=.01, density=.6) for y in (.30, 4.02)]
@@ -127,8 +128,8 @@ def make():
         L.box((x0, y - .05, z - .06), (x1, y + .02, z + .06), 'steel_dark', 'metal', bevel=.01); L.emit((x0 + .05, y - .053, z - .035), (x1 - x0 - .1, 0, 0), (0, 0, .07), 'plain', GYM, 2.6, TUNG); L.light(((x0 + x1) / 2, y - .07, z), (x1 - x0 - .1, .07), 34, TUNG, GYM)
     # ------------- arrivals  x 16..30, z 30..38
     for x in (19, 23, 27): troffer(L, x, 34, 3.9, False, 34, TUNG)
-    pr('sofa_02', (17.2, 0, 34.8), math.pi / 2); pr('wall_clock', (23, 2.7, 37.84), math.pi); L.lathe((28.9, 0, 37.1), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((28.9, .52, 37.1), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (28.9, .5, 37.1), 2, 1.0); pr('korean_public_payphone_01', (29.6, 0, 32.2), -math.pi / 2)
-    L.box((21.3, 1.0, 37.72), (24.7, 2.45, 37.84), 'steel_dark', 'metal', bevel=.03); L.mark('welcome', (23, 1.725, 37.71), math.pi, w=3.2, h=1.3)
+    pr('sofa_02', (17.2, 0, 34.8), math.pi / 2); pr('wall_clock', (29.05, 2.75, 37.84), math.pi); L.lathe((28.9, 0, 37.1), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((28.9, .52, 37.1), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (28.9, .5, 37.1), 2, 1.0); pr('korean_public_payphone_01', (29.6, 0, 32.2), -math.pi / 2)
+    L.box((16.42, 1.0, 37.72), (19.66, 2.45, 37.84), 'steel_dark', 'metal', bevel=.03); L.mark('welcome', (18.04, 1.725, 37.71), math.pi, w=3.2, h=1.3)
     # ------------- atrium dressing
     L.box((18.3, .75, 29.56), (27.7, 3.45, 29.84), 'steel_dark', 'metal', bevel=.03) if False else None
     for sx, xw, a in ((1, 12.16, math.pi / 2),): L.box((xw, .85, 14.2 + 4.2), (xw + .12, 3.25, 18.4 + 3.3 - .0), 'steel_dark', 'metal', bevel=.03) if False else None
@@ -162,10 +163,10 @@ def make():
     for x in (12.15, 33.85):
         for z in ((4.48, 6.95, 9.4) if x < 20 else (2.5, 9.3)): q = .10 if x < 20 else -.10; L.box((min(x, x + q), 0, z - .09), (max(x, x + q), 6.2, z + .09), 'steel_dark', 'metal', bevel=.012, density=.5)
     # arrivals: pilasters, beams, a directory and places to wait
-    for x in (16.3, 20.55, 25.45, 29.7): L.box((x - .16, 0, 37.68), (x + .16, 3.9, 37.86), 'woodslat', 'wood', bevel=.015); L.box((x - .175, 1.06, 37.665), (x + .175, 1.12, 37.86), 'brass', 'metal', bevel=.008)
+    for x in (16.3, 29.7): L.box((x - .16, 0, 37.68), (x + .16, 3.9, 37.86), 'woodslat', 'wood', bevel=.015); L.box((x - .175, 1.06, 37.665), (x + .175, 1.12, 37.86), 'brass', 'metal', bevel=.008)
     for z in (31.4, 36.6): L.box((16.15, 3.68, z - .12), (29.85, 3.9, z + .12), 'paint_brown', 'wood', skip='y+', bevel=.02, density=.7)
     lightbox(L, (16.15, 2.05, 32.7), (1, 0, 0), 1.6, 1.6, 'directory', ENT, 16); lightbox(L, (29.85, 2.3, 35.6), (-1, 0, 0), 1.1, 1.65, 'poster_map', ENT, 12, (1, .93, .82)); bench(L, 29.2, 34.6, 29.65, 36.6); pr('vintage_suitcase', (29.3, 0, 33.9), 1.5); pr('painted_wooden_bench', (27.2, 0, 37.35), math.pi, .9)
-    hang(L, 'art_founder', (18.4, 2.35, 37.84), math.pi, 1.5); hang(L, 'art_canopy', (27.6, 2.35, 37.84), math.pi, 1.5); L.lathe((17.0, 0, 31.0), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((17.0, .52, 31.0), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (17.0, .5, 31.0), 1.2, 1.0)
+    hang(L, 'art_canopy', (27.6, 2.35, 37.84), math.pi, 1.5); L.lathe((17.0, 0, 31.0), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((17.0, .52, 31.0), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (17.0, .5, 31.0), 1.2, 1.0)
     # mirror hall: a dais to pose on, a dressing corner, pictures
     L.lathe((42.4, 0, 25.0), [(1.75, 0), (1.75, .10), (1.70, .13), (1.55, .13)], 'paint_brown', seg=40, surf='wood', density=.8); L.disc((42.4, .131, 25.0), (0, 1, 0), 1.56, 'velour', 40, 'fabric', density=.8); L.lathe((42.4, 0, 25.0), [(1.77, .04), (1.77, .07), (1.74, .07)], 'brass', seg=40)
     pr('vintage_cabinet_01', (44.0, 0, 20.55), 0, .95); pr('chinese_screen_panels', (36.4, 0, 29.0), 2.7, 1.15); pr('Ottoman_01', (37.6, 0, 28.6), .5, .8); pr('Ottoman_01', (37.9, 0, 21.9), 1.3, .8); hang(L, 'art_guest', (36.0, 2.35, 20.17), 0, 1.4); hang(L, 'art_doorway', (37.6, 2.3, 20.17), 0, 1.7); hang(L, 'art_founder', (39.1, 2.4, 20.17), 0, 1.2); pr('brass_vase_01', (35.0, 0, 20.7), .3, 1.1); hang(L, 'art_canopy', (43.4, 2.2, 29.84), math.pi, 1.3)
@@ -179,8 +180,11 @@ def make():
     for c, w, zs in (('ape', .8, (DEP, GYM)), ('ape', .6, (GYM,)), ('t_count', 2.8, (DEP, GYM)), ('poster0', .7, (DEP,)), ('poster1', .7, (DEP,)), ('arrow', .5, (GYM,)), ('tally', .8, (GYM,))): V.decal(c, w, w if not c.startswith('t_') else w / 4, 1.5, zs)
     for _ in range(26): i, j = rng.integers(6, 17), rng.integers(1, 15); floor_decal(L, i * 2 + 1, j * 2 + 1, rng.uniform(.7, 1.4), str(rng.choice(['stain0', 'stain2', 'ring', 'puddle'])), 0, 0, rng.uniform(.15, .4))
     for k in (2, 3, 1, 4, 8, 9, 7, 10, 0, 5, 6, 11): L.mark('spawn', (18.0 + (k % 6) * 2.0, 0, 32.4 + (k // 6) * 2.4), math.atan2(-(23 - (18.0 + (k % 6) * 2.0)), 32.4 + (k // 6) * 2.4 - 25.5))
-    LX.den(L, DEN, DEP); LX.finish(L, ATR, SHP, MIR, LNG, GYM, DEP, ENT); LX.tidy(L)
+    CV.market(L); CV.mine(L); LX.den(L, DEN, DEP); LX.finish(L, ATR, SHP, MIR, LNG, GYM, DEP, ENT); LX.tidy(L)
     for p in ((23, 9.0, 20.3), (13.0, 4.35, 28.8), (3.6, 4.25, 13.2), (32.8, 4.35, 11)): L.mark('orb', p)
+    LITE = dict(calathea_orbifolia_01=1200, pachira_aquatica_01=2600, fern_far=420, fern_02=900, potted_plant_04=1000, calathea_solo=900, lantern_far=420, metal_jerrycan=420, planter_box_01=360, brass_vase_01=460, rock_07=360, rock_09=360, vintage_suitcase=760,
+        vintage_flashlight=600, binoculars=700, rubber_duck_toy=600, Megaphone_01=700, CoffeeCart_01=2600, bar_chair_round_01=800, CashRegister_01=1200, mid_century_lounge_chair=1300, garden_gnome=1300, wooden_bookshelf_worn=1000, outdoor_table_chair_set_01=1100)
+    for p in L.props: p['name'] = PR.lite(p['name'], LITE[p['name']]) if p['name'] in LITE else p['name']      # the big halls show most of it at once
     return L, P, Z, dict(title='The Canopy', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn',), probe_y=[.6, 2.4, 5.2, 8.6], spp=32)
 if __name__ == '__main__':
     L, P, Z, meta = make(); Builder(L, P, Z, None, meta).run()

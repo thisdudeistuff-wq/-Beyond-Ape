@@ -21,6 +21,8 @@ def markers(L, root):
         for i, m in enumerate(l):
             size = m.get('size') or (m.get('w', 0), m.get('h', 0), 0); idx = m['color'] if kind == 'valve' else m.get('slot', i) if kind == 'display' else i
             if kind == 'portal': idx = MAPS.index(m['map'])
+            if kind == 'vein': size = (m['area'], m['tilt'], 0)
+            if kind == 'gallery': idx = m['area']
             assert m.get('idx', i) == i, (kind, m); n = g.node(f'{kind.title()} {i + 1}', **at(L, m)); n.comp('LevelMarker', kind=kind, index=idx, id=str(m.get('id', '')), size=size)
     old = [l for l in L.h['lights'] if l.get('f')]
     if old:
@@ -65,6 +67,12 @@ def lobby(o):
     r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['den'], **at(L, M['den'][0]))); r.put(Instance(o['gate'], pos=L.pos((12.15, 0, 5.72)), rot=tuple(yaw(-np.pi / 2)))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
     for m in M['egg']: n = g.node(m['id'].title(), **at(L, m)); s = EGGS[m['id']]; n.comp('Secret', id=m['id'], says=s[1], sound=s[0], flash=(1, .8, .3, 1), spot=spot(n, (0, 0, 0), .36))
     for i, m in enumerate(M['orb']): n = g.node(f'Orb {i + 1}', **at(L, m)); b = solid(n, 'Crystal', PF.A.mesh['shard']['body', 0], PF.A.m['orb'], scale=2.6, shadow=0); n.comp('Secret', id=f'orb{i}', says='', sound='secret', flash=(.3, 1, .8, 1), floats=b, spot=spot(n, (0, 0, 0), .42))
+    g = r.node('Night Market'); wall = lambda m, d=.012: dict(pos=tuple(np.array(L.pos(m['pos'])) + qrot(euler(*eul(0, np.degrees(m['yaw']))), (0, 0, -d))), rot=tuple(euler(*eul(0, np.degrees(m['yaw'])))))
+    for k, f in dict(outfit='Outfit Screen', coins='Coin Screen', mods='Mod Shop Screen').items(): g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], **wall(M[k][0])))
+    c = o['pickstand'].root.get('BeyondApe.PickStand'); [g.put(Instance(o['pickstand'], f'Pick Stand {m["slot"] + 1}', change={c: dict(slot=m['slot'])}, **wall(m, 0))) for m in M['pickrack']]
+    g.put(Instance(o['crusher'], **at(L, M['refinery'][0]))); c = o['chesstable'].root.get('BeyondApe.ChessTable'); [g.put(Instance(o['chesstable'], f'Chess Table {m["slot"] + 1}', change={c: dict(index=m['slot'])}, **at(L, m))) for m in M['chess']]
+    g = r.node('Mine'); c = o['minegate'].root.get('BeyondApe.MineGate'); [g.put(Instance(o['minegate'], f'Mine Gate {m["area"]}', change={c: dict(area=m['area'])}, **at(L, m))) for m in M['gallery']]; c = o['orenode'].root.get('BeyondApe.OreNode')
+    for i, m in enumerate(M['vein']): z = np.random.default_rng(900 + i); g.put(Instance(o['orenode'], f'Ore Rock {i + 1}', change={c: dict(index=i, area=m['area'])}, pos=L.pos(m['pos']), rot=tuple(qmul(euler(*eul(np.degrees(m['tilt']), np.degrees(m['yaw']))), euler(0, 0, z.uniform(-180, 180) if abs(m['tilt']) > 9 else z.uniform(-40, 40)))), scale=float(np.round(z.uniform(.92, 1.16), 3))))
     return scene('Lobby', [r])
 def sandbox(o):
     """The Proving Ground: the map, its control boards, and the machines in it."""

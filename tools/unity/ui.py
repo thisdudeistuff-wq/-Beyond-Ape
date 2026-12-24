@@ -1,5 +1,6 @@
 """Every screen of the game, as prefabs."""
 from uikit import *
+import shops as SH
 FOLDER = BASE + '/Prefabs/UI'
 FURS = 12; REASONS = ['Harassment', 'Cheating or exploiting', 'Inappropriate behaviour', 'Voice chat abuse', 'Something else']
 WORLD, FRONT = 0, 5                  # layers: Default for screens in the world, UI for what follows the player
@@ -199,13 +200,22 @@ def welcome():
 
 # ================================================================================================ screens that follow the player
 def wrist():
-    u = Ui('Wrist Menu', (1120, 840), .40, 'WristMenu', order=40, over=True, layer=FRONT, bga=.97); S = u.script; S.set(tabs=dict(options=[u.button(l, 28 + i * 238, 24, 228, 70, size=34) for i, l in enumerate(('You', 'Players', 'Tapes', 'Settings'))]), close=u.button('', u.w - 96, 24, 68, 70, icon='cross', size=32, name='Close', silent=1)); X, W = 32, u.w - 64; Y = 120; H = u.h - Y - 24; on, off = PC.icon('icon_mic'), PC.icon('icon_muted')
+    u = Ui('Wrist Menu', (1120, 840), .40, 'WristMenu', order=40, over=True, layer=FRONT, bga=.97); S = u.script; S.set(tabs=dict(options=[u.button(l, 28 + i * 196, 24, 188, 70, size=32) for i, l in enumerate(('You', 'Players', 'Tapes', 'Settings', 'Mods'))]), close=u.button('', u.w - 96, 24, 68, 70, icon='cross', size=32, name='Close', silent=1)); X, W = 32, u.w - 64; Y = 120; H = u.h - Y - 24; on, off = PC.icon('icon_mic'), PC.icon('icon_muted')
     with u.group('You Page') as p0:
-        S.set(playerName=u.text('Ape', X, Y + 36, 58, kind='Head', max=W * .6, name='Name'), level=u.text('Level 1', X + W, Y + 36, 46, ACCENT, 'Head', 'right', max=300, name='Level'), xp=u.bar(X, Y + 84, W, 22, OFF, ACCENT, name='XP', at=.3), toNext=u.text('100 XP to level 2', X, Y + 134, 28, DIM, max=W * .45, name='To Next'), nextBeast=u.text('The Skulk unlocks at level 10', X + W, Y + 134, 28, 'e88a72', align='right', max=W * .53, name='Next Monster')); F = []
-        for i, l in enumerate(('Expeditions', 'Escapes', 'Rescues', 'Times killed', 'Amber', 'Secrets')):
-            cw = W / 3 - 8; x, y = X + i % 3 * (cw + 12), Y + 170 + i // 3 * 128; b = u.box(x, y, cw, 116, CARD, 12, LINE, name=l)
-            with u.inside(b.node): F.append(u.text('0', x + 24, y + 46, 52, kind='Head', max=cw - 40, name='Number')); u.text(l, x + 24, y + 90, 27, DIM)
-        by = Y + H - 200; S.set(facts=F, mic=u.button('Mic off', X, by, W * .32, 88, size=34, icon='muted', name='Mic'), ready=u.button('I\u2019m ready', X + W * .34, by, W * .32, 88, 'main', 34, sub='0 of 1 ready', name='Ready'), recentre=u.button('Recentre', X + W * .68, by, W * .32, 88, size=34), leave=u.button('Leave lobby', X, by + 100, W, 88, size=34, icon='door'), invite=u.button('Join party', X, by + 100, W, 88, 'main', 36, 'people', name='Invitation', active=False))
+        S.set(playerName=u.text('Ape', X, Y + 32, 56, kind='Head', max=W * .5, fit=.6, name='Name'), ids=u.text('Player 0000 0000', X, Y + 78, 26, DIM, max=W * .4, name='Player Number'), level=u.text('Level 1', X + W, Y + 32, 48, ACCENT, 'Head', 'right', max=300, name='Level'), xp=u.bar(X, Y + 102, W, 20, OFF, ACCENT, name='XP', at=.3), toNext=u.text('100 XP to level 2', X, Y + 146, 26, DIM, max=W * .48, fit=.7, name='To Next'), nextBeast=u.text('The Skulk unlocks at level 10', X + W, Y + 146, 26, 'e88a72', align='right', max=W * .5, fit=.7, name='Next Monster')); y = Y + 172; hw = (W - 12) / 2; q = (W - 36) / 4; F = []
+        with u.group('Purse', X + W - 560, Y + 56, 560, 44): u.icon('amber', X + W - 260, Y + 78, 32, AMBER); u.picture('Coin', X + W - 134, Y + 62, 32, 32, 'Coin'); S.set(amber=u.text('0', X + W - 236, Y + 79, 30, ACCENT, max=96, fit=.6, name='Amber'), coins=u.text('0', X + W - 94, Y + 79, 30, 'ffd257', max=94, fit=.6, name='Coins'))
+        for i, (l, pic, k) in enumerate((('Pickaxe', 'Pick1', 'pick'), ('Backpack', 'Pack1', 'pack'))):
+            x = X + i * (hw + 12); b = u.box(x, y, hw, 112, CARD, 12, LINE, name=l)
+            with u.inside(b.node): S.set(**{k + 'Picture': u.picture(pic, x + 10, y + 6, 100, 100), k: u.text(l, x + 124, y + 40, 32, kind='Head', max=hw - 140, fit=.55, name='Name')}); u.text(l, x + 124, y + 80, 24, DIM)
+        y += 124; b = u.box(X, y, W, 96, CARD, 12, LINE, name='Monsters And Clothes'); B, K = [], []
+        with u.inside(b.node):
+            for i in range(3): x = X + 34 + i * (W / 3 - 6); K.append(u.icon('lock', x, y + 32, 26, FAINT, f'Mark {i + 1}')); B.append(u.text('The Howler', x + 24, y + 32, 27, max=W / 3 - 60, fit=.7, name=f'Monster {i + 1}'))
+            S.set(wears=u.text('Wearing nothing but fur', X + 22, y + 72, 25, DIM, max=W - 40, fit=.7, name='Clothes'))
+        y += 108
+        for i, l in enumerate(('Expeditions', 'Escapes', 'Rescues', 'Lumps mined')):
+            x = X + i * (q + 12); b = u.box(x, y, q, 92, CARD, 12, LINE, name=l)
+            with u.inside(b.node): F.append(u.text('0', x + 18, y + 34, 40, kind='Head', max=q - 30, fit=.6, name='Number')); u.text(l, x + 18, y + 71, 23, DIM, max=q - 24, fit=.7)
+        by = Y + H - 182; S.set(facts=F, beasts=B, beastMarks=K, open=PC.icon('icon_check'), locked=PC.icon('icon_lock'), gear=[PC.picture(f'Pick{i}') for i in range(1, 7)] + [PC.picture(f'Pack{i}') for i in range(1, 6)], mic=u.button('Mic off', X, by, W * .32, 84, size=34, icon='muted', name='Mic'), ready=u.button('I\u2019m ready', X + W * .34, by, W * .32, 84, 'main', 34, sub='0 of 1 ready', name='Ready'), recentre=u.button('Recentre', X + W * .68, by, W * .32, 84, size=34), leave=u.button('Leave lobby', X, by + 96, W, 82, size=34, icon='door'), invite=u.button('Join party', X, by + 96, W, 82, 'main', 36, 'people', name='Invitation', active=False))
     with u.group('Mission Page', active=False) as p1:
         S.set(goal=u.text('Find a way out', X, Y + 34, 54, kind='Head', max=W - 170, fit=.6, name='Goal'), clock=u.text('20:00', X + W, Y + 34, 46, DIM, align='right', max=160, name='Clock'), hint=u.wrap('What to do next.', X, Y + 92, W, 32, lines=3, name='Hint'), steps=[u.box(X + i * 112, Y + 238, 100, 24, OFF, 8, name=f'Step {i + 1}') for i in range(8)]); D = []
         with u.group('Lift Code', X, Y + 296, W, 90) as code:
@@ -223,7 +233,8 @@ def wrist():
         S.set(tapes=T)
     with u.group('Settings Page', active=False) as p4:
         n = p4.node('Settings', rect=(0, 0, u.w, u.h)); n.abs = (0, 0); v = Ui('', (u.w, u.h), .4, 'SettingsScreen', over=True, bg=None, node=n); settings(v, X, Y, W, H)
-    S.set(pages=[p0, p1, p2, p3, p4], micOn=on, micOff=off); return u
+    with u.group('Mods Page', active=False) as p5: SH.mods(u, X, Y, W, H)
+    S.set(pages=[p0, p1, p2, p3, p4, p5], micOn=on, micOff=off); return u
 
 def results():
     u = Ui('Results', (1200, 800), 1.5, 'ResultsScreen', order=40, over=True, layer=FRONT, bga=.97, press=False); m = u.w / 2; S = u.script; S.set(title=u.text('You got out', m, 58, 74, ACCENT, 'Head', 'center', name='Title'), place=u.text('The Yellow Halls', m, 126, 30, DIM, align='center', name='Place'), home=u.text('Back to the lobby in 30', m, u.h - 40, 30, DIM, align='center', name='Home')); L = []; col = [48, 560, 760, 950, 1150]
@@ -359,7 +370,7 @@ def sand_gate():
     for i, (ic, t) in enumerate((('people', 'Apes that stand, run or fight'), ('skull', 'All three monsters from the maps'), ('claw', 'All three monster apes, unlocked'), ('flag', 'A press, a cannon and launch pads'))): y = 350 + i * 66; u.icon(ic, 72, y, 46, ACCENT, f'Mark {i + 1}'); u.text(t, 118, y, 38, max=W - 90, name=f'Thing {i + 1}')
     e = u.button('Open the sandbox', 40, 610, W, 124, 'danger', 50); j = u.button('Join an open one', 40, 750, W, 78, size=36, icon='people'); n = u.text('You go first. Anyone here can follow.', u.w / 2, 868, 30, DIM, align='center', max=W, name='Note'); u.script.set(enter=e, join=j, line=line, note=n); return u
 
-SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandGate=sand_gate)
+SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandGate=sand_gate, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
 def build():
     out = {}
     for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()

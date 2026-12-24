@@ -198,7 +198,7 @@ class File:
         for c in n.comps:
             i = s.idof(c)
             if c.native:
-                k, _, d = NATIVE[c.short]; d = dict(d); bad = set(c.f) - set(d) - EXTRA.get(c.short, set()); assert not bad, (at, c.short, bad); d.update(c.f); d = {a: s.plain(b, f'{at}.{a}') for a, b in d.items()}; s.docs.append(f'--- !u!{k} &{i}\n{c.short}:\n' + s.HEADER + fields(dict(m_GameObject=Ref(g))) + fields(d))
+                k, _, d = NATIVE[c.short]; assert d is not None, f'{at}: {c.short} can only be made by a script'; d = dict(d); bad = set(c.f) - set(d) - EXTRA.get(c.short, set()); assert not bad, (at, c.short, bad); d.update(c.f); d = {a: s.plain(b, f'{at}.{a}') for a, b in d.items()}; s.docs.append(f'--- !u!{k} &{i}\n{c.short}:\n' + s.HEADER + fields(dict(m_GameObject=Ref(g))) + fields(d))
             else:
                 en = c.f.pop('m_Enabled', 1); body = s.fields(c.type, c.f, f'{at}<{c.short}>'); c.f['m_Enabled'] = en; s.docs.append(f'--- !u!114 &{i}\nMonoBehaviour:\n' + s.HEADER + fields(dict(m_GameObject=Ref(g), m_Enabled=en, m_EditorHideFlags=0, m_Script=script_ref(c.type))) + '  m_Name: \n  m_EditorClassIdentifier: \n' + fields(body)); c.f.pop('m_Enabled')
         for q in n.children: s.emit(q, s.trans(n)) if isinstance(q, Node) else s.instance(q, s.trans(n))
