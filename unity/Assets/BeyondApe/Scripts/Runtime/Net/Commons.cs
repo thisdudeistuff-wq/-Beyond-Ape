@@ -9,7 +9,7 @@ using UnityEngine;
 namespace BeyondApe
 {
     /// <summary>
-    /// What everybody in the lobby shares besides each other: the rocks of the mine, the machine that crushes ore, and the chess boards.
+    /// What everybody in the lobby shares besides each other: the rocks of the mine, the machine that crushes ore, the chess boards, and what was called up from the Mods page.
     /// The host decides what a blow does and which moves count. Everybody else asks.
     /// </summary>
     public sealed class Commons : NetworkBehaviour
@@ -17,7 +17,7 @@ namespace BeyondApe
         public static Commons Instance { get; private set; }
         public const int Tables = 2; private const float Near = 4.5f, Patience = 8;
 
-        private readonly NetworkList<VeinNet> veins = new NetworkList<VeinNet>(); private readonly NetworkList<BoardNet> boards = new NetworkList<BoardNet>();
+        private readonly NetworkList<VeinNet> veins = new NetworkList<VeinNet>(); private readonly NetworkList<BoardNet> boards = new NetworkList<BoardNet>(); private readonly NetworkList<ItemNet> loot = new NetworkList<ItemNet>();
         /// <summary>A rock was hit: which, what it did, by whom, and where.</summary>
         public static event Action<int, Knock, int, Vector3> Struck;
         /// <summary>Somebody fed the machine: who, and how many lumps.</summary>
@@ -31,9 +31,9 @@ namespace BeyondApe
 
         public override void OnNetworkSpawn()
         {
-            Instance = this; veins.OnListChanged += Changed; boards.OnListChanged += Moved; if (!IsServer) return; NetworkManager.OnClientDisconnectCallback += Gone; for (int i = 0; i < Tables; i++) { games[i] = new Chess(); boards.Add(new BoardNet { winner = -1, game = new FixedString128Bytes(games[i].Save()) }); }
+            Instance = this; veins.OnListChanged += Changed; boards.OnListChanged += Moved; loot.OnListChanged += Loot_; if (!IsServer) return; NetworkManager.OnClientDisconnectCallback += Gone; for (int i = 0; i < Tables; i++) { games[i] = new Chess(); boards.Add(new BoardNet { winner = -1, game = new FixedString128Bytes(games[i].Save()) }); }
         }
-        public override void OnNetworkDespawn() { veins.OnListChanged -= Changed; boards.OnListChanged -= Moved; if (NetworkManager) NetworkManager.OnClientDisconnectCallback -= Gone; if (Instance == this) Instance = null; }
+        public override void OnNetworkDespawn() { veins.OnListChanged -= Changed; boards.OnListChanged -= Moved; loot.OnListChanged -= Loot_; Tidy(); if (NetworkManager) NetworkManager.OnClientDisconnectCallback -= Gone; if (Instance == this) Instance = null; }
         private void Changed(NetworkListEvent<VeinNet> e) { } private void Moved(NetworkListEvent<BoardNet> e) => Played?.Invoke();
 
         /// <summary>What is in a rock right now. Says false before the host has filled the mine.</summary>
@@ -42,7 +42,7 @@ namespace BeyondApe
 
         private void Update()
         {
-            if (!IsSpawned || !IsServer || !Level.Current || !Level.Current.lobby) return; if (mine == null) Dig(); if (mine != null && mine.Tick(Time.time, grown)) foreach (int i in grown) Show(i); for (int i = 0; i < Tables; i++) Caretaker(i); if ((look -= Time.deltaTime) > 0) return; look = 1; Wandered();
+            if (IsSpawned) { if (IsServer) Piling(); Laying(); } if (!IsSpawned || !IsServer || !Level.Current || !Level.Current.lobby) return; if (mine == null) Dig(); if (mine != null && mine.Tick(Time.time, grown)) foreach (int i in grown) Show(i); for (int i = 0; i < Tables; i++) Caretaker(i); if ((look -= Time.deltaTime) > 0) return; look = 1; Wandered();
         }
 
         // ================================================================================================ the mine
@@ -84,6 +84,57 @@ namespace BeyondApe
         {
             head = default; r = default; RoomState room = RoomState.Instance; if (!room || !room.Find(c, out r) || r.stray || c != NetworkManager.ServerClientId && !room.guard.Fair(c, Guard.Kind.Room, Time.time)) return false; NetPlayer p = NetPlayer.BySeat(r.seat); if (!p || !p.HasPose) return false; head = p.Latest.head; return true;
         }
+
+        // ================================================================================================ ore and backpacks from the Mods page: free for everybody
+        private Loot pile; private Level pileAt, layAt; private readonly List<LootItem> laid = new List<LootItem>();
+        /// <summary>Everything of it that is here, to be picked up.</summary>
+        public IReadOnlyList<Carryable> Loose => laid;
+        /// <summary>Call one up in front of me. A backpack can also go straight onto the back, for those without hands to put it there.</summary>
+        public void Spawn(ItemKind kind, int which, bool wear = false) { if (IsSpawned) SpawnRpc(kind, (byte)which, wear); }
+        public void Lift(int id, int hand) { if (IsSpawned) LiftRpc((ushort)id, (byte)hand); }
+        public void Toss(int id, Vector3 at, Vector3 vel) { if (IsSpawned) TossRpc((ushort)id, at, vel); }
+        public void Shove(int id, Vector3 at, Vector3 vel) { if (IsSpawned) ShoveRpc((ushort)id, at, vel); }
+        /// <summary>Put on the backpack in my hand, or take the borrowed one off.</summary>
+        public void Wear(int id) { if (IsSpawned) WearRpc((ushort)id); }
+        public void Bare() { if (IsSpawned) BareRpc(); }
+        /// <summary>Take back everything I called up.</summary>
+        public void Sweep() { if (IsSpawned) SweepRpc(); }
+
+        [Rpc(SendTo.Server)]
+        private void SpawnRpc(ItemKind kind, byte which, bool wear, RpcParams q = default)
+        {
+            if (!Loots(q, out PlayerRow r, out BodyPose p) || which >= Loot.Kinds(kind)) return; if (wear && kind == ItemKind.Bag) { RoomState.Instance.Lend(r.seat, which + 1); return; } pile.Make(r.seat, kind, which, p.head, p.headRot * Vector3.forward, Time.time);
+        }
+        [Rpc(SendTo.Server)] private void LiftRpc(ushort id, byte hand, RpcParams q = default) { if (hand < 2 && Loots(q, out PlayerRow r, out BodyPose p) && pile.Take(r.seat, id, hand, hand == 0 ? p.left : p.right, Time.time)) return; NotYoursRpc(id, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
+        [Rpc(SendTo.Server)] private void TossRpc(ushort id, Vector3 at, Vector3 vel, RpcParams q = default) { if (Sane(at) && Sane(vel) && Loots(q, out PlayerRow r, out BodyPose p) && id < pile.Items.Count) pile.Drop(r.seat, id, pile.Items[id].hand == 0 ? p.left : p.right, p.head, at, vel, Time.time); }
+        [Rpc(SendTo.Server)] private void ShoveRpc(ushort id, Vector3 at, Vector3 vel, RpcParams q = default) { if (Sane(at) && Sane(vel) && Loots(q, out PlayerRow r, out BodyPose p) && pile.Shove(r.seat, id, p.left, p.right, at, vel, Time.time)) return; NotYoursRpc(id, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
+        [Rpc(SendTo.Server)] private void WearRpc(ushort id, RpcParams q = default) { if (!Loots(q, out PlayerRow r, out _)) return; int which = pile.Wear(r.seat, id); if (which >= 0) RoomState.Instance.Lend(r.seat, which + 1); else NotYoursRpc(id, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
+        [Rpc(SendTo.Server)] private void BareRpc(RpcParams q = default) { if (Player(q.Receive.SenderClientId, out PlayerRow r, out _)) RoomState.Instance.Lend(r.seat, 0); }
+        [Rpc(SendTo.Server)] private void SweepRpc(RpcParams q = default) { if (Loots(q, out PlayerRow r, out _)) pile.Clear(r.seat); }
+        /// <summary>The host said no: put it back where it really is.</summary>
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void NotYoursRpc(ushort id, RpcParams to = default) { if (id < laid.Count && id < loot.Count && laid[id]) laid[id].Apply(loot[id]); }
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void SwallowedRpc(ItemKind kind, byte which) { if (Crusher.Instance) Crusher.Instance.Swallow(kind, which); }
+
+        private static bool Sane(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && !float.IsInfinity(v.x + v.y + v.z) && v.sqrMagnitude < 1e6f;
+        /// <summary>Host only: somebody who may call things up here and now. Everybody may, but only where mod menus work, and never as a monster.</summary>
+        private bool Loots(RpcParams q, out PlayerRow r, out BodyPose p)
+        {
+            p = default; if (pile == null || !Player(q.Receive.SenderClientId, out r, out _)) { r = default; return false; } if (r.beast || !Mods.Place || r.status is not (Status.Lobby or Status.Ready or Status.Alive)) return false; p = NetPlayer.BySeat(r.seat).Latest; return true;
+        }
+        private void Piling()
+        {
+            Level l = Mods.Place && Level.Current ? Level.Current : null; if (!ReferenceEquals(l, pileAt)) { pileAt = l; if (loot.Count > 0) loot.Clear(); pile = l ? new Loot(PhysicsWorld.Instance, Put) { mouth = Mouth, swallowed = i => SwallowedRpc(i.kind, (byte)i.whose) } : null; } pile?.Tick(Time.time);
+        }
+        private static Vector3? Mouth() => Crusher.Instance ? Crusher.Instance.mouth.position : (Vector3?)null;
+        private void Put(Item i) { var n = new ItemNet(i); if (i.id < loot.Count) loot[i.id] = n; else loot.Add(n); }
+        private void Loot_(NetworkListEvent<ItemNet> e) { if (e.Type == NetworkListEvent<ItemNet>.EventType.Value) { if (e.Index < laid.Count && laid[e.Index]) laid[e.Index].Apply(e.Value); } else if (e.Type != NetworkListEvent<ItemNet>.EventType.Add) Tidy(); }
+        /// <summary>Everybody: show what the host says is here. On the way to another place there is nothing.</summary>
+        private void Laying()
+        {
+            Level l = Mods.Place && Level.Current ? Level.Current : null; if (!ReferenceEquals(l, layAt) || loot.Count < laid.Count) { layAt = l; Tidy(); } if (!l || !RoomState.Instance) return;
+            while (laid.Count < loot.Count) { ItemNet n = loot[laid.Count]; LootItem i = Instantiate(Library.Active.Prop(n.kind.ToString().ToLowerInvariant()), n.pos, Quaternion.identity).GetComponent<LootItem>(); laid.Add(i); i.Apply(n, true); }
+        }
+        private void Tidy() { foreach (LootItem i in laid) if (i) Destroy(i.gameObject); laid.Clear(); }
 
         // ================================================================================================ chess
         private void Put(int t, Func<BoardNet, BoardNet> f) { BoardNet b = f(boards[t]); b.game = new FixedString128Bytes(games[t].Save()); b.end = games[t].End; b.winner = (sbyte)games[t].Winner; boards[t] = b; }
@@ -139,7 +190,7 @@ namespace BeyondApe
                 int who = boards[t].Who(s), k = t * 2 + s; if (who == 0 || who == BoardNet.Caretaker) { away[k] = 0; continue; } NetPlayer p = NetPlayer.BySeat(who); if (p && p.HasPose && (p.Latest.head - l[t].transform.position).sqrMagnitude < Near * Near) { away[k] = 0; continue; } away[k] += 1; if (away[k] < Patience) continue; away[k] = 0; Rise(t, who);
             }
         }
-        private void Gone(ulong c) { mine?.Forget(c); for (int t = 0; t < Tables; t++) for (int s = 0; s < 2; s++) { int who = boards[t].Who(s); if (who != 0 && who != BoardNet.Caretaker && (!RoomState.Instance || !RoomState.Instance.Seat(who, out PlayerRow r) || r.client == c)) Rise(t, who); } }
+        private void Gone(ulong c) { mine?.Forget(c); if (pile != null) for (int s = 1; s <= Catalog.MaxPlayers; s++) if (!RoomState.Instance || !RoomState.Instance.Seat(s, out PlayerRow g) || g.client == c) pile.Clear(s, true); for (int t = 0; t < Tables; t++) for (int s = 0; s < 2; s++) { int who = boards[t].Who(s); if (who != 0 && who != BoardNet.Caretaker && (!RoomState.Instance || !RoomState.Instance.Seat(who, out PlayerRow r) || r.client == c)) Rise(t, who); } }
         /// <summary>Host only: everybody is leaving for a map, so the boards are cleared.</summary>
         public void Clear() { if (!IsServer) return; for (int t = 0; t < Tables; t++) { if (boards[t].white == 0 && boards[t].black == 0) continue; Fresh(t); Put(t, x => { x.white = x.black = x.offer = 0; return x; }); } }
 

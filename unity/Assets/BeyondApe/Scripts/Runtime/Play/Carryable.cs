@@ -44,6 +44,12 @@ namespace BeyondApe
         public virtual void Undo() => Apply(Net, true);
         /// <summary>Let go, or throw.</summary>
         public virtual void Release(Vector3 at, Vector3 vel) { Mine = -1; Dropped = true; Fly(at, vel, true); }
+        /// <summary>Tell the host what my hands did with it.</summary>
+        public virtual void AskTake(int hand, int part) => GameDirector.Instance.TakeRpc(Net.id, (byte)hand, (byte)part);
+        public virtual void AskDrop(Vector3 at, Vector3 vel) { if (GameDirector.Instance) GameDirector.Instance.DropRpc(Net.id, at, vel); }
+        public virtual void AskShove(Vector3 at, Vector3 vel) => GameDirector.Instance.ShoveRpc(Net.id, at, vel);
+        /// <summary>This hand is letting go of it where it belongs, on one's own back. True when that is all there is to do.</summary>
+        public virtual bool Stow(int hand) => false;
         /// <summary>How fast it can be thrown.</summary>
         public float Fastest(bool beast) => Game.Reach(kind, Net.piece, beast);
 

@@ -110,16 +110,16 @@ namespace BeyondApe.Core
         /// <summary>What a mod menu costs this player: what they paid for a smaller one counts.</summary>
         public static int ModPrice(Account a, int mod) { int have = a.ModTier; return Math.Max(0, Wares.Mods[mod].coins - (have > 0 && have <= mod ? Wares.Mods[have - 1].coins : 0)); }
 
-        /// <summary>The machine turns ore into amber. Nobody can have dug faster than their pickaxe swings, or carried more than fits.</summary>
+        /// <summary>The machine turns ore into amber. Nobody can have dug faster than their pickaxe swings, or carried more than fits into the biggest backpack: borrowed ones count too.</summary>
         private static bool Sell(Account a, int[] lumps, long now, out string why)
         {
             why = ""; if (lumps == null || lumps.Length > Wares.Ores.Length) return No(out why, "The machine cannot tell what that is."); int n = 0, worth = 0, xp = 0; double work = 0; Pick pick = Wares.Picks[a.pick];
             for (int i = 0; i < lumps.Length; i++)
             {
-                if (lumps[i] < 0 || lumps[i] > Wares.Packs[a.pack].holds) return No(out why, "That does not fit into your backpack."); if (lumps[i] == 0) continue; Ore o = Wares.Ores[i]; if (o.power > pick.power + 0.001f || o.area > a.gallery) return No(out why, $"Your pickaxe cannot dig {o.name.ToLowerInvariant()}.");
+                if (lumps[i] < 0 || lumps[i] > Wares.MostLoad) return No(out why, "That does not fit into your backpack."); if (lumps[i] == 0) continue; Ore o = Wares.Ores[i]; if (o.power > pick.power + 0.001f || o.area > a.gallery) return No(out why, $"Your pickaxe cannot dig {o.name.ToLowerInvariant()}.");
                 n += lumps[i]; worth += o.worth * lumps[i]; xp += o.xp * lumps[i]; work += Work(o, pick) * lumps[i];
             }
-            if (n == 0) return No(out why, "Your backpack is empty."); if (n > Wares.Packs[a.pack].holds) return No(out why, "That does not fit into your backpack."); if (a.soldAt > 0 && now - a.soldAt < work * 0.6) return No(out why, "The machine is still busy. Try again in a moment.");
+            if (n == 0) return No(out why, "Your backpack is empty."); if (n > Wares.MostLoad) return No(out why, "That does not fit into your backpack."); if (a.soldAt > 0 && now - a.soldAt < work * 0.6) return No(out why, "The machine is still busy. Try again in a moment.");
             a.amber += worth; a.xp += xp; a.mined += n; a.soldAt = now; a.ore = new int[Wares.Ores.Length]; return true;
         }
         /// <summary>Blows this pickaxe needs for one lump, and the least time that takes.</summary>
@@ -157,7 +157,7 @@ namespace BeyondApe.Core
             Once(a.owned, id => Wares.Find(id) != null || Wares.FindFinish(id) != null || Array.Exists(Wares.Mods, m => m.id == id)); Once(a.eggs, id => Array.IndexOf(Wares.Eggs, id) >= 0); Once(a.tapes, id => Array.IndexOf(Wares.Tapes, id) >= 0);
             a.monster = Range(a.monster, Wares.BeastLevels.Length); if (a.Level < Wares.BeastLevels[a.monster]) a.monster = 0; if (a.finish.Length > 0 && (!a.Owns(a.finish) || Wares.FindFinish(a.finish) == null)) a.finish = "";
             string[] p = Outfit(a.look); for (int i = 0; i < 4; i++) { Cosmetic c = Wares.Find(p[i + 1]); if (c == null || (int)c.slot != i || !a.Owns(c.id)) p[i + 1] = ""; } a.look = string.Join("|", p);
-            var ore = new int[Wares.Ores.Length]; int left = Wares.Packs[a.pack].holds; for (int i = 0; i < ore.Length && i < a.ore.Length; i++) { ore[i] = Math.Max(0, Math.Min(left, a.ore[i])); left -= ore[i]; } a.ore = ore;
+            var ore = new int[Wares.Ores.Length]; int left = Wares.MostLoad; for (int i = 0; i < ore.Length && i < a.ore.Length; i++) { ore[i] = Math.Max(0, Math.Min(left, a.ore[i])); left -= ore[i]; } a.ore = ore;
         }
         private static int Range(int v, int count) => v < 0 ? 0 : v >= count ? count - 1 : v;
         private static void Once(List<string> l, Predicate<string> real) { var seen = new HashSet<string>(); l.RemoveAll(x => x == null || !real(x) || !seen.Add(x)); }

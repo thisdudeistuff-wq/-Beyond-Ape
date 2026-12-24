@@ -78,7 +78,11 @@ def ore():
         f = Form(.25); h = Form(.25)
         for i in keep: p = A_[i]; lump(f, p + (0, 0, -.022), S_[i] * 1.06, 40 + i, (1, 1, .9)); out = V3(p[0] * 1.5, p[1] * 1.5 + .05, -.30); gem(h, p + (0, 0, .03), out, S_[i] * 2.5, S_[i] * .44, 60 + i)
         r['metal', k] = f.ref(f'Ore Lumps {k + 1}'); r['gems', k] = h.ref(f'Ore Crystals {k + 1}')
-    r['chip'] = lump(Form(.2), V3(0, 0, 0), .035, 5, (1, .8, .7)).ref('Ore Chip'); return r
+    f = Form(.25)
+    for c, s, k in (((0, 0, 0), .078, 71), ((.055, .022, .012), .046, 72), ((-.046, .030, -.026), .050, 73), ((.006, -.034, .050), .044, 74), ((-.012, .056, .022), .036, 75)): lump(f, V3(*c), s, k, (1, .92, 1))
+    r['loose'] = f.ref('Loose Ore'); f = lump(Form(.25), V3(0, -.012, 0), .060, 81, (1.1, .8, 1))
+    for i, (w, l, q) in enumerate((((.1, 1, .05), .125, .030), ((.9, .55, .2), .105, .025), ((-.8, .6, .35), .110, .026), ((.2, .35, -1), .100, .023), ((-.25, .3, 1), .095, .024), ((-.7, -.35, -.6), .080, .020), ((.6, -.5, .7), .078, .019))): gem(f, V3(0, 0, 0) + unit(np.array(w)) * .018, w, l, q, 90 + i)
+    r['loosegem'] = f.ref('Loose Crystals'); r['chip'] = lump(Form(.2), V3(0, 0, 0), .035, 5, (1, .8, .7)).ref('Ore Chip'); return r
 
 # ================================================================================================ the gate: an opening 2.14 wide and 2.60 high
 def gate():
@@ -168,6 +172,7 @@ def pictures():
     axe = lambda k, a, b, g=0.: ST.still([G('Pick Head ' + kinds[k], h(a), .75, g), G('Pick Handle', h(b), .25)], yaw=-68, pitch=8, roll=-32)
     for i, (a, b, g) in enumerate(((0x7a4a30, 0x4a3a2c, 0), (0x8d949c, 0x6b4428, 0), (0xc3ccd6, 0x2f4f86, 0), (0x59646e, 0xd9882b, 0), (0x7fe6ee, 0x354a63, .25), (0xff7a2c, 0x2a1410, .9))): put(f'Pick{i + 1}', axe(i // 2, a, b, g))
     for i, c in enumerate((0x8a7350, 0x6f7a46, 0x4a6680, 0x7a4650, 0x45484e)): put(f'Pack{i + 1}', ST.still([G('Ore Sack', h(c), .1), G('Ore Sack Straps', h(0x4a3020), .2)] + ([G('Ore Frame', h(0x9a9ea4), .6)] if i > 1 else []), yaw=-28, pitch=14, fill=(.66, .72, .84, .88, .92)[i]))
+    for i, (c, s, g) in enumerate(((0x2c2c33, .25, 0), (0xc56a34, .5, 0), (0x9a8478, .5, 0), (0xc9d2dc, .8, .05), (0xf2b630, .8, .08), (0x5b39d8, .7, .45), (0xff5a1f, .6, .8))): put(f'Ore{i + 1}', ST.still([G('Loose Crystals' if i > 4 else 'Loose Ore', h(c), s, g)], yaw=-24, pitch=16, fill=.86))
     rock = ('Ore Rock', h(0x6a5f54), .05)
     for i, (m, c, s, g) in enumerate((('Lumps', 0xc56a34, .5, 0), ('Lumps', 0xd9e0ea, .8, .05), ('Crystals', 0xff5a1f, .6, .8))): put(f'Gallery{i + 1}', ST.still([G(*rock), G(f'Ore {m} 3', h(c), s, g)], yaw=-24, pitch=16))
     for i, (a, b, g) in enumerate(((0xe6dcc0, 0x8a7a5c, 0), (0x4f8a3a, 0x39492a, 0), (0xff4f7a, 0xfff1f4, .1), (0x35ff9a, 0x0b2a1a, .8), (0x7a3cff, 0x120a26, 1))): put(f'Paint{i + 1}', axe(0, a, b, g))

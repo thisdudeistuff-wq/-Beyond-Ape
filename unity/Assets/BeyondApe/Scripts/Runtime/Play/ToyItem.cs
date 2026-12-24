@@ -6,7 +6,7 @@ namespace BeyondApe
 {
     /// <summary>Something to play with. Hands can pick it up or just hit it, it bounces the way its kind does, and what is solid can be stacked and climbed.</summary>
     [DefaultExecutionOrder(25)]
-    public sealed class ToyItem : Carryable
+    public class ToyItem : Carryable
     {
         [Tooltip("Only for what can be stood on.")] public Collider solid; [Tooltip("What gives a little when it lands.")] public Transform shape; [Tooltip("How much of its height it loses in a hard landing.")] public float soft = 0.3f;
         [Tooltip("If it comes in several looks. Which one follows from its number, so it is the same for everybody.")] public Mesh[] looks = new Mesh[0]; public MeshFilter face;
@@ -22,10 +22,17 @@ namespace BeyondApe
         /// <summary>It is about to be thrown by the host, and must not be in its own way.</summary>
         public void Loosen() { if (!solid || !solid.enabled) return; solid.enabled = false; Physics.SyncTransforms(); }
 
+        /// <summary>Which of its looks this one has.</summary>
+        protected virtual int Look(ItemNet n) => n.id % looks.Length;
+        /// <summary>How much higher than its girth its middle lies once it has come to rest.</summary>
+        protected virtual float Raise => kind == ItemKind.Tyre ? 0.10f - Info.girth : 0;
+        /// <summary>May an open hand of ours knock it about right now?</summary>
+        protected virtual bool Playful => GameDirector.Instance && NetPlayer.Mine && NetPlayer.Mine.Row.status == Status.Alive;
+
         public override void Grab(int hand, int part) { Loosen(); base.Grab(hand, part); Say(0.7f); }
         public override void Apply(ItemNet n, bool first = false)
         {
-            if (first && looks.Length > 0) face.sharedMesh = looks[n.id % looks.Length]; bool taken = !first && n.state == ItemState.Held && Net.state != ItemState.Held && n.by != RoomState.Instance.MySeat; if (n.state != ItemState.Rest) Loosen(); base.Apply(n, first); if (taken) Say(0.7f);
+            if ((first || n.whose != Net.whose) && looks.Length > 0) face.sharedMesh = looks[Look(n)]; bool taken = !first && n.state == ItemState.Held && Net.state != ItemState.Held && n.by != RoomState.Instance.MySeat; if (n.state != ItemState.Rest) Loosen(); base.Apply(n, first); if (taken) Say(0.7f);
         }
         private void Say(float gain) { if (held.Length > 0) Sound.Play(held + Random.Range(0, 3), transform.position, gain, Random.Range(0.94f, 1.08f), 1.2f, 18); }
 
@@ -35,7 +42,7 @@ namespace BeyondApe
         }
         protected override void Settle(Vector3 p)
         {
-            Vector3 rest = p + Vector3.up * Info.girth; from = transform.rotation; float yaw = Net.yaw * Mathf.Rad2Deg; to = solid ? Quaternion.Euler(0, yaw, 0) : kind == ItemKind.Tyre ? Quaternion.Euler(0, yaw, 0) : kind == ItemKind.Duck ? Quaternion.Euler(0, from.eulerAngles.y, 0) : from; settle = (transform.position - rest).sqrMagnitude < 0.5f ? 0 : 1; if (kind == ItemKind.Tyre) rest.y -= Info.girth - 0.10f; transform.position = rest; if (settle >= 1) transform.rotation = to;
+            Vector3 rest = p + Vector3.up * Info.girth; from = transform.rotation; float yaw = Net.yaw * Mathf.Rad2Deg; to = solid ? Quaternion.Euler(0, yaw, 0) : kind == ItemKind.Tyre ? Quaternion.Euler(0, yaw, 0) : kind == ItemKind.Duck || kind == ItemKind.Bag ? Quaternion.Euler(0, from.eulerAngles.y, 0) : from; settle = (transform.position - rest).sqrMagnitude < 0.5f ? 0 : 1; rest.y += Raise; transform.position = rest; if (settle >= 1) transform.rotation = to;
         }
         protected override void Follow(PlayerRig p, float dt)
         {
@@ -48,11 +55,11 @@ namespace BeyondApe
         /// <summary>An open hand that swings through it knocks it away.</summary>
         private void Bat(PlayerRig p)
         {
-            if (solid || Dropped || !Free || Time.time - batted < 0.28f || !p.Placed || p.held || !GameDirector.Instance || !NetPlayer.Mine || NetPlayer.Mine.Row.status != Status.Alive) return; float reach = Info.girth + 0.08f * p.Size;
+            if (solid || Dropped || !Free || Time.time - batted < 0.28f || !p.Placed || p.held || !Playful) return; float reach = Info.girth + 0.08f * p.Size;
             for (int h = 0; h < 2; h++)
             {
                 if (p.carrying[h] || p.controls[h].Holding) continue; Vector3 d = transform.position - p.hands[h], v = p.handVel[h]; float s = v.magnitude; if (d.sqrMagnitude > reach * reach || s < 1.5f || Vector3.Dot(v, d) <= 0) continue;
-                batted = Time.time; Vector3 w = Vector3.ClampMagnitude(v * 0.8f + d.normalized * (s * 0.35f) + Vector3.up * Mathf.Min(1.6f, s * 0.3f), 8), start = transform.position + Vector3.up * 0.02f; Dropped = true; Fly(start, w, true); GameDirector.Instance.ShoveRpc(Net.id, start, w); p.Buzz(h, 0.3f + 0.08f * s, 0.04f); Sound.Play(knock + Random.Range(0, knocks), start, Mathf.Clamp01(0.3f + s * 0.1f), 1, 1.5f, 24); squash = 0; force = Mathf.Clamp01(s / 9); return;
+                batted = Time.time; Vector3 w = Vector3.ClampMagnitude(v * 0.8f + d.normalized * (s * 0.35f) + Vector3.up * Mathf.Min(1.6f, s * 0.3f), 8), start = transform.position + Vector3.up * 0.02f; Dropped = true; Fly(start, w, true); AskShove(start, w); p.Buzz(h, 0.3f + 0.08f * s, 0.04f); Sound.Play(knock + Random.Range(0, knocks), start, Mathf.Clamp01(0.3f + s * 0.1f), 1, 1.5f, 24); squash = 0; force = Mathf.Clamp01(s / 9); return;
             }
         }
     }

@@ -96,6 +96,10 @@ MonoBehaviour:
     prefab: {fileID: 1656607765703986010, guid: e61c780e1322be2f994b543ee89d7c61, type: 3}
   - id: keg
     prefab: {fileID: 1195222187512524580, guid: b65dfec4654d808f619643638b1720a0, type: 3}
+  - id: lump
+    prefab: {fileID: 3665476185639503687, guid: 625963bf4ccdbf866c965d062914ea90, type: 3}
+  - id: bag
+    prefab: {fileID: 3961834222514686002, guid: e4dccaea7c2dc026394c6e0dd230e051, type: 3}
   - id: melon
     prefab: {fileID: 1776030307298851267, guid: 4a796ef4afbeb63653bac16965489219, type: 3}
   - id: block

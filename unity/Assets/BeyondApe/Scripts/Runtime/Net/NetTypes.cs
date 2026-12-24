@@ -59,8 +59,12 @@ namespace BeyondApe
         public bool beast, masked, stray, wants; public byte face;
         /// <summary>Which of the three monsters this player is, or would be. The host only ever writes one their level allows.</summary>
         public BeastKind kind;
-        /// <summary>What they dig with and carry, how far into the mine they may go, the paint on their pickaxe (1 is the first), and which official mod menus are theirs.</summary>
+        /// <summary>What they dig with and carry, how far into the mine they may go, the paint on their pickaxe (1 is the first), and which official mod menus are theirs. The last also holds the backpack they have borrowed.</summary>
         public byte pick, pack, gallery, paint, mods;
+        /// <summary>The backpack they called up from the Mods page and put on, counted from 1, or 0. Only the host writes it.</summary>
+        public int Lent { get => mods >> 3 & 7; set => mods = (byte)(mods & 7 | (value & 7) << 3); }
+        /// <summary>The backpack on their back.</summary>
+        public int Bag => Lent > 0 ? Lent - 1 : pack;
         /// <summary>A monster, and looking like one.</summary>
         public bool Shows => beast && !masked;
 
@@ -123,10 +127,10 @@ namespace BeyondApe
     public struct ItemNet : INetworkSerializable, IEquatable<ItemNet>
     {
         public ushort id; public ItemKind kind; public ItemState state; public byte by, hand; public Vector3 pos, from, vel; public float yaw;
-        /// <summary>Only for a piece of somebody: which, whose, how they were painted, and which part of it is in the hand.</summary>
+        /// <summary>Only for a piece of somebody: which, whose, how they were painted, and which part of it is in the hand. For ore and backpacks, whose says which one it is.</summary>
         public Piece piece; public byte whose, part; public ushort fur, remains;
-        public ItemNet(Item i) { id = (ushort)i.id; kind = i.kind; state = i.state; by = (byte)i.by; hand = (byte)i.hand; pos = i.pos; from = i.from; vel = i.vel; yaw = i.yaw; bool b = kind == ItemKind.Body; piece = b ? i.piece : 0; whose = (byte)(b ? i.whose : 0); part = (byte)(b ? i.part : 0); fur = (ushort)(b ? i.fur : 0); remains = (ushort)(b ? i.remains : 0); }
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref kind); s.SerializeValue(ref state); s.SerializeValue(ref by); s.SerializeValue(ref hand); s.SerializeValue(ref pos); s.SerializeValue(ref from); s.SerializeValue(ref vel); s.SerializeValue(ref yaw); if (kind != ItemKind.Body) return; s.SerializeValue(ref piece); s.SerializeValue(ref whose); s.SerializeValue(ref part); s.SerializeValue(ref fur); s.SerializeValue(ref remains); }
+        public ItemNet(Item i) { id = (ushort)i.id; kind = i.kind; state = i.state; by = (byte)i.by; hand = (byte)i.hand; pos = i.pos; from = i.from; vel = i.vel; yaw = i.yaw; bool b = kind == ItemKind.Body; piece = b ? i.piece : 0; whose = (byte)(b || Loot.Is(kind) ? i.whose : 0); part = (byte)(b ? i.part : 0); fur = (ushort)(b ? i.fur : 0); remains = (ushort)(b ? i.remains : 0); }
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref kind); s.SerializeValue(ref state); s.SerializeValue(ref by); s.SerializeValue(ref hand); s.SerializeValue(ref pos); s.SerializeValue(ref from); s.SerializeValue(ref vel); s.SerializeValue(ref yaw); if (Loot.Is(kind)) { s.SerializeValue(ref whose); return; } if (kind != ItemKind.Body) return; s.SerializeValue(ref piece); s.SerializeValue(ref whose); s.SerializeValue(ref part); s.SerializeValue(ref fur); s.SerializeValue(ref remains); }
         public bool Equals(ItemNet o) => id == o.id && kind == o.kind && state == o.state && by == o.by && hand == o.hand && pos == o.pos && from == o.from && vel == o.vel && yaw == o.yaw && piece == o.piece && whose == o.whose && part == o.part && fur == o.fur && remains == o.remains;
     }
 

@@ -80,6 +80,8 @@ namespace BeyondApe.Core
             new Pack { name = "Advanced Backpack", line = "Holds 62 lumps.", holds = 62, price = 2200, level = 11 },
             new Pack { name = "Deep Miner\u2019s Frame", line = "Holds 90 lumps.", holds = 90, price = 5600, level = 18 },
         };
+        /// <summary>What fits into the biggest backpack. Anybody can borrow that one, so nobody can bring more than this to the Crusher.</summary>
+        public static int MostLoad => Packs[Packs.Length - 1].holds;
         public static readonly Gallery[] Galleries =
         {
             new Gallery { name = "The Upper Gallery", line = "Coal, copper and iron.", price = 0, level = 1 },

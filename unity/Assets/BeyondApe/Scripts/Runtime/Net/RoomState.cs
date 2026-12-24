@@ -116,8 +116,10 @@ namespace BeyondApe
                 if (c != NetworkManager.ServerClientId) SayRpc(new FixedString128Bytes(name + " joined"), (byte)Tone.Dim, RpcTarget.ClientsAndHost);
             }
             else r = rows[i];
-            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; r.pick = (byte)Mathf.Min(w.pick, Wares.Picks.Length - 1); r.pack = (byte)Mathf.Min(w.pack, Wares.Packs.Length - 1); r.gallery = (byte)Mathf.Min(w.gallery, Wares.Galleries.Length - 1); r.paint = (byte)Mathf.Min(w.paint, Wares.Finishes.Length); r.mods = (byte)((w.mods & 3) == 0 ? 0 : w.mods & 7); if (!r.beast) { r.wants = w.wants; r.kind = Catalog.Allowed(w.kind, w.level); } if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
+            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; r.pick = (byte)Mathf.Min(w.pick, Wares.Picks.Length - 1); r.pack = (byte)Mathf.Min(w.pack, Wares.Packs.Length - 1); r.gallery = (byte)Mathf.Min(w.gallery, Wares.Galleries.Length - 1); r.paint = (byte)Mathf.Min(w.paint, Wares.Finishes.Length); r.mods = (byte)(((w.mods & 3) == 0 ? 0 : w.mods & 7) | r.mods & 56); if (!r.beast) { r.wants = w.wants; r.kind = Catalog.Allowed(w.kind, w.level); } if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
         }
+        /// <summary>Host only: put a backpack from the Mods page on somebody’s back, counted from 1, or take it off with 0.</summary>
+        public void Lend(int seat, int bag) { for (int i = 0; IsServer && i < rows.Count; i++) { PlayerRow r = rows[i]; if (r.seat != seat || r.Lent == bag) continue; r.Lent = bag; rows[i] = r; } }
         /// <summary>
         /// Ask the account server what is true about somebody. Until it has answered, and for anybody it does not know, only the levels that everybody
         /// starts out with count. A lobby without an account server believes what it is told, which only matters among friends.

@@ -8,7 +8,7 @@ namespace BeyondApe
     {
         public static Crusher Instance { get; private set; }
         public HandSpot spot; public Transform lever; [Tooltip("Two toothed rolls that turn against each other.")] public Transform[] rolls = new Transform[2]; public Transform body, mouth, tray; public Renderer window; public Light glow; [Tooltip("Lumps that ride up and fall in.")] public Mesh lump; public Material[] ores = new Material[0]; [Tooltip("The heap that grows in the tray.")] public Transform heap;
-        private const float Takes = 4.6f; private float until, pulled, mineAt = -1, spin, fed, puff, piled; private int[] mine; private Loop hum; private Vector3 home; private Quaternion up; private static readonly int Emit = Shader.PropertyToID("_EmissionColor"); private Color hot;
+        private const float Takes = 4.6f; private float until, pulled, mineAt = -1, spin, fed, puff, piled; private int[] mine; private bool poor; private Loop hum; private Vector3 home; private Quaternion up; private static readonly int Emit = Shader.PropertyToID("_EmissionColor"); private Color hot;
         public bool Working => Time.time < until;
         /// <summary>How far my own load is, from 0 to 1, or -1 when none of mine is in it.</summary>
         public float Mine => mineAt < 0 ? -1 : Mathf.Clamp01(1 - (mineAt - Time.time) / Takes);
@@ -23,7 +23,13 @@ namespace BeyondApe
             pulled = Time.time; PlayerRig.Instance.Buzz(h, 0.8f, 0.07f); Sound.Play("lever", spot.At, 0.9f, 0.9f, 1.8f, 24); Account a = Bank.Account; if (mine != null) return; if (a.Load == 0) { App.Say("Your backpack is empty. The mine is right behind this.", Tone.Dim); return; }
             mine = (int[])a.ore.Clone(); mineAt = Time.time + Takes; if (Commons.Instance) Commons.Instance.Crush(a.Load); else Fed(0, a.Load);
         }
-        private void Fed(int seat, int lumps) { until = Mathf.Max(until, Time.time + Takes); fed = Time.time; puff = 0; Sound.Play("crush_start", mouth.position, 0.9f, 1, 2.5f, 36); for (int i = 0; i < Mathf.Min(6, lumps); i++) Splinters.Throw(lump, ores[Kind(i)], mouth.position + Vector3.up * (0.15f + 0.12f * i), Vector3.right * 0.25f, Vector3.forward * 0.15f, Vector3.down * 0.5f, 1); }
+        private void Fed(int seat, int lumps) { until = Mathf.Max(until, Time.time + Takes); fed = Time.time; poor = false; puff = 0; Sound.Play("crush_start", mouth.position, 0.9f, 1, 2.5f, 36); for (int i = 0; i < Mathf.Min(6, lumps); i++) Splinters.Throw(lump, ores[Kind(i)], mouth.position + Vector3.up * (0.15f + 0.12f * i), Vector3.right * 0.25f, Vector3.forward * 0.15f, Vector3.down * 0.5f, 1); }
+        /// <summary>Something that was called up from the Mods page fell in. It is crushed like anything else, but no amber comes out.</summary>
+        public void Swallow(ItemKind kind, int which)
+        {
+            if (!Working) { until = Time.time + 1.8f; poor = true; } puff = 0; Sound.Play("crush_start", mouth.position, 0.8f, 1.1f, 2.5f, 32); if (kind == ItemKind.Bag) { if (Effects.Instance) Effects.Instance.Dust(mouth.position, Vector3.up, 8, Effects.DustOf(Surface.Concrete)); return; }
+            Splinters.Throw(lump, ores[Mathf.Clamp(which, 0, ores.Length - 1)], mouth.position + Vector3.up * 0.1f, Vector3.right * 0.2f, Vector3.forward * 0.12f, Vector3.up * 1.6f, 6); if (Effects.Instance) Effects.Instance.Sparkle(mouth.position + Vector3.up * 0.2f, Palette.Hex(Wares.Ores[Mathf.Clamp(which, 0, ores.Length - 1)].tint).linear * 2, 12);
+        }
         private int Kind(int i) { if (mine != null) for (int k = 0, n = 0; k < mine.Length; k++) if ((n += mine[k]) > i) return Mathf.Min(k, ores.Length - 1); return i % 3; }
 
         private void Update()
@@ -32,7 +38,7 @@ namespace BeyondApe
             float q = t - pulled; lever.localRotation = up * Quaternion.Euler(-62 * (q < 0.18f ? q / 0.18f : Mathf.Clamp01(1 - (q - 0.35f) * 1.8f)), 0, 0); window.sharedMaterial.SetColor(Emit, hot * (0.25f + spin * (1.5f + 0.5f * Mathf.Sin(t * 23)))); if (glow) glow.intensity = 0.6f + spin * 3.2f;
             if (spin > 0.02f) { hum ??= Sound.Loop("crush_loop", rolls[0].position, 0, 2.2f, 30, 0.5f); if (hum != null) { hum.gain = spin * 0.85f; hum.rate = 0.75f + 0.25f * spin; } } else if (hum != null) { hum.Stop(); hum = null; }
             if (on && Effects.Instance && (puff -= dt) < 0) { puff = 0.16f; Effects.Instance.Sparks(rolls[0].position + Vector3.right * Random.Range(-0.4f, 0.4f), 2); Effects.Instance.Dust(mouth.position, Vector3.up, 2.4f, Effects.DustOf(Surface.Concrete)); }
-            piled = Mathf.MoveTowards(piled, on ? Mathf.Clamp01((t - fed) / Takes) : Mathf.Max(0, 1 - (t - until - 2) * 0.5f) * Mathf.Min(1, piled), dt * 0.9f); heap.localScale = Vector3.one * piled; if (mineAt > 0 && t >= mineAt) Paid();
+            piled = Mathf.MoveTowards(piled, poor ? 0 : on ? Mathf.Clamp01((t - fed) / Takes) : Mathf.Max(0, 1 - (t - until - 2) * 0.5f) * Mathf.Min(1, piled), dt * 0.9f); heap.localScale = Vector3.one * piled; if (mineAt > 0 && t >= mineAt) Paid();
         }
         private void Paid()
         {

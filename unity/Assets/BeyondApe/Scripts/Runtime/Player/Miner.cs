@@ -54,7 +54,7 @@ namespace BeyondApe
         // ---- a blow
         private void Strike(OreNode n, Vector3 p, int h, float k)
         {
-            Account a = Bank.Account; Pick pick = Wares.Picks[a.pick]; Ore o = Wares.Ores[n.Ore]; next = Time.time + pick.gap; armed = false; bool open = a.gallery >= n.area, room = a.Room > 0, hard = o.power > pick.power + 0.001f; rig.Buzz(h, hard ? 1 : 0.65f + 0.35f * k, hard ? 0.09f : 0.05f);
+            Account a = Bank.Account; Pick pick = Wares.Picks[a.pick]; Ore o = Wares.Ores[n.Ore]; next = Time.time + pick.gap; armed = false; bool open = a.gallery >= n.area, room = Bank.Room > 0, hard = o.power > pick.power + 0.001f; rig.Buzz(h, hard ? 1 : 0.65f + 0.35f * k, hard ? 0.09f : 0.05f);
             if (hard || !open || !room) { n.Refuse(p); string why = hard ? $"{o.name} needs the {Needs(o.power)}" : !open ? $"Unlock {Wares.Galleries[n.area].name} first" : "Your backpack is full. Take it to the Crusher"; if (Time.time - told > 4 || full != !room) { told = Time.time; full = !room; App.Say(why, Tone.Bad); } return; }
             at = n; n.Chip(p, pick.power, k); if (Commons.Instance) Commons.Instance.Hit(n.index, p);
         }
@@ -62,7 +62,7 @@ namespace BeyondApe
         /// <summary>The host says a lump is mine, and it is in the backpack.</summary>
         public void Got(int ore, int vein)
         {
-            Account a = Bank.Account; Ore o = Wares.Ores[ore]; int holds = Wares.Packs[a.pack].holds; OreNode n = OreNode.Of(vein); Vector3 p = n ? n.Middle : rig.Head + rig.Forward; App.Cheer($"+1 {o.name}  {a.Load}/{holds}", p + Vector3.up * 0.25f, a.Room > 0 ? Tone.Good : Tone.Bad); Sound.Play("lump", p, 0.7f, 1 + 0.04f * ore, 1.5f, 14); if (a.Room > 0) return; full = true; told = Time.time; App.Say("Your backpack is full. Take it to the Crusher", Tone.Dim, "pack_full");
+            Account a = Bank.Account; Ore o = Wares.Ores[ore]; int holds = Bank.Holds, room = Bank.Room; OreNode n = OreNode.Of(vein); Vector3 p = n ? n.Middle : rig.Head + rig.Forward; App.Cheer($"+1 {o.name}  {a.Load}/{holds}", p + Vector3.up * 0.25f, room > 0 ? Tone.Good : Tone.Bad); Sound.Play("lump", p, 0.7f, 1 + 0.04f * ore, 1.5f, 14); if (room > 0) return; full = true; told = Time.time; App.Say("Your backpack is full. Take it to the Crusher", Tone.Dim, "pack_full");
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => Instance = null;
     }

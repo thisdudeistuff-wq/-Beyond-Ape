@@ -56,9 +56,9 @@ def chess():
     S.set(becomes=g, caretaker=u.button('Play the Caretaker', 34, 480, u.w - 68, 74, 'main', 34, sub='A computer player', name='Caretaker'), draw=u.button('Offer a draw', 34, 480, w, 70, size=30, name='Draw'), resign=u.button('Give up', 34 + w + 16, 480, w, 70, 'danger', 30, name='Give Up'), again=u.button('Play again', 34, 480, u.w - 68, 74, 'main', 34, name='Again'), leave=u.button('Leave', 34, 566, u.w - 68, 62, size=30)); return u
 
 def mods(u, X, Y, W, H):
-    """The three official menus. The first is a workshop panel, the second a wheel of neon, the third a blueprint."""
-    n = u.at; v = n.comp('ModMenu'); SW = [None] * 12; looks = []; tw = 300; cols = (TUNE, TRICK, ARCH)
-    v.set(tiers=dict(options=[u.button(t[0], X + i * (tw + 8), Y, tw, 62, size=30, name=t[0]) for i, t in enumerate(TIERS)]), allOff=u.button('All off', X + W - 128, Y, 128, 62, size=26, name='All Off'), lit=[rgba(c) for c in cols]); y0, h0 = Y + 78, H - 78
+    """A part for everybody, and the three official menus. The first of those is a workshop panel, the second a wheel of neon, the third a blueprint."""
+    n = u.at; v = n.comp('ModMenu'); SW = [None] * 12; looks = []; tw = 224; cols = (TUNE, TRICK, ARCH)
+    v.set(tiers=dict(options=[u.button(t, X + i * (tw + 8), Y, tw, 62, size=30, name=t) for i, t in enumerate(['Spawn'] + [t[0] for t in TIERS])]), allOff=u.button('All off', X + W - 128, Y, 128, 62, size=26, name='All Off'), lit=[rgba(c) for c in cols]); y0, h0 = Y + 78, H - 78
     with u.group('Tinkerer Look') as a:                       # rows of heavy switches on a steel plate
         u.box(X, y0, W, h0, '2a2612', 12, '7a661c', name='Plate'); [u.box(X + dx, y0 + dy, 16, 16, '8a7836', 8, name='Bolt') for dx in (14, W - 30) for dy in (14, h0 - 30)]
         for k in range(4):
@@ -77,6 +77,15 @@ def mods(u, X, Y, W, H):
             w, h = (W - 60) / 2, (h0 - 60) / 2; x, y = X + 20 + k % 2 * (w + 20), y0 + 20 + k // 2 * (h + 20); b = u.button('', x, y, w, h, 'card', r=4, name=TIERS[2][3][k])
             with u.inside(b.node): u.text(f'{k + 1}', x + 24, y + 40, 30, ARCH, max=40, name='Number'); u.text(TIERS[2][3][k], x + 60, y + 42, 42, kind='Head', max=w - 80, fit=.7, name='Name'); hp = u.text('', x + 24, y + 98, 27, 'a8d6ea', max=w - 40, fit=.7, name='Help'); lamp = u.box(x + 24, y + h - 40, w - 170, 12, OFF, 6, name='Lamp'); st = u.text('Off', x + w - 26, y + h - 34, 40, ARCH, 'Head', 'right', max=110, name='State')
             SW[8 + k] = dict(button=b, state=st, help=hp, lamp=lamp)
-    with u.group('None', active=False) as nn: u.icon('lock', X + W / 2, Y + 200, 92, ACCENT); u.text('No mod menu yet', X + W / 2, Y + 304, 54, kind='Head', align='center'); u.wrap('There are three of them at the mod shop in the Night Market: Tinkerer, Trickster and Architect.', X + W / 2, Y + 370, W * .72, 32, align='center', lines=3)
+    with u.group('Spawn Look', active=False) as sp:          # free for everybody: every ore, every backpack
+        O, B = [], []; cw = (W - 6 * 10) / 7; y = y0 + 4; u.text('Ore', X, y + 20, 38, kind='Head', name='Ore Title'); u.text('Free for everyone', X + W, y + 20, 25, DIM, align='right', max=W * .5, name='Free')
+        for i, n in enumerate(('Coal', 'Copper', 'Iron', 'Silver', 'Gold', 'Nightglass', 'Heartstone')):
+            x = X + i * (cw + 10); b = u.button('', x, y + 46, cw, 178, 'card', name=n); O.append(b)
+            with u.inside(b.node): u.picture(f'Ore{i + 1}', x + cw / 2 - 58, y + 54, 116, 116, 'Picture'); u.text(n, x + cw / 2, y + 196, 26, align='center', max=cw - 14, fit=.6, name='Name')
+        y += 246; bw = (W - 4 * 10) / 5; u.text('Bookbags', X, y + 20, 38, kind='Head', name='Bag Title'); tip = u.text('Grab a bag, then let go behind your shoulder to wear it', X + W, y + 20, 25, DIM, align='right', max=W - 230, fit=.7, name='Tip')
+        for i, (n, h) in enumerate((('Small', 12), ('Medium', 24), ('Large', 40), ('Advanced', 62), ('Deep Miner\u2019s', 90))):
+            x = X + i * (bw + 10); b = u.button('', x, y + 46, bw, 212, 'card', name=f'{n} Bag'); B.append(b)
+            with u.inside(b.node): u.picture(f'Pack{i + 1}', x + bw / 2 - 66, y + 50, 132, 132, 'Picture'); u.text(n, x + bw / 2, y + 200, 29, kind='Head', align='center', max=bw - 16, fit=.6, name='Name'); u.text(f'Holds {h}', x + bw / 2, y + 234, 23, DIM, align='center', max=bw - 16, name='Holds')
+        y += 272; bare = u.button('Take bag off', X, y, 250, 68, size=30, name='Bag Off'); clear = u.button('Clear my things', X + 260, y, 280, 68, size=30, name='Clear'); more = u.wrap('More mods are sold at the mod shop in the Night Market.', X + 566, y + 20, W - 570, 24, DIM, 28, lines=2, name='More')
     with u.group('Off Here', active=False) as of: u.icon('lock', X + W / 2, Y + 220, 92, BAD); u.text('Switched off here', X + W / 2, Y + 324, 54, kind='Head', align='center'); why = u.text('Mod menus work in the lobby and in the sandbox', X + W / 2, Y + 390, 34, DIM, align='center', max=W - 40, fit=.7, name='Why')
-    v.set(looks=[a, b_, c_], switches=SW, none=nn, off=of, why=why)
+    v.set(looks=[a, b_, c_], switches=SW, spawn=sp, elsewhere=of, why=why, ores=O, bags=B, bare=bare, clear=clear, tip=tip, more=more)

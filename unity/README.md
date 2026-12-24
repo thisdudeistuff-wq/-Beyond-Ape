@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.1". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -80,6 +80,12 @@ The lobby has a second hall. Walk through the wide opening to the **Night Market
 There are six pickaxes, five backpacks (12 to 90 lumps) and five paints. Rocks that are used up grow back. The host decides what every blow does, so all players see the same ore, and digging faster than your pickaxe allows gives nothing extra.
 
 **Chess.** Two tables, with the full rules. Take a chair on the screen next to the board, then pick a piece up with your hand and put it down; the squares it may go to light up. If nobody is around, press **Play the Caretaker** for a computer player.
+
+**Spawning ore and backpacks.** Open the wrist menu, go to **Mods**, then **Spawn**. It is free for everybody, no mod menu needed. Press an ore or a backpack and it drops in front of you; everybody in the room sees it and can pick it up and throw it.
+
+- **To wear a backpack**, grab it, hold it behind your shoulder until the controller buzzes, and let go. On a keyboard, clicking it on the page puts it straight on. It holds as much as the real one and is only borrowed: it is gone when you take it off or leave the room. The one you own stays yours.
+- **Spawned ore pays nothing.** The Crusher eats it, but only ore you dug gives amber and XP.
+- Each player can have 12 spawned things lying about, and a room 48. After that the oldest one goes. It works in the lobby and in the sandbox.
 
 **Mod menus.** The game has three official ones. They are switched on and off on the **Mods** page of the wrist menu.
 

@@ -78,7 +78,7 @@ MonoBehaviour:
   - {fileID: 4300018, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
   - {fileID: 4300022, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
   - {fileID: 4300026, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
-  chip: {fileID: 4300028, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  chip: {fileID: 4300032, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
   rock: {fileID: 2100000, guid: cdd156ff37819b335435686b83c7308c, type: 2}
   lighting: {fileID: 2069104234788589275}
 --- !u!1 &3533397756982084064

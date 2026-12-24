@@ -32,7 +32,7 @@ namespace BeyondApe
         /// <summary>The rest of my profile. The number is only for telling players apart; it opens nothing.</summary>
         private void You(Account d)
         {
-            Put(ids, "Player " + Tag(d.id)); Put(amber, d.amber.ToString("N0")); Put(coins, d.coins.ToString("N0")); Put(pick, Wares.Picks[d.pick].name); Put(pack, $"{Wares.Packs[d.pack].name}  \u00b7  {d.Load} of {Wares.Packs[d.pack].holds}"); pickPicture.sprite = gear[d.pick]; packPicture.sprite = gear[6 + d.pack];
+            Put(ids, "Player " + Tag(d.id)); Put(amber, d.amber.ToString("N0")); Put(coins, d.coins.ToString("N0")); Put(pick, Wares.Picks[d.pick].name); Put(pack, $"{Wares.Packs[Bank.Bag].name}  \u00b7  {d.Load} of {Bank.Holds}"); pickPicture.sprite = gear[d.pick]; packPicture.sprite = gear[6 + Bank.Bag];
             Look l = Profile.Look; string on = ""; for (int i = 0; i < 4; i++) { Cosmetic c = Wares.Find(l[(Slot)i]); if (c != null) on += (on.Length > 0 ? ", " : "") + c.name; } Finish p = Wares.FindFinish(d.finish); if (p != null) on += (on.Length > 0 ? ", " : "") + p.name + " paint"; Put(wears, on.Length > 0 ? "Wearing " + on : "Wearing nothing but fur");
             for (int i = 0; i < 3; i++) { bool has = Profile.Level >= Catalog.Beasts[i].level; Put(beasts[i], has ? Catalog.Beasts[i].The : $"{Catalog.Beasts[i].The}, level {Catalog.Beasts[i].level}"); beasts[i].color = has ? Palette.Text : Palette.Dim; beastMarks[i].sprite = has ? open : locked; beastMarks[i].color = has ? Palette.Good : Palette.Faint; }
         }

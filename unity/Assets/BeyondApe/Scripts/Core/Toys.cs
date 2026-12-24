@@ -16,7 +16,7 @@ namespace BeyondApe.Core
     public static class Toys
     {
         public const int Count = 6;
-        private static readonly ToyInfo[] list = { new ToyInfo("Ball", 0.17f, 0.76f, 0.93f, 15, false), new ToyInfo("Duck", 0.12f, 0.52f, 0.74f, 14, false), new ToyInfo("Tyre", 0.17f, 0.55f, 0.78f, 11, false), new ToyInfo("Block", 0.28f, 0.04f, 0.40f, 9, true), new ToyInfo("Keg", 0.27f, 0.18f, 0.60f, 10, true), new ToyInfo("Melon", 0.16f, 0.22f, 0.62f, 14, false) };
+        private static readonly ToyInfo[] list = { new ToyInfo("Ball", 0.17f, 0.76f, 0.93f, 15, false), new ToyInfo("Duck", 0.12f, 0.52f, 0.74f, 14, false), new ToyInfo("Tyre", 0.17f, 0.55f, 0.78f, 11, false), new ToyInfo("Block", 0.28f, 0.04f, 0.40f, 9, true), new ToyInfo("Keg", 0.27f, 0.18f, 0.60f, 10, true), new ToyInfo("Melon", 0.16f, 0.22f, 0.62f, 14, false), new ToyInfo("Lump", 0.10f, 0.24f, 0.55f, 15, false), new ToyInfo("Bag", 0.18f, 0.10f, 0.42f, 11, false) }; // the last two are not toys of the sandbox (see Loot), they only move like them
         public static bool Is(ItemKind k) => k >= ItemKind.Ball && k <= ItemKind.Melon;
         public static ToyInfo Of(ItemKind k) => list[k - ItemKind.Ball];
         public static ItemKind Kind(int n) => (ItemKind)((int)ItemKind.Ball + n);

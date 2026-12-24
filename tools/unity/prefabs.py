@@ -312,6 +312,14 @@ def toy(name, kind, looks, mat, girth, gap, words, knock, knocks=3, held='', sof
     r = Node(name); g = r.node('Shape'); a = [solid(g, 'Model', A.ty[looks], A.tm[mat])]; k = None
     if hard: k = box(r.node('Solid', layer=WORLD), (0, 0, 0), hard, surface, moves=1); k.set(m_Enabled=0)
     r.comp('ToyItem').set(kind=kind, palmGap=gap, drop=-.03, liesDown=0, restHeight=girth, prompt=words, lighting=lit(r, (0, .1, 0), every=.15, renderers=[p.r for p in a]), parts=[p.r for p in a], solid=k, shape=g, soft=soft, knock=knock, knocks=knocks, held=held); lods(r, [(48, [p.r for p in a])], girth * 2.4); return r
+def loot(name, kind, girth, gap, drop, words, knock, knocks, a, shape, parent, **k):
+    """Something that is called up from the Mods page (see LootItem)."""
+    parent.comp('LootItem').set(kind=kind, palmGap=gap, drop=drop, liesDown=0, restHeight=girth, prompt=words, lighting=lit(parent, (0, .1, 0), every=.15, renderers=[p.r for p in a]), parts=[p.r for p in a], solid=None, shape=shape, soft=.05, knock=knock, knocks=knocks, held='', **k); lods(parent, [(30, [p.r for p in a])], girth * 2.4); return parent
+def loose_lump():
+    r = Node('Ore Lump'); g = r.node('Shape'); s = solid(g, 'Ore', A.mn['ore', 'loose'], A.mm['ore']); return loot('Ore Lump', 13, .10, .10, -.03, 'Ore', 'clunk', 3, [s], g, r, ore=s.r, looks=[A.mn['ore', 'loose']] * 5 + [A.mn['ore', 'loosegem']] * 2, face=s.f)
+def loose_bag():
+    r = Node('Loose Backpack'); m, t = A.mn, A.mm; g = r.node('Shape'); k = g.node('Sack', pos=(0, 0, .085)); c = solid(k, 'Cloth', m['sack', 'cloth'], t['sack']); s = solid(k, 'Straps', m['sack', 'straps'], t['straps']); f = solid(k, 'Frame', m['sack', 'frame'], t['frame'])
+    return loot('Loose Backpack', 14, .18, .10, -.24, 'Backpack', 'flop', 3, [c, s, f], g, r, sack=k, cloth=c.r, frame=f)
 def block():
     """One of four letters. Which one follows from its number, so it is the same for everybody."""
     r = toy('Toy Block', 10, 'block0', 'dull', .28, .29, 'Grip it. Stack it.', 'toy_block', 3, '', .04, (.56, .56, .56), 7); r.get('BeyondApe.ToyItem').set(looks=[A.ty[f'block{i}'] for i in range(4)], face=r.children[0].children[0].f); return r
@@ -412,7 +420,7 @@ def build():
     for k, f in dict(breaker=breaker, keypad=keypad, digit=digit, valve=valve, board=board, lever=lever, socket_canister=lambda: socket(1), socket_idol=lambda: socket(0), pad=pad, remains=remains, tape=tape, shard=shard,
         fuse=lambda: carry('Fuse', 'Fuse', .035, 0, 1, -.018, 'Fuse: grip to carry', size=.14), canister=lambda: carry('Canister', 'Canister', .075, -.31, 0, -.05, 'Fuel: grip to carry', size=.35), idol=lambda: carry('Idol', 'Idol', .045, -.12, 0, -.05, 'Idol: grip to carry', 'idol', 'body', .25), bottle=lambda: carry('Bottle', 'Bottle', .035, -.10, 1, -.012, 'Bottle: grip, then throw it as a decoy', size=.25),
         door=lambda: door('narrow', 0), door_wide=lambda: door('wide', 0), boards=lambda: door('narrow', 1), boards_wide=lambda: door('wide', 1), fusebox=fusebox, barrel=lambda: heavy('Barrel', 5, 'drum', 'drum', .37, 'drumband'), crate=lambda: heavy('Crate', 6, 'crate', 'board', .29),
-        ball=lambda: toy('Beach Ball', 7, 'ball', 'shiny', .17, .175, 'Grip it, or just hit it', 'toy_ball'), duck=lambda: toy('Rubber Duck', 8, 'duck', 'shiny', .12, .10, 'Grip it. Squeeze it.', 'squeak', 3, 'squeak', .45), tyre=lambda: toy('Tyre', 9, 'tyre', 'dull', .17, .20, 'Grip the tyre', 'toy_tyre', 2, '', .12), keg=lambda: toy('Boom Keg', 11, 'keg', 'dull', .27, .27, 'Grip it. Throw it hard. Stand back.', 'toy_keg', 2, 'fuse_fizz', .05, (.44, .54, .44), 4), melon=lambda: toy('Melon', 12, 'melon', 'shiny', .16, .165, 'Grip the melon', 'toy_melon', 2, '', .10), block=block,
+        ball=lambda: toy('Beach Ball', 7, 'ball', 'shiny', .17, .175, 'Grip it, or just hit it', 'toy_ball'), duck=lambda: toy('Rubber Duck', 8, 'duck', 'shiny', .12, .10, 'Grip it. Squeeze it.', 'squeak', 3, 'squeak', .45), tyre=lambda: toy('Tyre', 9, 'tyre', 'dull', .17, .20, 'Grip the tyre', 'toy_tyre', 2, '', .12), keg=lambda: toy('Boom Keg', 11, 'keg', 'dull', .27, .27, 'Grip it. Throw it hard. Stand back.', 'toy_keg', 2, 'fuse_fizz', .05, (.44, .54, .44), 4), lump=loose_lump, bag=loose_bag, melon=lambda: toy('Melon', 12, 'melon', 'shiny', .16, .165, 'Grip the melon', 'toy_melon', 2, '', .10), block=block,
         **{f'torn_{n.lower()}': lambda n=n: torn(n) for n in WEIGHT},
         phantom_lank=lambda: monster('lank', 0), phantom_hark=lambda: monster('hark', 0), phantom_bather=lambda: monster('bather', 0)).items(): r = f(); o[k] = save('Props/' + r.name, r)
     W = {i: save('Wear/' + i.title(), wear(i)) for i in WEAR}

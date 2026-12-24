@@ -41,8 +41,12 @@ namespace BeyondApe
             Open(); var w = new Wish { ask = ask, what = what ?? "", n = n, list = list ?? new int[0], key = Guid.NewGuid().ToString("N") }; Account a = shown.Copy(); if (!Ledger.Do(a, w, Now, out why)) return false;
             shown = a; if (box.server.Length == 0) box.account = a; if (box.server.Length > 0 || opening) box.wishes.Add(w); Save(); Changed?.Invoke(); Send(); return true;
         }
+        /// <summary>The backpack that is on my back right now, how much fits into it and how much still does. A borrowed one counts like my own.</summary>
+        public static int Bag => RoomState.Instance && RoomState.Instance.Me(out PlayerRow r) && r.Lent > 0 ? Mathf.Min(r.Bag, Wares.Packs.Length - 1) : Account.pack;
+        public static int Holds => Wares.Packs[Bag].holds;
+        public static int Room => Mathf.Max(0, Holds - Account.Load);
         /// <summary>Lumps go into the backpack here. They are worth nothing until the machine has turned them into amber, and that is a wish.</summary>
-        public static bool Pocket(int ore) { Open(); if (ore < 0 || ore >= shown.ore.Length || shown.Room <= 0) return false; shown.ore[ore]++; if (box.account != shown) Array.Copy(shown.ore, box.account.ore, shown.ore.Length); Save(); Changed?.Invoke(); return true; }
+        public static bool Pocket(int ore) { Open(); if (ore < 0 || ore >= shown.ore.Length || Room <= 0) return false; shown.ore[ore]++; if (box.account != shown) Array.Copy(shown.ore, box.account.ore, shown.ore.Length); Save(); Changed?.Invoke(); return true; }
         public static void Keep() { Save(); Changed?.Invoke(); }
         /// <summary>Most Coins that can be had for trying things out.</summary>
         public const int TestCoins = 5000;
@@ -128,7 +132,7 @@ namespace BeyondApe
         {
             Account a = JsonUtility.FromJson<Account>(r.account); if (a == null || a.id != me) return; int[] ore = shown.ore; Ledger.Mend(a); if (Fits(a, ore)) a.ore = (int[])ore.Clone(); box.account = a; box.server = me; if (r.now > 0) ahead = r.now - DateTimeOffset.UtcNow.ToUnixTimeSeconds(); Where = Place.Server; failures = 0; Redo(); Save(); Changed?.Invoke();
         }
-        private static bool Fits(Account a, int[] ore) { int n = 0; foreach (int o in ore) n += o; return ore.Length == a.ore.Length && n <= Wares.Packs[a.pack].holds; }
+        private static bool Fits(Account a, int[] ore) { int n = 0; foreach (int o in ore) n += o; return ore.Length == a.ore.Length && n <= Wares.MostLoad; }
 
         private static bool Good(Answer r) { if (string.IsNullOrEmpty(r.error)) return true; failures++; Debug.LogWarning("The account server: " + r.error); return false; }
         /// <returns>What the server said, or nothing when it could not be reached.</returns>

@@ -19,7 +19,7 @@ namespace BeyondApe.Core
     }
     public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad, Gate, Fusebox }
     /// <summary>Body: a piece of somebody, or all of them. Barrels and crates are too heavy for anybody but a monster.</summary>
-    public enum ItemKind : byte { Fuse, Canister, Idol, Bottle, Body, Barrel, Crate, Ball, Duck, Tyre, Block, Keg, Melon }
+    public enum ItemKind : byte { Fuse, Canister, Idol, Bottle, Body, Barrel, Crate, Ball, Duck, Tyre, Block, Keg, Melon, Lump, Bag }
     public enum ItemState : byte { Rest, Held, Air, Used }
     /// <summary>Held: in something's hands, and a friend can still knock it off. Dying: too late. Dead: a spirit that may come back. Lost: a spirit for good.</summary>
     public enum PlayerState : byte { Alive, Held, Dying, Dead, Escaped, Lost }
