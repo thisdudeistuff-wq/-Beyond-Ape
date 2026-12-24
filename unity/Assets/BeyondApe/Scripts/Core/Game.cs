@@ -14,6 +14,7 @@ namespace BeyondApe.Core
         Vanish, Appear, Murmur, Quake, Shaken, Rage, Shrug,
         Bowl, Pelt, Feat,
         Press, Cannon, Blast, Pad, PopIn, PopOut, Tidy, Full, Switch,
+        Gloom, Approach, Cross, Prints, Mimic, Faces, Breath, Stare, Pound,
     }
     public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad }
     /// <summary>Body: a piece of somebody, or all of them.</summary>
@@ -613,25 +614,65 @@ namespace BeyondApe.Core
         private float NearestPrey(Vector3 m) { float d = 1e9f; foreach (Prey p in prey) d = Mathf.Min(d, Angle.Flat(p.head, m)); return d; }
 
         /// <summary>Paces the scares: quiet after a hunt, busier when the group has had it easy. Never piles onto a live chase.</summary>
+        // ---- the building itself --------------------------------------------------------------------------------------
+        /// <summary>How bad it has got, 0 to 1: time, difficulty and everything the troop has done to the place.</summary>
+        public float Horror => Mathf.Clamp01(stage * 0.2f + Difficulty * 0.12f + Time / 1100 + (liftAt > 0 ? 0.4f : 0));
+        private readonly List<Vector3> route = new List<Vector3>(); private Fx lastScare; private float nextJump; private readonly List<Fx> scares = new List<Fx>(); private readonly List<float> odds = new List<float>(); private float quiet;
+        private void Maybe(Fx k, float w) { if (w > 0 && k != lastScare) { scares.Add(k); odds.Add(w); } }
+        private Marker? Around(string kind, Vector3 at, float reach)
+        {
+            if (!markers.TryGetValue(kind, out List<Marker> all)) return null; int n = 0; foreach (Marker m in all) if ((m.pos - at).magnitude < reach) n++; if (n == 0) return null; int i = Rand.Range(n); foreach (Marker m in all) if ((m.pos - at).magnitude < reach && i-- == 0) return m; return null;
+        }
+
         private void Direct(float dt)
         {
             bool hot = false; foreach (Monster m in monsters) hot |= m.state == MonsterState.Chase || m.state == MonsterState.Grab;
-            tension += ((hot ? 1 : 0) - tension) * dt * (hot ? 0.8f : 0.05f);
+            tension += ((hot ? 1 : 0) - tension) * dt * (hot ? 0.8f : 0.05f); Closer(hot);
             if (hot || Time < nextScare || Time - lastCaught < 12) return;
             var free = prey.FindAll(q => q.free); if (free.Count == 0) return;
-            nextScare = Time + (16 + Rand.Next() * 26) * (1 + tension) * (1.15f - Difficulty * 0.15f);
-            Prey p = free[Rand.Range(free.Count)]; int z = p.zone; float r = Rand.Next(); bool alone = true;
-            foreach (Prey q in free) if (q != p && (q.head - p.head).magnitude < 7) alone = false;
-            Vector3 flat = p.fwd; flat.y = 0; Vector3 behind = p.head - flat.normalized * 2.2f;
+            float bad = Horror; nextScare = Time + (11 + Rand.Next() * 21) * (1.2f - 0.5f * bad) * (1 + tension) * (1.15f - Difficulty * 0.15f);
+            Prey p = free[Rand.Range(free.Count)]; int z = p.zone; bool alone = true; Prey other = null;
+            foreach (Prey q in free) if (q != p) { if ((q.head - p.head).magnitude < 7) alone = false; other = q; }
+            Vector3 flat = p.fwd; flat.y = 0; Vector3 behind = p.head - flat.normalized * 2.2f; bool lit = z != 0 && Lit(z) > 0.5f, story = !Hunt; int which = (int)map;
+            Vector3? far = FarAhead(p); Marker? door = Around("knock", p.head, 15), tv = Around("tv", p.head, 11), sits = Around("dummy", p.head, 12);
+
+            // Small things first; the worse it gets, the more often it is one of the bad ones.
+            scares.Clear(); odds.Clear(); Maybe(Fx.Flicker, lit ? 1.1f : 0); Maybe(Fx.Blackout, lit ? 0.5f + 0.4f * bad : 0); Maybe(Fx.Whisper, alone ? 0.7f : 0); Maybe(Fx.Phantom, alone && story && far.HasValue ? 0.7f : 0); Maybe(Fx.Knock, 0.8f); Maybe(Fx.Phone, 0.55f); Maybe(Fx.Tannoy, 0.35f);
+            Maybe(Fx.Pound, door.HasValue ? 1.2f : 0); Maybe(Fx.Faces, tv.HasValue ? 0.9f + bad : 0); Maybe(Fx.Stare, sits.HasValue ? 0.9f : 0); Maybe(Fx.Breath, alone ? 0.6f + 0.5f * bad : 0); Maybe(Fx.Prints, alone ? 0.5f + 0.5f * bad : 0); Maybe(Fx.Cross, story && far.HasValue && Crossing.Plan(Nav, p.head, far.Value, Rand, route, out _) ? 1.1f + 0.6f * bad : 0);
+            Maybe(Fx.Mimic, alone && other != null ? 0.8f + 0.4f * bad : 0); Maybe(Fx.Gloom, bad > 0.12f ? 0.4f + 0.9f * bad : 0); Maybe(Fx.Approach, alone && story && far.HasValue && bad > 0.2f && Time > nextJump ? 1 + 2 * bad : 0);
+            float sum = 0; foreach (float o in odds) sum += o; float r = Rand.Next() * sum; Fx pick = scares[0]; for (int i = 0; i < scares.Count; i++) { pick = scares[i]; if ((r -= odds[i]) <= 0) break; } lastScare = pick;
             Vector3 side = Nav.Spot(Rand, p.head, 6, 16) ?? behind;
-            bool lit = z != 0 && Lit(z) > 0.5f;
-            if (r < 0.2f && lit) host.Cue(Fx.Flicker, p.head, 2 + Rand.Range(3), z);
-            else if (r < 0.34f && lit) { SetPower(z, 0.02f); host.Cue(Fx.Blackout, p.head, 0, z); After(6 + Rand.Next() * 5, () => { SetPower(z, 1); host.Cue(Fx.Relight, Vector3.zero, 0, z); }); }
-            else if (r < 0.48f && alone) host.Cue(Fx.Whisper, behind, 0, 0, p.pid, p.pid);
-            else if (r < 0.62f && alone && !Hunt && FarAhead(p) is Vector3 far) host.Cue(Fx.Phantom, far, (int)map, 0, p.pid, p.pid);
-            else if (r < 0.78f) { int k = Rand.Range(3); host.Cue(k == 0 ? Fx.Knock : k == 1 ? Fx.Drag : Fx.Footsteps, side); }
-            else if (r < 0.9f) host.Cue(map == MapId.Yellow ? Fx.Phone : map == MapId.Pipes ? Fx.Groan : Fx.Splash, side);
-            else host.Cue(Fx.Tannoy, side, Rand.Range(4));
+            switch (pick)
+            {
+                case Fx.Flicker: host.Cue(Fx.Flicker, p.head, 2 + Rand.Range(3), z); break;
+                case Fx.Blackout: SetPower(z, 0.02f); host.Cue(Fx.Blackout, p.head, 0, z); After(6 + Rand.Next() * (5 + 5 * bad), () => { SetPower(z, 1); host.Cue(Fx.Relight, Vector3.zero, 0, z); }); break;
+                case Fx.Whisper: host.Cue(Fx.Whisper, behind, 0, 0, p.pid, p.pid); break;
+                case Fx.Phantom: host.Cue(Fx.Phantom, far.Value, which, 0, p.pid, p.pid); break;
+                case Fx.Knock: int k = Rand.Range(3); host.Cue(k == 0 ? Fx.Knock : k == 1 ? Fx.Drag : Fx.Footsteps, side); break;
+                case Fx.Phone: host.Cue(map == MapId.Yellow ? Fx.Phone : map == MapId.Pipes ? Fx.Groan : Fx.Splash, side); break;
+                case Fx.Tannoy: host.Cue(Fx.Tannoy, side, Rand.Range(4)); break;
+                case Fx.Pound: host.Cue(Fx.Pound, door.Value.pos, 3 + Rand.Range(3), z); break;
+                case Fx.Faces: host.Cue(Fx.Faces, tv.Value.pos, 0, z); break;
+                case Fx.Stare: host.Cue(Fx.Stare, sits.Value.pos, 0, z, p.pid, p.pid); break;
+                case Fx.Breath: host.Cue(Fx.Breath, behind, 0, 0, p.pid, p.pid); break;
+                case Fx.Prints: host.Cue(Fx.Prints, Nav.Spot(Rand, p.head, 5, 10, q => Nav.Sees(p.head, q + Vector3.up * 0.5f), 120) ?? side, 0, 0, p.pid, p.pid); break;
+                case Fx.Cross: host.Cue(Fx.Cross, far.Value, which, z, p.pid, alone ? p.pid : 0); nextScare += 5; break;
+                case Fx.Mimic: host.Cue(Fx.Mimic, Nav.Spot(Rand, p.head, 6, 13, q => !Nav.Sees(p.head, q + Vector3.up), 120) ?? side, 0, 0, other.pid, p.pid); break;
+                case Fx.Gloom: host.Cue(Fx.Gloom, Nav.Spot(Rand, p.head, 12, 22, q => Nav.Sees(p.head, q + Vector3.up * 1.4f), 200) ?? side, 0, z, p.pid); nextScare += 7; break;
+                case Fx.Approach: host.Cue(Fx.Approach, far.Value, which, 0, p.pid, p.pid); nextScare += 9; nextJump = Time + 130 + Rand.Next() * 90; break; // the worst one has to stay rare
+            }
+        }
+        /// <summary>
+        /// Nobody is ever safe for long. When no monster has been near anybody for a while, one that nobody can see is somewhere closer the next time it is heard of.
+        /// It never comes out in front of someone, and never while a chase is on.
+        /// </summary>
+        private void Closer(bool hot)
+        {
+            if (Sandbox || Hunt || hot || Time - lastCaught < 25) { quiet = Time; return; } float near = 99; foreach (Monster m in monsters) if (!m.gone) foreach (Prey q in prey) if (q.free) near = Mathf.Min(near, Angle.Flat(m.pos, q.head));
+            if (near < 15) { quiet = Time; return; } if (Time - quiet < 52 - 9 * Difficulty - 18 * Horror) return; quiet = Time - 30; // try again soon if there is no good place now
+            Prey p = null; int n = 0; foreach (Prey q in prey) if (q.free && Rand.Range(++n) == 0) p = q; if (p == null) return;
+            bool Hid(Vector3 at) { foreach (Prey q in prey) if (q.free && (Angle.Flat(at, q.head) < 13 || Nav.Sees(q.head, at + Vector3.up * 1.5f) || Nav.Sees(q.head, at + Vector3.up * 0.5f))) return false; return true; }
+            foreach (Monster m in monsters) { if (m.gone || m.Busy || m is Beast || m.state != MonsterState.Roam && m.state != MonsterState.Search && m.state != MonsterState.Idle || !Hid(m.pos)) continue; if (Nav.Spot(Rand, p.head, 15, 25, Hid, 160) is Vector3 to && Nav.PathLength(to, p.head) < 60) { m.Slip(to, p.head); quiet = Time; return; } }
         }
         private Vector3? FarAhead(Prey p) => Nav.Spot(Rand, p.head, 9, 18, q => { Vector3 v = q + Vector3.up * 1.8f - p.head; return Vector3.Dot(v.normalized, p.fwd) > 0.75f && Nav.Sees(p.head, q + Vector3.up * 1.8f); }, 60);
 

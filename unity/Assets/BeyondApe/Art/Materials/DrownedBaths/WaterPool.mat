@@ -25,11 +25,11 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Body: 0.42
-    - _Waves: 1
+    - _Body: 0.8
+    - _Waves: 0.7
     m_Colors:
-    - _Deep: {r: 0.02745098, g: 0.2666667, b: 0.2980392, a: 1}
-    - _RoomLight: {r: 0.3503738, g: 0.4358325, b: 0.42255, a: 1}
-    - _Shallow: {r: 0.2078431, g: 0.654902, b: 0.6431373, a: 1}
+    - _Deep: {r: 0.007843138, g: 0.05098039, b: 0.04313726, a: 1}
+    - _RoomLight: {r: 0.1017112, g: 0.1567571, b: 0.1564271, a: 1}
+    - _Shallow: {r: 0.1098039, g: 0.2901961, b: 0.2509804, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

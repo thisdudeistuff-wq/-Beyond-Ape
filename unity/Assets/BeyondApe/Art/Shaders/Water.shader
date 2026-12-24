@@ -42,10 +42,11 @@ Shader "Beyond Ape/Water"
                     float2 r = p - s.xy; float d = length(r), x = (d - s.z * 1.6) * 2.4; g += r / max(d, 0.05) * cos(d * 16.0 - s.z * 26.0) * exp(-x * x) * exp(-s.z * 1.4) * s.w * 0.55;
                 }
                 float3 n = normalize(float3(-g.x, 1.0, -g.y)), V = normalize(GetCameraPositionWS() - W); bool under = V.y < 0.0; if (under) n = -n;
-                float nv = saturate(dot(n, V)), F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); float3 env = Reflection(reflect(-V, n), 0.1), body = lerp(_Shallow.rgb, _Deep.rgb, saturate(nv * 0.75 + 0.15)) * _RoomLight.rgb; body *= 0.85 + 0.35 * pow(clamp(0.5 + 9.0 * (g.x + g.y), 0.0, 1.5), 3.0);
+                float nv = saturate(dot(n, V)), F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); float3 env = Reflection(reflect(-V, n), 0.1); env /= 1.0 + 2.0 * dot(env, float3(0.3, 0.59, 0.11)); float3 body = lerp(_Shallow.rgb, _Deep.rgb, saturate(nv * 0.75 + 0.15)) * _RoomLight.rgb; body *= 0.85 + 0.35 * pow(clamp(0.5 + 9.0 * (g.x + g.y), 0.0, 1.5), 3.0);
                 float3 c = lerp(body, env, saturate(F * 1.15)); float a = lerp(_Body, 1.0, saturate(F * 1.4));
                 int count = BeamCount();
                 for (int j = 0; j < count; j++) { Beam b = GetBeam(j, W, n); float s = pow(saturate(dot(n, normalize(b.dir + V))), 420.0) * 26.0; c += b.light * (s + 0.05 * _Shallow.rgb); a = saturate(a + dot(b.light, 0.33) * s * 0.2); }
+                c *= lerp(0.25, 1.0, Gloom(W));
                 if (under) { c = lerp(env, _Shallow.rgb * _RoomLight.rgb, 0.5) * 1.1; a = 0.8; }
                 return Finish(c, a, W, i.positionCS);
             }

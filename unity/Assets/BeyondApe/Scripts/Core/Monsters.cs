@@ -122,9 +122,19 @@ namespace BeyondApe.Core
         }
         protected bool CanReach(Prey p, float r, float up) => Dist(p) < r && p.head.y - pos.y < up && p.head.y > pos.y - 1.2f && w.Nav.Sees(Eye, p.head);
 
+        private Vector3? slip; private Vector3 toward; private float slipped = -9;
+        /// <summary>Be somewhere else, for when nobody is looking. It is out of the world for a moment, so nobody sees it cross the map.</summary>
+        public void Slip(Vector3 to, Vector3 face) { slip = to; toward = face; slipped = w.Time; target = 0; path.Clear(); speed = 0; Set(MonsterState.Hidden); }
+
         /// <summary>Shared by all kinds while a player is in its hands or it has just been knocked off one.</summary>
         protected bool Holding(float dt, float stun)
         {
+            if (state == MonsterState.Hidden && w.Time - slipped < 1.2f)
+            {
+                if (slip.HasValue && w.Time - slipped > 0.35f) { pos = slip.Value; yaw = Angle.Towards(pos, toward); look = toward; slip = null; }
+                if (w.Time - slipped > 1) { slipped = -9; Set(MonsterState.Roam); }
+                return true;
+            }
             if (state == MonsterState.Stunned)
             {
                 speed = 0;
@@ -489,7 +499,7 @@ namespace BeyondApe.Core
 
         public override void Tick(float dt)
         {
-            if (Busy) { Holding(dt, 6); return; }
+            if (Busy || state == MonsterState.Hidden) { Holding(dt, 6); return; }
             if (Observed()) { if (state != MonsterState.Frozen) { Set(MonsterState.Frozen); w.Cue(Fx.Freeze, pos, 0, Kind); } speed = 0; unseen = 0; return; }
             unseen += dt;
             if (unseen < Grace[w.Difficulty]) return; // a beat of grace for a blink

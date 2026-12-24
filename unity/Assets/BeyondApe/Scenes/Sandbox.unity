@@ -134,6 +134,7 @@ MonoBehaviour:
   map: 3
   grids: {fileID: 4900000, guid: 2943cbcc11fee6bd5e81e268869378c3, type: 3}
   lightScale: 2.095385
+  mist: 0
   zones:
   - id: 1
     name: The Test Floor

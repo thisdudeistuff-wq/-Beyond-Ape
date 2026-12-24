@@ -293,3 +293,46 @@ def _(i): d = 2.6; t = T(d); x = np.sin(TAU * osc(28 + 120 * np.exp(-t * 26))) *
 def _(i): d = .9; t = T(d); x = np.sin(TAU * osc(90 + 420 * np.clip(t / .16, 0, 1) ** .6 * np.exp(-t * 3) + 26 * np.sin(TAU * 21 * t) * np.exp(-t * 5))) * env(d, .002, 6); put(x, noise(.3, 200, 2400) * env(.3, .001, 24), 0, .7); return close(loud(x, 1.7), .5, .10)
 @sfx('popin')
 def _(i): d = .8; x = box(d); put(x, np.sin(TAU * osc(np.linspace(140, 620, N(.10)))) * env(.10, .01, 18), 0, 1); put(x, noise(.5, 300, 3600) * bell(.5) ** 2, 0, .4); put(x, heel(90, 22), .09, .8); return close(loud(x, 1.5), .5, .10, p=.8)
+
+# ---------------------------------------------------------------------------------------------- things that go for your nerves
+def spook(x, rt, mix, a=.004, b=.5, p=.9, hi=3200): return norm(fade(verb(x, rt, mix, hi), a, b), p)
+@sfx('bone', 2)
+def _(i): d = .5; x = box(d); [put(x, crack() * (.7 + .3 * R.random()), a, g) for a, g in ((0, .8), (.05 + .02 * i, 1), (.13, .45), (.17 + .05 * i, .3))]; return norm(fade(filt(x, 300, 5200), .0008, .1), .6)
+@sfx('pound', 3)
+def _(i): d = 1.5; x = modal(d, np.array([46, 71, 118, 196, 303]) * (1 + .05 * i), [7, 9, 12, 18, 27], [1.5, 1.1, .8, .5, .3]); put(x, noise(.4, 40, 1500) * env(.4, .001, 24), 0, 1.2); [put(x, modal(.2, [R.uniform(240, 520), R.uniform(700, 1500)], [40, 60], [1, .5]), .02 + .07 * k * R.random(), .16) for k in range(5)]; return spook(loud(x, 2.4), 2.0, .30, .0008, .5, .97, 2600)
+@sfx('nails')
+def _(i): d = 1.4; f = 210 + 120 * slow(d, 9); x = shape(sine(f) + .6 * sine(f * 2.03) + .4 * sine(f * 3.4), 3) * (np.abs(slow(d, 44)) ** 1.5) * bell(d, 0, .7) * .6; [put(x, crack(), a, .5) for a in (.3, .52, .61)]; return spook(x, 1.6, .3)
+@sfx('near_breath', 2)
+def _(i):
+    # drawn in slowly, held, and let go against the back of your neck
+    d = 3.0; a = form(noise(d), [360 + 50 * i, 1050, 2350, 3600], .24, (1, .7, .5, .3)); t = T(d); e = .55 * np.sin(np.pi * np.clip(t / 1.15, 0, 1)) ** 1.6 + np.sin(np.pi * np.clip((t - 1.45) / 1.35, 0, 1)) ** .8 * (t > 1.45); g = throat(np.full(N(d), 52. + 6 * i) * (1 + .1 * slow(d, 12)), d, [330, 820, 2100], .9, 3) * np.sin(np.pi * np.clip((t - 1.5) / 1.3, 0, 1)) * (t > 1.5) * .5
+    x = norm(a * e + g * .7, 1); [put(x, noise(.02, 1200, 5000) * env(.02, .001, 160), R.uniform(1.5, 2.7), .10) for _ in range(9)]; return norm(fade(x, .02, .2), .85)
+@sfx('sting', 2)
+def _(i):
+    # every string in the room at once, and something hitting the floor under them
+    d = 2.6; t = T(d); f = (1244, 1318, 1397, 1480, 1865) if i else (932, 988, 1047, 1109, 1568); x = sum(saw(np.full(N(d), q) * (1 + .010 * slow(d, 11) + .02 * np.exp(-t * 14))) for q in f) * .2 * np.minimum(1, t / .006) * np.exp(-t * 2.6); x = filt(x, 500, 9000); put(x, np.sin(TAU * osc(36 + 90 * np.exp(-T(1.4) * 18))) * env(1.4, .001, 3.4), 0, 1.7); put(x, noise(.5, 60, 6000) * env(.5, .0008, 16), 0, .9); return spook(loud(x, 2.6), 2.4, .26, .0006, .8, .98, 6500)
+@sfx('skitter', 2)
+def _(i):
+    # far too many hands, far too fast
+    d = 1.5; x = box(d); a = 0.02
+    while a < 1.15: put(x, step_concrete(int(R.integers(4)), 1) if i else step_wet(int(R.integers(4)), 1), a, .45 + .5 * np.sin(np.pi * a / 1.15)); a += .062 + .02 * R.random()
+    return spook(loud(x, 1.8), 1.4, .28, .001, .3, .9, 4200)
+@sfx('printslap', 3)
+def _(i): d = .5; x = noise(d, 420, 5200) * env(d, .001, 40) * .8; put(x, heel(120 + 14 * i, 30), 0, .8); put(x, squelch(.3, 5), .04, .5); return spook(x, 1.0, .18, .0008, .15, .85, 5200)
+@sfx('tv_face')
+def _(i): d = 2.6; t = T(d); x = noise(d, 900, 12000) * (.35 + .65 * (slow(d, 24) > -.2)) * .5; f = 96 * (1 + .3 * slow(d, 7)); x += throat(f, d, [540, 1080, 2500], 1., 5) * bell(d, .05, .95) * .8 * (.5 + .5 * np.sign(slow(d, 30))); x += sine(np.full(N(d), 15600.)) * .02; return norm(fade(filt(shape(x, 2.4), 260, 5200), .002, .05), .85)
+@sfx('gloom')
+def _(i): d = 7.5; t = T(d); w = bell(d) ** 1.1; f = 31 + 4 * slow(d, .7); x = shape(saw(f) + saw(f * 1.506) * .5 + sine(f * 2), 2.4) * w + noise(d, 40, 320) * w * .8 + form(noise(d), [300, 720, 1500], .2, (1, .5, .3)) * w * np.abs(slow(d, 2.2)) * .5; [put(x, modal(.7, [R.uniform(300, 1200), R.uniform(1300, 2600)], [7, 11], [1, .4]), a, .05) for a in np.sort(R.uniform(.8, 6, 9))]; return spook(x, 2.8, .35, .3, 1.2, .95, 2200)
+@sfx('lamp_die', 2)
+def _(i): d = .7; x = box(d); put(x, modal(.5, [1900 + 260 * i, 3150, 4720], [16, 24, 36], [1, .6, .3]), .0, .5); put(x, noise(.03, 1400, 9000) * env(.03, .0005, 160), 0, .9); g = (slow(d, 34) > .1).astype(float); return norm(fade(x + shape(sine(120, d) + .5 * sine(360, d), 4) * filt(g, None, 220) * env(d, .002, 9) * .5, .0006, .1), .6)
+@sfx('gone')
+def _(i): d = 1.6; x = noise(d, 220, 2600) * np.linspace(0, 1, N(d)) ** 3 * (T(d) < .95); put(x, np.sin(TAU * osc(44 + 30 * np.exp(-T(.6) * 20))) * env(.6, .002, 9), .95, 1.2); return spook(x, 1.8, .3, .05, .4, .8)
+@loop('lamp_buzz', 4)
+def _(d): t = T(d); return norm(shape(sum(np.sin(TAU * per(f, d) * t) * a for f, a in ((100, 1), (200, .7), (300, .5), (700, .16), (1100, .10))), 3) * (.7 + .3 * np.abs(wrapslow(d, 9))) + wrapnoise(d, 2400, 9000) * (wrapslow(d, 13) > .35) * .35, .45)
+@loop('siren', 12)
+def _(d):
+    # an old hand-cranked one, a long way off, that has been going for years
+    t = T(d); u = t / d * 2 % 1; k = np.sin(np.pi * u) ** 2; f = 150 + 260 * k; f *= round(np.sum(f) / SR) / (np.sum(f) / SR); p = np.cumsum(f) / SR; x = shape(np.sin(TAU * p) + .6 * np.sin(TAU * 2 * p) + .4 * np.sin(TAU * 3 * p), 2.2) * (.35 + .65 * k); return norm(wrapverb(filt(x, 120, 1500) + wrapnoise(d, 60, 260, -.4) * .10, 4.2, .6, 1600), .6)
+@loop('whispers', 14)
+def _(d):
+    x = np.zeros((N(d), 2)); [x.__iadd__(pan(np.roll(np.pad(q, (0, N(d) - len(q))) if len(q) < N(d) else q[:N(d)], int(R.uniform(0, d) * SR)), R.uniform(-.9, .9)) * R.uniform(.3, .9)) for q in (speak(w, .115) for w in ('kam bak', 'its behaind iu', 'wi si iu', 'stei uith as', 'dont luk', 'it nos iur neim', 'dount liv', 'hi is hir'))]; return norm(wrapverb(filt(x, 380, 6500), 2.2, .45, 5200), .5)

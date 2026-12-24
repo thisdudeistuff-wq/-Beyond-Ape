@@ -142,6 +142,47 @@ namespace BeyondApe.Tests
             Assert.AreEqual(2, r.host.goal.stage);
         }
 
+        // ---- the building itself
+        private static readonly Fx[] Alone = { Fx.Whisper, Fx.Phantom, Fx.Breath, Fx.Prints, Fx.Mimic, Fx.Approach, Fx.Stare }, Frights = { Fx.Flicker, Fx.Blackout, Fx.Whisper, Fx.Phantom, Fx.Knock, Fx.Drag, Fx.Footsteps, Fx.Phone, Fx.Groan, Fx.Splash, Fx.Tannoy, Fx.Gloom, Fx.Approach, Fx.Cross, Fx.Prints, Fx.Mimic, Fx.Faces, Fx.Breath, Fx.Stare, Fx.Pound };
+        /// <summary>A monster that does only what it is told.</summary>
+        private sealed class Statue : Monster
+        {
+            public Statue(IMonsterWorld w, Vector3 at) : base(99, w, at) { } public override MonsterKind Kind => MonsterKind.Lank; public override float Height => 2.5f; public override void Tick(float dt) => Holding(dt, 1);
+        }
+
+        [Test]
+        public void TheBuildingFrightensPeopleInManyWays([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(1, 3)] int players)
+        {
+            var kinds = new HashSet<Fx>(); int told = 0; float time = 0;
+            for (int seed = 1; seed < 15; seed++)
+            {
+                var r = new Run(map, players, 1, seed * 31, false); var dice = new Rng(seed); float move = 0; var idle = new Statue(r.g, r.At(1)) { state = MonsterState.Listen };
+                for (int i = 0; i < 24 * 500; i++) { if ((move -= 1f / 24) <= 0) { move = 7; for (int p = 1; p <= players; p++) r.Warp(p, r.level.nav.Spot(dice, null, 0, 0).Value + Vector3.up * 0.6f); } r.g.monsters.Clear(); r.g.monsters.Add(idle); r.Wait(1f / 25); }
+                time += 500; Fx last = Fx.None; foreach (var c in r.host.told) { if (System.Array.IndexOf(Frights, c.k) < 0) continue; Assert.IsFalse(c.k == last && c.k >= Fx.Gloom, $"{c.k} twice in a row"); last = c.k; kinds.Add(c.k); told++; if (System.Array.IndexOf(Alone, c.k) >= 0) Assert.Greater(c.onlyTo, 0, $"{c.k} is meant for one player"); if (c.k == Fx.Mimic) { Assert.Greater(players, 1); Assert.AreNotEqual(c.onlyTo, c.about, "nobody hears their own voice"); } }
+            }
+            Assert.Greater(kinds.Count, 11, string.Join(" ", kinds)); foreach (Fx k in new[] { Fx.Gloom, Fx.Approach, Fx.Cross, Fx.Prints, Fx.Breath, Fx.Stare, Fx.Pound }) CollectionAssert.Contains(kinds, k); if (map == MapId.Yellow) CollectionAssert.Contains(kinds, Fx.Faces); Assert.AreEqual(players > 1, kinds.Contains(Fx.Mimic)); float every = time / told; Assert.Greater(every, 11); Assert.Less(every, 34);
+        }
+        [Test]
+        public void NothingPretendsWhileSomethingIsReallyAfterSomebody()
+        {
+            var r = new Run(MapId.Yellow, 1, 2, calm: false); Game g = r.g; r.Wait(30); g.monsters.Clear(); var m = new Statue(g, r.At(1) + Vector3.right * 6) { state = MonsterState.Chase, target = 1 }; g.monsters.Add(m); r.host.cues.Clear();
+            for (int i = 0; i < 24 * 90; i++) { g.monsters.Clear(); g.monsters.Add(m); r.Wait(1f / 25); } foreach (var c in r.host.cues) CollectionAssert.DoesNotContain(Frights, c.k);
+        }
+        [Test]
+        public void SomethingThatNobodySeesComesCloserByItself([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map)
+        {
+            var r = new Run(map, 1, 1, calm: false); Game g = r.g; LevelNav nav = r.level.nav; var dice = new Rng(9); Vector3 far = nav.Spot(dice, r.At(1), 32, 99, null, 400).Value; var m = new Statue(g, far) { state = MonsterState.Roam }; bool hid = false;
+            for (int i = 0; i < 24 * 110 && !hid; i++) { g.monsters.Clear(); g.monsters.Add(m); r.Wait(1f / 25); hid = m.state == MonsterState.Hidden; } Assert.IsTrue(hid, "it never moved"); Assert.AreEqual(far, m.pos, "nobody saw it leave, because it was still there"); for (int i = 0; i < 36; i++) { g.monsters.Clear(); g.monsters.Add(m); r.Wait(1f / 25); }
+            Assert.AreEqual(MonsterState.Roam, m.state); float d = Angle.Flat(m.pos, r.At(1)); Assert.Greater(d, 13); Assert.Less(d, 26); Assert.IsFalse(nav.Sees(r.At(1), m.pos + Vector3.up * 1.5f), "it came out in plain sight"); Assert.IsFalse(float.IsNaN(nav.Height(m.pos.x, m.pos.z)));
+            // one that somebody is looking at stays where it is
+            Vector3? seen = nav.Spot(dice, r.At(1), 15.5f, 40, q => nav.Sees(r.At(1), q + Vector3.up * 1.5f), 4000); if (seen == null) return; var n = new Statue(g, seen.Value) { state = MonsterState.Roam }; for (int i = 0; i < 24 * 110; i++) { g.monsters.Clear(); g.monsters.Add(n); r.Wait(1f / 25); } Assert.AreEqual(seen.Value, n.pos);
+        }
+        [Test]
+        public void ItGetsWorseTheLongerYouStayAndTheMoreYouDo()
+        {
+            var r = new Run(MapId.Yellow, 1); float start = r.g.Horror; r.Wait(200); float later = r.g.Horror; Assert.Greater(later, start + 0.1f); Yellow(r); Assert.Greater(r.g.Horror, later + 0.35f); Assert.LessOrEqual(r.g.Horror, 1); Assert.Greater(new Run(MapId.Yellow, 1, 2).g.Horror, start);
+        }
+
         [Test]
         public void FriendsCanKnockItOffYouOrCallYouBack()
         {

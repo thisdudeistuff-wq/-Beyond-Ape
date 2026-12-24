@@ -125,4 +125,5 @@ def television(L, pos, yaw, zone, color=(.7, .85, 1), strength=1.0, power=0, R=N
     M = roty(yaw) if R is None else R; pos = A(*pos); L.prop('Television_01', pos, yaw, R=R); x, y, w, h, _glass = GLASS
     if not lit: return
     L.emit(pos + M @ A(x, y, _glass), M @ A(w, 0, 0), M @ A(0, h, 0), 'crt', zone, strength, color)
+    L.mark('tv', pos + M @ A(x + w / 2, y + h / 2, _glass), yaw)
     if power: L.light(pos + M @ A(-.055, .20, _glass + .22), (.3, .24), power, color, zone, dir=tuple(M @ A(0, -.1, 1)))

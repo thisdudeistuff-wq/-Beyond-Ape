@@ -87,6 +87,7 @@ There is no thumbstick walking anywhere.
   - *The Yellow Halls*: restore the power, read the walls, punch in the code. The **Lank** watches from around corners, creeps in from outside your view, cuts off your escape and, in a group, goes for whoever strayed.
   - *The Pipeworks*: bleed the valves in order, fuel the generators, pull two levers together. The **Hark** is blind. Every slap of your hands tells it where you are, and it stops falling for the same decoy twice.
   - *The Drowned Baths*: return the idols and sing back the floor. The **Bather** only moves when nobody is looking. Count who is looking.
+- **The building itself** (Unity). Rolling darkness, plaster apes that turn their heads, breath behind you, handprints, faces on the televisions, a friend's voice from an empty room. It gets worse the longer you stay and the more you get done.
 - **Being caught.** In Unity the monster drags you to its face and kills you in front of everyone, and a friend can call you back by touching what is left. In the browser version it puts you in a cage that friends can open. The third time you stay.
 - **Be the Monster** (Unity): a hunt in a lobby of its own, in which players are the monsters. Four modes: One Player, Two Players, Infection and Shapeshifter. Where the monster takes hold decides how it ends, and it can throw whoever it holds. What is left can be picked up, carried and thrown by anyone.
 - **The sandbox** (Unity): behind the red button in the lobby. Bring in apes and monsters, turn into any of them, and try the press, the cannon and every takedown.

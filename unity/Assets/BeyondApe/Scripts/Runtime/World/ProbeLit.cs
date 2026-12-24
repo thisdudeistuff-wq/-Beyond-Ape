@@ -21,7 +21,7 @@ namespace BeyondApe
         private readonly List<Material> own = new List<Material>();
         private readonly Dictionary<Material, Material> copies = new Dictionary<Material, Material>();
         private readonly Color[] cube = new Color[6];
-        private float next, power = -1; private int zone; private bool given; private Vector3 at;
+        private float next, power = -1; private int zone; private bool given; private Vector3 at, spot;
 
         /// <summary>Brightness of the last sample, 0 in pitch darkness.</summary>
         public float Brightness { get; private set; }
@@ -50,8 +50,8 @@ namespace BeyondApe
         {
             Level l = Level.Current; if (!l) return;
             if (every > 0) { if ((next -= Time.deltaTime) > 0) return; next = every; }
-            else { float p = l.Shown(zone); if (power >= 0 && Mathf.Abs(p - power) < 0.004f) return; }
-            Vector3 w = given ? at : transform.TransformPoint(offset); zone = l.Nav.ZoneAt(w); power = l.Shown(zone); l.Light(w, cube); Apply();
+            else if (power >= 0) { if ((next -= Time.deltaTime) > 0) return; next = 0.05f; if (Mathf.Abs(l.Strength(zone, spot) - power) < 0.012f) return; }
+            Vector3 w = given ? at : transform.TransformPoint(offset); zone = l.Nav.ZoneAt(w); spot = w; power = l.Strength(zone, w); l.Light(w, cube); Apply();
         }
         private void Apply()
         {

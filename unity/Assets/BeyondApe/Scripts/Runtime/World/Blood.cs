@@ -182,6 +182,12 @@ namespace BeyondApe
             if (ink < 0.12f) return; Vector3 f = fingers - normal * Vector3.Dot(fingers, normal); if (f.sqrMagnitude < 0.01f) f = Vector3.Cross(normal, Vector3.right); Instance.Put(at, normal, f.normalized, 0.21f * size * (hand == 0 ? 1 : -1), 0.24f * size, Hand, 0.04f, 0.5f, ink, false); ink -= 0.13f;
         }
 
+        /// <summary>A wet handprint where no hand is.</summary>
+        public static bool Print(Vector3 at, Vector3 normal, Vector3 fingers, bool left, float size)
+        {
+            if (!Instance || Gore.Blood < 0.2f || WaterVolume.Any && WaterVolume.HeightAt(at) > at.y) return false; Vector3 f = fingers - normal * Vector3.Dot(fingers, normal); return f.sqrMagnitude > 0.01f && Instance.Put(at, normal, f.normalized, 0.24f * size * (left ? 1 : -1), 0.28f * size, Hand, 0.04f, 0.8f, 0.95f, false) >= 0;
+        }
+
         /// <summary>One more mark. When there is no room left, whatever is small and old makes way for it.</summary>
         private int Put(Vector3 at, Vector3 n, Vector3 up, float w, float h, int shape, float grow, float wet, float strength, bool runs, bool keep = false, bool fresh = true)
         {

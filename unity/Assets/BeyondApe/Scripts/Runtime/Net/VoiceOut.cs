@@ -32,14 +32,33 @@ namespace BeyondApe
         public void Receive(byte seq, byte[] data)
         {
             if (Off || lastSeq >= 0 && (byte)(seq - lastSeq) > 200) return; lastSeq = seq; int n = Adpcm.Decode(data, pcm); if (n == 0) return; float s = 0; for (int i = 0; i < n; i++) s += pcm[i] * pcm[i]; level = Mathf.Min(1, Mathf.Sqrt(s / n) * 7); heard = Time.unscaledTime;
+            Remember(n);
             lock (gate) { if (write - readAt > Size * 0.6) readAt = write - MicCapture.Rate * target; for (int i = 0; i < n; i++) ring[(write + i) % Size] = pcm[i]; write += n; }
+        }
+
+        // ---- the last thing they said, for a few minutes, in this headset only. Nothing is saved and nothing is sent.
+        private const float Shortest = 0.7f, Longest = 2.4f; private float[] saying; private int said; private float spokeAt = -9, keptAt; private float[] kept; private bool hushed;
+        private void Remember(int n)
+        {
+            if (hushed || Settings.Data.softScares) { said = 0; kept = null; return; } saying ??= new float[(int)(MicCapture.Rate * Longest)]; float now = Time.unscaledTime; if (now - spokeAt > 0.45f) Keep(); spokeAt = now; if (said == 0 && level < 0.05f) return;
+            int k = Mathf.Min(n, saying.Length - said); if (k <= 0) return; Array.Copy(pcm, 0, saying, said, k); said += k;
+        }
+        private void Keep()
+        {
+            if (said > MicCapture.Rate * Shortest) { kept = new float[said]; int edge = MicCapture.Rate / 40; for (int i = 0; i < said; i++) kept[i] = saying[i] * Mathf.Min(1, Mathf.Min(i, said - 1 - i) / (float)edge) * 1.5f; keptAt = Time.unscaledTime; } said = 0;
+        }
+        /// <summary>The last whole thing they said, if it was not long ago. Null when there is none, or when this player has been muted.</summary>
+        public AudioClip Echo()
+        {
+            if (said > 0 && Time.unscaledTime - spokeAt > 0.45f) Keep(); if (kept == null || hushed || Settings.Data.softScares || Time.unscaledTime - keptAt > 420) return null;
+            AudioClip c = AudioClip.Create("Something they said", kept.Length, 1, MicCapture.Rate, false); c.SetData(kept, 0); kept = null; return c;
         }
 
         /// <summary>Keep the voice at the speaker's mouth.</summary>
         /// <returns>Loudness, for moving their jaw.</returns>
         public float Place(Vector3 at, bool muted, float dt)
         {
-            transform.position = at; Vector3 ear = Sound.Ear; float d = Vector3.Distance(at, ear); if ((check -= dt) < 0) { check = 0.2f; walled = PhysicsWorld.Instance.Sees(ear, at) ? 0 : 1; }
+            hushed = muted || Off; if (hushed) { said = 0; kept = null; } transform.position = at; Vector3 ear = Sound.Ear; float d = Vector3.Distance(at, ear); if ((check -= dt) < 0) { check = 0.2f; walled = PhysicsWorld.Instance.Sees(ear, at) ? 0 : 1; }
             float near = 1.5f / (1.5f + 1.25f * Mathf.Max(0, d - 1.5f)), edge = d > 24 ? 0 : 1 - Mathf.Pow(Mathf.Max(0, (d - 14) / 10), 2), want = muted || Off ? 0 : near * edge * (walled > 0 ? 0.7f : 1) * Mathf.Pow(Settings.Data.voice, 1.5f) * Mathf.Pow(Settings.Data.master, 1.5f) * 1.35f;
             source.volume = Mathf.MoveTowards(source.volume, want, dt * 6); source.reverbZoneMix = 0; Room(at, d, dt); muffle.cutoffFrequency = Mathf.Lerp(muffle.cutoffFrequency, walled > 0 ? 750 : 12000 - Mathf.Min(8000, d * 320), Mathf.Min(1, dt * 12)); if (!Live) level = 0; return muted ? 0 : level;
         }

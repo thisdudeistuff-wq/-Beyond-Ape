@@ -45,7 +45,7 @@ def surface_material(L, m):
     if k == 'dc': return material(f'{d}/Decals.mat', shader('Decal'), dict(_BaseMap=tex(T + '/Surfaces/Decals.png'), **{q: w for q, w in tex3(T + '/Surfaces/Plaster').items() if q != '_BaseMap'}, **baked), dict(**f, _BumpScale=.15))
     q = h['materials'][n]; u = 65535 / 1024 * (1.7 if q['tex'] == 'carpet' else 1); t = q.get('tint') or [1, 1, 1]
     if isinstance(t, (int, str)): raise ValueError(t)
-    return material(f'{d}/{X.pascal(n)}{"Baked" if k == "lm" else ""}.mat', shader('World'), {**tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'), **macro, **(baked if k == 'lm' else {})}, dict(**f, _RoughnessOffset=q.get('rough') or 0, _MetallicOffset=q.get('metal') or 0, _UVScale=u, _Grime=.8, _VertexLit=int(k != 'lm')), dict(_BaseColor=screen(t)), keywords=[] if k == 'lm' else ['_VERTEXLIT'])
+    return material(f'{d}/{X.pascal(n)}{"Baked" if k == "lm" else ""}.mat', shader('World'), {**tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'), **macro, **(baked if k == 'lm' else {})}, dict(**f, _RoughnessOffset=q.get('rough') or 0, _MetallicOffset=q.get('metal') or 0, _UVScale=u, _Grime=q.get('grime') or .8, _Wet=q.get('wet') or 0, _Decay=float(L.name == 'yellow' and n.startswith(('wallpaper', 'carpet', 'ceiltile'))), _VertexLit=int(k != 'lm')), dict(_BaseColor=screen(t)), keywords=[] if k == 'lm' else ['_VERTEXLIT'])
 
 def corners(ms, light):
     """Rounded boxes come with bevelled edges but open corners. Closes each one with a triangle, lit like the edges around it. Returns how many."""
@@ -101,6 +101,17 @@ def tube(ch, I):
     T = np.concatenate(T); W = np.concatenate(o[POS]); g = np.cross(W[T[0, 1]] - W[T[0, 0]], W[T[0, 2]] - W[T[0, 0]]); w = P[I[0]].astype('f8'); T = T if g @ np.cross(w[1] - w[0], w[2] - w[0]) > 0 else T[:, ::-1]
     return {k: (ch[k][0], np.concatenate(o[k]).astype(ch[k][1].dtype), ch[k][2]) for k in o}, T
 
+def shafts(L, F):
+    """Cones of lit air under some of the lamps: one soft-edged mesh per square of the map."""
+    got = {}
+    for m in L.h['markers'].get('shaft', ()):
+        x, y, z = L.pos(m['pos']); n = 22; a = np.linspace(0, 2 * np.pi, n + 1); c, s = np.cos(a), np.sin(a); e = .55; q = np.stack([np.sign(c) * np.abs(c) ** e, np.sign(s) * np.abs(s) ** e], 1); k = m['spread'] * .20; low = m['drop'] * .94; top = q * (m['w'] / 2, m['d'] / 2); r = np.stack([c, s], 1); bot = top * .8 + r * (low * k + min(m['w'], m['d']) * .1); N = np.c_[c, np.full(n + 1, k * .6), s]; N /= np.linalg.norm(N, axis=1, keepdims=True)
+        P = np.r_[np.c_[x + top[:, 0], np.full(n + 1, y - .03), z + top[:, 1]], np.c_[x + bot[:, 0], np.full(n + 1, y - low), z + bot[:, 1]]]; U = np.r_[np.c_[a / 6.2832, np.zeros(n + 1)], np.c_[a / 6.2832, np.ones(n + 1)]]; R = np.c_[np.r_[N, N] * 127, np.full(2 * n + 2, m['zone'])]; C = np.tile(np.r_[np.clip(m['color'], 0, 1), min(1, m['power'] / 2)] * 255, (2 * n + 2, 1)); I = np.array([(j, n + 1 + j, j + 1, j + 1, n + 1 + j, n + 2 + j) for j in range(n)]).reshape(-1, 3)
+        g = got.setdefault(L.chunk(int(m['pos'][2] // 8) * 8 + int(m['pos'][0] // 8)), [[], [], [], [], [], 0]); [g[i].append(v) for i, v in enumerate((P, R, U, C, I + g[5]))]; g[5] += 2 * n + 2
+    mt = material(f'{BASE}/Art/Materials/Glow/Shaft.mat', shader('Shaft'), {}, dict(_Strength=1)); r = []
+    for c, g in sorted(got.items()): P, R, U, C, I = (np.concatenate(v) for v in g[:5]); nm = f'{c:02d} Light Shafts'; r.append((nm, F.add(nm, {POS: (F32, P, 0), NRM: (SN8, np.round(R).astype('i1'), 0), UV0: (F32, U, 0), COL: (UN8, np.round(C).astype('u1'), 0)}, I), mt, c, 'sh'))
+    return r
+
 def build(name):
     """Writes the map's assets and returns what the scene needs: [(object name, mesh, material, chunk, kind)], [(surface, clear, mesh)]."""
     L = Lvl(name); h = L.h; U = LEVELS[name]; F = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}.asset'); parts = []; mats = {}; seen = {}; ms = []
@@ -121,7 +132,7 @@ def build(name):
     from PIL import Image; pic = np.asarray(Image.open(full(X.find(f'{X.T}/Levels/{X.pascal(name)}Light'))).convert('RGB')).astype('f8').sum(2); s = pic.shape
     n = corners(ms, lambda q: pic[min(int((1 - q[1] / 65535) * s[0]), s[0] - 1), min(int(q[0] / 65535 * s[1]), s[1] - 1)]); print(f'{name}: closed {n} box corners')
     for m in ms: parts.append((m['name'], F.add(m['name'], m['ch'], m['I']), mats[m['key']], m['chunk'], m['key'][0]))
-    F.save(); G = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}Collision.asset'); P, I, s, q = L.col(); cols = []
+    parts += shafts(L, F); F.save(); G = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}Collision.asset'); P, I, s, q = L.col(); cols = []
     for su in np.unique(s):
         for clear in (0, 1):
             T = I[(s == su) & ((q == 0) == bool(clear))]

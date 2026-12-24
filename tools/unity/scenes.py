@@ -16,11 +16,16 @@ MAPS = ('yellow', 'pipes', 'baths', 'sandbox')      # in the order of MapId
 def markers(L, root):
     q = root.node('Markers')
     for kind, l in L.h['markers'].items():
+        if kind == 'shaft': continue                                      # these became light, not places
         g = q.node(kind.title())
         for i, m in enumerate(l):
             size = m.get('size') or (m.get('w', 0), m.get('h', 0), 0); idx = m['color'] if kind == 'valve' else m.get('slot', i) if kind == 'display' else i
             if kind == 'portal': idx = MAPS.index(m['map'])
             assert m.get('idx', i) == i, (kind, m); n = g.node(f'{kind.title()} {i + 1}', **at(L, m)); n.comp('LevelMarker', kind=kind, index=idx, id=str(m.get('id', '')), size=size)
+    old = [l for l in L.h['lights'] if l.get('f')]
+    if old:
+        g = q.node('Broken')
+        for i, l in enumerate(old): n = g.node(f'Dying Lamp {i + 1}', pos=L.pos(l['p'])); n.comp('LevelMarker', kind='broken', index=i, id='', size=(round(float(np.clip(1.35 * l['p'][1], 3.6, 5.6)), 2), 0, 0))
     return q
 def world(name):
     """Rooms, collision, water, markers and the Level component that runs them."""
@@ -36,11 +41,13 @@ def world(name):
             n.comp('BoxCollider', m_IsTrigger=1, m_Center=V((0, -d / 2, 0)), m_Size=V((sx, d, sz))); n.comp('WaterVolume', surface=n.r); pieces.append(n.r); squares.append(-1)
     k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
     Z = [dict(id=int(i), name=z['name'], fog=z['fog'], fogColor=tuple(z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
-    r.comp('Level', lobby=name == 'lobby', map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
+    r.comp('Level', lobby=name == 'lobby', map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], mist=dict(yellow=.9, pipes=1.7, baths=1.6).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
 
 def horror(name, o):
     L, r = world(name); m = L.h['markers']['exit'][0]; dx, dz, _ = m['door']; p = L.pos((dx, m['pos'][1], dz)); e = L.pos(m['pos']); d = np.array(p) - np.array(e); turn = np.arctan2(-d[0], -d[2]); d = np.round(turn / (np.pi / 2)) * np.pi / 2
     r.put(Instance(o['doors', name], pos=p, rot=tuple(yaw(d))))
+    g = r.node('Dummies')
+    for i, q in enumerate(L.h['markers'].get('dummy', ())): f = o['dummy_sit' if q['sit'] else 'dummy_stand']; g.put(Instance(f, f'Dummy {i + 1}', change={f.root.get('BeyondApe.Dummy'): dict(wall=int(q['look'] == 2))}, **at(L, q)))
     if L.h['markers'].get('steam'):
         g = r.node('Steam')
         for i, s in enumerate(L.h['markers']['steam']): g.node(f'{"Haze" if s.get("soft") else "Burst Pipe"} {i + 1}', **at(L, s)).comp('SteamVent', index=i, soft=bool(s.get('soft')), lit=.5 if name == 'baths' else .28)

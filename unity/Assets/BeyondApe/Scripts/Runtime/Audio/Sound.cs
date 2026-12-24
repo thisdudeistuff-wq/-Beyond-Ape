@@ -21,7 +21,7 @@ namespace BeyondApe
     [DefaultExecutionOrder(40)]
     public sealed class Sound : MonoBehaviour
     {
-        private sealed class Shot { public AudioSource s; public AudioLowPassFilter lp; public float gain, near, max, check, walled, until, dull = 22000; public bool world; public string id; }
+        private sealed class Shot { public bool sharp; public AudioSource s; public AudioLowPassFilter lp; public float gain, near, max, check, walled, until, dull = 22000; public bool world; public string id; }
         private sealed class Bed { public AudioSource s; public float want, now; }
 
         private static Sound me;
@@ -48,8 +48,21 @@ namespace BeyondApe
             if (spare.Count > 0) return spare.Pop(); var g = new GameObject("Voice"); g.transform.SetParent(transform, false); AudioSource s = g.AddComponent<AudioSource>(); s.playOnAwake = false; s.dopplerLevel = 0; Flat(s); g.AddComponent<AudioLowPassFilter>().cutoffFrequency = 22000; return s;
         }
 
-        private static float Master => Mathf.Pow(Settings.Data.master, 1.5f); private static float Effects => Mathf.Pow(Settings.Data.master, 1.15f) * Mathf.Pow(Settings.Data.effects, 1.15f); private static float Ambience => Master * Mathf.Pow(Settings.Data.ambience, 1.5f);
+        private static float Master => Mathf.Pow(Settings.Data.master, 1.5f) * still; private static float Effects => Mathf.Pow(Settings.Data.master, 1.15f) * Mathf.Pow(Settings.Data.effects, 1.15f); private static float Ambience => Master * Mathf.Pow(Settings.Data.ambience, 1.5f);
         private static float Falloff(float d, float near, float max) { float k = d / max; return near / (near + 1.15f * Mathf.Max(0, d - near)) * (k >= 1 ? 0 : 1 - Mathf.Pow(Mathf.Max(0, (k - 0.6f) / 0.4f), 2)); }
+
+        private static float still = 1, hushed;
+        /// <summary>The whole building holds its breath for a moment: everything but voices goes quiet. Zero ends it at once.</summary>
+        public static void Hush(float seconds) { hushed = seconds > 0 ? Time.time + seconds : 0; if (seconds <= 0) still = 1; }
+        private static bool sharp;
+        /// <summary>A sound that is heard even while the building holds its breath.</summary>
+        public static void Sharp(string id, Vector3 at, float gain = 1, float rate = 1, float near = 1.2f, float max = 30, float wet = 0.5f) { sharp = true; Play(id, at, gain, rate, near, max, wet); sharp = false; }
+        /// <summary>Something that was said once, said again from somewhere else.</summary>
+        public static void Again(AudioClip c, Vector3 at, float gain, float rate)
+        {
+            if (!me || !c) return; Shot free = null; foreach (Shot x in me.shots) if (!x.s.isPlaying) { free = x; break; } if (free == null) return;
+            free.world = true; free.gain = gain; free.near = 2.2f; free.max = 40; free.check = 0.18f; free.id = "again"; free.sharp = true; Heard?.Invoke("again", at); free.walled = PhysicsWorld.Instance.Sees(Ear, at) ? 0 : 1; free.dull = 3600; AudioSource s = free.s; s.Stop(); s.clip = c; s.loop = false; s.pitch = rate; s.spatialBlend = 1; s.reverbZoneMix = 1; s.priority = 64; s.transform.position = at; free.lp.cutoffFrequency = free.walled > 0 ? 900 : free.dull; s.volume = me.Volume(free); s.Play();
+        }
 
         // ================================================================================================ one-shots
         /// <summary>A sound with no place, such as a menu click.</summary>
@@ -62,7 +75,7 @@ namespace BeyondApe
         {
             float d = at.HasValue ? Vector3.Distance(at.Value, Ear) : 0; if (at.HasValue && d > max) return; Heard?.Invoke(id, at); AudioClip c = bank.Pick(id); if (!c) return;
             Shot free = null; float quiet = gain / (1 + d); foreach (Shot x in shots) { if (!x.s.isPlaying) { free = x; break; } float v = x.gain / (1 + (x.world ? Vector3.Distance(x.s.transform.position, Ear) : 0)); if (v < quiet) { quiet = v; free = x; } } if (free == null) return;
-            free.world = at.HasValue; free.gain = gain; free.near = near; free.max = max; free.check = 0.18f; free.id = id; free.walled = 0; free.dull = 22000; AudioSource s = free.s; s.Stop(); s.clip = c; s.loop = false; s.pitch = rate * (1 + (UnityEngine.Random.value - 0.5f) * vary) * (at.HasValue && Time.timeScale < 0.99f ? 0.62f : 1); s.spatialBlend = at.HasValue ? 1 : 0; s.reverbZoneMix = at.HasValue ? wet * Mathf.Min(1.1f, 0.75f + d * 0.05f) : 0; s.priority = at.HasValue ? 128 : 32;
+            free.world = at.HasValue; free.gain = gain; free.near = near; free.max = max; free.check = 0.18f; free.sharp = sharp; free.id = id; free.walled = 0; free.dull = 22000; AudioSource s = free.s; s.Stop(); s.clip = c; s.loop = false; s.pitch = rate * (1 + (UnityEngine.Random.value - 0.5f) * vary) * (at.HasValue && Time.timeScale < 0.99f ? 0.62f : 1); s.spatialBlend = at.HasValue ? 1 : 0; s.reverbZoneMix = at.HasValue ? wet * Mathf.Min(1.1f, 0.75f + d * 0.05f) : 0; s.priority = at.HasValue ? 128 : 32;
             if (at.HasValue) { s.transform.position = at.Value; free.walled = PhysicsWorld.Instance.Sees(Ear, at.Value) ? 0 : 1; } free.lp.cutoffFrequency = free.walled > 0 ? 900 : 22000; s.volume = Volume(free); s.Play(); if (at.HasValue) Bounce(c, at.Value, gain, s.pitch, near, max, d);
         }
         /// <summary>A loud sound comes back from the far end of a big room or a long hallway, once from each end, later the farther it is.</summary>
@@ -76,16 +89,16 @@ namespace BeyondApe
             for (int i = later.Count - 1; i >= 0; i--)
             {
                 Later e = later[i]; if (Time.time < e.when) continue; later.RemoveAt(i); Shot free = null; foreach (Shot x in shots) if (!x.s.isPlaying) { free = x; break; } if (free == null) continue;
-                free.world = true; free.gain = e.gain; free.near = e.near; free.max = e.max; free.check = 99; free.id = "echo"; free.walled = 0; free.dull = 2600 + 1400 * Mathf.Clamp01(now.bright / 7000); AudioSource s = free.s; s.clip = e.clip; s.loop = false; s.pitch = e.rate * 0.995f; s.spatialBlend = 1; s.reverbZoneMix = 1; s.priority = 160; s.transform.position = e.at; free.lp.cutoffFrequency = free.dull; s.volume = Volume(free); s.Play();
+                free.world = true; free.gain = e.gain; free.near = e.near; free.max = e.max; free.check = 99; free.id = "echo"; free.sharp = false; free.walled = 0; free.dull = 2600 + 1400 * Mathf.Clamp01(now.bright / 7000); AudioSource s = free.s; s.clip = e.clip; s.loop = false; s.pitch = e.rate * 0.995f; s.spatialBlend = 1; s.reverbZoneMix = 1; s.priority = 160; s.transform.position = e.at; free.lp.cutoffFrequency = free.dull; s.volume = Volume(free); s.Play();
             }
         }
-        private float Volume(Shot x) => x.gain * Effects * (x.world ? Falloff(Vector3.Distance(x.s.transform.position, Ear), x.near, x.max) * (x.walled > 0 ? 0.75f : 1) : 1);
+        private float Volume(Shot x) => x.gain * Effects * (x.sharp ? 1 : still) * (x.world ? Falloff(Vector3.Distance(x.s.transform.position, Ear), x.near, x.max) * (x.walled > 0 ? 0.75f : 1) : 1);
 
         // ================================================================================================ loops and beds
-        public static Loop Loop(string id, Vector3 at, float gain, float near = 1.2f, float max = 30, float wet = 0.5f)
+        public static Loop Loop(string id, Vector3 at, float gain, float near = 1.2f, float max = 30, float wet = 0.5f, bool fromStart = false)
         {
             var l = new Loop { pos = at, gain = gain, near = near, max = max }; if (!me) return l; AudioClip c = me.bank.Pick(id); if (!c) return l; AudioSource s = me.Make(); l.source = s; l.muffle = s.GetComponent<AudioLowPassFilter>();
-            s.clip = c; s.loop = true; s.spatialBlend = 1; s.volume = 0; s.pitch = 1; s.priority = 90; s.reverbZoneMix = wet; s.transform.position = at; s.timeSamples = UnityEngine.Random.Range(0, c.samples); s.Play(); me.loops.Add(l); return l;
+            s.clip = c; s.loop = true; s.spatialBlend = 1; s.volume = 0; s.pitch = 1; s.priority = 90; s.reverbZoneMix = wet; s.transform.position = at; s.timeSamples = fromStart ? 0 : UnityEngine.Random.Range(0, c.samples); s.Play(); me.loops.Add(l); return l;
         }
         /// <summary>Ask for a background layer this frame. Layers nobody asks for fade away.</summary>
         public static void Layer(string id, float gain) { if (!me) return; if (me.beds.TryGetValue(id, out Bed b)) b.want = Mathf.Max(b.want, gain); else if (gain > 0.004f) me.AddBed(id, gain); }
@@ -108,14 +121,14 @@ echo.reverbPreset = AudioReverbPreset.User; echo.minDistance = 40; echo.maxDista
         private readonly List<string> gone = new List<string>();
         private void LateUpdate()
         {
-            float dt = Time.deltaTime; if (!ear || !ear.gameObject.activeInHierarchy) { var l = FindAnyObjectByType<AudioListener>(); ear = l ? l.transform : null; } if (ear) { Ear = ear.position; echo.transform.position = Ear; }
+            float dt = Time.deltaTime; still = Mathf.MoveTowards(still, Time.time < hushed ? 0.03f : 1, dt * (Time.time < hushed ? 1.1f : 0.8f)); if (!ear || !ear.gameObject.activeInHierarchy) { var l = FindAnyObjectByType<AudioListener>(); ear = l ? l.transform : null; } if (ear) { Ear = ear.position; echo.transform.position = Ear; }
             if (PhysicsWorld.Ready && Level.Current) { bool known = feel.Known; feel.Feel(PhysicsWorld.Instance, Ear, known ? 3 : 18, character); RoomShape to = feel.Now; if (feel.Known && !known) { now = to; Echo(); } else if (Mathf.Abs(now.tail - to.tail) + Mathf.Abs(now.wet - to.wet) * 4 + Mathf.Abs(now.echo - to.echo) > 0.01f) { now = RoomShape.Mix(now, to, Mathf.Min(1, dt * 2.6f)); Echo(); } else { now.farEnd = to.farEnd; now.backEnd = to.backEnd; } } Echoes();
             int budget = 4;
             foreach (Shot x in shots) { if (!x.s.isPlaying) continue; if (x.world && budget > 0 && (x.check -= dt) < 0) { x.check = 0.18f; budget--; x.walled = PhysicsWorld.Instance.Sees(Ear, x.s.transform.position) ? 0 : 1; } x.s.volume = Volume(x); if (x.world) x.lp.cutoffFrequency = Mathf.Lerp(x.lp.cutoffFrequency, x.walled > 0 ? 900 : x.dull, Mathf.Min(1, dt * 11)); }
             for (int i = loops.Count - 1; i >= 0; i--)
             {
                 Loop l = loops[i]; float d = Vector3.Distance(l.pos, Ear); if (budget > 0 && d < l.max && (l.check -= dt) < 0) { l.check = 0.2f; budget--; l.walled = PhysicsWorld.Instance.Sees(Ear, l.pos) ? 0 : 1; }
-                float v = l.ending ? 0 : l.gain * Effects * Falloff(d, l.near, l.max) * (l.walled > 0 ? 0.62f : 1); l.source.transform.position = l.pos; l.source.pitch = Mathf.Lerp(l.source.pitch, l.rate, Mathf.Min(1, dt * 12)); l.source.volume = l.ending ? Mathf.MoveTowards(l.source.volume, 0, dt / l.fade) : Mathf.Lerp(l.source.volume, v, Mathf.Min(1, dt * 16)); l.muffle.cutoffFrequency = Mathf.Lerp(l.muffle.cutoffFrequency, l.walled > 0 ? 900 : 22000, Mathf.Min(1, dt * 11));
+                float v = l.ending ? 0 : l.gain * Effects * still * Falloff(d, l.near, l.max) * (l.walled > 0 ? 0.62f : 1); l.source.transform.position = l.pos; l.source.pitch = Mathf.Lerp(l.source.pitch, l.rate, Mathf.Min(1, dt * 12)); l.source.volume = l.ending ? Mathf.MoveTowards(l.source.volume, 0, dt / l.fade) : Mathf.Lerp(l.source.volume, v, Mathf.Min(1, dt * 16)); l.muffle.cutoffFrequency = Mathf.Lerp(l.muffle.cutoffFrequency, l.walled > 0 ? 900 : 22000, Mathf.Min(1, dt * 11));
                 if (l.ending && l.source.volume <= 0.001f) { Rest(l.source); l.source = null; loops.RemoveAt(i); }
             }
             foreach (KeyValuePair<string, Bed> b in beds)
@@ -126,6 +139,6 @@ echo.reverbPreset = AudioReverbPreset.User; echo.minDistance = 40; echo.maxDista
         }
         private void Rest(AudioSource s) { s.Stop(); s.clip = null; s.loop = false; s.volume = 0; spare.Push(s); }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { me = null; Heard = null; flat = null; Ear = Vector3.zero; character = "room"; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { me = null; Heard = null; still = 1; hushed = 0; sharp = false; flat = null; Ear = Vector3.zero; character = "room"; }
     }
 }

@@ -43,7 +43,7 @@ Shader "Beyond Ape/Decal"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.xy); float3 W = i.positionWS, N = normalize(i.normalWS); half3 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv.xy).rgb; float3 T, B; bool ok; Frame(W, i.uv.xy, N, T, B, ok); float3 tn = normalize(UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv.xy), _BumpScale));
                 Surf s; s.N = N; s.n = ok ? normalize(T * tn.x + B * tn.y + N * tn.z) : N; s.V = normalize(GetCameraPositionWS() - W); s.albedo = tex.rgb; s.rough = clamp(mask.g, 0.05, 1.0); s.metal = 0; s.ao = mask.r; s.emission = 0; s.rim = 0;
-                float3 irr = SAMPLE_TEXTURE2D_LOD(_BakedMap, sampler_BakedMap, i.uv.zw, 0).rgb * _LightScale * i.power.rgb;
+                float3 irr = SAMPLE_TEXTURE2D_LOD(_BakedMap, sampler_BakedMap, i.uv.zw, 0).rgb * _LightScale * i.power.rgb * Gloom(W);
                 return Finish(Shade(s, irr, N, 0.1, W), tex.a * i.power.a, W, i.positionCS);
             }
             ENDHLSL

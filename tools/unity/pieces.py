@@ -187,11 +187,11 @@ def materials():
     r['splat'] = material(E + 'Splat.mat', shader('Splat'), dict(_BaseMap=tex(put(stains(), f'{T}/Effects/Stains', wrap=1, aniso=4, android=50, png=True))), dict(_Shine=1), dict(_Color=(.46, .021, .017, 1), _Dry=(.27, .060, .040, 1))); r['sense'] = material(E + 'Sense.mat', shader('Sense'), colors=dict(_Color=(1.4, .05, .02, 1))); r['vanish'] = material(E + 'Vanish.mat', shader('Vanish'), {}, dict(_Faint=1), {})
     s = tex(put(Image.open(PICS + '/scrawls.png'), f'{T}/Characters/Scrawls', wrap=1, aniso=6, android=48)); r['scrawl'] = material(f'{M}/Props/Scrawl.mat', shader('Character'), dict(_BaseMap=s), dict(_MetallicOffset=-1, _AlphaBlend=1, _SrcBlend=5, _DstBlend=10, _ZWrite=0), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)), keywords=['_ALPHABLEND'], queue=2960)
     r['door'] = material(f'{M}/Props/LiftDoor.mat', shader('Character'), tex3(T + '/Surfaces/PaintMetal'), dict(_RoughnessOffset=-.1, _MetallicOffset=.35), dict(_BaseColor=screen((.78, .8, .79)), _EmissionColor=(0, 0, 0, 1)))
-    look = dict(puddle=('3a3216', '14110a', .25, .32), dark=('05161a', '010607', .7, .8)); r['water'] = {}
+    look = dict(puddle=('1d1a0c', '070603', .22, .58), dark=('05161a', '010607', .7, .8)); r['water'] = {}
     for k, U in LEVELS.items():
         L = Lvl(k); h = L.h; g = h['probes']; B = L.a(g['o'], 'u1', g['nx'] * g['nz'] * len(g['ys']) * 18).reshape(-1, 18)[::7, 6:9] / 255.0; B = B[B.sum(1) >= .02]; light = (B ** 2).mean(0) * h['lmScale'] if len(B) else np.zeros(3)
         for w in h['water']:
-            s, d, a, b = look.get(w['kind'], ('35a7a4', '07444c', 1, .42)); r['water'][k, w['kind']] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}.mat', shader('Water'), floats=dict(_Waves=a, _Body=b), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light)))
+            s, d, a, b = look.get(w['kind'], ('1c4a40', '020d0b', .7, .80)); r['water'][k, w['kind']] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}.mat', shader('Water'), floats=dict(_Waves=a, _Body=b), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light)))
     return r
 def physics():
     """PhysicsMaterials for the few things that move by themselves."""

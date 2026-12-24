@@ -29,7 +29,7 @@ Material:
     - _Waves: 0.7
     m_Colors:
     - _Deep: {r: 0.003921569, g: 0.02352941, b: 0.02745098, a: 1}
-    - _RoomLight: {r: 0.552613, g: 0.4561018, b: 0.3704142, a: 1}
+    - _RoomLight: {r: 0.5529087, g: 0.4522684, b: 0.3690365, a: 1}
     - _Shallow: {r: 0.01960784, g: 0.08627451, b: 0.1019608, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

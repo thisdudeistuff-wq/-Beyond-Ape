@@ -42,12 +42,14 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Decay: 0
     - _Grime: 0.8
     - _LightScale: 2.095385
     - _MetallicOffset: 0.55
     - _RoughnessOffset: -0.22
     - _UVScale: 63.99902
     - _VertexLit: 1
+    - _Wet: 0
     m_Colors:
     - _BaseColor: {r: 1.091135, g: 1.102795, b: 1.121871, a: 1}
   m_BuildTextureStacks: []

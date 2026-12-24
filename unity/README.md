@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 2.2". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 2.3". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -152,6 +152,18 @@ Nobody is put in a cage any more. The monster drags you to its face, and everyon
 A hit now stops the picture for a blink, shakes the controllers and throws off chunks that bounce, stick and leave marks. The bigger the hit, the more of it.
 
 Below that you can set the amount of blood from none to 250%, and switch off the insides or the blood on your view. **Gentler scares** keeps every body in one piece, with hardly any blood, less shaking and less volume. All of this counts for your headset only: others see the round the way they have it set.
+
+### What the building does to you
+
+The monster is not the only thing in there. The host's game picks frights by itself, more of them and worse ones the longer you stay, the more of the job is done and the harder the difficulty. It never plays the same one twice in a row, and all of the pretending stops the moment something real is after you.
+
+- **It gets darker where the monster is**, and the whole building loses light with every part of the job you finish. When the lift is called, the lights turn red and a siren starts.
+- **Seen by everyone near:** darkness that rolls down a corridor and takes your lamp for a moment, fists on a nailed-up door, a face on the televisions, something that runs from one doorway to another.
+- **Seen by you alone:** plaster apes that turn their heads when you look away, handprints that slap towards you, breath on your neck until you turn round, a figure that stands closer after every blink of the lights.
+- **Your friends' voices.** When you are by yourself you may hear the last thing a friend said, from somewhere they are not. That phrase is kept in your headset's memory only, for a few minutes, is never saved, and never comes from somebody you have muted.
+- **It comes looking for you.** If no monster has been near anybody for a while, it moves closer, always out of sight.
+
+**Gentler scares** in the settings leaves out the worst of this, keeps your lamp on and never uses your friends' voices.
 
 ### The sandbox
 

@@ -9,12 +9,27 @@ float4 _ZoneDim[24];        // rgb: how far each room's light is below full stre
 float4 _AirColor;           // rgb: fog colour, a: density
 float _ExposureOffset;      // brightness setting, relative to 1
 float _ProbeCapture;        // 1 while the reflection probe is being rendered
+float4 _DarkX, _DarkY, _DarkZ, _DarkI, _DarkA; // four moving pools of darkness, one per column: centre, 1 / radius squared, how much light each swallows
+float4 _Mist;               // x: how much thicker the air is at the floor, y: floor height, z: how fast that fades going up, w: how much paler it is
+float _TvFace;              // 0 to 1: something looks out of every television
 
 half3 ZoneLight(float zone) { return half3(1.0 - _ZoneDim[(int)(zone + 0.5)].rgb); }
 
+/// What the pools of darkness leave of the light at a point. Dying lamps, monsters and worse things use these.
+half Gloom(float3 p)
+{
+    float4 x = _DarkX - p.x, y = _DarkY - p.y, z = _DarkZ - p.z, k = saturate(1.0 - (x * x + y * y + z * z) * _DarkI);
+    return half(1.0 - saturate(dot(k * k * (3.0 - 2.0 * k), _DarkA)));
+}
+
 float Hash12(float2 p) { float3 q = frac(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); }
 
-float3 AddFog(float3 c, float3 positionWS) { return lerp(_AirColor.rgb, c, exp(-distance(positionWS, GetCameraPositionWS()) * _AirColor.a)); }
+/// The air, with mist lying on the floor.
+float3 AddFog(float3 c, float3 positionWS)
+{
+    float low = exp2(-max(positionWS.y - _Mist.y, 0.0) * _Mist.z);
+    return lerp(_AirColor.rgb * (1.0 + _Mist.w * low), c, exp(-distance(positionWS, GetCameraPositionWS()) * _AirColor.a * (1.0 + _Mist.x * low)));
+}
 
 /// Filmic curve (ACES, Stephen Hill's fit). Done here, per pixel, so the headset never needs an extra full-screen pass.
 float3 Film(float3 c)
@@ -91,7 +106,9 @@ float3 Shade(Surf s, float3 irr, float3 bakedDir, float directional, float3 posi
     float3 c = dif * irr * s.ao;
     float3 H = normalize(bakedDir + s.V); float nl = saturate(dot(s.n, bakedDir)), nh = saturate(dot(s.n, H)), vh = saturate(dot(s.V, H));
     c += irr * directional * min(Ggx(max(a2, 0.02), nl, nv, nh), 12.0) * nl * Fresnel(f0, vh) * 1.6 * s.ao;
-    c += Reflection(reflect(-s.V, s.n), s.rough) * Fresnel(f0, nv) * (1.0 - s.rough * 0.75) * clamp(lum * 1.6, 0.0, 1.4) * s.ao;
+    // The picture of the surroundings was taken once, from one place, so a lamp in it is not a lamp in this room: keep the glow, lose the glare.
+    float3 mirror = Reflection(reflect(-s.V, s.n), s.rough); mirror /= 1.0 + 3.2 * dot(mirror, float3(0.3, 0.59, 0.11));
+    c += mirror * Fresnel(f0, nv) * (1.0 - s.rough * 0.75) * clamp(lum * 1.6, 0.0, 1.4) * s.ao;
     int count = BeamCount();
     for (int i = 0; i < count; i++)
     {

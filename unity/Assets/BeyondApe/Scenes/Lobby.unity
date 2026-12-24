@@ -139,6 +139,7 @@ MonoBehaviour:
   map: 0
   grids: {fileID: 4900000, guid: f82170594ef377414843ef33284b3754, type: 3}
   lightScale: 1.825463
+  mist: 0
   zones:
   - id: 1
     name: The Canopy

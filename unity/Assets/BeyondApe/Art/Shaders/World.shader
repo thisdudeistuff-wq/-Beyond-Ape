@@ -12,7 +12,9 @@ Shader "Beyond Ape/World"
         _MetallicOffset("Metal offset", Range(-1, 1)) = 0
         _UVScale("Texture tiles across the UV range", Float) = 1
         [NoScaleOffset] _MacroMap("Large-scale grime", 2D) = "black" {}
-        _Grime("Grime", Range(0, 1)) = 0.8
+        _Grime("Grime", Range(0, 1.5)) = 0.8
+        _Wet("Puddles on the floor", Range(0, 1)) = 0
+        _Decay("Rot: torn wallpaper, soaked carpet, brown ceilings", Range(0, 1)) = 0
         [Toggle(_VERTEXLIT)] _VertexLit("Light stored in vertex colours", Float) = 0
         [NoScaleOffset] _BakedMap("Light", 2D) = "grey" {}
         [NoScaleOffset] _BakedDirection("Light direction", 2D) = "grey" {}
@@ -26,7 +28,7 @@ Shader "Beyond Ape/World"
         HLSLINCLUDE
         #include "Beyond.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST; half4 _BaseColor; float _UVScale, _LightScale; half _BumpScale, _RoughnessOffset, _MetallicOffset, _Grime, _VertexLit, _AlphaClip, _Cull;
+            float4 _BaseMap_ST; half4 _BaseColor; float _UVScale, _LightScale; half _BumpScale, _RoughnessOffset, _MetallicOffset, _Grime, _Wet, _Decay, _VertexLit, _AlphaClip, _Cull;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap); TEXTURE2D(_MacroMap); SAMPLER(sampler_MacroMap);
         TEXTURE2D(_BakedMap); SAMPLER(sampler_BakedMap); TEXTURE2D(_BakedDirection); SAMPLER(sampler_BakedDirection);
@@ -73,6 +75,22 @@ Shader "Beyond Ape/World"
                 // Slow grime over whole walls, heavier near the floor, so tiling never shows.
                 bool flat = abs(N.y) > 0.6; half3 mc = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, (flat ? W.xz : float2(W.x + W.z, W.y * 0.7)) * 0.115).rgb; float low = flat ? 0.0 : smoothstep(0.9, 0.0, frac(W.y / 40.0) * 40.0);
                 float g = saturate(mc.r * 0.75 + mc.g * 0.35 * (1.0 - abs(N.y)) + low * 0.35) * _Grime; s.albedo *= lerp(1.0, float3(0.60, 0.53, 0.42), g * 0.75) * (0.90 + 0.2 * mc.b); s.rough = clamp(s.rough + (mc.b - 0.5) * 0.22 + g * 0.12, 0.05, 1.0);
+                // Wallpaper that has given up: torn off down to the plaster, damp creeping up from the floor, brown runs from the ceiling.
+                if (_Decay > 0.0 && !flat)
+                {
+                    float h = frac(W.y / 40.0) * 40.0; half3 rot = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, float2(W.x + W.z, W.y * 0.42) * 0.47).rgb; float torn = mc.r * 0.56 + rot.r * 0.60, bare = smoothstep(0.66, 0.675, torn) * _Decay, curl = (smoothstep(0.58, 0.66, torn) - smoothstep(0.66, 0.675, torn)) * _Decay;
+                    float line1 = 0.16 + rot.r * 0.75 + mc.r * 0.35, rise = smoothstep(line1, line1 - 0.30, h) * _Decay, edge = saturate(1.0 - abs(h - line1) * 28.0) * _Decay, run = smoothstep(0.04, 0.45, rot.g) * _Decay;
+                    s.albedo = lerp(s.albedo * (1.0 - 0.50 * curl), float3(0.225, 0.185, 0.130) * (0.55 + 0.9 * rot.b), bare); s.albedo *= lerp(1.0, float3(0.46, 0.38, 0.27), saturate(rise * 0.85 + run * 0.75)) * (1.0 - 0.30 * edge);
+                    s.n = normalize(lerp(s.n, N, bare * 0.7)); s.ao *= 1.0 - 0.35 * curl; s.rough = clamp(s.rough + bare * 0.15 - rise * 0.10, 0.05, 1.0);
+                }
+                // Carpets and ceilings soak it up: broad dark patches with a darker rim where they dried.
+                else if (_Decay > 0.0)
+                {
+                    half3 rot = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.xz * 0.29 + 0.37).rgb; float soak = mc.r * 0.55 + rot.r * 0.55, patch0 = smoothstep(0.36, 0.47, soak), rim0 = saturate(1.0 - abs(soak - 0.40) * 32.0), deep0 = smoothstep(0.62, 0.70, soak);
+                    s.albedo *= lerp(1.0, float3(0.55, 0.46, 0.34), patch0 * _Decay) * (1.0 - (0.34 * rim0 + 0.45 * deep0) * _Decay); s.rough = clamp(s.rough - 0.12 * deep0 * _Decay, 0.05, 1.0);
+                }
+                // Standing water: dark round the edge, flat and shining in the middle.
+                if (_Wet > 0.0 && N.y > 0.6) { float damp = smoothstep(0.02, 0.30, mc.r) * _Wet, pool = smoothstep(0.26, 0.50, mc.r + (mask.r - 0.8) * 0.25) * _Wet; s.albedo *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pool); s.rough = lerp(s.rough * (1.0 - 0.25 * damp), 0.06, pool * 0.95); s.n = normalize(lerp(s.n, N, pool * 0.93)); s.ao = lerp(s.ao, 1.0, pool); }
                 float3 irr, D; float directional;
             #if defined(_VERTEXLIT)
                 const float3 up = float3(0.18, 0.95, 0.22); irr = i.baked.rgb * i.baked.rgb * _LightScale * (0.78 + 0.22 * clamp(1.0 + 2.2 * (dot(s.n, up) - dot(N, up)), 0.0, 2.0)); D = up; directional = 0.25;
@@ -82,7 +100,7 @@ Shader "Beyond Ape/World"
                 float3 w = max(float3(dot(tn, B0), dot(tn, B1), dot(tn, B2)), 0.0); w *= w; w /= max(w.x + w.y + w.z, 1e-3); irr = lm * clamp(dot(r, w) / mean, 0.0, 2.4);
                 float3 dt = B0 * r.x + B1 * r.y + B2 * r.z; directional = saturate((max(r.x, max(r.y, r.z)) - min(r.x, min(r.y, r.z))) / (mean * 1.6)); dt = normalize(dt + float3(0, 0, 0.02)); D = normalize(T * dt.x + B * dt.y + N * dt.z);
             #endif
-                return Finish(Shade(s, irr * i.power, D, directional, W), 1, W, i.positionCS);
+                return Finish(Shade(s, irr * i.power * Gloom(W), D, directional, W), 1, W, i.positionCS);
             }
             ENDHLSL
         }

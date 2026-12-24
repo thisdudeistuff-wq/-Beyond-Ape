@@ -8,9 +8,10 @@ namespace BeyondApe
     public static class Expedition
     {
         private static readonly string[] Names = { "lank", "hark", "bather" };
-        private static GameDirector d; private static PropSet props; private static float liftAt, heartAt; private static Phantom phantom;
+        private static GameDirector d; private static PropSet props; private static float liftAt, heartAt;
         private static PlayerRig P => PlayerRig.Instance;
         public static PropSet Props => props;
+        public static bool LiftCalled => liftAt > 0;
         /// <summary>Which of the three a monster is: "lank", "hark" or "bather". In the sandbox all of them can be in one place.</summary>
         public static string Who(int monster) { foreach (MonsterActor m in MonsterActor.All) if (m.State.id == monster) return Names[Mathf.Clamp((int)m.kind, 0, 2)]; return Names[d ? Mathf.Clamp((int)d.Map, 0, 2) : 0]; }
         /// <summary>In the sandbox apes that nobody is playing come and go all the time, and nobody needs a message about each of them.</summary>
@@ -20,7 +21,7 @@ namespace BeyondApe
 
         public static void Begin(GameDirector g)
         {
-            d = g; liftAt = 0; Killing.Clear(); backAt = 0; dread = 0; for (int i = 0; i < 4; i++) Digits[i] = -1; g.Cued += Cue; g.GoalUpdated += Goal; g.EntityUpdated += Entity; g.EntityAdded += Added; for (int i = 0; i < g.EntityCount; i++) Note(g.EntityAt(i));
+            d = g; liftAt = 0; Scares.Begin(g); Killing.Clear(); backAt = 0; dread = 0; for (int i = 0; i < 4; i++) Digits[i] = -1; g.Cued += Cue; g.GoalUpdated += Goal; g.EntityUpdated += Entity; g.EntityAdded += Added; for (int i = 0; i < g.EntityCount; i++) Note(g.EntityAt(i));
             var o = new GameObject("Puzzle Parts"); props = o.AddComponent<PropSet>(); props.Build(g); App.Instance.StartCoroutine(Opening(g)); App.Instance.StartCoroutine(TornPiece.Prepare());
         }
         private static System.Collections.IEnumerator Opening(GameDirector g)
@@ -45,7 +46,7 @@ namespace BeyondApe
         }
         /// <summary>Apes that are still alive.</summary>
         public static int Left { get { int n = 0; RoomState r = RoomState.Instance; for (int i = 0; r && i < r.Count; i++) if (!r.Row(i).beast && r.Row(i).status is Status.Alive or Status.Dead) n++; return n; } }
-        public static void End() { if (props) UnityEngine.Object.Destroy(props.gameObject); props = null; d = null; if (phantom) UnityEngine.Object.Destroy(phantom.gameObject); Killing.Clear(); backAt = 0; if (P) { P.held = false; P.spirit = 0; P.carrying[0] = P.carrying[1] = false; } }
+        public static void End() { Scares.End(); if (props) UnityEngine.Object.Destroy(props.gameObject); props = null; d = null; Killing.Clear(); backAt = 0; if (P) { P.held = false; P.spirit = 0; P.carrying[0] = P.carrying[1] = false; } }
 
         private static void Note(EntityNet e) { if (e.kind == EntityKind.Digit && e.state == 1 && e.index >= 0 && e.index < 4) Digits[e.index] = e.value; }
         private static void Entity(EntityNet e)
@@ -105,7 +106,7 @@ namespace BeyondApe
         public static void Tick(float dt)
         {
             if (tidy > 0 && (tidy -= dt) <= 0 && Blood.Instance) Blood.Instance.ClearAll(); // what the last pieces dripped on their way out
-            if (!d) return; Killing.Tick(dt); if (!RoomState.Instance || !RoomState.Instance.Me(out PlayerRow me)) return; if (dread > 0) { dread -= dt; P.torch = false; }
+            if (!d) return; Killing.Tick(dt); if (!RoomState.Instance || !RoomState.Instance.Me(out PlayerRow me)) return; Scares.Tick(dt); if (dread > 0) { dread -= dt; P.torch = false; }
             if (me.status == Status.Dead && P.spirit > 0) App.Hint(backAt > 0 && d.Mode != GameMode.Infection ? $"You return in {Mathf.CeilToInt(BackIn)}" : "This was you", fellAt + Vector3.up * 0.75f);
             if (me.status is Status.Dead or Status.Out && !P.held && P.spirit == 0 && P.fade < 0.5f) P.spirit = 1;
         }
@@ -114,7 +115,7 @@ namespace BeyondApe
         private static void At(string id, Vector3 p, float gain = 0.9f, float max = 30, float near = 1.4f) => Sound.Play(id, p, gain, 1, near, max);
         private static void Cue(Fx k, Vector3 p, int n, int zone, int about)
         {
-            int kind = Mathf.Clamp(n, 0, 2), me = RoomState.Instance.MySeat; bool mine = about != 0 && about == me, soft = Settings.Data.softScares, here = Level.Current && Level.Current.Here.id == zone; Effects fx = Effects.Instance;
+            int kind = Mathf.Clamp(n, 0, 2), me = RoomState.Instance.MySeat; bool mine = about != 0 && about == me, soft = Settings.Data.softScares, here = Level.Current && Level.Current.Here.id == zone; Effects fx = Effects.Instance; if (Scares.Play(k, p, n, zone, about)) return;
             switch (k)
             {
                 case Fx.Shatter: At("shatter", p, 1, 40, 2); fx.Shatter(p); break; case Fx.Clunk: At("clunk", p, Mathf.Min(1, n / 60f)); break; case Fx.Insert: At("insert", p, 1); fx.Sparks(p, 12); break; case Fx.Ready: At("ready", p, 1, 40, 3); break; case Fx.PowerUp: Sound.Ui("powerup", 1.4f); break;
@@ -126,7 +127,7 @@ namespace BeyondApe
                 case Fx.Departing: App.Say($"The lift leaves in {n} seconds", n < 5 ? Tone.Good : Tone.Bad); if (n < 5) At("lift", p, 1, 40, 4); break; case Fx.Scald: At("scald", p, 0.8f); if (mine) { P.hurt = 0.55f; P.Buzz(0.8f, 0.2f); } break;
                 case Fx.Arrive: Sound.Play("arrive" + kind, p, soft ? 0.5f : 1, 1, 9, 90, 1); break; case Fx.Flicker: Level.Current.Flicker(zone, 0.5f + (n > 0 ? n : 2) * 0.35f); if (here) Sound.Ui("fuse_buzz", 1); break;
                 case Fx.Blackout: if (here) { Sound.Ui("blackout", 1.2f); App.Say("The lights have gone out here", Tone.Bad); } break; case Fx.Relight: if (here) Sound.Ui("relight", 1); break; case Fx.Whisper: Sound.Play("whisper", p, soft ? 0.4f : 0.95f, 1, 1, 30, 0.2f); break;
-                case Fx.Phantom: Appear(n, p); break; case Fx.Knock: At("knock", p, 0.9f, 40, 2.4f); break; case Fx.Drag: At("drag", p, 0.9f, 40, 2.4f); break; case Fx.Footsteps: At("footsteps", p, 0.9f, 40, 2.4f); break; case Fx.Phone: At("phone", p, 0.9f, 40, 2.4f); break; case Fx.Groan: At("groan", p, 0.9f, 40, 2.4f); break;
+                case Fx.Knock: At("knock", p, 0.9f, 40, 2.4f); break; case Fx.Drag: At("drag", p, 0.9f, 40, 2.4f); break; case Fx.Footsteps: At("footsteps", p, 0.9f, 40, 2.4f); break; case Fx.Phone: At("phone", p, 0.9f, 40, 2.4f); break; case Fx.Groan: At("groan", p, 0.9f, 40, 2.4f); break;
                 case Fx.Splash: At("splash_big", p, 0.8f, 40, 2.4f); fx.Splash(p, 3); WaterVolume.Splash(p, 2); break; case Fx.Tannoy: Sound.Play("tannoy" + n, p, 0.8f, 1, 6, 60, 1); break;
                 case Fx.Notice: At(kind == 0 ? "lank_notice" : kind == 1 ? "hark_listen" : "bather_freeze", p, 0.95f, 34, 2); break; case Fx.Withdraw: At(kind == 0 ? "lank_withdraw" : "hiss", p, 0.8f); break; case Fx.Charge: At(kind == 0 ? "lank_charge" : kind == 1 ? "hark_screech" : "bather_freeze", p, soft ? 0.5f : 1, 60, 4); break;
                 case Fx.Lost: At(kind == 0 ? "lank_lost" : "hark_listen", p, 0.8f); break; case Fx.Screech: At("hark_screech", p, soft ? 0.5f : 1, 60, 4); break; case Fx.Listen: At("hark_listen", p, 0.95f, 30, 2); break;
@@ -172,8 +173,6 @@ namespace BeyondApe
         {
             string text = f switch { Feat.Throw => n + " metres", Feat.Splat => n >= 13 ? "Paste" : n >= 10 ? "Splat" : "Crunch", Feat.Bowling => n == 1 ? "Knocked down" : n == 2 ? "Two down" : "Strike", Feat.Double => "Double kill", Feat.Parts => "Spare parts", _ => "Rescue" }; App.Cheer(text, p + Vector3.up * 0.55f, f is Feat.Splat or Feat.Double ? Tone.Bad : Tone.Dim); Sound.Ui(f is Feat.Bowling or Feat.Double ? "cheer1" : "cheer0", 0.7f, 1 + 0.06f * Mathf.Min(6, n));
         }
-        /// <summary>A glimpse of something at the end of a corridor that is gone when you look properly. Only the player it was meant for sees it.</summary>
-        private static void Appear(int kind, Vector3 at) { if (phantom) UnityEngine.Object.Destroy(phantom.gameObject); phantom = UnityEngine.Object.Instantiate(Library.Active.Prop("phantom_" + Names[Mathf.Clamp(kind, 0, 2)]), at, Quaternion.identity).GetComponent<Phantom>(); }
 
         // ================================================================================================ music that knows how close it is
         public static void Music(float q)
@@ -184,6 +183,6 @@ namespace BeyondApe
             bool hold = liftAt > 0 && props && !props.DoorsOpen; Sound.Layer("m_tension", Mathf.Clamp01((18 - near) / 14) * 0.7f * (1 - chased) * q); Sound.Layer("m_chase", chased * 0.75f * q); if (hold && chased == 0) Sound.Layer("m_hold", 0.5f * q);
             if (near < 11 && Time.time > heartAt && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Game) { float k = 1 - near / 11; heartAt = Time.time + 1.15f - k * 0.55f; Sound.Ui("heart", 0.35f + k * 1.05f); }
         }
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { d = null; props = null; phantom = null; liftAt = heartAt = backAt = dread = 0; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { d = null; props = null; liftAt = heartAt = backAt = dread = 0; }
     }
 }

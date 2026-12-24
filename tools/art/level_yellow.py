@@ -2,17 +2,18 @@
 from build import *
 from dress import *
 from place import tidy, stock, television
+from dread import *
 
 def make():
-    L = Level('yellow', UVS); P = Plan(32, 32); rng = np.random.default_rng(20)
+    L = Level('yellow', UVS); P = Plan(32, 32); rng = np.random.default_rng(20); hr = np.random.default_rng(231)     # hr: everything that was added to frighten people
     TH, MZ, PI, OF, DK, RD, HI, WT, FL, EX, LF, NK = range(1, 13)
-    base = dict(wall='wallpaper', wsurf='wallpaper', floor='carpet', fsurf='carpet', ceil='ceiltile', base=(.11, 'paint_brown'), trim='paint_brown', fog=.020, fogColor=(.42, .36, .17), ambience='hum', reverb='room')
-    Z = {TH: dict(base, name='Threshold', h=2.8), MZ: dict(base, name='The Maze', h=2.8), PI: dict(base, name='Pillar Hall', h=3.4, reverb='hall', crown=(.07, 'paint_white')),
-         OF: dict(base, name='Dead Offices', h=2.7, wall='plaster_warm', wsurf='default', dado=(1.0, 'wallpaper_b', 'paint_brown'), panel='screen', cap='metal_cream', floor='linoleum', fsurf='tile', ceil='ceiltile_d'),
-         DK: dict(base, name='The Dim Wing', h=2.8, wall='wallpaper_b', ceil='ceiltile_d', fog=.05, fogColor=(.05, .045, .03), ambience='dark', dark=True), RD: dict(base, name='The Red Room', h=2.8, wall='red_paper', fog=.05, fogColor=(.16, .02, .015), ambience='red'),
-         HI: dict(base, name='The Well', h=9.0, reverb='shaft', fog=.022, ambience='shaft'), WT: dict(base, name='Waiting Room', h=3.2, crown=(.07, 'paint_white')), FL: dict(base, name='The Damp', h=2.7, floor_y=-.24, fsurf='wet', wall='wallpaper_b', fog=.035, fogColor=(.30, .29, .15), ambience='drip', reverb='wet'),
-         EX: dict(base, name='Service Lobby', h=3.0, wall='plaster_worn', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='ceiltile_d', base=(.12, 'metal_grey'), trim='metal_grey', ambience='machine'),
-         LF: dict(name='Lift', h=2.5, wall='steel_dark', wsurf='metal', floor='grate', fsurf='metal', ceil='steel_dark', fog=.02, fogColor=(.2, .2, .18), ambience='machine', reverb='metal', casing=False, trim='steel_dark'), NK: dict(base, name='The Nook', h=2.2, wall='paint_brown', wsurf='wood', ceil='paint_brown', ambience='nook')}
+    base = dict(wall='wallpaper', wsurf='wallpaper', floor='carpet', fsurf='carpet', ceil='ceiltile', base=(.11, 'paint_brown'), trim='paint_brown', fog=.040, fogColor=(.055, .041, .014), ambience='hum', reverb='room')
+    Z = {TH: dict(base, name='Threshold', h=2.8, fog=.030), MZ: dict(base, name='The Maze', h=2.8), PI: dict(base, name='Pillar Hall', h=3.4, fog=.034, reverb='hall', crown=(.07, 'paint_white')),
+         OF: dict(base, name='Dead Offices', h=2.7, wall='plaster_warm', wsurf='default', dado=(1.0, 'wallpaper_b', 'paint_brown'), panel='screen', cap='metal_cream', floor='linoleum', fsurf='tile', ceil='ceiltile_d', fogColor=(.036, .040, .028)),
+         DK: dict(base, name='The Dim Wing', h=2.8, wall='wallpaper_b', ceil='ceiltile_d', fog=.07, fogColor=(.018, .014, .008), ambience='dark', dark=True), RD: dict(base, name='The Red Room', h=2.8, wall='red_paper', fog=.06, fogColor=(.11, .010, .007), ambience='red'),
+         HI: dict(base, name='The Well', h=9.0, reverb='shaft', fog=.036, fogColor=(.040, .031, .012), ambience='shaft'), WT: dict(base, name='Waiting Room', h=3.2, fogColor=(.040, .026, .010), crown=(.07, 'paint_white')), FL: dict(base, name='The Damp', h=2.7, floor_y=-.24, fsurf='wet', wall='wallpaper_b', fog=.055, fogColor=(.026, .030, .014), ambience='drip', reverb='wet'),
+         EX: dict(base, name='Service Lobby', h=3.0, wall='plaster_worn', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='ceiltile_d', base=(.12, 'metal_grey'), trim='metal_grey', fogColor=(.030, .034, .029), ambience='machine'),
+         LF: dict(name='Lift', h=2.5, wall='steel_dark', wsurf='metal', floor='grate', fsurf='metal', ceil='steel_dark', fog=.02, fogColor=(.10, .10, .09), ambience='machine', reverb='metal', casing=False, trim='steel_dark'), NK: dict(base, name='The Nook', h=2.2, wall='paint_brown', wsurf='wood', ceil='paint_brown', ambience='nook')}
     L.zdefs = Z; P.z[:] = MZ
     P.room(2, 25, 8, 31, TH); P.room(11, 11, 22, 21, PI, False); P.room(22, 1, 31, 11, OF, False); P.room(1, 1, 10, 9, DK, False); P.room(13, 1, 18, 5, RD, True); P.room(24, 13, 30, 19, HI, True); P.room(11, 24, 19, 31, WT, True); P.room(1, 12, 8, 21, FL, False); P.room(24, 23, 31, 29, EX, True); P.room(27, 29, 29, 31, LF, True, 'wall'); P.room(20, 1, 21, 3, NK, True)
     # outer skin
@@ -64,7 +65,7 @@ def make():
 
     C2 = lambda i, j: (i * 2 + 1, j * 2 + 1)
     # lights
-    warm = (1.0, .90, .62)
+    warm = (1.0, .86, .52); sick = lambda r, g, b: (r * hr.uniform(.86, 1), g, b * hr.uniform(.78, 1.05))      # no two tubes have aged the same
     for j in range(32):
         for i in range(32):
             z = P.z[j, i]; x, zz = C2(i, j)
@@ -72,9 +73,11 @@ def make():
             step = 2
             if (i % step) or (j % step): continue
             if z == DK: troffer(L, x, zz, Z[z]['h'], j % 4 == 0, 30, (1, .92, .72), on=rng.random() < .75); continue
-            r = rng.random(); on = r > (.20 if z in (MZ, FL) else .08); troffer(L, x, zz, Z[z]['h'], (i // 2 + j // 2) % 2 == 0 if z == MZ else False, dict([(PI, 46), (OF, 27), (WT, 40), (EX, 34), (TH, 38), (FL, 26)]).get(z, 36), (.92, .98, .86) if z in (OF, EX) else warm, on=on)
+            r = rng.random(); on = r > {MZ: .60, FL: .52, OF: .52, PI: .58, WT: .60, TH: .40, EX: .42}.get(z, .4)
+            if not on and hr.random() < .30: fallen(L, x, zz, Z[z]['h'], hr, bool((i // 2 + j // 2) % 2)); continue
+            troffer(L, x, zz, Z[z]['h'], (i // 2 + j // 2) % 2 == 0 if z == MZ else False, dict([(PI, 60), (OF, 40), (WT, 58), (EX, 44), (TH, 38), (FL, 36)]).get(z, 46), sick(.92, .98, .86) if z in (OF, EX) else sick(*warm), on=on)
     for x, z in ((29, 6), (33, 5)): L.lathe((x, 2.62, z), [(.02, .18), (.02, .1), (.16, .03), (.17, 0), (.15, 0)], 'metal_red', seg=14); L.emit((x - .1, 2.63, z - .1), (.2, 0, 0), (0, 0, .2), 'plain', RD, 2.5, (1, .12, .06)); L.light((x, 2.6, z), (.2,), 34, (1, .10, .05), RD, 'point')
-    for y, p in ((8.92, 150),): troffer(L, 54, 32, 9.0, False, p, warm, size=(2.4, 1.2)); troffer(L, 51, 29, 9.0, False, 60, warm)
+    for y, p in ((8.92, 150),): troffer(L, 54, 32, 9.0, False, 190, warm, size=(2.4, 1.2))
     L.light((56, 2.44, 60), (1.2, 1.2), 40, (.85, .95, 1.0)); L.light((56, 1.3, 61.7), (1.6, 1.2), 12, (.85, .95, 1.0), dir=(0, 0, -1)); L.emit((55.4, 2.485, 59.4), (1.2, 0, 0), (0, 0, 1.2), 'fluoro', LF, .9, (.85, .95, 1))
     L.light((41, 2.1, 5.2), (.05,), 5, (1, .62, .25), NK, 'point')
 
@@ -203,8 +206,60 @@ def make():
     for c in range(12):
         r = W.pick(.55, .7, 1.45, ((DK,), (OF,), (WT,), (FL,), (PI,), (MZ,), (MZ,), (MZ,))[c % 8], .6)
         if r: L.mark('digit', r[0] + r[2] * .006, math.atan2(r[2][0], r[2][2]))
+
+    # --- dread ------------------------------------------------------------------------------------------------
+    up_ = lambda q: q['M'][1, 1] / max(np.linalg.norm(q['M'][:, 1]), 1e-6) > .98
+    seats = [q for q in L.props if q['name'] == 'SchoolChair_01' and up_(q) and L.zone_at(q['pos'][0], q['pos'][2]) == WT and q['pos'][1] < .1]; hr.shuffle(seats)
+    for q in seats[:9]: dummy(L, q['pos'] + A(0, .46, 0), math.atan2(q['M'][0, 2], q['M'][2, 2]), 1)
+    # The tower in the middle of the Pillar Hall, and the ones who watch it
+    for k, (dx, dy, dz, a, on) in enumerate(((-.62, 0, .02, .10, 1), (.04, 0, 0, -.06, 1), (.70, 0, .05, -.16, 0), (-.45, .47, .02, .16, 1), (.33, .47, -.02, -.08, 1), (-.02, .94, 0, .05, 1))):
+        q = lay(L, 'Television_01', 32.3 + dx, 31.6 + dz, roty(a), dy)
+        if on: L.props.pop(); television(L, q['pos'], a, PI, (.72, .84, 1), 1.15, 9 if k in (1, 5) else 5); L.props[-1]['fixed'] = True
+    for a in range(9): q = a * .7; cable(L, (32.3 + math.cos(q) * .5, .02, 31.2 + math.sin(q) * .3), (32.3 + math.cos(q) * hr.uniform(1.4, 2.6), .012, 31.2 + math.sin(q) * hr.uniform(1.2, 2.2)), 0, .012)
+    for k in range(7):
+        a = -1.15 + k * .385; p = A(32.3 + math.sin(a) * 3.0, 0, 31.6 + math.cos(a) * 3.0); q = lay(L, 'SchoolChair_01', p[0], p[2], roty(a + math.pi + hr.normal(0, .05)))
+        if k in (0, 2, 3, 5): dummy(L, q['pos'] + A(0, .46, 0), a + math.pi, 1)
+    # The Well: every chair that is missing downstairs
+    for k in range(17):
+        a = k * 2.4; d = 1.0 + 2.6 * math.sqrt((k + .5) / 17); x, z = 54 + math.cos(a) * d, 32 + math.sin(a) * d; y = 3.1 + (k * .61 % 1) * 4.4
+        if abs(x - 54) < .5 and abs(z - 33.5) < .7: continue
+        q = lay(L, 'SchoolChair_01', x, z, roty(hr.uniform(0, 6)) @ rotx(hr.uniform(-.5, .5)) @ rotz(hr.uniform(-.5, .5)), y); t = verts(q)[:, 1].max(); L.tube([(x, t - .10, z), (x, 9.0, z)], .008, 'rope', None, seg=5, density=.4)
+    wrapped(L, 52.2, 9.0, 34.4, 3.4, hr); dummy(L, (54.0, 0, 35.9), math.pi, 0)
+    # doors that stay shut, and a wall of furniture holding one of them
+    F = Walls(L, ('wallpaper', 'wallpaper_b', 'plaster_warm', 'plaster_worn'), 232, 2.2)
+    busy = [q['pos'] for q in L.props if q['pos'][1] < 1.6] + [A(*m['pos']) for k, l in L.markers.items() for m in l]; clear = lambda c, n, d=1.0: all(np.linalg.norm((c + n * .5 - b)[[0, 2]]) > d for b in busy)
+    for zs, k in (((MZ,), 5), ((DK,), 2), ((PI,), 1), ((EX,), 1), ((FL,), 1)):
+        for _ in range(60):
+            if k == 0: break
+            r = F.pick(1.6, 2.3, 1.15 + Z[zs[0]].get('floor_y', 0), zs, 5)
+            if r and clear(r[0], r[2]): shut_door(L, r[0] * A(1, 0, 1) + A(0, Z[zs[0]].get('floor_y', 0), 0), r[2], hr, mat='metal_green' if zs[0] == EX else 'paint_brown', boards=int(hr.integers(2, 6))); busy.append(r[0]); k -= 1
+    # holes in the ceiling, and what used them
+    cells = [(i, j) for j in range(1, 31) for i in range(1, 31) if P.z[j, i] in (MZ, FL, OF, PI, TH, EX, DK) and (i % 2 or j % 2)]; hr.shuffle(cells); holes = []
+    for i, j in cells:
+        x, z = C2(i, j)
+        if len(holes) < 30 and all((x - a) ** 2 + (z - b) ** 2 > 26 for a, b in holes): hole(L, x, z, Z[P.z[j, i]]['h'], hr, *((1.0, .5) if hr.random() < .5 else (.5, 1.0)), mess=all((x - q[0]) ** 2 + (z - q[2]) ** 2 > 1.2 for q in busy)); holes.append((x, z))
+    faces = [(o, u, v, n, z) for o, u, v, n, z in F.f if np.linalg.norm(v) > 2.2]; k = 0
+    for x, z in holes:
+        for o, u, v, n, zn in faces:
+            lu = np.linalg.norm(u); d = (A(x, 0, z) - o) @ n; a = (A(x, 0, z) - o) @ (u / lu)
+            if .5 < d < 1.3 and .4 < a < lu - .4 and k < 9 and o[1] < .6: prints_up(L, A(*(o + u / lu * a)[[0]], Z[zn].get('floor_y', 0), (o + u / lu * a)[2]) + n * 0, n, Z[zn]['h'] - Z[zn].get('floor_y', 0), (x, z), hr) if False else prints_up(L, (o + u / lu * a) * A(1, 0, 1) + A(0, Z[zn].get('floor_y', 0), 0), n, Z[zn]['h'] - Z[zn].get('floor_y', 0), (x, z), hr); k += 1; break
+    # paper everywhere in the offices; candles where somebody waited
+    for x, z in ((47, 5.5), (53, 9), (58, 13), (50, 17), (59, 19), (47, 13), (55, 3.4), (32, 34.4), (26, 50.2), (57, 48.5)): papers(L, x, z, int(hr.integers(7, 14)), 1.5, hr)
+    candles(L, [(9.0 + math.cos(a) * d, 0, 9.4 + math.sin(a) * d) for a, d in ((.2, 1.0), (1.1, 1.1), (1.9, .95), (2.8, 1.12), (3.7, 1.0), (4.6, 1.1), (5.5, 1.02))], hr, DK, pw=15); candles(L, [(3.0, 0, 4.9), (3.2, 0, 5.15), (2.8, 0, 5.3)], hr, DK, pw=7)
+    wrapped(L, 9.0, 2.8, 36.6, .35, hr, .95); wrapped(L, 5.4, 2.7, 29.6, .30, hr, .95); wrapped(L, 41.0, 3.4, 24.6, .8, hr)
+    dummy(L, (3.2, .42, 3.4), .8, 1); dummy(L, (31, .42, 7.6), math.pi, 1); corner = Walls(L, ('wallpaper', 'wallpaper_b'), 233, 1.4)
+    for _ in range(40):
+        r = corner.pick(.6, 1.2, .6, (MZ,), 9)
+        if r and clear(r[0], r[2], .9) and sum(m['look'] == 2 for m in L.markers['dummy']) < 5: dummy(L, r[0] * A(1, 0, 1) + r[2] * .38, math.atan2(-r[2][0], -r[2][2]), 0, 2); busy.append(r[0])      # nose to the wall, like something that has been told off
+    W3 = Walls(L, ('wallpaper', 'wallpaper_b', 'plaster_warm', 'plaster_worn'), 234); streaks(L, W3, 110, (MZ, PI, TH, WT, FL, DK, HI), ('drip0', 'drip1'), (.42, .34, .20)); streaks(L, W3, 30, (OF, EX), ('drip0', 'rust0'))
+    for _ in range(96): W3.decal(str(W3.rng.choice(['peel0', 'peel1'])), *(2 * [W3.rng.uniform(.8, 1.75)]), None, (MZ, PI, TH, WT, FL, DK), alpha=.97)
+    for _ in range(64): W3.decal(str(W3.rng.choice(['mold0', 'mold1'])), *(2 * [W3.rng.uniform(.9, 1.75)]), alpha=.95, tint=(.75, .68, .55))
+    for _ in range(16): W3.decal(str(W3.rng.choice(['hand0', 'hand1'])), .26, .26, W3.rng.uniform(.4, 2.0), (MZ, PI, WT, FL, TH), tint=OLD)
+    last = dying(L, hr, 15); shafts(L, last, 1.0); shafts(L, [l for l in L.lights if l['zone'] in (HI, WT) and l['power'] > 40 and not l.get('flick')], 1.0)
     L.water.append(dict(x0=2, z0=24, x1=16, z1=42, y=-.10, kind='puddle', zone=FL))
     meta = dict(title='The Yellow Halls', materials=mats_for(L), sky=(0, 0, 0), ground_markers=('spawn', 'monster', 'item', 'shard_', 'exit'), spp=30)
+    for m, k in (('linoleum', .55), ('concrete_floor', .85), ('carpet', .42)): meta['materials'][m]['wet'] = k
+    for m in ('wallpaper', 'wallpaper_b', 'ceiltile', 'ceiltile_d', 'plaster_warm'): meta['materials'][m]['grime'] = 1.35
     return L, P, Z, meta
 if __name__ == '__main__':
     L, P, Z, meta = make(); Builder(L, P, Z, None, meta).run()
