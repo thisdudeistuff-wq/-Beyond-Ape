@@ -14,6 +14,8 @@ namespace BeyondApe
         private sealed class Scene
         {
             public int seat, monster, beast, beat; public float at, held, tornAt, endedAt, grip, pull, told, noise, fast; public bool killing, torn, ended, scripted, asked, placed; public Grip l, r; public Takedown how; public Vector3 last, spot; public float yaw;
+            /// <summary>In the air, thrown by somebody. After they have landed the network takes over again, a little at a time.</summary>
+            public Toss toss; public float tossAt, landedAt; public int by; public bool thud, squeezed, slam, wait; public Vector3 raw; public Quaternion spin = Quaternion.identity;
             public readonly List<TornPiece> pieces = new List<TornPiece>(); public readonly Vector3[] hand = new Vector3[2], was = new Vector3[2]; public readonly Quaternion[] turn = { Quaternion.identity, Quaternion.identity }; public Vector3 headAt; public Quaternion headTurn = Quaternion.identity, chest = Quaternion.identity;
         }
         private static readonly List<Scene> scenes = new List<Scene>();
@@ -30,7 +32,7 @@ namespace BeyondApe
         /// <summary>Something has hold of somebody, and there is still time to do something about it. A second hand closing on them says so again.</summary>
         public static void Hold(int seat, int monster, int beast, Grip l, Grip r)
         {
-            Scene s = Of(seat); if (s != null && !s.torn && s.monster == monster && !s.ended) { bool more = l != s.l || r != s.r; s.l = l; s.r = r; s.how = Takedowns.From(l, r); if (more) Sound.Play(Grab(l != Grip.None ? l : r), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); return; }
+            Scene s = Of(seat); if (s != null && !s.torn && s.monster == monster && !s.ended && s.toss == null) { bool more = l != s.l || r != s.r; s.l = l; s.r = r; s.how = Takedowns.From(l, r); if (more) Sound.Play(Grab(l != Grip.None ? l : r), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); return; }
             Let(seat); s = new Scene { seat = seat, monster = monster, beast = beast, held = Time.time, l = l, r = r, how = Takedowns.From(l, r) }; scenes.Add(s); Sound.Play(Grab(r != Grip.None ? r : l), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); if (Mine(seat)) Turned(s);
         }
         private static string Grab(Grip g) => g == Grip.Head ? "grab_head" : g == Grip.ArmL || g == Grip.ArmR ? "grab_arm" : "grab_body";
@@ -38,34 +40,66 @@ namespace BeyondApe
         public static void Let(int seat) { for (int i = scenes.Count - 1; i >= 0; i--) if (scenes[i].seat == seat) { foreach (TornPiece p in scenes[i].pieces) if (p) p.Give(); scenes.RemoveAt(i); } }
         public static void Clear() { scenes.Clear(); TornPiece.Clear(); }
 
+        /// <summary>
+        /// Somebody has been thrown. Everybody works out the same flight from the same start, so nothing more has to be sent until they hit something.
+        /// Whoever threw them says so here without waiting for the host.
+        /// </summary>
+        public static void Fling(int seat, int by, Vector3 from, Vector3 vel)
+        {
+            Scene s = Of(seat); if (s != null && (s.torn || s.ended)) return; if (s == null) { s = new Scene { seat = seat, held = Time.time, beast = by, headAt = from, r = Grip.Chest }; scenes.Add(s); } if (s.toss != null && s.landedAt == 0 && (s.toss.from - from).sqrMagnitude < 0.01f && (s.toss.vel - vel).sqrMagnitude < 0.01f) return;
+            bool again = s.toss != null; s.toss = new Toss(PhysicsWorld.Instance, from, vel); s.tossAt = Time.time; s.by = by; s.landedAt = 0; s.thud = false; if (again) return; Vector3 axis = Vector3.Cross(Vector3.up, vel); s.spin = axis.sqrMagnitude > 0.01f ? Quaternion.AngleAxis(Mathf.Clamp(vel.magnitude * 42, 60, 460), axis.normalized) : Quaternion.identity; bool hard = vel.magnitude > 4;
+            Sound.Play(hard ? "hurl" : "throw", from, Soft ? 0.4f : 0.9f, 1, 1.8f, 34); if (hard && !Soft) Sound.Play("scream" + seat % 3, from, 0.9f, 1.05f, 2.4f, 60); if (Mine(seat)) { PlayerRig.Instance.Buzz(1, 0.25f); PlayerRig.Instance.hurt = 0.6f; } else if (Mine(by)) PlayerRig.Instance.Buzz(hard ? 1 : 0.4f, 0.12f);
+        }
+        /// <summary>They hit something, and they are still alive.</summary>
+        public static void Land(int seat, float speed) { Scene s = Of(seat); if (s == null || s.toss == null || s.landedAt > 0) return; Thud(s); s.landedAt = Time.time; if (Mine(seat)) { Vector3 after = s.toss.after; Let(seat); PlayerRig r = PlayerRig.Instance; r.held = false; r.Throw(after); r.dazed = 0.5f + Mathf.Clamp01(speed / Toss.Deadly) * 0.7f; } }
+        /// <summary>The moment of the impact, which nobody needs to be told about.</summary>
+        private static void Thud(Scene s)
+        {
+            if (s.thud) return; s.thud = true; Toss t = s.toss; float hard = Mathf.Clamp01((t.speed - 1.5f) / 8); Sound.Play(hard > 0.3f ? "slam_body" : "flop1", t.at, (Soft ? 0.35f : 0.5f) + 0.5f * hard, 0.96f + Random.value * 0.08f, 2, 24 + 30 * hard); PlayerRig rig = PlayerRig.Instance;
+            if (hard > 0.25f && Effects.Instance) Effects.Instance.Impact(t.at - t.normal * 0.18f, t.normal, t.surface, 0.4f + 0.6f * hard); if (!Soft && Blood.Instance && t.speed > Toss.Hurts) Blood.Instance.Splash(t.at, -t.normal, 3 + (int)(6 * hard), 0.7f + 0.6f * hard); if (Mine(s.seat)) { rig.hurt = 0.4f + 0.6f * hard; rig.Buzz(1, 0.3f); if (!Soft) rig.Jolt(-t.normal); } else if ((rig.Head - t.at).sqrMagnitude < 25) rig.Buzz(0.2f + 0.5f * hard, 0.08f);
+        }
+        /// <summary>Is this player flying through the air right now?</summary>
+        public static bool Flying(int seat) { Scene s = Of(seat); return s != null && s.toss != null && !s.torn && s.landedAt == 0; }
+        /// <summary>Who this beast has in its hands, and where their head is.</summary>
+        public static bool Victim(int beast, out int seat, out Vector3 head) { foreach (Scene s in scenes) if (s.beast == beast && beast > 0 && !s.ended && !s.torn && s.toss == null) { seat = s.seat; head = s.placed ? s.headAt : At(s); return true; } seat = 0; head = default; return false; }
+
         /// <summary>Nobody came in time.</summary>
         public static void Begin(int seat, int monster, int beast)
         {
             Scene s = Of(seat); if (s == null) { s = new Scene { seat = seat, held = Time.time, r = Grip.Chest }; scenes.Add(s); } s.monster = monster; s.beast = beast; s.killing = true; s.at = Time.time; s.beat = 0; Vector3 at = At(s);
-            string who = beast > 0 ? "beast" : ((MonsterKind)(int)(GameDirector.Instance ? GameDirector.Instance.Map : 0)).ToString().ToLowerInvariant(); Sound.Play("maul_" + who, at, Soft ? 0.4f : 1, beast > 0 && NetPlayer.BySeat(beast)?.Form is BeastInfo f ? f.voice : 1, 2.5f, 48); Sound.Play("scream" + seat % 3, at, Soft ? 0.25f : 0.9f, 0.94f + seat % 5 * 0.03f, 2, 55);
+            string who = beast > 0 ? "beast" : Expedition.Who(monster); Sound.Play("maul_" + who, at, Soft ? 0.4f : 1, beast > 0 && NetPlayer.BySeat(beast)?.Form is BeastInfo f ? f.voice : 1, 2.5f, 48); Sound.Play("scream" + seat % 3, at, Soft ? 0.25f : 0.9f, 0.94f + seat % 5 * 0.03f, 2, 55);
+        }
+
+        /// <summary>For this long everything about a body stands still when it gives. That is short enough not to be seen as a pause, and it is what makes it land.</summary>
+        public static float Stop => Soft ? 0 : 0.065f;
+        /// <summary>And then it all lets go at once.</summary>
+        private static void Give(Scene s)
+        {
+            if (!s.wait) return; s.wait = false; if (Soft) return; bool thrown = s.toss != null; Burst(s, s.how); if (thrown) Splat(s); Chunks c = Chunks.Instance; if (!c) return; Vector3 way = thrown ? s.toss.normal * 2.4f : Vector3.up * 1.2f;
+            if (s.how == Takedown.Slam) { c.Throw(thrown ? s.toss.at + s.toss.normal * 0.1f : s.spot + Vector3.up * 0.2f, way + Vector3.up * 1.5f, thrown ? 8 : 9, 2.6f); return; } foreach (TornPiece p in s.pieces) foreach (Transform q in p.cuts) c.Throw(q.position, q.forward * 2.2f + way * 0.5f, s.how == Takedown.Waist || s.how == Takedown.Split ? 4 : 2, 1.4f);
         }
 
         /// <summary>The body gives. From here on it is pieces.</summary>
-        public static void Tear(int seat, Vector3 at, float yaw)
+        public static void Tear(int seat, Vector3 at, float yaw, Takedown what)
         {
-            Scene s = Of(seat); if (s == null) { s = new Scene { seat = seat, held = Time.time, killing = true, at = Time.time, r = Grip.Chest }; scenes.Add(s); } if (s.torn) return; bool soft = Soft, mine = Mine(seat); s.torn = true; s.tornAt = Time.time; s.spot = at; s.yaw = yaw; Vector3 centre = At(s); NetPlayer v = NetPlayer.BySeat(seat); Takedown how = soft ? Takedown.Slam : s.how;
+            Scene s = Of(seat); if (s == null) { s = new Scene { seat = seat, held = Time.time, killing = true, at = Time.time, r = Grip.Chest }; scenes.Add(s); } if (s.torn) return; bool soft = Soft, mine = Mine(seat); s.torn = true; s.tornAt = Time.time; s.spot = at; s.yaw = yaw; Vector3 centre = At(s); NetPlayer v = NetPlayer.BySeat(seat); s.how = what; Takedown how = soft ? Takedown.Slam : what; bool thrown = s.toss != null; Vector3 going = thrown ? s.toss.Speed(s.toss.time) : s.slam ? Vector3.down * 5 : default; if (thrown) Thud(s); s.landedAt = 0;
             ApeBody body = v ? v.ape : null; if (body && (v.Seen || mine))
             {
                 foreach (Piece k in Takedowns.Pieces(how))
                 {
-                    TornPiece p = TornPiece.Take(k); if (!p) continue; p.Dress(body.Look, soft); p.Copy(body); s.pieces.Add(p); int h = Takedowns.Hand(how, k, s.l, s.r); Transform g = h < 0 ? null : Grasp(s, h);
-                    if (g) p.Hold(g); else p.Throw(at, yaw, how == Takedown.Slam && !soft ? -7.5f : 0.3f, 0);
+                    TornPiece p = TornPiece.Take(k); if (!p) continue; p.Dress(body.Look, soft); p.Copy(body, going); s.pieces.Add(p); int h = thrown ? -1 : Takedowns.Hand(how, k, s.l, s.r); Transform g = h < 0 ? null : Grasp(s, h);
+                    if (g) p.Hold(g, -1, InPalm(s, h)); else if (Takedowns.Main(k)) p.Throw(at, thrown ? 0.6f : how == Takedown.Slam && !soft ? -7.5f : 0.3f); else p.Loose((thrown ? s.toss.normal : Vector3.up) * 2.6f + Random.insideUnitSphere * 1.6f);
                 }
-                if (!soft) Burst(s, how);
+                s.wait = !soft;
             }
-            string sound = how switch { Takedown.Slam => "slam_body", Takedown.Head => "tear_head", Takedown.Waist => "tear_waist", Takedown.Split => "tear_split", _ => "tear_arm" }; Sound.Play(sound, centre, soft ? 0.4f : 1, 0.97f + Random.value * 0.06f, 2.4f, 64); if (Effects.Instance && how == Takedown.Slam) Effects.Instance.Impact(at + Vector3.up * 0.02f, Vector3.up, Footfall.Under(at + Vector3.up * 0.5f, at), 1);
+            string sound = how switch { Takedown.Slam => thrown ? "crunch1" : "slam_body", Takedown.Head => "tear_head", Takedown.Waist => "tear_waist", Takedown.Split => "tear_split", _ => "tear_arm" }; Sound.Play(sound, centre, soft ? 0.4f : 1, 0.97f + Random.value * 0.06f, 2.4f, 64); if (Effects.Instance && how == Takedown.Slam) Effects.Instance.Impact(at + Vector3.up * 0.02f, Vector3.up, Footfall.Under(at + Vector3.up * 0.5f, at), 1); if (!soft && how != Takedown.Slam) Sound.Play("crunch" + Random.Range(0, 3), centre, 0.9f, 0.95f + Random.value * 0.1f, 1.8f, 40);
             Marked(s, centre); PlayerRig rig = PlayerRig.Instance; if (!rig) return; if (mine) { rig.hurt = 1; rig.Buzz(1, 0.4f); if (Gore.OnView) rig.spatter = 1; if (!soft) { rig.Jolt(rig.Forward * -1.2f + Vector3.down * 0.6f); } rig.fadeRate = 2.6f; rig.fadeTo = 1; Sound.Ui("dying", soft ? 0.4f : 1); return; }
             float d = (rig.Head - centre).magnitude; if (s.beast > 0 && Mine(s.beast)) rig.Buzz(1, 0.22f); else if (d < 6) rig.Buzz((1 - d / 6) * 0.4f, 0.08f);
         }
         /// <summary>It is over. What is left becomes part of the round in a moment, and until then nothing changes hands.</summary>
-        public static void End(int seat, Vector3 at) { Scene s = Of(seat); if (s == null) return; s.ended = true; s.endedAt = Time.time; }
-        /// <summary>The pieces of somebody, for the thing that will look after them from now on. Null when this device never saw it happen.</summary>
-        public static List<TornPiece> Claim(int seat) { Scene s = Of(seat); if (s == null || !s.torn || s.pieces.Count == 0) return null; var l = new List<TornPiece>(s.pieces); s.pieces.Clear(); return l; }
+        public static void End(int seat, Vector3 at) { Scene s = Of(seat); if (s == null) return; Give(s); s.ended = true; s.endedAt = Time.time; }
+        /// <summary>One piece of somebody, for the thing that will look after it from now on. Null when this device never saw it happen.</summary>
+        public static TornPiece Claim(int seat, Piece k) { Scene s = Of(seat); if (s == null || !s.torn) return null; for (int i = 0; i < s.pieces.Count; i++) if (s.pieces[i] && s.pieces[i].piece == k) { TornPiece p = s.pieces[i]; s.pieces.RemoveAt(i); return p; } return null; }
 
         // ================================================================================================ what others want to know
         /// <summary>Is this player beyond help, and for how long?</summary>
@@ -73,9 +107,9 @@ namespace BeyondApe
         /// <summary>There is no living body to draw any more.</summary>
         public static bool Gone(int seat) { Scene s = Of(seat); return s != null && s.torn; }
         /// <summary>Is this beast busy with somebody? Where, and for how long?</summary>
-        public static bool By(int beast, out Vector3 victim, out float t) { foreach (Scene s in scenes) if (s.beast == beast && beast > 0 && !s.ended) { victim = At(s); t = s.killing ? Time.time - s.at : -1; return true; } victim = default; t = 0; return false; }
+        public static bool By(int beast, out Vector3 victim, out float t) { foreach (Scene s in scenes) if (s.beast == beast && beast > 0 && !s.ended && s.toss == null) { victim = At(s); t = s.killing ? Time.time - s.at : -1; return true; } victim = default; t = 0; return false; }
         /// <summary>Where one hand of a monster of the map should be while it has somebody.</summary>
-        public static bool Hands(int monster, int i, out Vector3 at) { foreach (Scene s in scenes) if (s.beast == 0 && s.monster == monster && s.placed && !s.ended) { at = s.hand[i]; return true; } at = default; return false; }
+        public static bool Hands(int monster, int i, out Vector3 at) { foreach (Scene s in scenes) if (s.beast == 0 && s.monster == monster && s.placed && !s.ended && s.toss == null) { at = s.hand[i]; return true; } at = default; return false; }
         /// <summary>The part of a body nearest to a hand.</summary>
         public static Grip Nearest(ApeBody b, Vector3 hand, out float d)
         {
@@ -85,7 +119,7 @@ namespace BeyondApe
         }
         private static readonly Vector3 Skull = new Vector3(0, 0.05f, -0.05f), Heart = new Vector3(0, -0.23f, -0.05f), Hips = new Vector3(0, -0.43f, -0.05f);
 
-        private static Vector3 At(Scene s) { if (s.torn) return s.last; NetPlayer p = NetPlayer.BySeat(s.seat); if (p) s.last = p.Local ? PlayerRig.Instance.Head : s.placed ? s.headAt : p.Seen ? p.Shown.head : s.last; return s.last; }
+        private static Vector3 At(Scene s) { if (s.torn) return s.last; if (s.toss != null && s.landedAt == 0) return s.last = s.toss.Eyes(Time.time - s.tossAt); NetPlayer p = NetPlayer.BySeat(s.seat); if (p) s.last = p.Local ? PlayerRig.Instance.Head : s.placed ? s.headAt : p.Seen ? p.Shown.head : s.last; return s.last; }
         /// <summary>The face of whatever is doing it, and the way it looks.</summary>
         private static bool Jaws(Scene s, out Vector3 at, out Vector3 way, out float size)
         {
@@ -106,8 +140,12 @@ namespace BeyondApe
         {
             for (int i = scenes.Count - 1; i >= 0; i--)
             {
-                Scene s = scenes[i]; bool mine = Mine(s.seat); PlayerRig rig = PlayerRig.Instance; float now = Time.time;
+                Scene s = scenes[i]; bool mine = Mine(s.seat); PlayerRig rig = PlayerRig.Instance; float now = Time.time; if (s.wait && now - s.tornAt >= Stop) Give(s);
                 if (s.ended ? now - s.endedAt > 1.2f && s.pieces.Count == 0 || now - s.endedAt > 5 : now - (s.torn ? s.tornAt : s.killing ? s.at : s.held) > 9) { Let(s.seat); continue; } if (s.ended) continue;
+                if (s.toss != null && !s.torn)
+                {
+                    float t = now - s.tossAt; if (s.landedAt > 0) { if (now - s.landedAt > 0.35f) Let(s.seat); continue; } if (mine) { rig.Ride(s.toss.Eyes(t), dt); rig.hurt = Mathf.Max(rig.hurt, 0.35f); if (Random.value < dt * 12) rig.Buzz(Random.Range(0, 2), 0.4f, 0.04f); } if (t >= s.toss.time) Thud(s); if (t > s.toss.time + 2.5f) { if (mine) rig.held = false; Let(s.seat); } continue;
+                }
                 if (mine && !s.torn && Jaws(s, out Vector3 a, out Vector3 way, out float size)) { way.y *= 0.4f; float blow = s.killing ? Blow(now - s.at) : 0; rig.Drag(a + way.normalized * ((Soft ? 0.95f : 0.62f - blow * 0.10f) * size) + Vector3.down * 0.05f, a, dt); }
                 if (mine && !s.torn) { float k = s.killing ? 0.7f : 0.45f; rig.hurt = Mathf.Max(rig.hurt, k + 0.25f * Mathf.Sin(now * 7)); if (Random.value < dt * 9) rig.Buzz(Random.Range(0, 2), 0.5f, 0.05f); }
                 if (!s.killing) continue; while (s.beat < Beats.Length && now - s.at >= Beats[s.beat]) Beat(s, s.beat++, mine);
@@ -129,7 +167,7 @@ namespace BeyondApe
         }
         private static void Burst(Scene s, Takedown how)
         {
-            Blood b = Blood.Instance; if (!b) return; Jaws(s, out Vector3 from, out _, out _); if (how == Takedown.Slam) { b.Burst(s.spot + Vector3.up * 0.15f, Vector3.up * 2.2f, 26, 2.6f); b.Splash(s.spot + Vector3.up * 0.3f, Vector3.down, 6, 1.2f); return; }
+            Blood b = Blood.Instance; if (!b) return; Jaws(s, out Vector3 from, out _, out _); if (how == Takedown.Slam) { if (s.toss == null) b.Smash(s.spot + Vector3.up * 0.2f, Vector3.up, 1); b.Burst(s.spot + Vector3.up * 0.15f, Vector3.up * 2.2f, 26, 2.6f); b.Splash(s.spot + Vector3.up * 0.3f, Vector3.down, 6, 1.2f); return; }
             foreach (TornPiece p in s.pieces) foreach (Transform c in p.cuts) { b.Burst(c.position, c.forward * (2.4f * Gore.Force) + Vector3.up * 0.5f, 13, 1.3f); b.Splash(c.position, c.forward + Vector3.down * 0.5f, 2, 1); }
             // A few strands hold on for a moment longer, between the two sides of every cut.
             for (int i = 1; i < s.pieces.Count; i++) if (s.pieces[i].cuts.Length > 0) { Transform c = s.pieces[i].cuts[0], o = null; float best = 0.3f; foreach (Transform q in s.pieces[0].cuts) { float d = (q.position - c.position).magnitude; if (d < best) { best = d; o = q; } } if (o) b.Strands(c, o, 4); }
@@ -149,7 +187,7 @@ namespace BeyondApe
         {
             foreach (Scene s in scenes)
             {
-                if (s.ended) continue; NetPlayer v = NetPlayer.BySeat(s.seat), b = s.beast > 0 ? NetPlayer.BySeat(s.beast) : null; if (!v || !v.HasShown && !s.torn || s.beast > 0 && (!b || !b.Seen) || !Jaws(s, out Vector3 face, out Vector3 way, out float size)) continue; s.grip = Mathf.MoveTowards(s.grip, 1, dt * 5); way.y = 0; way = way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.forward;
+                if (s.ended) continue; if (s.toss != null) { if (!s.torn) Flown(s, dt); continue; } NetPlayer v = NetPlayer.BySeat(s.seat), b = s.beast > 0 ? NetPlayer.BySeat(s.beast) : null; if (!v || !v.HasShown && !s.torn || s.beast > 0 && (!b || !b.Seen) || !Jaws(s, out Vector3 face, out Vector3 way, out float size)) continue; s.grip = Mathf.MoveTowards(s.grip, 1, dt * 5); way.y = 0; way = way.sqrMagnitude > 1e-4f ? way.normalized : Vector3.forward;
                 s.scripted = !b || b.IsStray || (b.Shown.flags & PoseFlags.Desk) != 0; if (!s.placed) { s.headAt = v.Local ? PlayerRig.Instance.Head : v.Shown.head; s.headTurn = v.Shown.headRot; s.chest = Quaternion.LookRotation(-way); for (int i = 0; i < 2; i++) s.hand[i] = s.was[i] = b ? i == 0 ? b.Shown.left : b.Shown.right : s.headAt; s.placed = true; }
                 if (s.scripted) Played(s, v, b, face, way, size, dt); else Held(s, v, b, face, way, dt);
             }
@@ -204,9 +242,11 @@ namespace BeyondApe
                 Vector3 c0 = C(0), c1 = C(1), g0 = M(s.l, 0), g1 = M(s.r, 1), axis = q0 * (g1 - g0), apart = c1 - c0; float rest = (g1 - g0).magnitude; Quaternion bend = axis.sqrMagnitude > 1e-4f && apart.sqrMagnitude > 1e-4f ? Quaternion.RotateTowards(Quaternion.identity, Quaternion.FromToRotation(axis, apart), 80) : Quaternion.identity; want = bend * q0; stretch = Mathf.Max(0, apart.magnitude - rest); chestPos = (c0 + c1) / 2 - want * ((g0 + g1) / 2 - ChestAt(a));
             }
             else { int i = s.r != Grip.None ? 1 : 0; Grip g = i == 1 ? s.r : s.l; Vector3 c = C(i), hang = Vector3.zero; if (dt > 0) hang = m.velocity * -0.06f; want = Quaternion.FromToRotation(Vector3.up, (Vector3.up - hang).normalized) * q0; if (g == Grip.ArmL || g == Grip.ArmR) want = Quaternion.AngleAxis((g == Grip.ArmL ? -1 : 1) * 24, want * Vector3.forward) * want; chestPos = c - want * (M(g, i) - ChestAt(a)); }
-            s.pull = Mathf.Lerp(s.pull, Mathf.Max(two ? Mathf.Clamp01((stretch - 0.04f) / 0.34f) : 0, Mathf.Clamp01((s.fast - (two ? 1.8f : 1.1f)) / 1.9f)) * s.grip, 0.35f);
+            s.pull = Mathf.Lerp(s.pull, (two ? Mathf.Clamp01((stretch - 0.04f) / 0.34f) : 0) * s.grip, 0.35f);
             // Never through a wall or into the floor, however far the arms go.
-            Vector3 out_ = chestPos - m.head; float len = out_.magnitude; if (len > 0.05f && PhysicsWorld.Instance.Sweep(m.head, 0.12f, out_, 0, out SweepHit hit)) chestPos = m.head + out_ * (hit.distance / len); if (PhysicsWorld.Instance.Sweep(chestPos + Vector3.up * 0.1f, 0, Vector3.down * 0.45f, 0, out hit)) chestPos.y = Mathf.Max(chestPos.y, hit.point.y + 0.34f);
+            Vector3 out_ = chestPos - m.head, raw = chestPos, wall = Vector3.zero; float len = out_.magnitude; if (len > 0.05f && PhysicsWorld.Instance.Sweep(m.head, 0.12f, out_, 0, out SweepHit hit)) { chestPos = m.head + out_ * (hit.distance / len); wall = hit.normal; } if (PhysicsWorld.Instance.Sweep(chestPos + Vector3.up * 0.1f, 0, Vector3.down * 0.45f, 0, out hit) && hit.point.y + 0.34f > chestPos.y) { chestPos.y = hit.point.y + 0.34f; wall = Vector3.up; }
+            // Driven into the floor or a wall, by an arm that means it: that is a slam.
+            if (dt > 0 && s.grip > 0.95f) { Vector3 rush = (raw - s.raw) / dt - m.velocity * 0.5f; if (wall != Vector3.zero && Vector3.Dot(rush, -wall) > 2.6f * Mathf.Max(1, b.Size * 0.8f)) s.slam = true; } s.raw = raw;
             float ease = Turn.Ease(dt, 6 + 40 * s.grip * s.grip); s.chest = Quaternion.Slerp(s.chest, want, ease); float gone = Mathf.Clamp01(t * 1.6f); Quaternion skull = s.chest * Quaternion.Euler(24 * gone + Mathf.Sin(now * 9) * 5, Mathf.Sin(now * 4.4f) * 14 * (1 - gone), 16 * gone); if (s.l == Grip.Head || s.r == Grip.Head) skull = s.chest * Quaternion.Euler(-6, Mathf.Sin(now * 13) * 5, 10 * (s.r == Grip.Head ? 1 : -1)); s.headTurn = Quaternion.Slerp(s.headTurn, skull, Turn.Ease(dt, 16)); s.headAt = Vector3.Lerp(s.headAt, a.HeadFor(chestPos, s.chest, s.headTurn), ease);
             Body(s, v, s.pull); if (b.Local) Pulling(s, dt);
         }
@@ -215,8 +255,37 @@ namespace BeyondApe
         private static void Pulling(Scene s, float dt)
         {
             PlayerRig rig = PlayerRig.Instance; float now = Time.time, k = s.pull; for (int i = 0; i < 2; i++) if ((i == 0 ? s.l : s.r) != Grip.None) rig.Buzz(i, 0.12f + 0.75f * k, 0.03f); if (k > 0.35f && now - s.noise > 0.55f) { s.noise = now; Sound.Play("strain" + Random.Range(0, 3), s.headAt, 0.35f + 0.5f * k, 1, 1.2f, 20); }
-            if (!s.killing) { App.Hint("Hold on", s.headAt + Vector3.up * 0.35f); return; } if (!s.asked) App.Hint(s.how == Takedown.Slam ? "Throw them down" : s.l != Grip.None && s.r != Grip.None ? "Pull your hands apart" : "Rip it off", s.headAt + Vector3.up * 0.35f); s.told = k > 0.9f ? s.told + dt : 0; if (!s.asked && s.told > 0.05f && now - s.at > Takedowns.Soonest + 0.05f) { s.asked = true; GameDirector.Instance.PullRpc(); }
+            bool two = s.l != Grip.None && s.r != Grip.None, desk = !rig.InHeadset; if (!s.asked) App.Hint(two ? "Pull your hands apart, or let go to throw" : s.squeezed ? "Swing and let go to throw. Hit the floor with them to slam" : "Squeeze to hold them, then throw", s.headAt + Vector3.up * 0.35f);
+            float held = now - (s.killing ? s.at : s.held), soonest = s.killing ? Takedowns.Soonest : Game.Early; s.told = k > 0.9f ? s.told + dt : 0; if (s.asked) { if (now - s.noise > 0.4f) s.asked = false; return; } if (held < soonest + 0.05f) { s.slam = false; return; } if (s.told < 0.05f && !s.slam) return; s.asked = true; s.noise = now; GameDirector.Instance.PullRpc(s.slam && s.told < 0.05f);
         }
+        /// <summary>Has the player who has them closed a hand on purpose, and opened it since? That is a throw.</summary>
+        public static bool Opened(int beast, PlayerRig rig)
+        {
+            foreach (Scene s in scenes)
+            {
+                if (s.beast != beast || s.ended || s.torn || s.toss != null) continue; bool closed = false; for (int i = 0; i < 2; i++) if ((i == 0 ? s.l : s.r) != Grip.None) { closed |= rig.controls[i].grip > 0.35f || rig.controls[i].Holding; s.squeezed |= rig.controls[i].grip > 0.6f; } return s.squeezed && !closed && s.grip > 0.6f;
+            }
+            return false;
+        }
+
+        /// <summary>Head over heels through the air, with arms that go everywhere. The one it happens to sees it from the inside.</summary>
+        private static void Flown(Scene s, float dt)
+        {
+            NetPlayer v = NetPlayer.BySeat(s.seat); if (!v || v.Local || !v.HasShown) return; ApeBody a = v.ape; BodyPose p = v.Shown; float t = Time.time - s.tossAt, back = s.landedAt > 0 ? Mathf.Clamp01((Time.time - s.landedAt) / 0.35f) : 0, k = 1 - back * back * (3 - 2 * back); if (!s.placed) { s.placed = true; s.headAt = p.head; s.headTurn = p.headRot; s.chest = Quaternion.LookRotation(Vector3.ProjectOnPlane(p.headRot * Vector3.forward, Vector3.up).normalized + Vector3.forward * 1e-3f); }
+            if (t < s.toss.time) s.chest = Quaternion.SlerpUnclamped(Quaternion.identity, s.spin, dt) * s.chest; Vector3 mid = s.toss.At(t); if (t < 0.15f) mid = Vector3.Lerp(s.headAt + s.chest * Heart, mid, t / 0.15f); Vector3 chestPos = mid - s.chest * (Heart - ChestAt(a)); Quaternion skull = s.chest * Quaternion.Euler(Mathf.Sin(t * 17) * 22, Mathf.Sin(t * 13) * 26, 0); Vector3 head = a.HeadFor(chestPos, s.chest, skull);
+            Vector3 shift = head - p.head; p.head = Vector3.Lerp(p.head, head, k); p.headRot = Quaternion.Slerp(p.headRot, skull, k); for (int i = 0; i < 2; i++)
+            {
+                float q = i == 1 ? 1 : -1, w = t * 15 + i * 2.1f; Vector3 root = a.Point(new Vector3(q * 0.19f, -0.19f, -0.07f), chestPos, s.chest), way = s.chest * new Vector3(q * (0.8f + 0.3f * Mathf.Sin(w * 0.7f)), Mathf.Sin(w), 0.7f * Mathf.Cos(w)); Vector3 at = root + way.normalized * 0.56f; Quaternion turn = Palm(i, s.chest * Vector3.down, way); if (i == 0) { p.left = Vector3.Lerp(p.left, at, k); p.leftRot = Quaternion.Slerp(p.leftRot, turn, k); } else { p.right = Vector3.Lerp(p.right, at, k); p.rightRot = Quaternion.Slerp(p.rightRot, turn, k); }
+            }
+            p.flags &= ~(PoseFlags.TouchL | PoseFlags.TouchR | PoseFlags.LatchL | PoseFlags.LatchR); p.c0 = p.c1 = p.c2 = p.c3 = 0.2f; v.Repose(p); a.hang = k; a.hung = s.chest; a.tremble = Mathf.Max(a.tremble, 0.6f * k); a.snarl = Mathf.Max(a.snarl, 0.9f * k);
+        }
+        /// <summary>What a body leaves on the surface that stopped it.</summary>
+        private static void Splat(Scene s)
+        {
+            Blood b = Blood.Instance; Toss t = s.toss; if (!b) return; float hard = Mathf.Clamp01((t.speed - 4) / 8); b.Smash(t.at, t.normal, 0.75f + 0.65f * hard); b.Splash(t.at, -t.normal, 6 + (int)(16 * hard), 1.2f + 0.7f * hard); b.Burst(t.at - t.normal * 0.1f, (t.normal * 1.4f + Vector3.up * 0.8f) * (1 + hard), 16 + (int)(26 * hard), 2.6f + 1.6f * hard); Vector3 slide = Vector3.down - t.normal * Vector3.Dot(Vector3.down, t.normal); for (int i = 0; i < 5; i++) b.Splash(t.at + slide * (i * 0.16f), -t.normal, 1, 1.2f - i * 0.12f); Sound.Play("splat_big", t.at, 1, 0.94f + Random.value * 0.12f, 2.6f, 60);
+        }
+        /// <summary>The middle of a palm, seen from the hand that is drawn.</summary>
+        private static Vector3 InPalm(Scene s, int i) => s.beast > 0 && NetPlayer.BySeat(s.beast) is NetPlayer b ? b.Palm(i) : Vector3.zero;
 
         /// <summary>Put the body where it was worked out to be, with the part that is being pulled a little further out than the rest.</summary>
         private static void Body(Scene s, NetPlayer v, float force)

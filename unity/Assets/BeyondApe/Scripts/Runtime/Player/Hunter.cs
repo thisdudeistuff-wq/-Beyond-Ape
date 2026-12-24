@@ -12,7 +12,7 @@ namespace BeyondApe
     {
         public static Hunter Instance { get; private set; }
         public PlayerRig rig; [Tooltip("Marks people through walls while the howl lasts.")] public Material sense; [Tooltip("A faint red light around a monster's own head, so that it can see in the dark.")] public Light night;
-        private readonly float[] readyAt = new float[4], waits = { 1, 1, 1, 1 }; private float seizeAt, slapAt, sight; private readonly float[] known = new float[Catalog.MaxPlayers + 2]; private bool was; private readonly Transform[] marks = new Transform[14]; private Mesh ball;
+        private readonly float[] readyAt = new float[4], waits = { 1, 1, 1, 1 }; private float seizeAt, slapAt, sight, againAt; private readonly float[] known = new float[Catalog.MaxPlayers + 2]; private bool was; private BeastKind last; private readonly Transform[] marks = new Transform[14]; private Mesh ball;
 
         private void Awake() => Instance = this;
         private void OnDestroy() { if (Instance == this) Instance = null; if (ball) Destroy(ball); }
@@ -24,7 +24,7 @@ namespace BeyondApe
         public static bool Shows => Me(out PlayerRow r) && r.Shows;
         public static bool Hunting => GameDirector.Instance && GameDirector.Instance.IsSpawned && GameDirector.Instance.Mode != GameMode.Expedition;
         /// <summary>Seconds until the monsters are let loose.</summary>
-        public static float Until { get { GameDirector g = GameDirector.Instance; if (!g || loose == g || g.Elapsed > Game.Head + 3) return 0; return Mathf.Max(0.1f, Game.Head - g.Elapsed); } }
+        public static float Until { get { GameDirector g = GameDirector.Instance; if (!g || loose == g || g.Sandbox || g.Elapsed > Game.Head + 3) return 0; return Mathf.Max(0.1f, Game.Head - g.Elapsed); } }
         private static GameDirector loose;
         /// <summary>The host has said so. Its clock decides, because it is the one that says no.</summary>
         public static void Loose(GameDirector g) => loose = g;
@@ -51,7 +51,7 @@ namespace BeyondApe
 
         private void LateUpdate()
         {
-            bool shows = Hunting && Shows, here = App.Instance && App.Instance.There; if (shows && Me(out PlayerRow mine)) rig.form = Catalog.Of(mine.kind); rig.Resize(shows ? rig.form.size : 1, Time.deltaTime); if (!shows) rig.form = null; if (shows != was) { was = shows; if (shows) rig.torch = false; } See(shows && here); Marks(shows && here); if (!Hunting || !here || !Me(out PlayerRow me) || me.status != Status.Alive || rig.held) return;
+            bool shows = Hunting && Shows, here = App.Instance && App.Instance.There; BeastKind now = last; if (shows && Me(out PlayerRow mine)) { rig.form = Catalog.Of(mine.kind); now = mine.kind; } rig.Resize(shows ? rig.form.size : 1, Time.deltaTime); if (!shows) rig.form = null; if (shows != was || now != last) { bool other = now != last || Proving.On; /* dropping a disguise is not becoming somebody else */ was = shows; last = now; if (shows) { rig.torch = false; if (other) for (int i = 0; i < 4; i++) readyAt[i] = 0; } } See(shows && here); Marks(shows && here); if (!Hunting || !here || !Me(out PlayerRow me) || me.status != Status.Alive || rig.held) return;
             if (me.beast) { Buttons(); if (shows) Seize(); } else Slaps();
         }
         /// <summary>A monster has no lamp and does not need one.</summary>
@@ -68,12 +68,19 @@ namespace BeyondApe
         /// <summary>A hand on somebody is enough. Everybody you can reach is prey.</summary>
         private void Seize()
         {
-            if (Until > 0) return; if (Killing.By(RoomState.Instance.MySeat, out _, out _)) { Second(); return; } if (Time.time - seizeAt < 0.3f) return; float reach = rig.InHeadset ? 0.31f * rig.Size : 1.15f;
+            if (Until > 0) return; if (Killing.By(RoomState.Instance.MySeat, out _, out _)) { if (!Hurl()) Second(); return; } if (Time.time - seizeAt < 0.3f || Time.time < againAt) return; float reach = rig.InHeadset ? 0.31f * rig.Size : 1.15f;
             foreach (NetPlayer p in NetPlayer.All)
             {
                 if (p.Local || !p.Seen || p.Row.beast || p.Row.status != Status.Alive) continue; Vector3 h = p.Shown.head, c = h + Vector3.down * 0.35f; bool got = false; for (int i = 0; i < 2 && !got; i++) got = (rig.hands[i] - h).sqrMagnitude < reach * reach || (rig.hands[i] - c).sqrMagnitude < reach * reach; got |= (rig.Head - h).sqrMagnitude < 0.9f * 0.9f; if (!got) continue;
-                seizeAt = Time.time; Grip l = Grip.None, r = Grip.None; victim = p; if (rig.InHeadset) { Grip a = Killing.Nearest(p.ape, rig.hands[0], out float dl), b = Killing.Nearest(p.ape, rig.hands[1], out float dr); if (dl < 0.16f || dl <= dr) l = a; if (dr < 0.16f || dr < dl) r = b; } gripL = l; gripR = r; GameDirector.Instance.SeizeRpc((byte)p.Seat, l, r); rig.Buzz(1, 0.1f); return;
+                seizeAt = Time.time; for (int i = 0; i < 2; i++) if (HandsOn.Instance && HandsOn.Instance.Held(i)) HandsOn.Instance.Release(i, false); Grip l = Grip.None, r = Grip.None; victim = p; if (rig.InHeadset) { Grip a = Killing.Nearest(p.ape, rig.hands[0], out float dl), b = Killing.Nearest(p.ape, rig.hands[1], out float dr); if (dl < 0.16f || dl <= dr) l = a; if (dr < 0.16f || dr < dl) r = b; } gripL = l; gripR = r; GameDirector.Instance.SeizeRpc((byte)p.Seat, l, r); rig.Buzz(1, 0.1f); return;
             }
+        }
+        /// <summary>Hands that were closed on somebody have opened: that throws them, as hard as the hand was moving. On a flat screen a click does it.</summary>
+        private bool Hurl()
+        {
+            int me = RoomState.Instance.MySeat; if (!Killing.Victim(me, out int seat, out Vector3 head)) return false; bool xr = rig.InHeadset; if (xr ? !Killing.Opened(me, rig) : !(rig.controls[1].triggerDown && Time.time - seizeAt > 0.35f)) return false; float k = rig.form != null ? rig.form.throws : 1; Vector3 v = Vector3.zero;
+            if (xr) { for (int i = 0; i < 2; i++) { if ((i == 0 ? gripL : gripR) == Grip.None) continue; Vector3 w = rig.swing[i].Release(Time.unscaledTimeAsDouble); if (w.sqrMagnitude > v.sqrMagnitude) v = w; } v *= 1.25f * k; } else v = (rig.HeadRot * Vector3.forward * 10 + Vector3.up * 1.8f) * k + rig.Velocity;
+            v = Vector3.ClampMagnitude(v, Toss.Fastest); againAt = Time.time + 0.7f; Killing.Fling(seat, me, head, v); GameDirector.Instance.ThrowRpc(head, v); return true;
         }
         private NetPlayer victim; private Grip gripL, gripR, over; private float overFor; private Vector3 overAt;
         /// <summary>One hand has somebody. The other can take hold too, and where it does changes what happens to them. It closes where it comes to rest, or at once when squeezed, and not on the first thing it brushes past. Two hands that went in together count as one grab, even if one was a little late.</summary>

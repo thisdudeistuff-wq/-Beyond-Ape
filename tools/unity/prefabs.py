@@ -3,7 +3,7 @@ import json, sys
 from ub import *
 from levels import LEVELS, Lvl, screen, shader, tex3
 from uikit import Ui
-import audio as AU, characters as CH, pieces as PC, ui as UI
+import audio as AU, characters as CH, machines as MC, pieces as PC, ui as UI
 import textures as X
 P = BASE + '/Prefabs'; M = BASE + '/Art/Materials'
 WORLD, CLEAR, BODY, LOADING, FRONT = 6, 7, 8, 10, 5
@@ -20,11 +20,11 @@ class Art:
         for n in CH.ALL: s.msh[n], s.mesh[n] = CH.build(n)
         s.msh['torn'], s.mesh['torn'] = CH.torn(); gore = tex(PC.put(PC.gore(), f'{X.T}/Effects/Gore', wrap=0, aniso=2, android=50))
         c = CH.character_material; em = lambda n: tex(X.find(f'{X.T}/Characters/{X.pascal(n)}Color'))
-        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), **{k: v for n in FIENDS for k, v in ((n, c(n, tint=1, _Rim=.35, _TintMask=1, gore=gore)), (n + 'statue', c(n, X.pascal(n) + 'Statue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055))))}, **{n + 'eyes': c(n, X.pascal(n) + 'Eyes', _Rim=0, emission=[v * k for v in lin(h)[:3]] + [1], glow=em(n)) for n, h, k in (('beast', 0xff5a1c, 1), ('skulk', 0xdce8ff, 1.4), ('goliath', 0xff8a3c, 1.6))}, innards=c('innards', _Rim=.12, bleeds=tex(PC.put(PC.flow(), f'{X.T}/Effects/Flow', kind='data', wrap=0, aniso=4, android=50))), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
+        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), **{k: v for n in FIENDS for k, v in ((n, c(n, tint=1, _Rim=.35, _TintMask=1, gore=gore)), (n + 'statue', c(n, X.pascal(n) + 'Statue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055))))}, **{n + 'eyes': c(n, X.pascal(n) + 'Eyes', _Rim=0, emission=[v * k for v in lin(h)[:3]] + [1], glow=em(n)) for n, h, k in (('beast', 0xff5a1c, 1), ('skulk', 0xdce8ff, 1.4), ('goliath', 0xff8a3c, 1.6))}, innards=c('innards', _Rim=.12, bleeds=tex(PC.put(PC.flow(), f'{X.T}/Effects/Flow', kind='data', wrap=0, aniso=4, android=50))), chunks=c('chunks', _Rim=.25, _RoughnessOffset=-.10), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
             lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
-        s.quad = lambda k: s.sh[k]
+        s.quad = lambda k: s.sh[k]; s.mc = MC.build()
 A = None
 def solid(parent, name, mesh, mat, pos=(0, 0, 0), rot=None, scale=1, shadow=1, layer=None, order=0):
     """An ordinary mesh object."""
@@ -227,6 +227,24 @@ NICE = ('Yellow Halls', 'Pipeworks', 'Drowned Baths'); PORTALS = [p['color'] for
 def portal(i, color):
     c = [v * .9 for v in color]; n = NICE[i]; m = material(f'{M}/Lobby/Portal{n.replace(" ", "")}.mat', shader('Portal'), floats=dict(_Seed=round(i * 7.3, 2), _Open=.18), colors=dict(_Tint=c + [1])); r = Node(f'Portal {n}'); q = solid(r, 'Surface', A.sh['wall'], m, scale=(2.56, 3.12, 1), shadow=0); u, n, w = UI.door_tally(); u.root.pos = (0, .62, -.16); r.put(u.root); r.comp('Portal', map=i, surface=q.r, size=(2.56, 3.12), color=C(c + [1]), tally=u.root, number=n, word=w); return r
 
+# ================================================================================================ the sandbox and the way in
+def lamp(parent, name, pos, col, reach, power): l = parent.node(name, pos=pos).comp('Light', m_Type=2, m_Range=reach, m_Intensity=power, m_Color=C(tuple(col) + (1,)), m_Shadows=dict(m_Type=0)); l.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); return l
+def press():
+    m, q = A.mc, MC.Q; r = Node('Press'); a = r.node('Block', pos=(0, 4.3, 0)); parts = [solid(a, 'Slab', m['ram'], q['red']), solid(a, 'Face', m['ramface'], q['steel']), solid(a, 'Stripes', m['ramedge'], q['hazard']), solid(a, 'Piston', m['piston'], q['steel']), solid(a, 'Bolts', m['bolts'], q['dark'])]; st = solid(a, 'Stain', m['stain'], q['stain'], shadow=0); st.r.set(m_Enabled=0)
+    sirens = [solid(r, f'Siren {i + 1}', m['siren'], q['amber'], (x, 4.55, -2.32), shadow=0) for i, x in enumerate((-2.2, 2.2))]; r.comp('PressRam', ram=a, stain=st.r, lamp=lamp(r, 'Warning Light', (0, 4.2, -2.6), (1, .42, .08), 9, 7), high=4.3, low=.07); lit(r, (0, 1.6, -2.3), renderers=[p.r for p in parts + [st]]); return r
+def cannon():
+    m, q = A.mc, MC.Q; r = Node('Cannon'); g = r.node('Carriage', layer=WORLD); parts = [solid(g, 'Frame', m['carriage'], q['dark']), solid(g, 'Wheels', m['wheels'], q['steel']), solid(g, 'Stripes', m['cannonedge'], q['hazard'])]; box(g, (0, .46, -.10), (1.12, .90, 1.36), 4); b = r.node('Barrel', pos=(0, 1.25, 0), rot=tuple(euler(-np.degrees(.36), 0, 0))); parts += [solid(b, 'Tube', m['barrel'], q['red']), solid(b, 'Bands', m['bands'], q['hazard']), solid(b, 'Inside', m['bore'], q['bore'], shadow=0)]
+    f = solid(b, 'Fuse', m['fuse'], q['steel']); mz = b.node('Muzzle', pos=(0, 0, 1.32)); r.comp('CannonPart', barrel=b, fuse=b.node('Fuse End', pos=(0, .72, -.71)), muzzle=mz, flash=lamp(mz, 'Flash', (0, 0, .3), (1, .55, .2), 14, 18)); lit(r, (0, 1.2, 1.6), renderers=[p.r for p in parts + [f]]); return r
+def launchpad():
+    m, q = A.mc, MC.Q; r = Node('Launch Pad'); p = r.node('Plate'); a = [solid(p, 'Disc', m['plate'], q['steel']), solid(p, 'Spring', m['spring'], q['dark'])]; g = solid(p, 'Ring', m['ring'], q['aqua'], shadow=0); r.comp('LaunchPad', plate=p, glow=g.r, radius=.62); lit(r, (0, .6, 0), renderers=[x.r for x in a]); return r
+def home():
+    c = (.90, .62, .26); m = material(f'{M}/Machines/HomeDoor.mat', shader('Portal'), floats=dict(_Seed=31.7, _Open=.35), colors=dict(_Tint=(*c, 1))); r = Node('Way Home'); q = solid(r, 'Surface', A.sh['wall'], m, scale=(2.4, 2.7, 1), shadow=0); r.comp('HomeDoor', surface=q.r, size=(2.4, 2.7), color=C((*c, 1))); return r
+def gate():
+    """In Departures: the way to the sandbox, with a red button that asks to be pressed. It is low: the eyes of an ape are half a metre up."""
+    m, q = A.mc, MC.Q; r = Node('Sandbox Gate'); b = r.node('Body', layer=WORLD); parts = [solid(b, 'Housing', m['gate'], q['dark']), solid(b, 'Frame', m['gateframe'], q['steel']), solid(b, 'Stripes', m['gateedge'], q['hazard']), solid(b, 'Desk', m['desk'], q['red']), solid(b, 'Collar', m['collar'], q['hazard'])]; box(b, (0, 1.9, -.48), (2.68, 3.8, .96), 4); box(b.node('Desk Collider', layer=WORLD), (0, .175, -1.10), (.84, .35, .56), 4); solid(r, 'Sign', A.sh['wall'], q['sign'], (0, 3.30, -.925), scale=(1.98, .33, 1), shadow=0)
+    k = r.node('Button', pos=(0, .38, -1.10)); cap = solid(k, 'Cap', m['cap'], q['button']); parts.append(cap); u = Instance(File.all[f'{UI.FOLDER}/Sand Gate Screen.prefab'], parent=r, pos=(0, 2.06, -.905)); si = [r.node(f'Beacon {i + 1}', pos=(x, 3.84, -.50)) for i, x in enumerate((-1.0, 1.0))]; [solid(n, 'Dome', m['siren'], q['amber'], shadow=0) for n in si]; sp = spot(k, (0, .09, 0), .23, 'Press for the sandbox')
+    r.gate = dict(spot=sp, cap=cap, glow=lamp(k, 'Glow', (0, .30, -.12), (1, .12, .05), 2.4, 2.2), beacons=si); u.set(File.all[f'{UI.FOLDER}/Sand Gate Screen.prefab'].root.get('BeyondApe.SandGate'), **r.gate); lamp(r, 'Sign Light', (0, 3.0, -1.7), (1, .62, .25), 5.5, 3.2); shadow(r, 'Floor Shadow', 0, (0, .012, -.75), 'deskshadow', (3.3, 1, 1.9)); lit(r, (0, 1.2, -1.8), renderers=[p.r for p in parts]); return r
+
 # ================================================================================================ the player's rig
 def action(name, kind, path, key): u = lambda k: '%s-%s-%s-%s-%s' % (lambda h: (h[:8], h[8:12], h[12:16], h[16:20], h[20:]))(guid(key + k)); return dict(m_UseReference=0, m_Action=dict(m_Name=name, m_Type=0, m_ExpectedControlType=kind, m_Id=u('a'), m_Processors='', m_Interactions='', m_SingletonActionBindings=[dict(m_Name='', m_Id=u('b'), m_Path=path, m_Interactions='', m_Processors='', m_Groups='', m_Action=name, m_Flags=0)], m_Flags=0), m_Reference=None)
 ACTIONS = BASE + '/Settings/Controls.inputactions'
@@ -259,7 +277,7 @@ def networking(room_p, player_p, nets):
     g.comp('NetworkManager', RunInBackground=1, LogLevel=1, NetworkConfig=dict(ProtocolVersion=1, NetworkTransport=tr, PlayerPrefab=player_p, Prefabs=dict(NetworkPrefabsLists=[nl]), TickRate=30, ClientConnectionBufferTimeout=12, ConnectionApproval=1, ConnectionData=[], EnableTimeResync=1, TimeResyncInterval=30, EnsureNetworkVariableLengthSafety=0, EnableSceneManagement=1, ForceSamePrefabs=1, RecycleNetworkIds=1, NetworkIdRecycleDelay=120, RpcHashSize=0, LoadSceneTimeOut=60, SpawnTimeout=120, EnableNetworkLogs=1, NetworkTopology=0))
     g.comp('Session', roomPrefab=room_p); return g
 def app(L, S):
-    r = Node('App'); a = r.node('Audio'); echo = a.comp('AudioReverbZone', m_MinDistance=5000, m_MaxDistance=5001, m_ReverbPreset=27); a.comp('Sound', bank=S, echo=echo, voices=28); mic = a.comp('MicCapture'); r.node('Effects').comp('Effects', **{k: A.fx[k] for k in ('puff', 'spark', 'drop', 'chip', 'glow')}); fx = r.children[-1]; fx.comp('Blood', stain=A.mt['splat'], drop=A.fx['bead']); fx.comp('KillingStage')
+    r = Node('App'); a = r.node('Audio'); echo = a.comp('AudioReverbZone', m_MinDistance=5000, m_MaxDistance=5001, m_ReverbPreset=27); a.comp('Sound', bank=S, echo=echo, voices=28); mic = a.comp('MicCapture'); r.node('Effects').comp('Effects', **{k: A.fx[k] for k in ('puff', 'spark', 'drop', 'chip', 'glow')}); fx = r.children[-1]; fx.comp('Blood', stain=A.mt['splat'], drop=A.fx['bead']); fx.comp('KillingStage'); ch = A.mesh['chunks']; fx.comp('Chunks', shapes=[m for (g, l), m in ch.items() if l == 1], material=A.m['chunks'], most=30)
     r.node('Quality').comp('Quality', standalone=Ref(11400000, guid(BASE + '/Settings/Rendering/Quest.asset'), 2), pc=Ref(11400000, guid(BASE + '/Settings/Rendering/PC.asset'), 2)); rn, pr = rig(); r.put(rn); ln, lr = loading_room(); r.put(ln); at = lambda n: Instance(File.all[f'{UI.FOLDER}/{n}.prefab'], parent=r); hud, wrist, vote, res, watch = at('Hud'), at('Wrist Menu'), at('Vote Screen'), at('Results'), at('Watch Face'); at('Hunt Hud')
     e = r.node('Event System'); e.comp('EventSystem', m_FirstSelected=None, m_sendNavigationEvents=0, m_DragThreshold=10); e.comp('XRUIInputModule', m_ActiveInputMode=1, m_EnableXRInput=1, m_EnableMouseInput=1, m_EnableTouchInput=0, m_EnableGamepadInput=0, m_EnableJoystickInput=0, m_EnableBuiltinActionsAsFallback=1, m_TrackedDeviceDragThresholdMultiplier=2); e.comp('XRInteractionManager'); r.comp('App', library=L, moderationUrl='', rig=pr, mic=mic, hud=hud, loading=lr, wrist=wrist, vote=vote, results=res, watch=watch); return r
 
@@ -275,7 +293,7 @@ def build():
     L = asset(BASE + '/Settings/Library.asset', 'Library', wear=[dict(id=k, prefab=v) for k, v in W.items()], props=[dict(id=k, prefab=v) for k, v in o.items()], pictures=[dict(id=k, sprite=v) for k, v in pics.items()]); S = asset(BASE + '/Settings/SoundBank.asset', 'SoundBank', clips=[audio(p) for p in AU.clips()])
     mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for m in ('yellow', 'pipes', 'baths'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
-    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
+    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', i] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))
     return o
 if __name__ == '__main__': r = build(); print(len(r), 'prefabs;', len(written), 'files')

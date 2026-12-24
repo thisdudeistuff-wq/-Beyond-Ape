@@ -83,6 +83,6 @@ namespace BeyondApe
         public void Ember(Vector3 p, Vector3 v, Color c) { c.a = 0.7f; Put(embers, p, v, 0.012f, 1.6f, c); }
         /// <summary>One speck of dust hanging in the air near the player.</summary>
         public void Mote(Vector3 head, float light) => Put(motes, head + new Vector3(R(6), (Random.value - 0.3f) * 2, R(6)), new Vector3(R(0.12f), 0, R(0.12f)), 0.006f + Random.value * 0.007f, 5, new Color(0.6f, 0.55f, 0.4f, 0.22f * Mathf.Min(1, light)));
-        public void ClearAll() { foreach (ParticleSystem p in GetComponentsInChildren<ParticleSystem>()) p.Clear(); if (BeyondApe.Blood.Instance) BeyondApe.Blood.Instance.ClearAll(); }
+        public void ClearAll() { foreach (ParticleSystem p in GetComponentsInChildren<ParticleSystem>()) p.Clear(); if (BeyondApe.Blood.Instance) BeyondApe.Blood.Instance.ClearAll(); if (Chunks.Instance) Chunks.Instance.Clear(); }
     }
 }

@@ -33,7 +33,8 @@ namespace BeyondApe.Core
         /// <summary>How well lit a zone is, 0 to 1.</summary>
         float Lit(int zone);
         bool SteamNear(Vector3 p);
-        void Cue(Fx k, Vector3 pos, int pid = 0);
+        /// <summary>who: which kind of monster it is about.</summary>
+        void Cue(Fx k, Vector3 pos, int pid, MonsterKind who);
         void Grabbed(Monster m, int pid);
     }
 
@@ -43,6 +44,8 @@ namespace BeyondApe.Core
         public abstract MonsterKind Kind { get; }
         public abstract float Height { get; }
         public Vector3 pos, look;
+        /// <summary>It has been sent away, or the player who was it has stopped being it. Its place is free for another.</summary>
+        public bool gone;
         public float yaw, speed;
         public MonsterState state = MonsterState.Roam;
         /// <summary>Player it is interested in, or 0.</summary>
@@ -67,7 +70,7 @@ namespace BeyondApe.Core
 
         protected void Set(MonsterState s) { if (s != state) { state = s; since = w.Time; goal = new Vector3(1e9f, 0, 0); } }
         /// <summary>Hands full, or seeing stars.</summary>
-        protected bool Busy => state == MonsterState.Grab || state == MonsterState.Maul || state == MonsterState.Feed || state == MonsterState.Stunned;
+        public bool Busy => state == MonsterState.Grab || state == MonsterState.Maul || state == MonsterState.Feed || state == MonsterState.Stunned;
         /// <summary>Seconds in the current state.</summary>
         protected float T => w.Time - since;
         protected Prey Free(int pid) { foreach (Prey p in w.Prey) if (p.pid == pid && p.free) return p; return null; }
@@ -143,7 +146,7 @@ namespace BeyondApe.Core
         }
         protected void Seize(Prey p) { victim = target = p.pid; Set(MonsterState.Grab); w.Grabbed(this, p.pid); }
         /// <summary>Knocked off its victim by a rescuer.</summary>
-        public virtual void Stun() { victim = 0; Set(MonsterState.Stunned); w.Cue(Fx.Stun, pos); }
+        public virtual void Stun() { victim = 0; Set(MonsterState.Stunned); w.Cue(Fx.Stun, pos, 0, Kind); }
         /// <summary>Nobody stopped it.</summary>
         public void Maul() => Set(MonsterState.Maul);
         /// <summary>It crouches over what it has done for a while, which is everyone else's chance to get away.</summary>
@@ -237,7 +240,7 @@ namespace BeyondApe.Core
                 target = pick.pid; seen = pick.head; stare = 0;
                 float bold = anger + peeks * 0.28f + w.Difficulty * 0.12f;
                 if (Dist(pick) < 5 || bold > 0.9f || cool > 0) Charge(pick);
-                else { Set(MonsterState.Stalk); spot = null; w.Cue(Fx.Notice, pos, pick.pid); }
+                else { Set(MonsterState.Stalk); spot = null; w.Cue(Fx.Notice, pos, pick.pid, Kind); }
             }
 
             Prey t = Free(target); float now = w.Time;
@@ -303,7 +306,7 @@ namespace BeyondApe.Core
             {
                 peeks++;
                 if (peeks >= 3 - Mathf.Min(1, w.Difficulty) || w.Rand.Next() < anger) Charge(t);
-                else { Set(MonsterState.Retreat); spot = HiddenFrom(t, 7, 20); w.Cue(Fx.Withdraw, pos, t.pid); }
+                else { Set(MonsterState.Retreat); spot = HiddenFrom(t, 7, 20); w.Cue(Fx.Withdraw, pos, t.pid, Kind); }
                 return;
             }
             if (d < 4.2f || T > 22) { Charge(t); return; }
@@ -329,7 +332,7 @@ namespace BeyondApe.Core
             Watch(lost < 0.5f ? t.head : seen, dt, 9);
             bool high = t.head.y - pos.y > 2.35f || w.Nav.Nearest(t.head.x, t.head.z, 1.2f) < 0;
             if (high && d < 3) { Set(MonsterState.Reach); stuckLow = 0; return; }
-            if (lost > 3.2f || T > 34) { lost = 0; searches = 0; Set(MonsterState.Search); w.Cue(Fx.Lost, pos); return; }
+            if (lost > 3.2f || T > 34) { lost = 0; searches = 0; Set(MonsterState.Search); w.Cue(Fx.Lost, pos, 0, Kind); return; }
             // Lead a fleeing target, and with several players about, swing wide to arrive from the side.
             float lead = Mathf.Min(1.1f, d / 9) * (lost < 0.8f ? 1 : 0) + lost * 0.5f;
             Go(dt, new Vector3(seen.x + lastVel.x * lead, 0, seen.z + lastVel.z * lead), ChaseSpeed * (d < 3 ? 1.08f : 1), 7, flank && d > 6 ? Sneak(t) : null, 0.3f);
@@ -356,7 +359,7 @@ namespace BeyondApe.Core
             target = p.pid; seen = p.head; lastVel = p.vel; lost = 0; peeks = 0; cool = 9;
             int free = 0; foreach (Prey q in w.Prey) if (q.free) free++;
             flank = free > 1 && w.Rand.Next() < 0.35f + w.Difficulty * 0.15f;
-            aware[p.pid] = 1.5f; Set(MonsterState.Chase); w.Cue(Fx.Charge, pos, p.pid);
+            aware[p.pid] = 1.5f; Set(MonsterState.Chase); w.Cue(Fx.Charge, pos, p.pid, Kind);
         }
 
         /// <summary>Cells in front of a player cost more, so the route bends around their view.</summary>
@@ -413,7 +416,7 @@ namespace BeyondApe.Core
             loud = s; src = n.pos; target = n.pid;
             if (d < 7 || n.loud > 0.8f)
             {
-                if (state != MonsterState.Chase) { startle = 0.45f - w.Difficulty * 0.1f; w.Cue(Fx.Screech, pos); Set(MonsterState.Chase); }
+                if (state != MonsterState.Chase) { startle = 0.45f - w.Difficulty * 0.1f; w.Cue(Fx.Screech, pos, 0, Kind); Set(MonsterState.Chase); }
                 sniff = 0;
             }
             else if (state != MonsterState.Chase) Set(MonsterState.Investigate);
@@ -436,7 +439,7 @@ namespace BeyondApe.Core
                 case MonsterState.Roam:
                     if (!spot.HasValue) { Prey c = w.Rand.Next() < 0.35f + anger * 0.4f ? RandomFree() : null; spot = w.Nav.Spot(w.Rand, c != null ? c.head : pos, 5, 24); }
                     Watch(pos + Angle.Forward(yaw + Mathf.Sin(now)) * 4 + Vector3.up * 0.6f, dt, 3);
-                    if (!spot.HasValue || Go(dt, spot.Value, 1.35f + anger * 0.9f, 2.2f) || T > 14) { spot = null; Set(MonsterState.Listen); w.Cue(Fx.Listen, pos); }
+                    if (!spot.HasValue || Go(dt, spot.Value, 1.35f + anger * 0.9f, 2.2f) || T > 14) { spot = null; Set(MonsterState.Listen); w.Cue(Fx.Listen, pos, 0, Kind); }
                     break;
                 case MonsterState.Listen:
                     speed = 0; Watch(new Vector3(pos.x + Mathf.Sin(now * 1.1f) * 4, pos.y + 1.4f, pos.z + Mathf.Cos(now * 1.1f) * 4), dt, 2);
@@ -449,7 +452,7 @@ namespace BeyondApe.Core
                 case MonsterState.Chase:
                     Watch(src, dt, 12); startle -= dt;
                     if (startle > 0) { Face(src, dt, 9); speed = 0; break; }
-                    if (Go(dt, src, Fast[w.Difficulty] + anger, 7, null, 0.5f) || T > 9) { Set(MonsterState.Search); sniff = 0; spot = null; w.Cue(Fx.Slam, pos); }
+                    if (Go(dt, src, Fast[w.Difficulty] + anger, 7, null, 0.5f) || T > 9) { Set(MonsterState.Search); sniff = 0; spot = null; w.Cue(Fx.Slam, pos, 0, Kind); }
                     break;
                 case MonsterState.Search:
                     Watch(pos + Angle.Forward(yaw + Mathf.Sin(now * 3) * 1.4f) * 2 + Vector3.up * 0.4f, dt, 6);
@@ -487,7 +490,7 @@ namespace BeyondApe.Core
         public override void Tick(float dt)
         {
             if (Busy) { Holding(dt, 6); return; }
-            if (Observed()) { if (state != MonsterState.Frozen) { Set(MonsterState.Frozen); w.Cue(Fx.Freeze, pos); } speed = 0; unseen = 0; return; }
+            if (Observed()) { if (state != MonsterState.Frozen) { Set(MonsterState.Frozen); w.Cue(Fx.Freeze, pos, 0, Kind); } speed = 0; unseen = 0; return; }
             unseen += dt;
             if (unseen < Grace[w.Difficulty]) return; // a beat of grace for a blink
             Prey t = null; float bs = float.NegativeInfinity;

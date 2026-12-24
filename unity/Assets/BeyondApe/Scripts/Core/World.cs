@@ -10,7 +10,18 @@ namespace BeyondApe.Core
         Default = 0, Carpet = 1, Wallpaper = 2, Concrete = 3, Metal = 4, Tile = 5, Wood = 6, Water = 7, Wet = 8, Climb = 9, Bouncy = 10, Fabric = 11, Glass = 12, Foliage = 13,
     }
 
-    public enum MapId : byte { Yellow = 0, Pipes = 1, Baths = 2 }
+    /// <summary>The three maps of the vote, and the one that is only there to try things out in.</summary>
+    public enum MapId : byte { Yellow = 0, Pipes = 1, Baths = 2, Sandbox = 3 }
+
+    /// <summary>How hard everything is pulled down. The same everywhere, except in the sandbox, where there is a switch for it.</summary>
+    public static class Weight
+    {
+        public const float Normal = 9.81f, Little = 2.9f;
+        /// <summary>Metres per second squared.</summary>
+        public static float Pull = Normal;
+        /// <summary>1 is normal.</summary>
+        public static float Share => Pull / Normal;
+    }
 
     public struct SweepHit
     {

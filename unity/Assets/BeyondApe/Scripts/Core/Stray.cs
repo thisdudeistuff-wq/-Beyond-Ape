@@ -29,13 +29,18 @@ namespace BeyondApe.Core
         /// <summary>One step of the clock. Before the hunt has begun there is no game yet, and it just looks around.</summary>
         public void Tick(float dt)
         {
-            clock += dt; think -= dt; rest -= dt; GamePlayer me = Me; Vector3 was = pos; float want = 0; torch = me != null && !me.beast && game.Lit(nav.ZoneAt(pos)) < 0.3f; size += ((me != null && me.beast && !me.masked ? me.body.Size : 1) - size) * Mathf.Min(1, dt * 3);
+            clock += dt; think -= dt; rest -= dt; GamePlayer me = Me; Vector3 was = pos; if (me != null) me.stray = true; float want = 0; torch = me != null && !me.beast && game.Lit(nav.ZoneAt(pos)) < 0.3f; size += ((me != null && me.beast && !me.masked ? me.body.Size : 1) - size) * Mathf.Min(1, dt * 3);
             if (me == null) want = Idle(dt);
+            else if (me.toss != null && me.status != PlayerState.Dead && me.status != PlayerState.Lost) { Tumble(me, dt); return; }
             else if (me.status == PlayerState.Held || me.status == PlayerState.Dying) { Caught(me, dt); return; }
             else if (me.status != PlayerState.Alive) { speed = 0; vel = Vector3.zero; return; }
+            else if (game.Has(SandFlag.Still)) want = 0;
             else if (me.beast) want = game.Loose && me.body.Able ? Hunt(me, dt) : 0;
+            else if (me.mood == Mood.Stand) want = Wait(me, dt);
+            else if (me.mood == Mood.Wander) want = Stroll(me);
+            else if (me.mood == Mood.Fight) want = Brave(me);
             else want = Survive(me, dt);
-            Move(dt, want); vel = dt > 0 ? (pos - was) / dt : Vector3.zero; Pose(dt, was);
+            if (me != null && me.beast && !game.Has(SandFlag.Still)) Hurl(me); if (flew) Land(); Move(dt, want); vel = dt > 0 ? (pos - was) / dt : Vector3.zero; Pose(dt, was);
         }
 
         private float Idle(float dt) { if (rest < 0) { if (!spot.HasValue) spot = nav.Spot(rand, pos, 0.8f, 3); if (spot.HasValue && !Near(spot.Value, 0.5f)) { goal = spot.Value; return 1.1f; } spot = null; rest = 2 + rand.Next() * 5; } yaw += Mathf.Sin(clock * 0.7f) * dt * 0.5f; return 0; }
@@ -45,14 +50,15 @@ namespace BeyondApe.Core
         private float Survive(GamePlayer me, float dt)
         {
             if (game.Time < me.shakenUntil) { speed = 0; scared = Mathf.Max(scared, 2); return 0; } GamePlayer worst = null; float near = 15; foreach (GamePlayer q in game.players.Values) { if (!q.beast || q.masked || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; if (d > 2.4f && game.Time < q.veiledUntil) continue; if (d < near && (d < 4 || nav.Sees(head, q.prey.head))) { near = d; worst = q; } }
+            foreach (Monster m in game.monsters) { if (m is Beast || m.gone) continue; Vector3 c = m.pos + Vector3.up * (m.Height * 0.7f); float d = (c - head).magnitude; if (d < near && (d < 4 || nav.Sees(head, c))) { near = d; worst = null; if (scared <= 0) { spot = null; wait = 0.25f + rand.Next() * 0.45f; } scared = 3.5f + rand.Next() * 2; seen = c; } } // the monsters of the maps are only ever here in the sandbox
             if (worst != null) { if (scared <= 0) { spot = null; wait = 0.25f + rand.Next() * 0.45f; } scared = 3.5f + rand.Next() * 2; seen = worst.prey.head; } // it takes a moment to understand what you are looking at
             if (scared > 0)
             {
                 scared -= dt; wait -= dt; if (wait > 0) return 0; if (!spot.HasValue || Near(spot.Value, 0.9f) || think < 0 && Angle.Flat(spot.Value, seen) < 7) { think = 1.2f; spot = Away(seen); }
-                if (worst != null && near < 5 && acted < clock && Throw(me, worst)) acted = clock + 6; if (spot.HasValue) { goal = spot.Value; return 3.6f; } return 3;
+                if (worst != null && near < 5 && acted < clock && Throw(worst.prey.head)) acted = clock + 6; if (spot.HasValue) { goal = spot.Value; return 3.6f; } return 3;
             }
             Entity exit = null; foreach (Entity e in game.entities) if (e.kind == EntityKind.Exit) exit = e;
-            if (game.LiftOpen) { goal = exit.pos; if (Near(exit.pos, 0.5f)) return 0; return 4; }
+            if (exit != null && game.LiftOpen) { goal = exit.pos; if (Near(exit.pos, 0.5f)) return 0; return 4; }
             foreach (GamePlayer q in game.players.Values) if (q.status == PlayerState.Dead && q.remains != null && q.remains.state == 0 && game.mode != GameMode.Infection && Near(q.remains.pos, 16)) { goal = q.remains.pos; if (Near(goal, 1)) game.Use(pid, q.remains.id); return 3; }
             if (rest > 0) { if (rest % 6 > 3 && spot.HasValue && !Near(spot.Value, 0.8f)) { goal = spot.Value; return 1.6f; } yaw += Mathf.Sin(clock * 1.3f + pid) * dt * 1.6f; return 0; }
             if (game.mode != GameMode.Infection && !game.LiftCalled)
@@ -60,8 +66,28 @@ namespace BeyondApe.Core
                 Entity e = chore >= 0 ? game.entities[chore] : null; if (e == null || e.state != 0) { chore = Pick(); if (chore < 0) return Roam() + 0.6f; e = game.entities[chore]; }
                 goal = e.pos; if (Angle.Flat(e.pos, pos) < 1.2f || path.Count == 0 && Near(goal, 2.2f)) { hands[1] = e.pos; lift[1] = 0; Tell(0); game.Use(pid, e.id); chore = -1; rest = 12 + rand.Next() * 18; return 0; } if (think < -14) { think = 3; chore = -1; } return 2.3f;
             }
-            if (game.LiftCalled && !Near(exit.pos, 9)) { goal = exit.pos; return 2.8f; }
+            if (exit != null && game.LiftCalled && !Near(exit.pos, 9)) { goal = exit.pos; return 2.8f; }
             return Roam();
+        }
+        // ---- moods, for the sandbox ---------------------------------------------------------------------------------------
+        /// <summary>Stays where it was put, and looks at whoever comes near.</summary>
+        private float Wait(GamePlayer me, float dt)
+        {
+            if (game.Time < me.shakenUntil) return 0; float near = 6; Vector3? at = null; foreach (GamePlayer q in game.players.Values) { float d = (q.prey.head - head).magnitude; if (q.stray || q.status != PlayerState.Alive || d > near) continue; near = d; at = q.prey.head; }
+            float want = at.HasValue ? Angle.Towards(pos, at.Value) : yaw + Mathf.Sin(clock * 0.6f + pid) * 0.1f, by = Angle.Wrap(want - yaw); yaw = Angle.Wrap(yaw + Mathf.Clamp(by, -2.2f * dt, 2.2f * dt)); return 0;
+        }
+        /// <summary>Has seen worse. Wanders about whatever is going on, and stops now and then.</summary>
+        private float Stroll(GamePlayer me) { if (game.Time < me.shakenUntil) return 0; if (rest > 0 && rest % 5 < 2) return 0; if (rest < -9) rest = 4; return Roam() * 0.85f; }
+        /// <summary>Goes for the nearest monster: throws what is lying about, and slaps it once it is close enough.</summary>
+        private float Brave(GamePlayer me)
+        {
+            if (game.Time < me.shakenUntil) return 0; Vector3 at = default; float near = 24; int seat = 0, id = -1; foreach (GamePlayer q in game.players.Values) { float d = (q.prey.head - head).magnitude; if (!q.beast || q.masked || q.status != PlayerState.Alive || d > near) continue; near = d; at = q.prey.head; seat = q.pid; id = -1; }
+            foreach (Monster m in game.monsters) { Vector3 c = m.pos + Vector3.up * (m.Height * 0.55f); float d = (c - head).magnitude; if (m.gone || m is Beast || d > near) continue; near = d; at = c; id = m.id; seat = 0; }
+            if (seat == 0 && id < 0) return Roam(); goal = at; if (acted < clock)
+            {
+                if (near > 2.4f && near < 9 && Throw(at)) acted = clock + 2.5f; else if (near < 2.3f) { hands[1] = Vector3.Lerp(head, at, 0.8f); lift[1] = 0; Tell(0); if (seat > 0) game.Slapped(pid, seat, 3); else game.Hit(pid, id, 3); acted = clock + 0.9f + rand.Next() * 0.5f; }
+            }
+            return near > 1.15f ? 3.5f : 0;
         }
         private float Roam() { if (!spot.HasValue || Near(spot.Value, 0.8f)) { spot = nav.Spot(rand, pos, 5, 22); rest = rand.Next() * 5; } if (spot.HasValue) goal = spot.Value; return 2; }
         /// <summary>The nearest piece of amber it has noticed. It does not know where the others are.</summary>
@@ -76,9 +102,9 @@ namespace BeyondApe.Core
             return best;
         }
         /// <summary>Some of them keep their nerve and throw what is lying about.</summary>
-        private bool Throw(GamePlayer me, GamePlayer at)
+        private bool Throw(Vector3 at)
         {
-            foreach (Item i in game.items) if (i.kind == ItemKind.Bottle && i.state == ItemState.Rest && (i.pos - head).sqrMagnitude < 2.2f) { hands[0] = i.pos; Tell(0); if (!game.Take(pid, i.id, 0)) return false; Vector3 h = head + Vector3.up * 0.2f, d = at.prey.head - h; float t = d.magnitude / 9; game.Drop(pid, i.id, h, d / Mathf.Max(0.1f, t) + Vector3.up * (4.9f * t)); return true; }
+            foreach (Item i in game.items) if (i.kind == ItemKind.Bottle && i.state == ItemState.Rest && (i.pos - head).sqrMagnitude < 2.2f) { hands[0] = i.pos; Tell(0); if (!game.Take(pid, i.id, 0)) return false; Vector3 h = head + Vector3.up * 0.2f, d = at - h; float t = d.magnitude / 9; game.Drop(pid, i.id, h, d / Mathf.Max(0.1f, t) + Vector3.up * (Weight.Pull / 2 * t)); return true; }
             return false;
         }
         private void Caught(GamePlayer me, float dt)
@@ -87,10 +113,27 @@ namespace BeyondApe.Core
             for (int i = 0; i < 2; i++) { hands[i] = head + Angle.Turned(yaw, new Vector3((i == 1 ? 0.25f : -0.25f) + Mathf.Sin(clock * 17 + i * 2) * 0.09f, -0.12f + Mathf.Sin(clock * 23 + i) * 0.14f, 0.28f + Mathf.Sin(clock * 14 + i) * 0.1f)); down[i] = false; } Tell(0);
         }
 
+        // ---- thrown, and throwing ----------------------------------------------------------------------------------------
+        private bool flew; private float hurlAt = -1;
+        private void Tumble(GamePlayer me, float dt)
+        {
+            flew = true; float t = game.Time - me.tossAt; head = me.toss.Eyes(t); vel = me.toss.Speed(t); pos = new Vector3(head.x, pos.y, head.z); Vector3 f = vel; f.y = 0; if (f.sqrMagnitude > 0.1f) { yaw = Mathf.Atan2(-f.x, -f.z); fwd = -f.normalized; }
+            for (int i = 0; i < 2; i++) { hands[i] = head + Angle.Turned(yaw, new Vector3((i == 1 ? 0.42f : -0.42f) + Mathf.Sin(clock * 15 + i * 2) * 0.12f, 0.12f + Mathf.Sin(clock * 19 + i) * 0.2f, 0.25f)); down[i] = false; } Tell(0);
+        }
+        /// <summary>Back on the floor, wherever that is.</summary>
+        private void Land() { flew = false; int c = nav.Nearest(head.x, head.z, 5); float y = yaw; Put(c >= 0 ? nav.CellPos(c) : pos, y); scared = 5; }
+        /// <summary>Sometimes a monster nobody is playing would rather throw what it has. It looks for a wall.</summary>
+        private void Hurl(GamePlayer me)
+        {
+            if (me.body.state != MonsterState.Grab) { hurlAt = -1; return; } if (hurlAt < 0) hurlAt = rand.Next() < 0.42f ? game.Time + 0.7f + rand.Next() * 0.6f : float.MaxValue; if (game.Time < hurlAt) return; hurlAt = float.MaxValue; float best = -1, way = yaw;
+            for (int i = 0; i < 9; i++) { float a = yaw + (i - 4) * 0.35f; bool wall = nav.world.Sweep(head, 0.2f, Angle.Forward(a) * 7, 0, out SweepHit h); float s = (wall && h.distance > 1.2f ? 7 - h.distance : 0) + rand.Next() * 2.5f; if (s > best) { best = s; way = a; } }
+            Tell(0); game.Fling(pid, (Angle.Forward(way) * (8.5f + rand.Next() * 3) + Vector3.up * (1 + rand.Next() * 1.6f)) * me.body.Info.throws);
+        }
+
         // ---- hunting ----------------------------------------------------------------------------------------------------
         private float Hunt(GamePlayer me, float dt)
         {
-            GamePlayer best = null; float bs = 1e9f; foreach (GamePlayer q in game.players.Values) { if (q.beast || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; bool see = d < (me.first ? 20 : 11) && nav.Sees(head, q.prey.head); float s = d * (see ? 1 : 2.4f) - (q.pid == prey ? 4 : 0); if (see && s < bs) { bs = s; best = q; } }
+            GamePlayer best = null; float bs = 1e9f; foreach (GamePlayer q in game.players.Values) { if (q.beast || q.ghost || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; bool see = d < (me.first ? 20 : 11) && nav.Sees(head, q.prey.head); float s = d * (see ? 1 : 2.4f) - (q.pid == prey ? 4 : 0); if (see && s < bs) { bs = s; best = q; } }
             if (me.masked) return Prowl(me, best); if (best != null) { prey = best.pid; seen = best.prey.head; lost = 0; } else lost += dt;
             if (best != null)
             {
@@ -111,7 +154,7 @@ namespace BeyondApe.Core
             if (near != null) { int others = 0; foreach (GamePlayer q in game.players.Values) if (!q.beast && q != near && q.status == PlayerState.Alive && (q.prey.head - near.prey.head).magnitude < 7) others++; if (others == 0 && (near.prey.head - head).magnitude < 4.5f && rest < 0 && game.Use(pid, Power.Mask)) { prey = near.pid; seen = near.prey.head; return 0; } if (rest < 0) { goal = near.prey.head; return (near.prey.head - head).magnitude > 2 ? 2.4f : 0; } }
             return Roam();
         }
-        private GamePlayer Anyone() { var l = new List<GamePlayer>(); foreach (GamePlayer q in game.players.Values) if (!q.beast && q.status == PlayerState.Alive) l.Add(q); return l.Count == 0 ? null : l[rand.Range(l.Count)]; }
+        private GamePlayer Anyone() { var l = new List<GamePlayer>(); foreach (GamePlayer q in game.players.Values) if (!q.beast && !q.ghost && q.status == PlayerState.Alive) l.Add(q); return l.Count == 0 ? null : l[rand.Range(l.Count)]; }
 
         // ---- getting about ------------------------------------------------------------------------------------------------
         private Vector3 planned = new Vector3(1e9f, 0, 0);

@@ -325,7 +325,39 @@ def bleed_board():
     for i, v in enumerate(VALVES): u.icon('shape_' + v[3], X + S + 52, 146 + i * 66, 40, v[1]); u.text(v[0], X + S + 92, 146 + i * 66, 38)
     return u, dict(shapes=sh, ticks=tk, names=nm, plan=raw, pins=pins, here=n)
 
-SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud)
+# ================================================================================================ the sandbox
+ACTS = 'Ape Crowd Monster Beast Become Switch Ghost Pins Press Under Cannon Load Take Clean Empty Reset'.split()
+def _keys(u, K, x, y, w, h, l, size, gap=10):
+    """A row of buttons. l = [(words, what it asks for, number[, style[, icon]])]"""
+    bw = (w + gap) / len(l)
+    for i, (t, a, n, *k) in enumerate(l): b = u.button(t, x + i * bw, y, bw - gap, h, k[0] if k else 'plain', size, k[1] if len(k) > 1 else None); K.append(dict(button=b, act=ACTS.index(a), n=n))
+APES = [('Stands there', 'Ape', 0), ('Walks around', 'Ape', 1), ('Runs away', 'Ape', 2), ('Fights back', 'Ape', 3), ('A crowd', 'Crowd', 9, 'plain', 'people')]
+OLD = [('The Lank', 'Monster', 0, 'plain', 'skull'), ('The Hark', 'Monster', 1, 'plain', 'skull'), ('The Bather', 'Monster', 2, 'plain', 'skull')]
+NEW = [('The Howler', 'Beast', 0, 'plain', 'claw'), ('The Skulk', 'Beast', 1, 'plain', 'claw'), ('The Goliath', 'Beast', 2, 'plain', 'claw')]
+SELF = [('An ape', 'Become', 0), ('The Howler', 'Become', 1), ('The Skulk', 'Become', 2), ('The Goliath', 'Become', 3)]
+WORLD_ = [('Freeze', 'Switch', 0), ('Slow motion', 'Switch', 1), ('Low gravity', 'Switch', 2), ('Lights out', 'Switch', 3), ('Fast powers', 'Switch', 4), ('Refill', 'Switch', 5)]
+TAKE = [('The head', 'Take', 1), ('An arm', 'Take', 2), ('Both arms', 'Take', 4), ('At the waist', 'Take', 5), ('Down the middle', 'Take', 6), ('Flat', 'Take', 0)]
+def _sand(name, title, metres, px, rows, top=104, label=250, size=32):
+    """rows = [(what it is about, how tall, [buttons])]; a row without words uses the whole width."""
+    u = Ui(name, px, metres, 'SandBoard'); X, W = 36, u.w - 72; u.box(X, 22, 12, 60, ACCENT, 4, name='Mark'); u.text(title, X + 30, 52, 54, kind='Head', max=W * .6, name='Heading'); crowd = u.text('1 ape, 0 monsters', X + W, 52, 34, DIM, align='right', max=W * .38, name='Crowd'); K = []; y = top; free = (u.h - top - 26 - sum(r[1] for r in rows)) / max(1, len(rows) - 1)
+    for t, h, l in rows:
+        if t: u.text(t, X, y + h / 2, 30, 'd8c98a', max=label - 16, name=t)
+        if l == 'gore': g = u.choice(['Tame', 'Wild', 'Savage'], X + label, y, (W - label) * .56, h, size, 10); u.script.set(gore=g); _keys(u, K, X + label + (W - label) * .58, y, (W - label) * .42, h, [('Nothing can hurt me', 'Ghost', 0)], size)
+        else: x = label if t else 0; _keys(u, K, X + x, y, W - x, h, l, size)
+        y += h + free
+    u.script.set(keys=K, crowd=crowd); return u
+def sand_floor(): return _sand('Sand Floor Board', 'Test Floor', 2.6, (1560, 936), [('Bring in apes', 112, APES), ('Bring in monsters', 112, OLD), ('Monster apes', 112, NEW), ('Turn me into', 112, SELF), ('The place', 100, WORLD_), ('', 96, [('Nothing can hurt me', 'Ghost', 0), ('Clean up the blood', 'Clean', 0, 'plain', 'check'), ('Send everyone away', 'Empty', 0, 'danger', 'cross')])], size=30)
+def sand_control(): return _sand('Sand Control Board', 'Control', 3.0, (1800, 1080), [('Bring in apes', 112, APES), ('Bring in monsters', 112, OLD), ('Monster apes', 112, NEW), ('Turn me into', 112, SELF), ('The place', 112, WORLD_), ('Gore, just for me', 104, 'gore'), ('', 104, [('Take the nearest one apart', 'Take', 5, 'plain', 'skull'), ('Clean up the blood', 'Clean', 0, 'plain', 'check'), ('Send everyone away', 'Empty', 0, 'danger', 'cross'), ('Reset everything', 'Reset', 0, 'danger', 'back')])], label=290, size=34)
+def sand_range(): return _sand('Sand Range Board', 'The Range', 2.6, (1560, 936), [('', 190, [('Load an ape and fire', 'Load', 0, 'main', 'flag'), ('Fire the cannon', 'Cannon', 0, 'danger')]), ('', 150, [('Set up the pins', 'Pins', 0, 'plain', 'people'), ('One standing ape', 'Ape', 0, 'plain', 'plus')]), ('Turn me into', 120, SELF), ('The place', 120, [('Low gravity', 'Switch', 2), ('Slow motion', 'Switch', 1), ('Refill', 'Switch', 5)]), ('', 104, [('Clean up the blood', 'Clean', 0, 'plain', 'check'), ('Send everyone away', 'Empty', 0, 'danger', 'cross')])], size=36)
+def sand_press(): return _sand('Sand Press Board', 'The Press', 2.6, (1560, 936), [('', 200, [('Put an ape under it', 'Under', 0, 'plain', 'plus'), ('Drop the press', 'Press', 0, 'main')]), ('Take one apart', 128, TAKE[:3]), ('The nearest ape', 128, TAKE[3:]), ('The place', 116, [('Slow motion', 'Switch', 1), ('Low gravity', 'Switch', 2), ('Refill', 'Switch', 5)]), ('', 104, [('Clean up the blood', 'Clean', 0, 'plain', 'check'), ('Send everyone away', 'Empty', 0, 'danger', 'cross')])], size=36)
+def sand_copy(): return _sand('Sand Copy Board', 'The Copy', 2.2, (1320, 792), [('Let one loose', 140, OLD), ('With company', 116, [('Walks around', 'Ape', 1), ('Runs away', 'Ape', 2), ('A crowd', 'Crowd', 2, 'plain', 'people')]), ('The place', 116, [('Lights out', 'Switch', 3), ('Freeze', 'Switch', 0), ('Slow motion', 'Switch', 1)]), ('', 104, [('Nothing can hurt me', 'Ghost', 0), ('Send everyone away', 'Empty', 0, 'danger', 'cross')])], size=32)
+def sand_gate():
+    """The screen of the gate in the lobby."""
+    u = Ui('Sand Gate Screen', (1140, 920), 1.90, 'SandGate'); W = u.w - 80; u.text('Test anything', u.w / 2, 78, 78, kind='Head', align='center', max=W, name='Heading'); line = u.wrap('Bring in apes and monsters. Be any monster. Throw things. Nothing in there counts.', 40, 152, W, 38, TEXT, 48, 'Label', lines=3, name='Line'); R = []
+    for i, (ic, t) in enumerate((('people', 'Apes that stand, run or fight'), ('skull', 'All three monsters from the maps'), ('claw', 'All three monster apes, unlocked'), ('flag', 'A press, a cannon and launch pads'))): y = 350 + i * 66; u.icon(ic, 72, y, 46, ACCENT, f'Mark {i + 1}'); u.text(t, 118, y, 38, max=W - 90, name=f'Thing {i + 1}')
+    e = u.button('Open the sandbox', 40, 610, W, 124, 'danger', 50); j = u.button('Join an open one', 40, 750, W, 78, size=36, icon='people'); n = u.text('You go first. Anyone here can follow.', u.w / 2, 868, 30, DIM, align='center', max=W, name='Note'); u.script.set(enter=e, join=j, line=line, note=n); return u
+
+SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandGate=sand_gate)
 def build():
     out = {}
     for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()

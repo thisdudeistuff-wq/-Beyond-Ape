@@ -30,7 +30,7 @@ namespace BeyondApe.Core
         public float Size => Info.size;
         public override MonsterKind Kind => MonsterKind.Beast;
         public override float Height => 0.895f * Size;
-        public readonly GamePlayer me; internal bool gone;
+        public readonly GamePlayer me;
         protected override float Feeds => 1.5f;
 
         public Beast(int id, IMonsterWorld w, GamePlayer me) : base(id, w, me.prey.head) { this.me = me; state = MonsterState.Idle; }
@@ -38,7 +38,9 @@ namespace BeyondApe.Core
         public bool Able => !Busy && me.status == PlayerState.Alive;
         public bool Stunned => state == MonsterState.Stunned;
         public void Take(Prey p) => Seize(p);
-        public override void Stun() { victim = 0; Set(MonsterState.Stunned); w.Cue(Fx.Stun, pos + Vector3.up, me.pid); }
+        /// <summary>Its hands are empty again.</summary>
+        public void Loose() { victim = 0; if (state != MonsterState.Stunned) Set(MonsterState.Roam); }
+        public override void Stun() { victim = 0; Set(MonsterState.Stunned); w.Cue(Fx.Stun, pos + Vector3.up, me.pid, Kind); }
 
         public override void Tick(float dt)
         {
@@ -63,8 +65,7 @@ namespace BeyondApe.Core
         public int Needs { get; private set; }
         private int found; private bool loose, called;
         /// <summary>Deaths until somebody stays dead in this kind of round.</summary>
-        public int LivesHere => mode == GameMode.Expedition ? Lives : mode == GameMode.TwoPlayers ? 2 : 1;
-        private float Holds => Hunt ? 1.7f : HoldFor;
+        public int LivesHere => mode == GameMode.Expedition ? Lives : mode == GameMode.TwoPlayers ? 2 : Sandbox ? int.MaxValue : 1;
         public int Beasts { get { int n = 0; foreach (GamePlayer p in players.Values) if (p.beast) n++; return n; } }
         /// <summary>People the beasts have not finished with.</summary>
         public int Left => Active();
@@ -79,22 +80,22 @@ namespace BeyondApe.Core
             Needs = Mathf.Min(MostAmber, 6 + Active()); Goal();
         }
         /// <summary>Make somebody one of the monsters. The caller tells the others.</summary>
-        private void Become(GamePlayer p, bool first)
+        private void Become(GamePlayer p, bool first, BeastKind? kind = null)
         {
-            p.beast = true; p.first = first; p.kind = host.KindOf(p.pid); p.status = PlayerState.Alive; p.prey.free = false; LetGo(p.pid); p.body = new Beast(monsters.Count, this, p); monsters.Add(p.body); Roll();
-            for (int i = 0; i < 4; i++) if (first) p.ready[i] = Time + Head; else Wait(p, (Power)i, 1.5f);
+            p.beast = true; p.first = first; p.kind = kind ?? host.KindOf(p.pid); p.status = PlayerState.Alive; p.prey.free = false; LetGo(p.pid); int at = Slot(); p.body = new Beast(at, this, p); Fill(p.body); Roll();
+            for (int i = 0; i < 4; i++) if (first && !Sandbox) p.ready[i] = Time + Head; else Wait(p, (Power)i, Sandbox ? 0.4f : 1.5f);
         }
         private int SomeFace(GamePlayer me) { var l = new List<int>(); foreach (GamePlayer p in players.Values) if (!p.beast) l.Add(p.pid); return l.Count == 0 ? me.pid : l[Rand.Range(l.Count)]; }
 
         /// <summary>Someone who was caught gets up again on the other side.</summary>
         private void Rise(GamePlayer p)
         {
-            p.backAt = 0; if (p.remains != null) Changed(p.remains, 2); Vector3 at = p.remains != null ? p.remains.pos : p.prey.head; p.remains = null; Become(p, false); host.RoleChanged(p); host.Returned(p.pid, 0, at + Vector3.up * 1.2f, Mathf.Atan2(p.prey.fwd.x, p.prey.fwd.z)); host.Cue(Fx.Rise, at, 0, 0, p.pid); MakeNoise(at, 1, 0, NoiseKind.Machine); Goal(); Verdict();
+            p.backAt = 0; if (p.remains != null) { Changed(p.remains, 2); Gather(p.remains.id); } Vector3 at = p.remains != null ? p.remains.pos : p.prey.head; p.remains = null; Become(p, false); host.RoleChanged(p); host.Returned(p.pid, 0, at + Vector3.up * 1.2f, Mathf.Atan2(p.prey.fwd.x, p.prey.fwd.z)); host.Cue(Fx.Rise, at, 0, 0, p.pid); MakeNoise(at, 1, 0, NoiseKind.Machine); Goal(); Verdict();
         }
 
         private Objective HuntGoal()
         {
-            Objective O(string t, string h, int done, int total, int s) => new Objective { title = t, hint = h, done = done, total = total, stage = s }; int left = Left; string who = left == 1 ? "One of you is left." : left + " of you are left.";
+            Objective O(string t, string h, int done, int total, int s) => new Objective { title = t, hint = h, done = done, total = total, stage = s }; if (Sandbox) return O(Catalog.Ground.title, Catalog.Ground.blurb, 0, 0, 0); int left = Left; string who = left == 1 ? "One of you is left." : left + " of you are left.";
             if (mode == GameMode.Infection) return O("Stay an ape", who + " Whoever is caught joins the hunt.", 0, 0, 0);
             if (doorOpen) return O("Get in the lift", who + " It will not wait for long.", 0, 0, 2);
             if (called) return O("Hold on until the lift arrives", who, 0, 0, 1);
@@ -119,7 +120,7 @@ namespace BeyondApe.Core
         /// <summary>A bottle that hits a beast on its way stuns it, and frees whoever it was holding.</summary>
         private void Struck(Item i)
         {
-            float t = Time - (i.lands - i.flight); if (t < 0.05f || i.vel.sqrMagnitude < 9) return; Vector3 at = i.from + i.vel * t + Vector3.down * (4.905f * t * t);
+            float t = Time - (i.lands - i.flight); if (t < 0.05f || i.vel.sqrMagnitude < 9) return; Vector3 at = i.from + i.vel * t + Vector3.down * (Weight.Pull / 2 * t * t);
             foreach (Monster m in monsters) if (m is Beast b && !b.gone && !b.me.masked && b.me.status == PlayerState.Alive && !b.Stunned && b.state != MonsterState.Maul && ((at - b.me.prey.head).sqrMagnitude < 0.64f || (at - (b.me.prey.head + Vector3.down * 0.7f)).sqrMagnitude < 0.64f)) { Shatter(i, at); if (Shrugs(b.me, true)) return; if (b.state == MonsterState.Grab) Interrupt(b, 0); else b.Stun(); return; }
         }
         /// <summary>A disguise does not cover the eyes: a lamp held on them for a moment lights them up for everyone.</summary>
@@ -130,7 +131,7 @@ namespace BeyondApe.Core
         }
         private void PutOn(GamePlayer p) { p.masked = true; p.face = SomeFace(p); p.litFor = 0; Wait(p, Power.Mask, 18); host.RoleChanged(p); host.Cue(Fx.Mask, p.prey.head, 0, 0, p.pid); }
         private void TakeOff(GamePlayer p) { p.masked = false; p.unmaskedAt = Time; Wait(p, Power.Mask, 6); host.RoleChanged(p); host.Cue(Fx.Reveal, p.prey.head, 0, 0, p.pid); }
-        private void Wait(GamePlayer p, Power k, float s) { p.ready[(int)k] = Time + s; host.PowerUsed(p.pid, k, s); }
+        private void Wait(GamePlayer p, Power k, float s) { if (Has(SandFlag.Quick)) s = Mathf.Min(s, 0.5f); p.ready[(int)k] = Time + s; host.PowerUsed(p.pid, k, s); }
 
         /// <summary>The Skulk can be seen again.</summary>
         private void Unveil(GamePlayer p) { if (p.veiledUntil <= 0) return; p.veiledUntil = 0; host.Cue(Fx.Appear, p.prey.head, 0, 0, p.pid); }
@@ -163,7 +164,7 @@ namespace BeyondApe.Core
         private void Darken(Vector3 h, int pid)
         {
             host.Cue(Fx.Dread, h, 6, 0, pid); int z = Nav.ZoneAt(h); if (z <= 0 || z >= power.Length || darkZones.Contains(z) || Lit(z) <= 0.5f) return;
-            SetPower(z, 0.02f); host.Cue(Fx.Blackout, h, 0, z); After(7, () => { SetPower(z, 1); host.Cue(Fx.Relight, Vector3.zero, 0, z); });
+            SetPower(z, 0.02f); host.Cue(Fx.Blackout, h, 0, z); After(7, () => { SetPower(z, Usual); host.Cue(Fx.Relight, Vector3.zero, 0, z); });
         }
         /// <summary>The Skulk speaks, and whoever is nearest hears it right behind them. Now both of them know.</summary>
         private void Murmur(GamePlayer p)
@@ -193,20 +194,20 @@ namespace BeyondApe.Core
         /// <summary>A beast's hand closed on somebody, or both did. Without a word about where, it is up to chance.</summary>
         public bool Seize(int pid, int who, Grip left = Grip.None, Grip right = Grip.None)
         {
-            if (!Hunter(pid, out GamePlayer p) || p.masked || !players.TryGetValue(who, out GamePlayer q) || q.beast || q.status != PlayerState.Alive || mode == GameMode.Shapeshifter && Time - p.unmaskedAt < 1.1f) return false;
+            if (!Hunter(pid, out GamePlayer p) || p.masked || !players.TryGetValue(who, out GamePlayer q) || q.beast || q.ghost || q.status != PlayerState.Alive || mode == GameMode.Shapeshifter && Time - p.unmaskedAt < 1.1f) return false;
             Vector3 a = p.prey.head, b = q.prey.head; if ((a - b).sqrMagnitude > 2.7f * 2.7f || !Nav.Sees(a, b)) return false; q.gripL = left <= Grip.Waist ? left : Grip.None; q.gripR = right <= Grip.Waist ? right : Grip.None; Unveil(p); p.struckAt = -9; p.body.Take(q.prey); return true;
         }
         /// <summary>One player slapped another. Friends may; a beast's victim is let go; a disguise whose eyes are showing comes off.</summary>
         public void Slapped(int pid, int who, float speed)
         {
             if (!Acting(pid, out GamePlayer p) || p.beast || speed < 1.6f || !players.TryGetValue(who, out GamePlayer q) || !q.beast || q.status != PlayerState.Alive || (p.prey.head - q.prey.head).sqrMagnitude > 9) return; host.Cue(Fx.Smack, q.prey.head + Vector3.down * 0.3f);
-            if (q.masked) { if (Time < q.eyesUntil) { TakeOff(q); q.body.Stun(); p.rescues++; } return; } Unveil(q); if (q.body.state == MonsterState.Grab && !Shrugs(q, false)) Interrupt(q.body, pid);
+            if (q.masked) { if (Time < q.eyesUntil) { TakeOff(q); q.body.Stun(); p.rescues++; } return; } Unveil(q); if (q.body.state == MonsterState.Grab && !Shrugs(q, false)) Interrupt(q.body, pid); else if (p.stray && p.mood == Mood.Fight && Sandbox && q.body.Able && Rand.Next() < 0.35f && !Shrugs(q, true)) q.body.Stun(); // the ones that fight back mean it
         }
 
         private ResultRow HuntScore(GamePlayer p, bool win, bool escaped)
         {
             float k = 1 + Difficulty * 0.35f; bool good = p.beast ? !win : escaped; int coins = p.beast ? p.kills * 22 + (good ? 60 : 10) : p.shards * 6 + p.rescues * 15 + (escaped ? 80 : 0);
-            return new ResultRow { pid = p.pid, name = p.name, beast = p.beast, escaped = escaped, shards = p.shards, rescues = p.rescues, kills = p.kills, coins = Mathf.RoundToInt(coins * k), xp = Mathf.RoundToInt((40 + p.kills * 30 + p.shards * 10 + p.rescues * 30 + (good ? 120 : 0) + Mathf.Min(Time / 5, 60)) * k) };
+            return new ResultRow { pid = p.pid, name = p.name, beast = p.beast, escaped = escaped, shards = p.shards, rescues = p.rescues, kills = p.kills, coins = Mathf.RoundToInt(coins * k), xp = Mathf.RoundToInt((40 + p.kills * 30 + p.shards * 10 + p.rescues * 30 + (good ? 120 : 0) + Mathf.Min(Time / 5, 60) + Mathf.Min(p.style, 200)) * k) };
         }
     }
 }

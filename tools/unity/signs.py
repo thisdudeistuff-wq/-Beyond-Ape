@@ -30,6 +30,14 @@ def poster(i):
     t, u = POSTERS[i]; n = 104; m = ImageDraw.Draw(im)
     while sum(m.textlength(c, font(n)) + 6 for c in t) > 566: n -= 2
     f = font(n); q = Image.new('L', (w, h), 0); letters(ImageDraw.Draw(q), t, w / 2, 836, f, 255, 6, 'm'); im.paste((236, 70, 44), (0, 0), q); d = ImageDraw.Draw(im); letters(d, u, w / 2, 921, font(37, 'barlow-condensed-latin-600-normal'), (226, 198, 178), 1, 'm'); return im.convert('RGBA')
-def draw(): return dict(monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)})
+BOARDS = dict(title=('THE PROVING GROUND', (1.0, .62, .20)), home=('BACK TO THE LOBBY', (1.0, .80, .48)), board=('CONTROL PANEL', (1.0, .62, .20)), range=('THE RANGE', (1.0, .62, .20)), tank=('THE TANK', (.30, .90, 1.0)), cold=('COLD STORAGE', (.60, .84, 1.0)), copy=('THE COPY', (1.0, .84, .40)), press=('THE PRESS', (1.0, .12, .05)), control=('CONTROL', (1.0, .62, .20)), cannon=('THE CANNON', (1.0, .12, .05)))
+def board(text, c):
+    """A lit name over a door of the Proving Ground: stencilled letters on a smoked pane, between two warning stripes."""
+    w, h = 1536, 256; n = 150
+    while sum(ImageDraw.Draw(Image.new('L', (8, 8))).textlength(q, font(n)) + 14 for q in text) > w - 300: n -= 4
+    a = neon(text, n, w, h, [v * .55 for v in c], [min(1, .55 + .5 * v) for v in c], (.018, .018, .020), 14); y, x = np.mgrid[0:h, 0:w]; s = ((x + y) // 34 % 2).astype('f4')[..., None]; e = ((x < 84) | (x >= w - 84))[..., None]; a = np.where(e, s * np.array(c, 'f4') * .62 + .012, a); return Image.fromarray((np.clip(a, 0, 1) * 255).astype('u1')).convert('RGBA')
+def metres(n):
+    w, h = 512, 256; im = Image.new('RGB', (w, h), (16, 17, 19)); d = ImageDraw.Draw(im); d.rectangle((10, 10, w - 11, h - 11), outline=(236, 176, 40), width=8); letters(d, f'{n} M', w / 2, h * .49, font(176), (250, 224, 170), 8, 'm'); return im.convert('RGBA')
+def draw(): return dict(monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)}, **{f'sb_{k}': board(*v) for k, v in BOARDS.items()}, **{f'sb_m{n}': metres(n) for n in range(5, 36, 5)}, sandbox=board('SANDBOX', (1.0, .62, .20)))
 if __name__ == '__main__':
     o = draw(); s = Image.new('RGB', (1536, 760)); s.paste(o['monster'].convert('RGB'), (0, 0)); [s.paste(o[f'hunt{i + 1}'].convert('RGB').resize((320, 488)), (i * 330, 264)) for i in range(4)]; s.save(sys.argv[1])

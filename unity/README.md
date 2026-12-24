@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 2.1". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 2.2". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -121,13 +121,25 @@ Where your hands take hold decides how it ends, and the other hand can still cha
 | the chest with both hands | it splits from top to bottom |
 | the chest with one hand | you slam them into the floor |
 
-Once friends have run out of time to slap you off, **pull your hands apart** (one hand: swing it, or throw them down) to finish it. If you don't, it happens by itself after a moment. Apes have no legs, so the lower half of the body comes off instead of a leg. The other monsters do the same with their own hands, each with its favorites.
+Once friends have run out of time to slap you off (about a second), **pull your hands apart** to tear, or drive somebody you hold by the chest into the floor or a wall. If you do neither, it happens by itself after about three seconds. What you tore off stays in your hand. Apes have no legs, so the lower half of the body comes off instead of a leg. The other monsters do the same with their own hands, each with its favorites.
+
+#### Throwing
+
+Squeeze the hand you hold somebody with, swing, and **open it to let go**. They fly the way your hand was going, and how hard they land decides the rest:
+
+- **Softly:** they get up, dazed for a moment, and you can go after them.
+- **Hard, or badly twice in a row:** that was it for them.
+- **Very hard:** they come apart where they hit.
+
+Anybody in the way goes down too. On the keyboard, look where you want to throw and click the right-hand button again.
 
 The host decides who is held, how, and when, and every headset plays the same thing from that, so everybody finds the same pieces in the same places.
 
 ### When a monster gets you
 
 Nobody is put in a cage any more. The monster drags you to its face, and everyone near sees and hears what follows. In a normal game you come back after a while, or at once if a friend puts a hand on what is left of you. The third death is final. If a friend calls you back, the pieces come together again.
+
+**What is left of somebody is real.** It falls, flops, slides and hangs from the hand that has it. Anyone, ape or monster, can grip any piece, carry it, hand it over and throw it. A thrown piece knocks a monster off whoever it is holding, and a hard enough slap sends one flying. To call somebody back, put a hand on the biggest piece and **keep it there** for a moment. That does not work while somebody is carrying it.
 
 **Settings > Gore** decides how much of this you see. It is on the settings screen in the lobby and in your wrist menu, and you can change it at any time, even in the middle of a round.
 
@@ -137,7 +149,28 @@ Nobody is put in a cage any more. The monster drags you to its face, and everyon
 | Wild | The usual one. Cuts glisten, blood runs out of them, soaks the fur and collects in puddles |
 | Savage | It gushes and sprays, reaches further, and the puddles are bigger |
 
+A hit now stops the picture for a blink, shakes the controllers and throws off chunks that bounce, stick and leave marks. The bigger the hit, the more of it.
+
 Below that you can set the amount of blood from none to 250%, and switch off the insides or the blood on your view. **Gentler scares** keeps every body in one piece, with hardly any blood, less shaking and less volume. All of this counts for your headset only: others see the round the way they have it set.
+
+### The sandbox
+
+The **big red button** in the lobby opens a place of its own with no goal and no score. Push it down with a hand; three seconds later you are there. If you lead a lobby, everyone in it comes along, and others can join while you are in there. Pressing it again within the three seconds calls it off.
+
+The screens on the walls do everything, for everybody in there:
+
+| Buttons | What they do |
+|---|---|
+| Bring in apes | one that stands there, walks around, runs away or fights back, or a whole crowd |
+| Bring in monsters | the three from the maps, at most three at a time |
+| Monster apes | a Howler, a Skulk or a Goliath that hunts by itself |
+| Turn me into | any of the three monster apes, whatever your level, with all its powers, and back |
+| The place | freeze everyone, slow motion, low gravity, lights out, powers without waiting, and new apes for the ones you use up |
+| Nothing can hurt me | monsters leave you alone. Only for you |
+| Take one apart | every takedown, on the ape nearest to you |
+| Clean up, send everyone away, reset | start over |
+
+Around the hall: **the press** (put an ape under it, or stand there yourself), **the range** with a cannon that fires apes at pins, **launch pads**, a mirror, and **the copy**, a dark piece of the Yellow Halls to meet a monster in. The gore level can be changed on the control board. The door with the amber light leads home: whoever leads takes everyone along, anybody else goes alone.
 
 ### Sound
 
@@ -198,7 +231,7 @@ You should not need to change any of this. **Check Project** tells you if someth
 
 | Folder in `Assets/BeyondApe` | |
 |---|---|
-| `Scenes` | Boot, Lobby, YellowHalls, Pipeworks, DrownedBaths |
+| `Scenes` | Boot, Lobby, YellowHalls, Pipeworks, DrownedBaths, Sandbox |
 | `Scripts/Core` | arm movement, monster thinking, puzzles and prices, with no scene code |
 | `Scripts/Runtime` | everything that lives in a scene: player, networking, voice, monsters, UI, sound |
 | `Scripts/Editor` | the Beyond Ape menu |

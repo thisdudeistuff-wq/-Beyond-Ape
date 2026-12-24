@@ -49,7 +49,7 @@ namespace BeyondApe
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer && wantStray != 0) stray.Value = wantStray; All.Add(this); if (!IsStray) DontDestroyOnLoad(gameObject); if (Local) { Mine = this; ape.MakeOwn(); } foreach (ApeBody b in beasts) b.gameObject.SetActive(false); if (glare) glare.SetActive(false); ape.Shown = false; tag.gameObject.SetActive(!Local); RoomState.Changed += Refresh; Refresh();
+            if (IsServer && wantStray != 0) stray.Value = wantStray; All.Add(this); if (IsStray) Killing.Let(stray.Value); else DontDestroyOnLoad(gameObject); if (Local) { Mine = this; ape.MakeOwn(); } foreach (ApeBody b in beasts) b.gameObject.SetActive(false); if (glare) glare.SetActive(false); ape.Shown = false; tag.gameObject.SetActive(!Local); RoomState.Changed += Refresh; Refresh();
         }
         public override void OnNetworkDespawn() { All.Remove(this); if (Mine == this) Mine = null; RoomState.Changed -= Refresh; }
 
@@ -58,9 +58,11 @@ namespace BeyondApe
             if (!RoomState.Instance || !RoomState.Instance.Find(Client, out PlayerRow r)) return; Row = r; Seat = r.seat; ghost = r.status is Status.Out or Status.Dead; mouth.Off = r.silenced;
             // A monster in disguise borrows somebody's name and fur along with their shape.
             PlayerRow face = r.masked && RoomState.Instance.Seat(r.face, out PlayerRow f) ? f : r; tag.Set(face); string look = Local && Preview != null ? Preview : face.look.ToString(); if (look != dressed) { dressed = look; ape.Dress(Look.Unpack(look)); if (big) body.Dress(Look.Unpack(r.look.ToString())); }
-            if (r.Shows != big && !turning) { turning = true; turnAt = Time.time; Vector3 at = Local && PlayerRig.Instance ? PlayerRig.Instance.Head : Shown.head; if (r.Shows && HasShown) Sound.Play("turn", at, startled ? 0.7f : 1, startled ? 1.4f : 1, 2, 40); }
+            if (!Right(r) && !turning) { turning = true; turnAt = Time.time; Vector3 at = Local && PlayerRig.Instance ? PlayerRig.Instance.Head : Shown.head; if (r.Shows && HasShown) Sound.Play("turn", at, startled ? 0.7f : 1, startled ? 1.4f : 1, 2, 40); }
         }
         // ---- becoming the other thing
+        /// <summary>Does the body fit the part? One monster can also turn into another.</summary>
+        private bool Right(in PlayerRow r) => r.Shows == big && (!big || r.kind == shape);
         /// <summary>The change is being forced, or is meant to frighten: make it a fast one.</summary>
         public void Startle() => startled = true;
         /// <summary>Eyes that give a disguise away.</summary>
@@ -105,7 +107,7 @@ namespace BeyondApe
 
         private void LateUpdate()
         {
-            if (!IsSpawned) return; float dt = Time.deltaTime; if (Row.Shows == big) turning = false; if (Local) Own(dt); else Friend(dt); Turn(dt);
+            if (!IsSpawned) return; float dt = PlayerRig.Tick; if (Right(Row)) turning = false; if (Local) Own(dt); else Friend(dt); Turn(dt);
         }
 
         private void Own(float dt)
@@ -118,6 +120,8 @@ namespace BeyondApe
             Latest = p; HasPose = rig.Placed; if (!rig.Placed) return; acc += dt; if (acc < Rate) return; acc = Mathf.Min(acc - Rate, Rate); PoseRpc(new PosePacket(p, Stamp));
         }
 
+        /// <summary>The middle of a palm, as seen from the hand that is drawn: where to hang something from.</summary>
+        public Vector3 Palm(int i) { Transform t = body.arms[i * 3 + 2]; Vector3 at = i == 0 ? Shown.left : Shown.right; Quaternion q = i == 0 ? Shown.leftRot : Shown.rightRot; return Quaternion.Inverse(t.rotation) * (at + q * ((i == 0 ? Vector3.right : Vector3.left) * 0.045f + Vector3.forward * 0.03f) * Size - t.position); }
         /// <summary>Something else decides where this body is right now. What the network said stays as it was.</summary>
         public void Repose(in BodyPose p) => Apply(p, 0);
 
@@ -138,7 +142,7 @@ namespace BeyondApe
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
         public void SpeakRpc(byte seq, byte[] frame, RpcParams q = default)
         {
-            if (q.Receive.SenderClientId != OwnerClientId || frame == null || frame.Length > 420 || Row.silenced || !HasPose) return; bool Gone(NetPlayer p) => p.Row.status is Status.Dead or Status.Out; bool quiet = RoomState.Instance.Info.Hunt && Gone(this); // in a hunt the dead only have each other to talk to
+            if (q.Receive.SenderClientId != OwnerClientId || frame == null || frame.Length > 420 || Row.silenced || !HasPose) return; bool Gone(NetPlayer p) => p.Row.status is Status.Dead or Status.Out; bool quiet = RoomState.Instance.Info.Hunt && RoomState.Instance.Info.mode != GameMode.Sandbox && Gone(this); // in a hunt the dead only have each other to talk to
             foreach (NetPlayer o in All) if (o != this && !o.IsStray && o.HasPose && (!quiet || Gone(o)) && (o.Latest.head - Latest.head).sqrMagnitude < 26 * 26) HearRpc(seq, frame, RpcTarget.Single(o.OwnerClientId, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable)] private void HearRpc(byte seq, byte[] frame, RpcParams to = default) => mouth.Receive(seq, frame);

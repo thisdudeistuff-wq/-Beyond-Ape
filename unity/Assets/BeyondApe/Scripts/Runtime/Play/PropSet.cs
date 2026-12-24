@@ -18,14 +18,21 @@ namespace BeyondApe
             {
                 EntityNet e = g.EntityAt(i); try { Make(e); } catch (System.Exception x) { Debug.LogError($"Beyond Ape: the {e.kind} at {e.pos} could not be put in the map."); Debug.LogException(x); } // one bad part must not cost the troop all the others
             }
-            for (int i = 0; i < g.ItemCount; i++) { ItemNet n = g.ItemAt(i); Carryable c = Instantiate(Library.Active.Prop(n.kind.ToString().ToLowerInvariant()), n.pos, Quaternion.identity, transform).GetComponent<Carryable>(); items.Add(c); c.Apply(n, true); } g.EntityUpdated += Entity; g.ItemUpdated += Item;
+            for (int i = 0; i < g.ItemCount; i++) Put(g.ItemAt(i)); g.EntityUpdated += Entity; g.ItemUpdated += Item; g.ItemAdded += Put;
         }
-        private void OnDestroy() { if (d) { d.EntityUpdated -= Entity; d.ItemUpdated -= Item; } }
+        /// <summary>An item, where the host says it is. Pieces of people have no model of their own: they are whatever came off.</summary>
+        private void Put(ItemNet n)
+        {
+            if (n.id != items.Count) return; Carryable c; if (n.kind != ItemKind.Body) c = Instantiate(Library.Active.Prop(n.kind.ToString().ToLowerInvariant()), n.pos, Quaternion.identity, transform).GetComponent<Carryable>(); else { var o = new GameObject("Body"); o.transform.SetParent(transform, false); c = o.AddComponent<BodyItem>(); c.prompt = "Grip to pick up"; } items.Add(c); c.Apply(n, true);
+        }
+        /// <summary>Where a part of the round is right now.</summary>
+        public bool Find(int id, out Vector3 at) { bool ok = parts.TryGetValue(id, out PuzzlePart p) && p; at = ok ? p.transform.position : default; return ok; }
+        private void OnDestroy() { if (d) { d.EntityUpdated -= Entity; d.ItemUpdated -= Item; d.ItemAdded -= Put; } }
 
         private void Make(EntityNet e)
         {
             if (e.kind == EntityKind.Exit) { if (lift) lift.Set(e.state != 0, true); return; } if (e.kind == EntityKind.Steam) { SteamVent v = SteamVent.Find(e.index); if (v) v.On = e.state == 1; return; }
-            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Pipes ? "socket_canister" : "socket_idol" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponentInChildren<PuzzlePart>(true); parts[e.id] = p; p.Bind(d, e); if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
+            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Baths ? "socket_idol" : "socket_canister" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponentInChildren<PuzzlePart>(true); parts[e.id] = p; p.Bind(d, e); if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
         }
         /// <summary>Something that was not here when the round began.</summary>
         public void Add(EntityNet e) { if (!parts.ContainsKey(e.id)) Make(e); }

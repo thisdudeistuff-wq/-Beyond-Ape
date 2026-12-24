@@ -124,6 +124,12 @@ namespace BeyondApe
             if (!Placed || !held) return; Vector3 d = (to - Head) * (1 - Mathf.Exp(-dt * 9)); float m = d.magnitude; if (m > 1e-4f) { if (PhysicsWorld.Instance.Sweep(Head, feel.headRadius, d, 0.01f, out SweepHit h)) d *= Mathf.Max(0, h.distance - 0.01f) / m; Solver.rig = transform.position += d; }
             if (InHeadset) return; Vector3 f = face - Head; float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, pitch = Mathf.Asin(Mathf.Clamp(f.normalized.y, -1, 1)) * Mathf.Rad2Deg, k = 1 - Mathf.Exp(-dt * 10); Desk.yaw += Mathf.DeltaAngle(Desk.yaw, yaw) * k; Desk.pitch += (pitch - Desk.pitch) * k;
         }
+        /// <summary>Flying along a path that has been worked out, with no say in it.</summary>
+        public void Ride(Vector3 to, float dt)
+        {
+            if (!Placed || !held) return; Vector3 d = to - Head; float m = d.magnitude; riding = 0.15f; if (m < 1e-4f) return; if (m < 1.2f && PhysicsWorld.Instance.Sweep(Head, feel.headRadius * 0.8f, d, 0.01f, out SweepHit h)) d *= Mathf.Max(0, h.distance - 0.01f) / m; Solver.rig = transform.position += d;
+        }
+        private float riding;
         /// <summary>Turn once, at once, to have something in front. A blink hides it.</summary>
         public void FaceTo(Vector3 p) { if (!InHeadset || !Placed) return; Vector3 d = p - Head; float a = Angle.Wrap(Mathf.Atan2(d.x, d.z) - Heading); if (Mathf.Abs(a) < 0.6f) return; fade = 0.95f; fadeTo = 0; fadeRate = 4; Pivot(a, HeadLocal()); }
         /// <summary>A knock that moves the view a few centimetres.</summary>
@@ -187,7 +193,8 @@ namespace BeyondApe
         private void Pivot(float angle, Vector3 local) { Solver.rig = transform.position; Solver.Turn(angle, local); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); }
 
         /// <summary>The length of this frame. Never nothing: a game clock that has been stopped must not stop the player.</summary>
-        private static float Tick => Time.deltaTime > 0 ? Time.deltaTime : Mathf.Min(0.05f, Time.unscaledDeltaTime);
+        /// <summary>Seconds since the last frame. When the sandbox slows the world down, real hands do not slow down with it, so neither does whoever they move.</summary>
+        public static float Tick => Time.timeScale < 0.99f ? Mathf.Min(0.05f, Time.unscaledDeltaTime) : Time.deltaTime > 0 ? Time.deltaTime : Mathf.Min(0.05f, Time.unscaledDeltaTime);
         private static bool Real(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && !float.IsInfinity(v.x + v.y + v.z);
 
         /// <summary>
@@ -225,7 +232,7 @@ namespace BeyondApe
                 if (palm[i] > 0.02f) { Vector3 p = q * Palm[i], into = -h.normal; if (Vector3.Dot(p, into) > 0.05f) q = Quaternion.Slerp(q, Quaternion.FromToRotation(p, into) * q, palm[i] * 0.85f); }
                 Vector3 at = c.tracked ? h.pos + (h.touching ? Vector3.zero : drift) : Head + Quaternion.Euler(0, Heading * Mathf.Rad2Deg, 0) * new Vector3(i == 1 ? 0.22f : -0.22f, -0.42f, 0.05f) * Size;
                 if (palm[i] > 0.02f) at -= h.normal * (0.026f * palm[i] * Size);
-                hands[i] = at; handRots[i] = q; handVel[i] = h.velocity; tips[i] = at + q * new Vector3(0, 0, 0.092f * Size); swing[i].Add(at, Time.timeAsDouble);
+                hands[i] = at; handRots[i] = q; handVel[i] = h.velocity; tips[i] = at + q * new Vector3(0, 0, 0.092f * Size); swing[i].Add(at, Time.unscaledTimeAsDouble);
             }
             Aim = Vector3.Slerp(Aim, Forward + Vector3.down * 0.06f, 1 - Mathf.Exp(-dt * 11)).normalized;
             Veil(dt); Keep(dt);
@@ -249,7 +256,7 @@ namespace BeyondApe
 
         private void Veil(float dt)
         {
-            float want = InHeadset ? Settings.Data.vignette * Mathf.Clamp01((Velocity.magnitude - 2.2f) / 6) : 0; vign += (want - vign) * Mathf.Min(1, dt * 6);
+            riding = Mathf.Max(0, riding - dt); float want = InHeadset ? Settings.Data.vignette * (riding > 0 ? 1 : Mathf.Clamp01((Velocity.magnitude - 2.2f) / 6)) : 0; vign += (want - vign) * Mathf.Min(1, dt * 6);
             veilMat.SetFloat(Vig, vign * 0.9f); veilMat.SetFloat(Fad, fade); veilMat.SetFloat(Hur, Mathf.Min(1, hurt)); ghostly = Mathf.MoveTowards(ghostly, spirit, dt); beastly = Mathf.MoveTowards(beastly, Size > 1.3f ? 1 : 0, dt); veilMat.SetFloat(Spi, ghostly); veilMat.SetFloat(Bea, beastly); veilMat.SetFloat(Spa, spatter); veil.enabled = spatter > 0.01f || vign > 0.01f || fade > 0.004f || hurt > 0.01f || ghostly > 0.01f || beastly > 0.01f;
         }
 

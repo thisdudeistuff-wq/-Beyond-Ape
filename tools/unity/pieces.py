@@ -102,7 +102,7 @@ def loading():
     """The three places you can stand in while the game loads. Returns {map: (shell mesh, shell material, figure material, header)}."""
     F = MeshFile(f'{G}/LoadingRooms.asset'); r = {}
     for k, U in LEVELS.items():
-        if k == 'lobby': continue
+        if k in ('lobby', 'sandbox'): continue
         b = open(f'{WEB}/load/{k}.bin', 'rb').read(); n = struct.unpack('<I', b[:4])[0]; h = json.loads(b[4:4 + n]); o = 4 + n; nv = sum(s[0] for s in h['sides']); ni = sum(s[1] for s in h['sides']); src = np.frombuffer(b, '<u2', nv * 3, o).reshape(-1, 3).astype('f8'); tri = np.frombuffer(b, '<u2', ni, o + nv * 6).astype('i8'); P, R, C, I = [], [], [], []; v = t = 0
         for s, (f, rt, up) in enumerate(SIDES):
             f, rt, up = map(np.array, (f, rt, up)); c, l = h['sides'][s]; q = src[v:v + c]; a, e = q[:, 0] / h['n'] * 2 - 1, q[:, 1] / h['n'] * 2 - 1; D = f + a[:, None] * rt + e[:, None] * up; D = D / np.linalg.norm(D, axis=1)[:, None] * (h['near'] / np.maximum(1e-4, q[:, 2] / 65535))[:, None]; w = D @ f

@@ -23,6 +23,7 @@ namespace BeyondApe
         {
             "Slap softly. Everything that lives here has ears, eyes or patience.", "Bottles make a better decoy than your friends do.", "Two hands down at once is a jump. Two hands on opposite walls is a ladder.",
             "Your lamp is on your chest, so your hands stay free. It also gives you away.", "If something grabs a friend, hit it. You only have a moment.", "Touch what is left of a friend and they come back sooner.", "Whatever it is doing to somebody, it is not looking at you.",
+            "Everything a monster leaves behind can be picked up. By the arms, if you like.", "As a monster, squeeze whoever you caught, swing, and let go.", "The red button in Departures opens the sandbox. Nothing in there counts.",
         };
         /// <summary>Shown while loading and when asking for help, so nobody has to guess which copy of the game is running.</summary>
         public static string Version => "Version " + Application.version;
@@ -50,7 +51,7 @@ namespace BeyondApe
             RoomState r = RoomState.Instance; if (!r || !r.IsSpawned) { phase = Phase.Lobby; count = -1; vote.Close(); return; }
             RoomInfo q = r.Info; if (q.phase == phase && q.count == count) return; Phase was = phase; phase = q.phase; count = q.count; bool turned = phase != was;
             if (phase == Phase.Vote) { if (turned) Ask(); else if (count <= 5) Sound.Ui("count", 0.5f); return; }
-            vote.Close(); if (phase == Phase.Gather) { if (count <= 3 && There) { Sound.Ui("count_last", 0.8f); Title(count.ToString(), Catalog.Modes[(int)q.mode].title, 1.1f); } return; } if (phase == Phase.Countdown) { Sound.Ui(count <= 3 ? "count_last" : "count", 0.8f); if (count <= 3) Title(count.ToString(), Catalog.Maps[(int)q.map].title, 1.1f); } else if (was == Phase.Countdown && phase == Phase.Lobby) hud.Title("", "", 0);
+            vote.Close(); if (phase == Phase.Gather) { if (count <= 3 && There && q.mode != GameMode.Sandbox) { Sound.Ui("count_last", 0.8f); Title(count.ToString(), Catalog.Modes[(int)q.mode].title, 1.1f); } return; } if (phase == Phase.Countdown) { Sound.Ui(count <= 3 ? "count_last" : "count", 0.8f); if (count <= 3) Title(count.ToString(), Catalog.Maps[(int)q.map].title, 1.1f); } else if (was == Phase.Countdown && phase == Phase.Lobby) hud.Title("", "", 0);
         }
         /// <summary>A vote is running: put it in front of this player, unless they are still on their way in.</summary>
         private void Ask() { if (!There || !InLobby) return; wrist.Close(); vote.Open(); Sound.Ui("ui_info"); }
@@ -99,6 +100,8 @@ namespace BeyondApe
             if (!Instance) return; Instance.hud.Toast(text, tone); if (sound != null) Sound.Ui(sound); else if (tone != Tone.Dim) Sound.Ui(tone == Tone.Good ? "ui_good" : "ui_bad", 0.8f);
         }
         public static void Title(string big, string small = "", float seconds = 4) { if (Instance) Instance.hud.Title(big, small, seconds); }
+        /// <summary>A word that pops up where something happened.</summary>
+        public static void Cheer(string text, Vector3 at, Tone tone) { if (Instance) Instance.hud.Cheer(text, at, tone); }
         public static void Hint(string text, Vector3 at) { if (Instance) Instance.hud.Hint(text, at); }
 
         // ================================================================================================ going places
@@ -106,10 +109,10 @@ namespace BeyondApe
         public void Depart(string scene)
         {
             MapInfo m = null; int id = 0; for (int i = 0; i < Catalog.Maps.Length; i++) if (Catalog.Maps[i].scene == scene) { m = Catalog.Maps[i]; id = i; }
-            if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
+            if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
         }
-        private void Away() { HuntPlan? h = session.Going; if (h.HasValue) { Sound.Ui("depart", 0.9f); Travel(h.Value.map, Catalog.Modes[(int)h.Value.mode].title); } else Travel(RandomMap(), "Beyond Ape"); }
-        private void Travel(MapId show, string title) { if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
+        private void Away() { HuntPlan? h = session.Going; if (h.HasValue) { Sound.Ui("depart", 0.9f); Travel(h.Value.map, h.Value.mode == GameMode.Sandbox ? Catalog.Ground.title : Catalog.Modes[(int)h.Value.mode].title); } else Travel(RandomMap(), "Beyond Ape"); }
+        private void Travel(MapId show, string title) { Proving.Reset(); if ((int)show >= Catalog.Maps.Length) show = RandomMap(); if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
         private IEnumerator Leave(MapId show, string title)
         {
             There = false; leaving = true; rig.fadeRate = 3; rig.fadeTo = 1; yield return new WaitForSeconds(0.42f); hud.Title("", "", 0); loading.Open(show, title, Tip); rig.Lift(); NetPlayer.ForgetAll(); leaving = false; trip = null;

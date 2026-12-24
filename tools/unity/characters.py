@@ -56,7 +56,7 @@ def torn():
     for l, d in enumerate(s.h['lods']):
         for g, (o, c) in d.items(): r[g, l] = s.mesh(F, 'Cut ' + g[2:].replace('+', ' Loose').replace('-', ' Left') + f' LOD{l}', o, c)
     F.save(); return s, r
-ALL = ['ape', 'beast', 'skulk', 'goliath', 'bather', 'hark', 'lank', 'computer', 'gear', 'idol', 'shard', 'wear']
+ALL = ['ape', 'beast', 'skulk', 'goliath', 'bather', 'hark', 'lank', 'chunks', 'computer', 'gear', 'idol', 'shard', 'wear']
 if __name__ == '__main__':
     for n in ALL: s, r = build(n); print(n, len(r), 'meshes')
     print('torn', len(torn()[1]), 'meshes')

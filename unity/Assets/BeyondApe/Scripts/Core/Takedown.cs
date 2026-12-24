@@ -67,6 +67,11 @@ namespace BeyondApe.Core
             }
         }
 
+        /// <summary>The piece that stays where they fell, whichever way they came apart.</summary>
+        public static bool Main(Piece p) => p == Piece.Whole || p == Piece.Upper || p == Piece.Right || p >= Piece.NoHead;
+        /// <summary>How thick a piece is when it flies and rolls.</summary>
+        public static float Girth(Piece p) => p == Piece.ArmL || p == Piece.ArmR ? 0.07f : p == Piece.Head ? 0.12f : 0.15f;
+
         /// <summary>
         /// Where a piece comes to rest. It only depends on what the host said and on the map, so it is the same spot for everybody, including people who arrive later.
         /// </summary>

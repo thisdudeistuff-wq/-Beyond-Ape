@@ -188,7 +188,7 @@ namespace BeyondApe.Core
                 Vector3 along = new Vector3(velocity.x, 0, velocity.z); float s = along.magnitude;
                 if (s > 1e-5f) velocity -= along * (Mathf.Min(s, (tune.groundGrip * tune.gravity + s * tune.groundDrag) * dt * (1 - 0.8f * submerged)) / s);
             }
-            velocity.y -= tune.gravity * dt;
+            velocity.y -= tune.gravity * Weight.Share * dt;
             if (velocity.sqrMagnitude > tune.terminalSpeed * tune.terminalSpeed) velocity = velocity.normalized * tune.terminalSpeed;
         }
 
@@ -331,7 +331,7 @@ namespace BeyondApe.Core
                 if (!h.tracked) continue;
                 if (h.latched) { reach[i] = h.pos - target[i]; colliding[i] = true; continue; }
                 // The small downward bias keeps a resting hand in contact while gravity works on the body.
-                Vector3 travel = target[i] - h.pos + Vector3.down * (2f * tune.gravity * dt * dt);
+                Vector3 travel = target[i] - h.pos + Vector3.down * (2f * tune.gravity * Weight.Share * dt * dt);
                 if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, true)) { reach[i] = (h.wasTouching ? h.pos : end) - target[i]; colliding[i] = true; }
             }
             if (colliding[0] || colliding[1]) velocity = Vector3.zero;

@@ -47,7 +47,7 @@ namespace BeyondApe.Core
     }
 
     /// <summary>What kind of round is being played. Everything but an expedition is a hunt, in which players are the monsters.</summary>
-    public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter }
+    public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter, Sandbox }
     /// <summary>What a beast can do besides grabbing people.</summary>
     public enum Power : byte { Leap, Howl, Dread, Mask }
 
@@ -61,6 +61,8 @@ namespace BeyondApe.Core
         public string The => "The " + name;
         /// <summary>How much bigger than an ape, how hard its arms throw it, how fast it runs when nobody is playing it, and how long a hit leaves it helpless.</summary>
         public float size, push, pace, stun;
+        /// <summary>How far it throws what it has in its hands, compared to the others.</summary>
+        public float throws;
         /// <summary>For Leap, Howl and Dread, in that order: what this one calls them, what they do, and seconds to wait afterwards.</summary>
         public string[] powers, does; public float[] waits;
         public string step, breath, roar, leap; public float voice;
@@ -87,6 +89,10 @@ namespace BeyondApe.Core
             new MapInfo("The Pipeworks", "It has no eyes. Every slap of your hands tells it where you are.", "The Hark", "Pipeworks", 15),
             new MapInfo("The Drowned Baths", "She only moves when nobody is looking. Count who is looking.", "The Bather", "DrownedBaths", 15),
         };
+        /// <summary>The place to try everything out in. It is not one of the maps, so nobody can vote for it.</summary>
+        public static readonly MapInfo Ground = new MapInfo("The Proving Ground", "Bring in anything. Break it. Do it again.", "Whatever you like", "Sandbox", 0);
+        /// <summary>Any place a round can be in.</summary>
+        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : Ground;
         /// <summary>One for each GameMode, in the same order.</summary>
         public static readonly ModeInfo[] Modes =
         {
@@ -95,23 +101,24 @@ namespace BeyondApe.Core
             new ModeInfo("Two Players", "Hunt as a pair.", 7, 2, 6, "Two monsters see each other through walls", "Everyone gets one second chance", "Friends can call back the dead"),
             new ModeInfo("Infection", "Everyone you catch joins you.", 3, 1, 7, "The dead rise as monsters", "There is no lift", "They win if one lasts three minutes"),
             new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "Lamplight in your eyes gives you away"),
+            new ModeInfo("Sandbox", "Nobody keeps score.", 0, 0, 0),
         };
         /// <summary>One for each BeastKind, in the same order. Two hunters share what one has alone, so their waits are longer.</summary>
         public static readonly BeastInfo[] Beasts =
         {
             new BeastInfo
             {
-                name = "Howler", line = "It was an ape once. It remembers how to climb.", level = 1, size = 1.62f, push = 1, pace = 1, stun = 3.6f, strong = "Good at everything", weak = "One slap makes it let go",
+                name = "Howler", line = "It was an ape once. It remembers how to climb.", level = 1, size = 1.62f, push = 1, throws = 1.1f, pace = 1, stun = 3.6f, strong = "Good at everything", weak = "One slap makes it let go",
                 powers = new[] { "Pounce", "Howl", "Lights out" }, does = new[] { "Leap at whoever you look at", "See everyone through the walls", "Kill the lamps and the lights" }, waits = new[] { 5f, 20, 34 }, step = "beast_step", breath = "beast_breath", roar = "beast_roar", leap = "leap", voice = 1, loud = 1, carry = 46,
             },
             new BeastInfo
             {
-                name = "Skulk", line = "Thin, quick, and very quiet.", level = 4, size = 1.42f, push = 1.12f, pace = 1.1f, stun = 5.5f, strong = "Fast, and nobody hears it walk", weak = "A hit leaves it helpless for longer",
+                name = "Skulk", line = "Thin, quick, and very quiet.", level = 4, size = 1.42f, push = 1.12f, throws = 1, pace = 1.1f, stun = 5.5f, strong = "Fast, and nobody hears it walk", weak = "A hit leaves it helpless for longer",
                 powers = new[] { "Spring", "Vanish", "Whisper" }, does = new[] { "The longest leap of the three", "Almost invisible for six seconds", "Find the nearest ape, and let it know" }, waits = new[] { 4f, 22, 18 }, step = "skulk_step", breath = "skulk_breath", roar = "skulk_roar", leap = "skulk_leap", voice = 1.24f, loud = 0.36f, carry = 15,
             },
             new BeastInfo
             {
-                name = "Goliath", line = "There is a fire where its heart was.", level = 8, size = 1.86f, push = 0.82f, pace = 0.88f, stun = 2.6f, strong = "Takes two hits to make it let go", weak = "Slow, and heard from far away",
+                name = "Goliath", line = "There is a fire where its heart was.", level = 8, size = 1.86f, push = 0.82f, throws = 1.35f, pace = 0.88f, stun = 2.6f, strong = "Takes two hits to make it let go", weak = "Slow, and heard from far away",
                 powers = new[] { "Charge", "Ground slam", "Rage" }, does = new[] { "Straight ahead, very hard", "Knock down everyone close by", "Nothing can stop you for eight seconds" }, waits = new[] { 7f, 16, 36 }, step = "goliath_step", breath = "goliath_breath", roar = "goliath_roar", leap = "goliath_charge", voice = 0.78f, loud = 1.35f, carry = 68,
             },
         };

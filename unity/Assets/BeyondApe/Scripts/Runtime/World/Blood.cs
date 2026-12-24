@@ -53,7 +53,7 @@ namespace BeyondApe
 
         // ================================================================================================ blood in the air
         /// <summary>One drop on its way.</summary>
-        public void Drop(Vector3 at, Vector3 way, float size) { for (int i = 0; i < beads.Length; i++) { nextBead = (nextBead + 1) % beads.Length; if (!beads[nextBead].live) break; } beads[nextBead] = new Bead { at = at, from = at, way = way, size = size, lit = Effects.Lit(at), live = true }; }
+        public void Drop(Vector3 at, Vector3 way, float size) { if (Gore.Blood < 0.01f) return; for (int i = 0; i < beads.Length; i++) { nextBead = (nextBead + 1) % beads.Length; if (!beads[nextBead].live) break; } beads[nextBead] = new Bead { at = at, from = at, way = way, size = size, lit = Effects.Lit(at), live = true }; }
         /// <summary>A spray of it, with a little mist around it.</summary>
         /// <param name="way">Which way it goes and how fast, in metres a second.</param><param name="wide">How far it spreads to the sides.</param>
         public void Burst(Vector3 at, Vector3 way, int n, float wide)
@@ -65,6 +65,19 @@ namespace BeyondApe
         public void Splash(Vector3 at, Vector3 way, int n, float size)
         {
             n = Gore.Some(n * Gore.Blood); for (int i = 0; i < n; i++) { Vector3 d = (way.normalized + Random.insideUnitSphere * 0.75f).normalized; if (!PhysicsWorld.Instance.Sweep(at, 0, d * 2.6f, 0, out SweepHit h) || h.body) continue; Land(h, d * (6 - h.distance), (0.030f + Random.value * 0.022f) * size * Gore.Drops); }
+        }
+        /// <summary>Somebody hit this wall or this floor at full speed: one big mark in the middle, streaks flung out of it on every side, and on a wall all of it runs down.</summary>
+        /// <param name="at">Close to where it happened.</param><param name="n">Away from the surface.</param><param name="size">How wide the middle is, in metres.</param>
+        public void Smash(Vector3 at, Vector3 n, float size)
+        {
+            float much = Mathf.Min(1.5f, Gore.Blood * Gore.Drops); if (much < 0.05f || !PhysicsWorld.Instance.Sweep(at + n * 0.08f, 0, n * -1.1f, 0, out SweepHit h) || h.body || WaterVolume.Any && WaterVolume.HeightAt(h.point) > h.point.y) return;
+            n = h.normal; size *= 0.45f + 0.5f * much; bool wall = Mathf.Abs(n.y) < 0.5f; Vector3 up = wall ? Vector3.up : Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward, right = Vector3.Cross(n, up).normalized; up = Vector3.Cross(right, n);
+            Put(h.point - (wall ? up * (size * 0.12f) : Vector3.zero), n, up, size, size * (wall ? 1.25f : 1), wall ? Running + Random.Range(0, 4) : Round + Random.Range(0, 3), 0.09f, 1, 1, wall);
+            int k = 5 + (int)(7 * much); for (int i = 0; i < k; i++)
+            {
+                float a = (i + Random.value * 0.7f) / k * Mathf.PI * 2, far = size * (0.52f + Random.value * 0.4f), len = size * (0.26f + Random.value * 0.3f); Vector3 way = right * Mathf.Cos(a) + up * Mathf.Sin(a); Put(h.point + way * far, n, Vector3.Cross(way, n), len * 1.6f, len, Streak + Random.Range(0, 4), 0.07f, 1, 1, false);
+                if (i % 2 == 0) { float dot = size * (0.14f + Random.value * 0.12f); Put(h.point + (right * Mathf.Cos(a + 0.5f) + up * Mathf.Sin(a + 0.5f)) * (size * (0.95f + Random.value * 0.6f)), n, up, dot, dot, Specks + Random.Range(0, 2), 0.12f, 1, 0.95f, false); }
+            }
         }
         /// <summary>A red cloud in water.</summary>
         public void Cloud(Vector3 at, float size) { if (Effects.Instance && Gore.Blood > 0.05f) Effects.Instance.RedMist(at, Vector3.up * 0.05f, 2 + (int)(size * 3), 0.25f + size * 0.4f, 2.6f); }
@@ -87,7 +100,7 @@ namespace BeyondApe
             Shader.SetGlobalFloat(Clock, Time.time); float dt = Mathf.Min(0.05f, Time.deltaTime); budget = 5; turn ^= 1; int q = 0; Vector3 eye = PlayerRig.Instance ? PlayerRig.Instance.Head : Vector3.zero;
             for (int i = 0; i < beads.Length; i++)
             {
-                if (!beads[i].live) continue; Bead b = beads[i]; b.age += dt; b.way.y -= 9.81f * dt; b.way *= 1 - 0.35f * dt; b.at += b.way * dt; if (b.age > 2.4f) { beads[i].live = false; continue; }
+                if (!beads[i].live) continue; Bead b = beads[i]; b.age += dt; b.way.y -= Weight.Pull * dt; b.way *= 1 - 0.35f * dt; b.at += b.way * dt; if (b.age > 2.4f) { beads[i].live = false; continue; }
                 if ((i & 1) == turn && budget > 0)
                 {
                     Vector3 m = b.at - b.from; if (WaterVolume.Any && WaterVolume.HeightAt(b.at) > b.at.y) { if (b.size > 0.016f || Random.value < 0.25f) Cloud(b.at, b.size * 9); beads[i].live = false; continue; }
@@ -113,7 +126,7 @@ namespace BeyondApe
                 s.look = 0.12f; s.lit = Effects.Lit(s.at); s.found = PhysicsWorld.Instance.Sweep(s.at + Vector3.up * 0.02f, 0, Vector3.down * 3.5f, 0, out s.hit) && !s.hit.body; float y = s.found ? s.hit.point.y : -999; s.water = false; if (WaterVolume.Any) { float w = WaterVolume.HeightAt(s.at); if (w > y) { y = w; s.water = true; } } if (Mathf.Abs(y - s.floor) > 0.15f) s.ended = s.pooled = false; s.floor = y;
             }
             bool fed = Time.time - s.fed < 0.08f; if (!fed) { for (int i = 0; i < s.count; i++) if (nodes[o + i].at.y > s.floor) Drop(nodes[o + i].at, nodes[o + i].way, nodes[o + i].thick * 1.3f); s.on = false; return; }
-            for (int i = 0; i < s.count; i++) { nodes[o + i].way.y -= 9.81f * dt; nodes[o + i].at += nodes[o + i].way * dt; }
+            for (int i = 0; i < s.count; i++) { nodes[o + i].way.y -= Weight.Pull * dt; nodes[o + i].at += nodes[o + i].way * dt; }
             while (s.count > 0 && nodes[o + s.count - 1].at.y <= s.floor) { Node n = nodes[o + --s.count]; s.end = new Vector3(n.at.x, s.floor + 0.004f, n.at.z); s.ended = true; Poured(ref s, n); }
             if ((s.next -= dt) <= 0)
             {

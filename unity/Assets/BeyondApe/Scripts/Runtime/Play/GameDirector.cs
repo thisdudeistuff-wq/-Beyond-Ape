@@ -25,13 +25,16 @@ namespace BeyondApe
         private readonly NetworkVariable<MapId> map = new NetworkVariable<MapId>();
         private readonly NetworkVariable<byte> difficulty = new NetworkVariable<byte>();
         private readonly NetworkVariable<GameMode> mode = new NetworkVariable<GameMode>();
+        /// <summary>The switches of the sandbox, and above them one bit for every seat nothing may touch.</summary>
+        private readonly NetworkVariable<int> sand = new NetworkVariable<int>();
 
         // ---- what everyone's copy tells the scene
-        public event Action<EntityNet> EntityUpdated, EntityAdded; public event Action<ItemNet> ItemUpdated; public event Action<GoalNet, GoalNet> GoalUpdated;
+        public event Action<EntityNet> EntityUpdated, EntityAdded; public event Action<ItemNet> ItemUpdated, ItemAdded; public event Action<GoalNet, GoalNet> GoalUpdated;
         public event Action<Fx, Vector3, int, int, int> Cued;
 
         public GameMode Mode => mode.Value; public MapId Map => map.Value; public int Difficulty => difficulty.Value; public GoalNet Goal => goal.Value;
         public float Limit => Game.LimitOf(map.Value, mode.Value); public float Elapsed => IsSpawned ? Mathf.Max(0, (float)(NetworkManager.ServerTime.Time - began.Value)) : 0;
+        public bool Sandbox => mode.Value == GameMode.Sandbox; public SandFlag Switches => (SandFlag)(sand.Value & 255); public bool Ghost(int seat) => seat > 0 && (sand.Value >> 8 >> seat & 1) != 0;
         public int EntityCount => entities.Count; public EntityNet EntityAt(int i) => entities[i]; public int ItemCount => items.Count; public ItemNet ItemAt(int i) => items[i];
         public bool FindEntity(EntityKind k, out EntityNet e) { for (int i = 0; i < entities.Count; i++) if (entities[i].kind == k) { e = entities[i]; return true; } e = default; return false; }
 
@@ -58,15 +61,16 @@ namespace BeyondApe
                 for (int i = 0; i < r.Count; i++) if (r.Row(i).stray) { int seat = r.Row(i).seat; Marker at = spawns[(seat - 1) % spawns.Count]; strays.Add(new Stray(seat, l.Nav, at.pos, at.yaw, Environment.TickCount + seat * 77) { game = game }); }
                 foreach (Entity e in game.entities) entities.Add(new EntityNet(e)); foreach (Item i in game.items) items.Add(new ItemNet(i)); goal.Value = new GoalNet(game.objective);
             }
-            entities.OnListChanged += Entity_; items.OnListChanged += Item_; power.OnListChanged += Power_; goal.OnValueChanged += Goal_;
+            entities.OnListChanged += Entity_; items.OnListChanged += Item_; power.OnListChanged += Power_; goal.OnValueChanged += Goal_; sand.OnValueChanged += Sand_; Proving.Apply(Switches);
             if (Level.Current) for (int i = 0; i < power.Count; i++) Level.Current.SetPower(i, power[i] / 100f, true);
             Expedition.Begin(this);
         }
-        public override void OnNetworkDespawn() { if (Instance == this) Instance = null; Expedition.End(); game = null; strays.Clear(); }
+        public override void OnNetworkDespawn() { if (Instance == this) Instance = null; Expedition.End(); Proving.Reset(); game = null; strays.Clear(); }
+        private void Sand_(int was, int now) => Proving.Apply(Switches);
 
         private static byte Quantise(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp(v, 0, 2.5f) * 100);
         private void Entity_(NetworkListEvent<EntityNet> e) { if (e.Type == NetworkListEvent<EntityNet>.EventType.Value) EntityUpdated?.Invoke(e.Value); else if (e.Type == NetworkListEvent<EntityNet>.EventType.Add) EntityAdded?.Invoke(e.Value); }
-        private void Item_(NetworkListEvent<ItemNet> e) { if (e.Type == NetworkListEvent<ItemNet>.EventType.Value) ItemUpdated?.Invoke(e.Value); }
+        private void Item_(NetworkListEvent<ItemNet> e) { if (e.Type == NetworkListEvent<ItemNet>.EventType.Value) ItemUpdated?.Invoke(e.Value); else if (e.Type == NetworkListEvent<ItemNet>.EventType.Add) ItemAdded?.Invoke(e.Value); }
         private void Power_(NetworkListEvent<byte> e) { if (e.Type == NetworkListEvent<byte>.EventType.Value && Level.Current) Level.Current.SetPower(e.Index, e.Value / 100f); }
         private void Goal_(GoalNet was, GoalNet now) => GoalUpdated?.Invoke(was, now);
 
@@ -75,7 +79,7 @@ namespace BeyondApe
         {
             if (!IsServer || game == null || game.Over) return;
             foreach (NetPlayer p in NetPlayer.All) if (!p.IsStray && p.HasPose && p.Seat > 0 && RoomState.Instance.Here(p.OwnerClientId)) { BodyPose b = p.Latest; game.Pose(p.Seat, b.head, b.headRot * Vector3.forward, b.velocity, b.left, b.right, p.Row.silenced ? 0 : b.voice, (b.flags & PoseFlags.Torch) != 0); }
-            acc = Mathf.Min(acc + Time.deltaTime, 0.15f); while (acc >= 1f / 30 && !game.Over) { acc -= 1f / 30; foreach (Stray s in strays) { s.Tick(1f / 30); NetPlayer p = NetPlayer.BySeat(s.pid); if (p) p.Drive(s); } game.Tick(1f / 30); }
+            float step = Mathf.Clamp(Time.timeScale, 0.1f, 1) / 30; acc = Mathf.Min(acc + Time.deltaTime, step * 4.5f); while (acc >= step && !game.Over) { acc -= step; foreach (Stray s in strays) { s.Tick(step); NetPlayer p = NetPlayer.BySeat(s.pid); if (p) p.Drive(s); } game.Tick(step); }
             foreach (Monster m in game.monsters) if (actors.TryGetValue(m.id, out MonsterActor a) && a) a.Drive(m);
         }
         public int StrikesOf(int seat) => game != null && game.players.TryGetValue(seat, out GamePlayer p) ? p.strikes : 0;
@@ -91,16 +95,20 @@ namespace BeyondApe
             budget.TryGetValue(r.seat, out var b); if (Time.time - b.at > 1) b = (Time.time, 0); b.n++; budget[r.seat] = b; return b.n > 90 ? 0 : r.seat; // nobody needs ninety actions a second
         }
         private static bool Sane(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && v.sqrMagnitude < 1e6f;
-        [Rpc(SendTo.Server)] public void TakeRpc(ushort id, byte hand, RpcParams q = default) { int s = Who(q); if (s > 0 && !game.Take(s, id, hand) && id < items.Count) RefusedRpc(id, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
+        [Rpc(SendTo.Server)] public void TakeRpc(ushort id, byte hand, byte part, RpcParams q = default) { int s = Who(q); if (s > 0 && !game.Take(s, id, hand, part) && id < items.Count) RefusedRpc(id, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
         [Rpc(SendTo.SpecifiedInParams)] private void RefusedRpc(ushort id, RpcParams to = default) { if (id < items.Count) ItemUpdated?.Invoke(items[id]); }
+        [Rpc(SendTo.Server)] public void ShoveRpc(ushort id, Vector3 at, Vector3 vel, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(vel) && !game.Shove(s, id, at, vel) && id < items.Count) RefusedRpc(id, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
         [Rpc(SendTo.Server)] public void DropRpc(ushort id, Vector3 at, Vector3 vel, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(vel)) game.Drop(s, id, at, vel); }
         [Rpc(SendTo.Server)] public void UseRpc(ushort id, float v, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(v)) game.Use(s, id, v); }
         [Rpc(SendTo.Server)] public void HitRpc(byte monster, float speed, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(speed)) game.Hit(s, monster, Mathf.Min(speed, 12)); }
         [Rpc(SendTo.Server)] public void PowerRpc(Power k, RpcParams q = default) { int s = Who(q); if (s > 0 && (int)k < 4 && !game.Use(s, k)) ReadyRpc(k, 0, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
         [Rpc(SendTo.Server)] public void SeizeRpc(byte seat, Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0) game.Seize(s, seat, left, right); }
         [Rpc(SendTo.Server)] public void GripRpc(Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0) game.Regrip(s, left, right); }
-        [Rpc(SendTo.Server)] public void PullRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Pull(s); }
+        [Rpc(SendTo.Server)] public void PullRpc(bool slam, RpcParams q = default) { int s = Who(q); if (s > 0) game.Pull(s, slam); }
+        [Rpc(SendTo.Server)] public void ThrowRpc(Vector3 at, Vector3 vel, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(vel)) game.Fling(s, vel, at); }
         [Rpc(SendTo.Server)] public void SlapRpc(byte seat, float speed, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(speed)) game.Slapped(s, seat, Mathf.Min(speed, 12)); }
+        /// <summary>A button in the sandbox.</summary>
+        [Rpc(SendTo.Server)] public void SandRpc(SandAct act, byte n, RpcParams q = default) { int s = Who(q); if (s > 0) game.Do(s, act, n); }
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
         public void NoiseRpc(Vector3 at, float loud, RpcParams q = default)
         {
@@ -109,7 +117,7 @@ namespace BeyondApe
 
         // ================================================================================================ what the rules report
         void IGameHost.EntityChanged(Entity e) { if (e.id < entities.Count) entities[e.id] = new EntityNet(e); }
-        void IGameHost.ItemChanged(Item i) { if (i.id < items.Count) items[i.id] = new ItemNet(i); }
+        void IGameHost.ItemChanged(Item i) { if (i.kind == ItemKind.Body && i.fur < 0) i.fur = RoomState.Instance.Seat(i.whose, out PlayerRow w) ? Look.Unpack(w.look.ToString()).fur : 0; if (i.id < items.Count) items[i.id] = new ItemNet(i); else if (i.id == items.Count) items.Add(new ItemNet(i)); }
         void IGameHost.ObjectiveChanged(Objective o) { if (IsSpawned) goal.Value = new GoalNet(o); }
         void IGameHost.PowerChanged(int zone, float v) { if (zone < power.Count) power[zone] = Quantise(v); }
         void IGameHost.EntityAdded(Entity e) { if (e.id == entities.Count) entities.Add(new EntityNet(e)); }
@@ -120,10 +128,12 @@ namespace BeyondApe
         /// <summary>The seat of the player who is this monster, or 0.</summary>
         private byte Player(int monster) { foreach (Monster m in game.monsters) if (m.id == monster && m is Beast b) return (byte)b.me.pid; return 0; }
         void IGameHost.Held(int pid, int monster, Grip left, Grip right) => HeldRpc((byte)pid, (byte)monster, Player(monster), left, right);
-        void IGameHost.Torn(int pid, Vector3 at, float yaw) => TornRpc((byte)pid, at, yaw);
+        void IGameHost.Torn(int pid, Vector3 at, float yaw, Takedown how) => TornRpc((byte)pid, at, yaw, how);
+        void IGameHost.Flung(int pid, int by, Vector3 from, Vector3 vel) => FlungRpc((byte)pid, (byte)by, from, vel);
+        void IGameHost.Landed(int pid, float speed) => LandedRpc((byte)pid, speed);
         void IGameHost.Killing(int pid, int monster) => KillingRpc((byte)pid, (byte)monster, Player(monster));
         void IGameHost.Died(int pid, int monster, Vector3 at, float back) { DiedRpc((byte)pid, at, back); RoomState.Instance.SetStatus(pid, back > 0 ? Status.Dead : Status.Out); }
-        void IGameHost.RoleChanged(GamePlayer p) => RoomState.Instance.SetRole(p.pid, p.beast, p.masked, p.face);
+        void IGameHost.RoleChanged(GamePlayer p) => RoomState.Instance.SetRole(p.pid, p.beast, p.masked, p.face, p.kind);
         BeastKind IGameHost.KindOf(int pid) => RoomState.Instance && RoomState.Instance.Seat(pid, out PlayerRow r) ? r.kind : BeastKind.Howler;
         void IGameHost.PowerUsed(int pid, Power k, float wait) { if (!Nobody(pid)) ReadyRpc(k, wait, To(pid)); }
         void IGameHost.Returned(int pid, int by, Vector3 head, float yaw)
@@ -132,6 +142,10 @@ namespace BeyondApe
         }
         void IGameHost.Escaped(int pid) { RoomState.Instance.SetStatus(pid, Status.Escaped); EscapedRpc((byte)pid); }
         void IGameHost.MonsterAppeared(Monster m) { NetworkObject o = Instantiate(monsterPrefabs[(int)m.Kind], m.pos, Quaternion.Euler(0, m.yaw * Mathf.Rad2Deg, 0)); MonsterActor a = o.GetComponent<MonsterActor>(); actors[m.id] = a; a.Drive(m); o.Spawn(true); }
+        void IGameHost.MonsterGone(Monster m) { if (actors.TryGetValue(m.id, out MonsterActor a) && a && a.IsSpawned) a.NetworkObject.Despawn(); actors.Remove(m.id); }
+        int IGameHost.Newcomer(Vector3 at, float yaw, BeastKind? kind) { int seat = RoomState.Instance.Newcomer(kind); if (seat > 0) strays.Add(new Stray(seat, Level.Current.Nav, at, yaw, Environment.TickCount + seat * 77) { game = game }); return seat; }
+        void IGameHost.Sent(int pid) { strays.RemoveAll(s => s.pid == pid); RoomState.Instance.Send(pid); }
+        void IGameHost.SandChanged(SandFlag on, int ghosts) => sand.Value = (int)on | ghosts << 8;
         void IGameHost.Finished(bool win, List<ResultRow> rows, Dictionary<int, List<string>> tapes) => RoomState.Instance.Finish(win, rows, tapes, game.Time);
 
         [Rpc(SendTo.SpecifiedInParams)] private void CueRpc(Fx k, Vector3 pos, short n, byte zone, byte about, RpcParams to = default) => Cued?.Invoke(k, pos, n, zone, about);
@@ -139,7 +153,9 @@ namespace BeyondApe
         [Rpc(SendTo.ClientsAndHost)] private void SavedRpc(byte seat, byte by) => Expedition.Saved(seat, by);
         [Rpc(SendTo.ClientsAndHost)] private void KillingRpc(byte seat, byte monster, byte beast) => Killing.Begin(seat, monster, beast);
         [Rpc(SendTo.ClientsAndHost)] private void HeldRpc(byte seat, byte monster, byte beast, Grip left, Grip right) => Expedition.Held(seat, monster, beast, left, right);
-        [Rpc(SendTo.ClientsAndHost)] private void TornRpc(byte seat, Vector3 at, float yaw) => Killing.Tear(seat, at, yaw);
+        [Rpc(SendTo.ClientsAndHost)] private void TornRpc(byte seat, Vector3 at, float yaw, Takedown how) => Killing.Tear(seat, at, yaw, how);
+        [Rpc(SendTo.ClientsAndHost)] private void FlungRpc(byte seat, byte by, Vector3 from, Vector3 vel) => Killing.Fling(seat, by, from, vel);
+        [Rpc(SendTo.ClientsAndHost)] private void LandedRpc(byte seat, float speed) => Expedition.Landed(seat, speed);
         [Rpc(SendTo.ClientsAndHost)] private void DiedRpc(byte seat, Vector3 at, float back) => Expedition.Died(seat, at, back);
         [Rpc(SendTo.ClientsAndHost)] private void ReturnedRpc(byte seat, byte by, Vector3 head, float yaw) => Expedition.Returned(seat, by, head, yaw);
         [Rpc(SendTo.ClientsAndHost)] private void EscapedRpc(byte seat) => Expedition.Escaped(seat);

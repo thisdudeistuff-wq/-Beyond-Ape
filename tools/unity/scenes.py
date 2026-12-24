@@ -1,4 +1,4 @@
-"""The five scenes: Boot (what starts the game), the lobby and the three horror maps."""
+"""The six scenes: Boot (what starts the game), the lobby, the three horror maps and the Proving Ground, which is the sandbox."""
 import sys
 import prefabs as PF
 from prefabs import *
@@ -11,7 +11,7 @@ def settings(f):
     '--- !u!196 &4\nNavMeshSettings:\n  serializedVersion: 2\n  m_ObjectHideFlags: 0\n  m_BuildSettings:\n    serializedVersion: 2\n    agentTypeID: 0\n    agentRadius: 0.5\n    agentHeight: 2\n    agentSlope: 45\n    agentClimb: 0.4\n    ledgeDropHeight: 0\n    maxJumpAcrossDistance: 0\n    minRegionArea: 2\n    manualCellSize: 0\n    cellSize: 0.16666667\n    manualTileSize: 0\n    tileSize: 256\n    buildHeightMesh: 0\n    maxJobWorkers: 0\n    preserveTilesOutsideBounds: 0\n    debug:\n      m_Flags: 0\n  m_NavMeshData: {fileID: 0}\n')
 def scene(name, roots): f = File(f'{BASE}/Scenes/{name}.unity', roots); f.save(settings(f)); return f
 def at(L, m): return dict(pos=L.pos(m['pos']), rot=tuple(yaw(-m.get('yaw', 0))))
-MAPS = ('yellow', 'pipes', 'baths')
+MAPS = ('yellow', 'pipes', 'baths', 'sandbox')      # in the order of MapId
 
 def markers(L, root):
     q = root.node('Markers')
@@ -54,14 +54,21 @@ def lobby(o):
     for m in M['display']: g.put(Instance(o['plinth'], f'Plinth {m["slot"] + 1}', change={o['plinth'].root.get('BeyondApe.Plinth'): dict(slot=m['slot'])}, **at(L, m)))
     g = r.node('Portals')
     for m in M['portal']: g.put(Instance(o['portal', MAPS.index(m['map'])], **at(L, m)))
-    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['den'], **at(L, M['den'][0]))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
+    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['den'], **at(L, M['den'][0]))); r.put(Instance(o['gate'], pos=L.pos((12.15, 0, 5.72)), rot=tuple(yaw(-np.pi / 2)))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
     for m in M['egg']: n = g.node(m['id'].title(), **at(L, m)); s = EGGS[m['id']]; n.comp('Secret', id=m['id'], says=s[1], sound=s[0], flash=(1, .8, .3, 1), spot=spot(n, (0, 0, 0), .36))
     for i, m in enumerate(M['orb']): n = g.node(f'Orb {i + 1}', **at(L, m)); b = solid(n, 'Crystal', PF.A.mesh['shard']['body', 0], PF.A.m['orb'], scale=2.6, shadow=0); n.comp('Secret', id=f'orb{i}', says='', sound='secret', flash=(.3, 1, .8, 1), floats=b, spot=spot(n, (0, 0, 0), .42))
     return scene('Lobby', [r])
+def sandbox(o):
+    """The Proving Ground: the map, its control boards, and the machines in it."""
+    L, r = world('sandbox'); M = L.h['markers']; g = r.node('Boards')
+    for m, f in zip(M['board'], ('Floor', 'Floor', 'Control', 'Range', 'Press', 'Copy')): q = euler(*eul(0, np.degrees(m['yaw']))); g.put(Instance(File.all[f'{UI.FOLDER}/Sand {f} Board.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
+    g = r.node('Machines'); g.put(Instance(o['press'], **at(L, M['press'][0]))); g.put(Instance(o['cannon'], **at(L, M['cannon'][0]))); g.put(Instance(o['home'], **at(L, M['home'][0]))); c = o['launchpad'].root.get('BeyondApe.LaunchPad')
+    for i, m in enumerate(M['pad']): g.put(Instance(o['launchpad'], f'Launch Pad {i + 1}', change={c: dict(index=i)}, **at(L, m)))
+    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); return scene('Sandbox', [r])
 def boot(o):
     a, n = Instance(o['app']), Instance(o['net']); a.set(o['app'].root.get('BeyondApe.App'), session=n.of(o['net'].root.get('BeyondApe.Session'))); return scene('Boot', [n, a])
 def build():
     o = PF.build(); boot(o); lobby(o)
-    for m in MAPS: horror(m, o)
-    folders(); return o
-if __name__ == '__main__': build(); print('5 scenes,', len(written), 'files')
+    for m in MAPS[:3]: horror(m, o)
+    sandbox(o); folders(); return o
+if __name__ == '__main__': build(); print('6 scenes,', len(written), 'files')

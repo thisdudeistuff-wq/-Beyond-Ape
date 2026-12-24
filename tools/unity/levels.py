@@ -5,7 +5,7 @@ from uy import *
 import textures as X
 SRC = os.path.join(ROOT, 'client', 'public', 'assets', 'levels')
 OWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'levels')   # maps that differ from the browser version: the lobby has no mission desk, because you vote instead
-LEVELS = dict(lobby='Lobby', yellow='YellowHalls', pipes='Pipeworks', baths='DrownedBaths')
+LEVELS = dict(lobby='Lobby', yellow='YellowHalls', pipes='Pipeworks', baths='DrownedBaths', sandbox='Sandbox')
 SURFACES = ['Default', 'Carpet', 'Wallpaper', 'Concrete', 'Metal', 'Tile', 'Wood', 'Water', 'Wet', 'Climb', 'Bouncy', 'Fabric', 'Glass', 'Foliage']   # BeyondApe.Core.Surface
 SHADER = BASE + '/Art/Shaders/'
 def shader(n): return SHADER + n + '.shader'

@@ -5,8 +5,9 @@ using UnityEngine;
 namespace BeyondApe
 {
     /// <summary>
-    /// One part of an ape that has come apart. It starts in exactly the pose the living body had, hangs from the hand that tore it off,
-    /// falls or is thrown, and settles in a pose that was worked out beforehand on a real floor. Where it ends up is the same for everybody.
+    /// One part of an ape that has come apart, or all of one that no longer moves by itself. It starts in exactly the pose the living body had, and from
+    /// then on it is a ragdoll: it hangs from whatever hand has it, flops when it lands, and gives way when it is hit. Its middle follows the path the
+    /// host agreed to, so it ends up in the same place for everybody; how the arms lie is each device's own business.
     /// </summary>
     [DefaultExecutionOrder(30)]
     public sealed class TornPiece : MonoBehaviour
@@ -22,21 +23,30 @@ namespace BeyondApe
         [Tooltip("0 for a hand, 1 for a whole body.")] public float weight = 0.5f;
 
         private enum Stage { Away, Held, Flying, Lying, Mending }
-        private Stage stage; private float at, limp, fall, hop, spin, rise, bob, wet, drip; private Vector3 p0, p1, axis, heldAt, still, lastAt, moving; private Quaternion q0, q1, heldTurn, lean; private Vector3 recoil; private Transform hand; private bool landed; private static int made; private int number; private float torn, flow, beat, soakAt, coat; private bool spurt, clean; private Vector3 down = Vector3.down, side = Vector3.right; private Material[] meat, skin;
-        private Quaternion[] live; private Vector3[] livePlace, place; private Vector3 headAt, chestAt; private readonly List<GameObject> worn = new List<GameObject>(); private Transform[] arm; private float floats; private Dictionary<string, int> names;
+        private Stage stage; private float at, limp, wet, drip, torn, flow, beat, soakAt, coat, wayAt, quiet, smearAt, water = float.NegativeInfinity, tide, swat; private Vector3 p0, p1, lastAt, moving, heldAt, pinned, palm, smeared; private Quaternion q0, heldTurn, roll; private Transform hand; private static int made; private int number, pin = -1; private bool spurt, clean, rigid; private Vector3 down = Vector3.down, side = Vector3.right, along; private Material[] meat, skin;
+        private Ragdoll rag; private Vector3? home; private float stopped; private Vector3 stoodAt; private readonly List<Vector3> way = new List<Vector3>(); private Transform belly, neck; private readonly Transform[] up = new Transform[2], fore = new Transform[2], paw = new Transform[2]; private Vector3 mainBind, bellyBind, neckBind; private readonly Vector3[] upBind = new Vector3[2], foreBind = new Vector3[2]; private Transform[] owner; private Vector3[] ownerBind; private bool[] driven;
+        private Quaternion[] live; private Vector3[] livePlace, place; private Vector3 headAt, chestAt; private readonly List<GameObject> worn = new List<GameObject>(); private Dictionary<string, int> names;
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), GoreAt = Shader.PropertyToID("_GoreAt");
         public bool Holding => stage == Stage.Held; public bool Busy => stage == Stage.Held || stage == Stage.Flying || stage == Stage.Mending;
         /// <summary>The middle of it.</summary>
         public Vector3 At => main.position;
+        /// <summary>The middle of its weight, which is what flies along the path of a throw.</summary>
+        public Vector3 Middle => rag != null ? rag.Middle : main.position;
+        /// <summary>How far a hand is from the nearest part of it, and which part that is.</summary>
+        public float Reach(Vector3 p, out int part) { part = rag.Nearest(p, out float d); return d; }
+        /// <summary>The hand it hangs from, or nothing.</summary>
+        public Transform Hand => stage == Stage.Held ? hand : null; public bool Held => stage == Stage.Held; public bool Flying => stage == Stage.Flying;
+        public bool Still => stage == Stage.Lying && rag.Asleep;
 
         private void Awake() { if (live == null) Learn(); }
         private void Learn()
         {
             number = ++made * 8; live = new Quaternion[bones.Length]; livePlace = new Vector3[bones.Length]; place = new Vector3[bones.Length]; names = new Dictionary<string, int>(); for (int i = 0; i < bones.Length; i++) { place[i] = livePlace[i] = bones[i].localPosition; live[i] = Quaternion.identity; names[bones[i].name] = i; }
-            if (head) headAt = transform.InverseTransformPoint(head.position); if (chest) chestAt = transform.InverseTransformPoint(chest.position); var a = new List<Transform>();
-            foreach (string s in new[] { "L", "R" }) if (Has(s) && main.name != "fore" + s) { a.Add(bones[names["up" + s]]); a.Add(bones[names["fore" + s]]); a.Add(bones[names["hand" + s]]); } arm = a.ToArray();
+            Vector3 In(Transform t) => transform.InverseTransformPoint(t.position); if (head) headAt = In(head); if (chest) chestAt = In(chest); rag = new Ragdoll(piece); mainBind = In(main); Transform B(string n) => names.TryGetValue(n, out int k) ? bones[k] : null; belly = B("belly"); neck = B("neck"); bellyBind = In(belly); neckBind = In(neck); driven = new bool[bones.Length];
+            for (int i = 0; i < 2; i++) { string s = i == 0 ? "L" : "R"; up[i] = B("up" + s); fore[i] = B("fore" + s); paw[i] = B("hand" + s); upBind[i] = In(up[i]); foreBind[i] = In(fore[i]); } owner = new Transform[rag.Count]; ownerBind = new Vector3[rag.Count];
+            for (int i = 0; i < rag.Count; i++) { Transform o = rag.solid && main != root ? main : root; if (i == rag.skull) o = B("head"); else if (i == rag.hips && piece != Piece.Left && piece != Piece.Right) o = belly; for (int k = 0; k < 2; k++) if (i == rag.elbow[k]) o = fore[k]; else if (i == rag.hand[k]) o = paw[k]; else if (i == rag.shoulder[k] && !rag.solid) o = up[k]; owner[i] = o; ownerBind[i] = In(o); }
+            void Mark(Transform t) { if (t) driven[names[t.name]] = true; } Mark(root); Mark(main); if (piece != Piece.Head) { Mark(belly); Mark(neck); Mark(B("head")); } for (int k = 0; k < 2; k++) { Mark(up[k]); Mark(fore[k]); Mark(paw[k]); }
         }
-        private bool Has(string side) => piece switch { Piece.Head or Piece.Lower or Piece.NoArms => false, Piece.ArmL or Piece.Left or Piece.NoArmR => side == "L", Piece.ArmR or Piece.Right or Piece.NoArmL => side == "R", _ => true };
 
         // ================================================================================================ a few of each, kept ready
         private static readonly Dictionary<Piece, Stack<TornPiece>> spare = new Dictionary<Piece, Stack<TornPiece>>(); private static Transform shelf;
@@ -46,9 +56,11 @@ namespace BeyondApe
         }
         /// <summary>Have one of each at hand before anything happens, a few at a time, so that the moment itself does not stutter.</summary>
         public static System.Collections.IEnumerator Prepare() { for (int i = 0; i < 12; i++) { var p = (Piece)i; if (!spare.TryGetValue(p, out Stack<TornPiece> s)) spare[p] = s = new Stack<TornPiece>(); if (s.Count == 0) { TornPiece t = Make(p); if (t) s.Push(t); } yield return null; } }
-        public static TornPiece Take(Piece p) { TornPiece t = null; if (spare.TryGetValue(p, out Stack<TornPiece> s)) while (s.Count > 0 && !t) t = s.Pop(); if (!t) t = Make(p); if (t) { t.gameObject.SetActive(true); t.stage = Stage.Away; t.root.localScale = Vector3.one; t.limp = 0; t.landed = false; t.wet = 1; t.floats = 0; t.torn = Time.time; t.flow = Random.value * 5; t.beat = 0; t.spurt = false; t.soakAt = 0; } return t; }
+        /// <summary>Told when this player hits it, with the speed it should leave at. True when somebody else decides where it goes from there.</summary>
+        public System.Func<Vector3, bool> Struck;
+        public static TornPiece Take(Piece p) { TornPiece t = null; if (spare.TryGetValue(p, out Stack<TornPiece> s)) while (s.Count > 0 && !t) t = s.Pop(); if (!t) t = Make(p); if (t) { t.gameObject.SetActive(true); t.stage = Stage.Away; t.root.localScale = Vector3.one; t.limp = 0; t.pin = -1; t.home = null; t.way.Clear(); t.wet = 1; t.torn = Time.time; t.flow = Random.value * 5; t.beat = 0; t.spurt = false; t.soakAt = 0; } return t; }
         /// <summary>Not needed any more.</summary>
-        public void Give() { if (stage == Stage.Away && !gameObject.activeSelf) return; stage = Stage.Away; hand = null; foreach (GameObject g in worn) Destroy(g); worn.Clear(); gameObject.SetActive(false); if (!spare.TryGetValue(piece, out Stack<TornPiece> s)) spare[piece] = s = new Stack<TornPiece>(); if (s.Count < 3) s.Push(this); else Destroy(gameObject); }
+        public void Give() { Struck = null; if (stage == Stage.Away && !gameObject.activeSelf) return; stage = Stage.Away; hand = null; foreach (GameObject g in worn) Destroy(g); worn.Clear(); gameObject.SetActive(false); if (!spare.TryGetValue(piece, out Stack<TornPiece> s)) spare[piece] = s = new Stack<TornPiece>(); if (s.Count < 3) s.Push(this); else Destroy(gameObject); }
         public static void Clear() { spare.Clear(); if (shelf) Destroy(shelf.gameObject); shelf = null; }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Fresh() { spare.Clear(); shelf = null; }
 
@@ -64,60 +76,120 @@ namespace BeyondApe
                 GameObject g = Instantiate(prefab, bone, false); g.transform.localPosition = -(top ? headAt : chestAt); foreach (Renderer r in g.GetComponentsInChildren<Renderer>()) lighting.Take(r); worn.Add(g);
             }
         }
-        /// <summary>Take over the exact pose of a living body.</summary>
-        public void Copy(ApeBody b) { for (int i = 0; i < bones.Length; i++) { Transform t = b.Bone(bones[i].name); if (!t) continue; live[i] = t.localRotation; livePlace[i] = t.localPosition; } root.SetPositionAndRotation(b.chest.position, b.chest.rotation); Limbs(0); lastAt = main.position; moving = Vector3.zero; }
+        /// <summary>Take over the exact pose of a living body, and the way it was going.</summary>
+        public void Copy(ApeBody b, Vector3 speed = default)
+        {
+            for (int i = 0; i < bones.Length; i++) { Transform t = b.Bone(bones[i].name); if (!t) continue; live[i] = t.localRotation; livePlace[i] = t.localPosition; bones[i].localRotation = live[i]; bones[i].localPosition = livePlace[i]; } root.SetPositionAndRotation(b.chest.position, b.chest.rotation); limp = 0; stopped = Time.time + Killing.Stop; stoodAt = root.position; Weigh(speed, false); lastAt = main.position; moving = speed;
+        }
+        /// <summary>Where the weights are follows from where the bones are. From then on it is the other way round.</summary>
+        private void Weigh(Vector3 speed, bool sleep) { rag.Set(PhysicsWorld.Instance, i => owner[i].position + owner[i].rotation * (rag.bind[i] - ownerBind[i]), speed, sleep); if (!rag.solid) { roll = main.rotation; along = Along; } }
+        private int Side => piece == Piece.ArmR ? 1 : 0; private Vector3 Along => rag.at[rag.hand[Side]] - rag.at[rag.elbow[Side]];
 
         // ================================================================================================ what happens to it
-        /// <summary>It stays in the hand that has hold of it.</summary>
-        public void Hold(Transform h) { stage = Stage.Held; at = Time.time; hand = h; Quaternion q = Quaternion.Inverse(h.rotation); heldAt = q * (main.position - h.position); heldTurn = q * main.rotation; recoil = Vector3.zero; foreach (Transform c in cuts) recoil -= q * c.forward; recoil = recoil.normalized * (Half ? 0.17f : piece == Piece.Head ? -0.05f : 0.06f); lean = Half ? Quaternion.AngleAxis(24, Vector3.Cross(q * Vector3.up, recoil)) : Quaternion.identity; }
-        private bool Half => piece == Piece.Left || piece == Piece.Right;
+        /// <summary>It is in a hand. part is which of its weights that hand has, or none when nobody said.</summary>
+        public void Hold(Transform h, int part = -1, Vector3 grip = default)
+        {
+            stage = Stage.Held; at = Time.time; hand = h; palm = grip; home = null; way.Clear(); Vector3 p = h.position + h.rotation * grip; rigid = piece == Piece.Head || piece == Piece.Lower; pin = part >= 0 && part < rag.Count ? part : rag.Nearest(p, out _); pinned = rag.at[pin]; rag.Wake();
+            if (!rigid) return; Quaternion q = Quaternion.Inverse(h.rotation); heldAt = q * (main.position - p); heldTurn = q * main.rotation;
+        }
+        /// <summary>Along a path that everybody works out for themselves, 60 steps a second.</summary>
+        public void Fly(List<Vector3> path, float since) { if (path.Count < 2) { Settle(path.Count > 0 ? path[0] : Middle); return; } stage = Stage.Flying; ends = null; hand = null; at = Time.time; wayAt = Mathf.Max(since, stopped); way.Clear(); way.AddRange(path); pinned = rag.Middle; home = null; rag.Wake(); smearAt = 0; }
         /// <summary>Let go of it. It comes to rest on this spot, whatever happens on the way.</summary>
-        /// <param name="up">How fast it goes up at first, in metres a second. Negative when it is thrown down.</param><param name="turns">Degrees it tumbles through.</param>
-        public void Throw(Vector3 spot, float yaw, float up, float turns)
+        /// <param name="rise">How fast it goes up at first, in metres a second. Negative when it is thrown down.</param>
+        public void Throw(Vector3 spot, float rise)
         {
-            if (stage == Stage.Held && !hand || !gameObject.activeSelf) { Lay(spot, yaw); return; } Goal(spot, yaw); p0 = main.position; q0 = main.rotation; if ((p0 - p1).sqrMagnitude > 64) { Lay(spot, yaw); return; } for (int i = 0; i < bones.Length; i++) { live[i] = bones[i].localRotation; livePlace[i] = bones[i].localPosition; } limp = 0;
-            const float g = 11; float high = Mathf.Max(0.02f, p0.y - p1.y); rise = up; if (p0.y < p1.y) rise = Mathf.Max(up, Mathf.Sqrt(2 * g * (p1.y - p0.y)) + 0.5f); fall = Mathf.Clamp((rise + Mathf.Sqrt(Mathf.Max(0, rise * rise + 2 * g * (p0.y - p1.y)))) / g, 0.08f, 1.6f); rise = (p1.y - p0.y + g / 2 * fall * fall) / fall; hop = 0.10f + 0.12f * Mathf.Clamp01(high * (1.3f - weight));
-            spin = turns; float a = (int)piece * 2.4f + yaw; axis = new Vector3(Mathf.Cos(a), 0.35f, Mathf.Sin(a)).normalized; stage = Stage.Flying; at = Time.time; landed = false; hand = null;
+            if (stage == Stage.Held && !hand || !gameObject.activeSelf) { Lay(spot, 0); return; } Vector3 a = rag.Middle, b = Rests(spot); if ((a - b).sqrMagnitude > 64) { Lay(spot, 0); return; } if (Afloat(spot)) { Settle(spot); return; }
+            const float g = 11; if (a.y < b.y) rise = Mathf.Max(rise, Mathf.Sqrt(2 * g * (b.y - a.y)) + 0.5f); float fall = Mathf.Clamp((rise + Mathf.Sqrt(Mathf.Max(0, rise * rise + 2 * g * (a.y - b.y)))) / g, 0.08f, 1.6f); rise = (b.y - a.y + g / 2 * fall * fall) / fall; var l = new List<Vector3>(); int n = Mathf.Max(2, Mathf.CeilToInt(fall * 60)); for (int i = 0; i <= n; i++) { float t = i * fall / n; Vector3 p = Vector3.Lerp(a, b, t / fall); p.y = a.y + rise * t - g / 2 * t * t; l.Add(p); } Fly(l, Time.time);
         }
+        /// <summary>It has come off, and nothing decides yet where it goes.</summary>
+        public void Loose(Vector3 v) { stage = Stage.Lying; at = Time.time; hand = null; pin = -1; way.Clear(); home = null; for (int i = 0; i < rag.Count; i++) rag.Push(i, v + Random.insideUnitSphere * (v.magnitude * 0.25f)); }
+        /// <summary>Fingers close on it, and it gives.</summary>
+        public void Squeeze(float hard)
+        {
+            Blood b = Blood.Instance; Sound.Play("squish" + Random.Range(0, 3), Middle, (Settings.Data.softScares ? 0.3f : 0.8f) * hard, 0.92f + Random.value * 0.18f, 1, 14); if (!b || clean || Settings.Data.softScares) return; wet = Mathf.Max(wet, 0.55f); torn = Mathf.Max(torn, Time.time - 9 * Gore.Lasts); foreach (Transform c in cuts) { b.Burst(c.position, c.forward * (3.1f * Gore.Force) + Vector3.up * 0.3f, 8, 0.8f); b.Splash(c.position, c.forward, 1, 0.8f); if (Chunks.Instance) Chunks.Instance.Throw(c.position, c.forward * 1.5f, 0.6f, 0.8f); }
+        }
+        private Vector3 Rests(Vector3 spot) => spot + Vector3.up * rag.size[rag.core];
+        private bool Afloat(Vector3 spot) => WaterVolume.HeightAt(spot + Vector3.up * 0.1f) > spot.y + 0.3f;
+        /// <summary>It belongs here now. If it is close it finds its own way.</summary>
+        public void Settle(Vector3 spot) { if ((rag.Middle - spot).sqrMagnitude > 6) { Lay(spot, 0); return; } stage = Stage.Lying; hand = null; pin = -1; way.Clear(); home = Rests(spot); rag.Wake(); }
         /// <summary>It has been lying there for a while.</summary>
-        public void Lay(Vector3 spot, float yaw) { Goal(spot, yaw); stage = Stage.Lying; landed = true; hand = null; at = -99; wet = 0; torn = -999; Limbs(1); Move(p1, q1); lastAt = p1; }
-        /// <summary>Everything flows back together.</summary>
-        public void Mend(Vector3 to) { if (!gameObject.activeSelf) return; stage = Stage.Mending; at = Time.time; p0 = main.position; q0 = main.rotation; p1 = to; hand = null; }
-
-        private void Goal(Vector3 spot, float yaw)
+        public void Lay(Vector3 spot, float yaw)
         {
-            Quaternion q = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0); p1 = spot + q * restAt; q1 = q * restTurn; still = p1; floats = 0; float water = WaterVolume.HeightAt(spot + Vector3.up * 0.1f); if (water > spot.y + 0.3f) { floats = 1; p1.y = still.y = water - 0.02f - restAt.y * 0.2f; bob = yaw * 3; }
+            Quaternion q = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0); for (int i = 1; i < bones.Length; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = place[i]; live[i] = rest[i]; livePlace[i] = place[i]; } Move(spot + q * restAt, q * restTurn); stage = Stage.Lying; hand = null; pin = -1; way.Clear(); limp = 1; at = torn = -999; wet = 0; home = Rests(spot); Weigh(Vector3.zero, !Afloat(spot)); lastAt = main.position; moving = Vector3.zero;
         }
-        /// <summary>From the pose it died in to the pose it settles in.</summary>
-        private void Limbs(float k) { limp = k; for (int i = 1; i < bones.Length; i++) { bones[i].localRotation = Quaternion.Slerp(live[i], rest[i], k); bones[i].localPosition = Vector3.Lerp(livePlace[i], place[i], k); } }
+        /// <summary>Everything flows back together.</summary>
+        public void Mend(Vector3 to) { if (!gameObject.activeSelf) return; stage = Stage.Mending; at = Time.time; p0 = main.position; q0 = main.rotation; p1 = to; hand = null; pin = -1; }
+
         /// <summary>Put the moving bone somewhere, and everything else along with it.</summary>
         private void Move(Vector3 p, Quaternion q) { root.rotation = (q.normalized * Quaternion.Inverse((Quaternion.Inverse(root.rotation) * main.rotation).normalized)).normalized; root.position += p - main.position; }
-        /// <summary>Arms with nobody in them hang straight down, and swing after the hand that carries the rest.</summary>
-        private void Dangle(float k)
+        /// <summary>The bones go where the weights are. At first a little of the pose it died in shows through.</summary>
+        private void Shape(float dt)
         {
-            Vector3 down = (Vector3.down * 3 - moving * 0.8f).normalized; for (int i = 0; i + 2 < arm.Length + 0; i += 3) { Transform u = arm[i], f = arm[i + 1], h = arm[i + 2]; Vector3 d = (f.position - u.position).normalized; u.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(d, down), k * 0.92f) * u.rotation; d = (h.position - f.position).normalized; f.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(d, down), k * 0.8f) * f.rotation; }
+            limp = Mathf.MoveTowards(limp, 1, dt * 3.4f); float k = Mathf.SmoothStep(0, 1, limp); if (limp < 1) for (int i = 1; i < bones.Length; i++) { bones[i].localPosition = Vector3.Lerp(livePlace[i], place[i], k); if (!driven[i]) bones[i].localRotation = Quaternion.Slerp(live[i], rest[i], k); }
+            Quaternion q; if (rag.solid) { q = rag.Turned; Move(rag.Point(mainBind, q), q); } else
+            {
+                int s = Side; Vector3 d = Along; roll = (Quaternion.FromToRotation(along, d) * roll).normalized; along = d; root.rotation = roll; Aim(up[s], roll * (foreBind[s] - upBind[s]), rag.at[rag.elbow[s]] - rag.at[rag.shoulder[s]], roll, 1); fore[s].rotation = roll; root.position += rag.at[rag.elbow[s]] - fore[s].position; paw[s].localRotation = Quaternion.Slerp(live[names[paw[s].name]], Quaternion.identity, k); return;
+            }
+            if (piece == Piece.Head || piece == Piece.Lower) return; if (rag.hips >= 0 && rag.hips != rag.core) Aim(belly, q * (rag.bind[rag.hips] - bellyBind), rag.at[rag.hips] - belly.position, q, k);
+            if (rag.skull >= 0) { Quaternion n = Quaternion.FromToRotation(q * (rag.bind[rag.skull] - neckBind), rag.at[rag.skull] - neck.position) * q; Turn_(neck, Quaternion.Slerp(q, n, 0.5f), k); Turn_(bones[names["head"]], n, k); }
+            for (int s = 0; s < 2; s++) { if (rag.hand[s] < 0) continue; Aim(up[s], q * (foreBind[s] - upBind[s]), rag.at[rag.elbow[s]] - up[s].position, q, k); Quaternion u = up[s].rotation; Aim(fore[s], u * (rag.bind[rag.hand[s]] - foreBind[s]), rag.at[rag.hand[s]] - fore[s].position, u, k); paw[s].localRotation = Quaternion.Slerp(live[names[paw[s].name]], Quaternion.identity, k); }
         }
+        private void Aim(Transform b, Vector3 rests, Vector3 now, Quaternion with, float k) { if (now.sqrMagnitude > 1e-6f) Turn_(b, Quaternion.FromToRotation(rests, now) * with, k); }
+        private void Turn_(Transform b, Quaternion q, float k) { b.rotation = q; if (k < 1) b.localRotation = Quaternion.Slerp(live[names[b.name]], b.localRotation, k); }
 
+        private bool astray; private Vector3? ends;
+        /// <summary>The host says it lies here now. It may still be in the air on this device.</summary>
+        public void Land(Vector3 spot) { if (stage == Stage.Flying) ends = Rests(spot); else Settle(spot); }
+        /// <summary>It came to rest somewhere other than where the host says it lies, behind a corner perhaps. Then it slides over, or nobody could pick it up there.</summary>
+        private bool Astray(float lain)
+        {
+            if (!home.HasValue || lain < 0.9f || Time.time < swat + 0.9f) return astray = false; Vector3 d = home.Value - rag.Middle; d.y = 0; if (d.sqrMagnitude > 6) { Lay(home.Value - Vector3.up * rag.size[rag.core], 0); return astray = false; } bool now = d.sqrMagnitude > (astray ? 0.0036f : 0.05f); if (now && !astray) { pinned = rag.Middle; rag.Wake(); } return astray = now;
+        }
         private void LateUpdate()
         {
-            float dt = Time.deltaTime, t = Time.time - at; switch (stage)
+            if (Time.time < stopped && stage != Stage.Mending) { root.position = stoodAt + Random.insideUnitSphere * 0.014f; lighting.At(main.position + Vector3.up * 0.15f); return; }
+            float dt = Time.deltaTime, t = Time.time - at; IWorldQuery w = PhysicsWorld.Instance; if (WaterVolume.Any && (tide -= dt) < 0) { tide = 0.25f; water = WaterVolume.HeightAt(rag.Middle); } switch (stage)
             {
                 case Stage.Held:
-                    if (!hand) { stage = Stage.Lying; break; } Limbs(Mathf.SmoothStep(0, 0.35f, t * 1.6f)); Vector3 near = heldAt * Mathf.Min(1, 0.30f / Mathf.Max(0.01f, heldAt.magnitude)); float jump = 1 - Mathf.Exp(-t * 11); Move(hand.position + hand.rotation * (Vector3.Lerp(heldAt, near, t * 6) + recoil * jump), hand.rotation * Quaternion.Slerp(Quaternion.identity, lean, jump) * heldTurn); Dangle(Mathf.Clamp01(t * 2.6f)); break;
+                    if (!hand) { Settle(rag.Middle); break; } Vector3 g = hand.position + hand.rotation * palm; float k = 1 - Mathf.Exp(-t * 16);
+                    if (rigid) { Vector3 near = heldAt * Mathf.Min(1, 0.13f / Mathf.Max(0.01f, heldAt.magnitude)); Quaternion q = hand.rotation * heldTurn; Vector3 o = g + hand.rotation * Vector3.Lerp(heldAt, near, k); rag.Carry(i => o + q * (rag.bind[i] - mainBind), dt); } else { pinned = Vector3.Lerp(pinned, g, k); rag.Tick(w, dt, pin, pinned, null, water); } break;
                 case Stage.Flying:
-                    float all = fall + hop, u = Mathf.Clamp01(t / all), w = Mathf.SmoothStep(0, 1, u); Vector3 p, flat = p1 - p0; flat.y = 0; if (t < fall) { p = p0 + flat * (0.86f * t / fall); p.y = p0.y + rise * t - 5.5f * t * t; } else { float k = Mathf.Clamp01((t - fall) / hop); p = p0 + flat * (0.86f + 0.14f * k); p.y = p1.y + Mathf.Sin(k * Mathf.PI) * hop * hop * 1.9f; if (!landed) Landed(); }
-                    Quaternion start = q1 * Quaternion.AngleAxis(spin, axis); Limbs(Mathf.SmoothStep(0, 1, u * 1.08f)); Move(p, q1 * Quaternion.AngleAxis(spin * (1 - w), axis) * Quaternion.Slerp(Quaternion.Inverse(start) * q0, Quaternion.identity, w)); if (u >= 1) { stage = Stage.Lying; at = Time.time; Limbs(1); Move(p1, q1); } break;
-                case Stage.Lying:
-                    if (floats > 0) Move(still + Vector3.up * (Mathf.Sin(Time.time * 0.9f + bob) * 0.025f), Quaternion.Euler(Mathf.Sin(Time.time * 0.7f + bob) * 4, 0, Mathf.Cos(Time.time * 0.6f + bob) * 4) * q1); break;
+                    float e = (Time.time - wayAt) * 60; int n = Mathf.FloorToInt(e); if (n >= way.Count - 1) { home = ends ?? way[way.Count - 1]; ends = null; stage = Stage.Lying; at = Time.time; way.Clear(); rag.Tick(w, dt, -1, default, home, water); break; } Vector3 to = Vector3.Lerp(way[Mathf.Max(0, n)], way[Mathf.Max(0, n) + 1], e - n); pinned = Vector3.Lerp(pinned, to, 1 - Mathf.Exp(-t * 30)); if (e > 8) Bounce(n); rag.Tick(w, dt, rag.core, pinned, null, water); break;
+                case Stage.Lying: if (Astray(t)) { pinned = Vector3.MoveTowards(pinned, home.Value, dt * Mathf.Clamp((home.Value - pinned).magnitude * 4, 0.7f, 5)); rag.Tick(w, dt, rag.core, pinned, null, water); } else rag.Tick(w, dt, -1, default, home, water); break;
                 case Stage.Mending:
-                    float m = Mathf.Clamp01(t / 0.6f), e = m * m * (3 - 2 * m); Move(Vector3.Lerp(p0, p1, e) + Quaternion.Euler(0, m * 300 + (int)piece * 90, 0) * Vector3.forward * (0.22f * Mathf.Sin(m * Mathf.PI)) + Vector3.up * (0.25f * Mathf.Sin(m * Mathf.PI)), Quaternion.Euler(0, m * 240, 0) * q0); root.localScale = Vector3.one * Mathf.Max(0.02f, 1 - Mathf.Max(0, m - 0.55f) * 2.2f); if (m >= 1) { Give(); return; } break;
+                    float m = Mathf.Clamp01(t / 0.6f), f = m * m * (3 - 2 * m); Move(Vector3.Lerp(p0, p1, f) + Quaternion.Euler(0, m * 300 + (int)piece * 90, 0) * Vector3.forward * (0.22f * Mathf.Sin(m * Mathf.PI)) + Vector3.up * (0.25f * Mathf.Sin(m * Mathf.PI)), Quaternion.Euler(0, m * 240, 0) * q0); root.localScale = Vector3.one * Mathf.Max(0.02f, 1 - Mathf.Max(0, m - 0.55f) * 2.2f); if (m >= 1) { Give(); return; } break;
             }
+            if (stage != Stage.Mending) { if (!rag.Asleep || limp < 1) Shape(dt); foreach (Ragdoll.Knock h in rag.knocks) Hit(h); Touched(dt); Trail(); }
             if (dt > 0) moving = Vector3.Lerp(moving, (main.position - lastAt) / dt, 0.3f); lastAt = main.position; lighting.At(main.position + Vector3.up * 0.15f); Bleed(dt); Drips(dt);
+        }
+        /// <summary>The middle follows a path instead of falling, so what it hits on the way is read from the bends in that path.</summary>
+        private void Bounce(int n)
+        {
+            if (n < 1 || n + 1 >= way.Count || Time.time < quiet) return; Vector3 a = (way[n] - way[n - 1]) * 60, b = (way[n + 1] - way[n]) * 60, d = b - a; d.y += Weight.Pull / 60; if (d.sqrMagnitude < 5) return; Vector3 normal = d.normalized; Hit(new Ragdoll.Knock { point = rag.core, at = way[n] - normal * rag.size[rag.core], normal = normal, going = a, speed = Mathf.Max(0, -Vector3.Dot(a, normal)) });
+        }
+        /// <summary>It knocked against something: that is heard, and seen.</summary>
+        private void Hit(Ragdoll.Knock h)
+        {
+            if (h.speed < 1.7f || Time.time < quiet) return; quiet = Time.time + (h.speed > 5 ? 0.16f : 0.1f); bool soft = Settings.Data.softScares; float hard = Mathf.Clamp01((h.speed - 1.5f) / 7); bool heavy = weight > 0.6f && (h.point == rag.core || h.point == rag.hips || h.point == rag.skull || rag.shoulder[0] == h.point || rag.shoulder[1] == h.point); PlayerRig me = PlayerRig.Instance;
+            Sound.Play(heavy && hard > 0.35f ? "slam_body" : piece == Piece.Head ? "thud_hollow" : "flop" + Random.Range(0, 3), h.at, (soft ? 0.35f : 0.35f + 0.65f * hard) * (heavy ? 1 : 0.8f), 0.93f + Random.value * 0.14f, 1.4f, 14 + 22 * hard); if (me && (me.Head - h.at).sqrMagnitude < 9 * hard) me.Buzz((0.2f + weight * 0.6f) * hard, 0.05f); if (hard > 0.3f && Effects.Instance) Effects.Instance.Dust(h.at + h.normal * 0.02f, h.normal, 1 + weight * 4 * hard, Effects.DustOf(Footfall.Under(h.at + h.normal * 0.3f, h.at)));
+            Blood b = Blood.Instance; if (!b || soft || clean && hard < 0.5f) return; float juice = clean ? 0.6f : 1; if (h.speed > 5 && !clean && Time.time - torn < 60 && Chunks.Instance) Chunks.Instance.Throw(h.at + h.normal * 0.06f, h.normal * 1.6f, 1.2f, 1.6f); if (hard > 0.12f) b.Splash(h.at + h.normal * 0.12f, (h.going.normalized * 0.7f - h.normal).normalized, Mathf.CeilToInt((1 + 5 * hard) * juice), 0.5f + 0.6f * hard); if (hard > 0.3f) foreach (Transform c in cuts) b.Burst(c.position, c.forward * (1.5f * Gore.Force) + h.normal * (1 + 2 * hard), 3 + (int)(9 * hard), 0.9f);
+        }
+        /// <summary>What is dragged over a floor leaves a line.</summary>
+        private void Trail()
+        {
+            if (rag.Asleep || clean || cuts.Length == 0 || !Blood.Instance || Settings.Data.softScares || Time.time < smearAt) return; int low = 0; for (int i = 1; i < rag.Count; i++) if (rag.at[i].y - rag.size[i] < rag.at[low].y - rag.size[low]) low = i; Vector3 p = rag.at[low], d = p - smeared; if (d.sqrMagnitude < 0.05f) return; smearAt = Time.time + 0.05f; smeared = p; if (d.sqrMagnitude > 0.6f || !PhysicsWorld.Instance.Sweep(p, 0, Vector3.down * (rag.size[low] + 0.035f), 0, out _)) return; Blood.Instance.Smeared(p, d.normalized * Mathf.Min(3, d.magnitude / Mathf.Max(0.02f, Time.deltaTime)), Mathf.Lerp(0.9f, 0.35f, Mathf.Clamp01((Time.time - torn) / 40)));
+        }
+        /// <summary>A hand that hits it moves it.</summary>
+        private void Touched(float dt)
+        {
+            if (stage != Stage.Lying || Time.time < swat) return; PlayerRig me = PlayerRig.Instance; if (!me || (me.Head - rag.Middle).sqrMagnitude > 9 || RoomState.Instance && RoomState.Instance.Me(out PlayerRow r) && r.status is Status.Dead or Status.Out) return;
+            for (int h = 0; h < 2; h++) { Vector3 v = me.handVel[h]; if (v.sqrMagnitude < 1.2f || me.carrying[h]) continue; Vector3 p = me.hands[h], back = v * PlayerRig.Tick; int i = rag.Nearest(p, out float d); for (int k = 1; k < 4 && d > 0.055f * me.Size; k++) { p = me.hands[h] - back * (k / 3f); i = rag.Nearest(p, out d); } /* a fast hand is past it before the next picture */ if (d > 0.055f * me.Size || Vector3.Dot(v, rag.at[i] - p) < 0) continue; swat = Time.time + 0.18f; float hard = Mathf.Min(7 * me.Size, v.magnitude); rag.Push(i, v.normalized * (hard * (i == rag.core ? 0.45f : 0.8f)) + Vector3.up * 0.7f); if (Struck != null && Struck(v.normalized * (hard * (i == rag.core ? 0.95f : 0.65f)) + Vector3.up * 1.1f)) swat += 0.25f; me.Buzz(h, 0.3f + hard * 0.08f, 0.04f); Hit(new Ragdoll.Knock { point = i, at = me.hands[h], normal = -v.normalized, going = v, speed = 1.6f + hard * 0.5f }); return; }
         }
         // How far it is from the middle of a cut to its rim, and how thick the stream from it is, in metres.
         private float Rim => piece switch { Piece.Head or Piece.NoHead => 0.045f, Piece.Upper or Piece.Lower => 0.085f, Piece.Left or Piece.Right => 0.17f, _ => 0.036f };
         private float Bore => piece switch { Piece.Head or Piece.NoHead => 0.028f, Piece.Upper or Piece.Lower => 0.031f, Piece.Left or Piece.Right => 0.030f, _ => 0.024f };
         private int Runs => piece switch { Piece.Upper or Piece.Lower or Piece.Left or Piece.Right => 3, Piece.Head or Piece.NoHead => 2, _ => 1 };
+        private bool Half => piece == Piece.Left || piece == Piece.Right;
         private float Wide => Half ? 0.36f : Rim * 1.5f;
         /// <summary>
         /// What is open bleeds: it wells up over everything inside, runs to the lowest edge and pours from there, in beats that get slower and weaker,
@@ -134,7 +206,7 @@ namespace BeyondApe
             float cover = clean ? 0 : Mathf.Lerp(0.8f, 1.35f, Mathf.Clamp01(t / 5)) * Gore.Coat; if ((soakAt -= dt) <= 0 && !Mathf.Approximately(cover, coat)) { soakAt = 0.12f; coat = cover; foreach (Material m in skin) m.SetVector(GoreAt, soak * cover); }
             float reach = clean ? 0 : Mathf.Lerp(0.35f, 1, Mathf.Sqrt(Mathf.Clamp01(t / 7))) * Mathf.Min(1.15f, Gore.Coat); for (int i = 0; i < 2; i++) { bool has = i < cuts.Length; Vector3 p = has ? cuts[i].position : Vector3.zero, f = has ? cuts[i].forward : Vector3.up; foreach (Material m in skin) { m.SetVector(SoakAt[i], new Vector4(p.x, p.y, p.z, has ? reach : 0)); m.SetVector(SoakOut[i], new Vector4(f.x, f.y, f.z, Wide)); } }
 
-            Blood b = Blood.Instance; if (!b || flowing <= 0) return; if (floats > 0) { if (flowing > 0.2f && Random.value < dt * 1.4f) b.Cloud(cuts[Random.Range(0, cuts.Length)].position, 0.3f); return; }
+            Blood b = Blood.Instance; if (!b || flowing <= 0) return; if (rag.Middle.y < water - 0.05f) { if (flowing > 0.2f && Random.value < dt * 1.4f) b.Cloud(cuts[Random.Range(0, cuts.Length)].position, 0.3f); return; }
             bool push = pulse > 0.8f && !spurt; if (push) spurt = true; else if (pulse < 0.3f) spurt = false; int each = Runs + (Gore.Level == GoreLevel.Savage ? 1 : 0);
             for (int i = 0; i < cuts.Length; i++)
             {
@@ -149,12 +221,6 @@ namespace BeyondApe
         private void Drips(float dt)
         {
             if (wet <= 0 || cuts.Length == 0 || !Blood.Instance || clean) return; wet -= dt * (stage == Stage.Lying ? 0.45f : 0.24f); drip += dt * wet * wet * (stage == Stage.Lying ? 9 : 34) * Gore.Blood; while (drip > 1) { drip -= 1; Transform c = cuts[Random.Range(0, cuts.Length)]; Vector3 side = Random.insideUnitSphere * 0.05f; Blood.Instance.Drop(c.position + side - c.forward * Vector3.Dot(side, c.forward), c.forward * (0.2f + 0.7f * wet * Random.value) + moving * 0.5f + Random.insideUnitSphere * 0.25f, (0.007f + Random.value * Random.value * 0.016f) * Gore.Drops); }
-        }
-        private void Landed()
-        {
-            landed = true; PlayerRig me = PlayerRig.Instance; bool soft = Settings.Data.softScares; float hard = Mathf.Clamp01((11 * fall - rise) / 7); if (floats > 0) { App.Splash(p1, 0.8f + weight * 1.6f); if (Blood.Instance && !soft) Blood.Instance.Cloud(p1, 0.5f + weight); return; }
-            Sound.Play(weight > 0.6f ? "slam_body" : piece == Piece.Head ? "thud_hollow" : "flop" + Random.Range(0, 3), p1, (soft ? 0.4f : 0.75f) + hard * 0.25f, 0.95f + Random.value * 0.1f, 1.6f, 28); if (me && (me.Head - p1).sqrMagnitude < 16) me.Buzz(0.15f + weight * 0.5f, 0.05f);
-            if (Effects.Instance) Effects.Instance.Dust(still, Vector3.up, 1.5f + weight * 3, Effects.DustOf(Footfall.Under(p1 + Vector3.up * 0.3f, p1))); if (Blood.Instance && !soft && soak != Vector4.zero) { if (weight > 0.5f) Blood.Instance.Smeared(p1 - moving.normalized * 0.25f, moving, 0.9f); foreach (Transform c in cuts) Blood.Instance.Burst(c.position, c.forward * (1.1f * Gore.Force) + Vector3.up * 0.8f, 5 + (int)(weight * 8), 0.8f); }
         }
     }
 }

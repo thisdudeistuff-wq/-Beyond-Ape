@@ -9,35 +9,43 @@ namespace BeyondApe
     /// and a throw follows the same path on every device.
     /// </summary>
     [DefaultExecutionOrder(25)]
-    public sealed class Carryable : MonoBehaviour
+    public class Carryable : MonoBehaviour
     {
         public ItemKind kind; [Tooltip("How far from the palm its centre sits.")] public float palmGap = 0.035f; [Tooltip("How far below the palm it hangs.")] public float drop = -0.1f;
         [Tooltip("Lies on its side when put down.")] public bool liesDown; [Tooltip("Height of its origin above the floor marker.")] public float restHeight = -0.05f; public string prompt = "Grip to carry"; public ProbeLit lighting; public Renderer[] parts = new Renderer[0];
 
-        public ItemNet Net { get; private set; }
+        public ItemNet Net { get; protected set; }
         /// <summary>The hand of ours it is in, or -1.</summary>
-        public int Mine { get; private set; } = -1;
-        public bool Free => Net.state == ItemState.Rest || Net.state == ItemState.Air;
+        public int Mine { get; protected set; } = -1;
+        /// <summary>We let go of it, and the host has not said anything about that yet.</summary>
+        public bool Dropped { get; protected set; }
+        public virtual bool Free => Net.state == ItemState.Rest || Net.state == ItemState.Air;
+        /// <summary>Where to hang a prompt.</summary>
+        public virtual Vector3 At => transform.position;
         private static readonly Vector3[] Palm = { Vector3.right, Vector3.left };
-        private readonly List<Vector3> path = new List<Vector3>(); private bool flying; private float t0, holdK; private Vector3 from, spin; private bool shown = true;
+        protected readonly List<Vector3> path = new List<Vector3>(); protected bool flying; protected float t0; private float holdK; private Vector3 from, spin; private bool shown = true;
 
         private void Awake() => spin = new Vector3(Random.value * 9 - 4, Random.value * 4, Random.value * 9 - 4);
 
         /// <summary>The host said something about this item.</summary>
-        public void Apply(ItemNet n, bool first = false)
+        public virtual void Apply(ItemNet n, bool first = false)
         {
-            ItemNet was = Net; Net = n; int me = RoomState.Instance.MySeat;
+            ItemNet was = Net; Net = n; Dropped = false; int me = RoomState.Instance.MySeat;
             if (n.state == ItemState.Held) { flying = false; if (first || was.state != ItemState.Held || was.by != n.by) { holdK = 0; from = transform.position; } if (n.by == me) Mine = n.hand; else Mine = -1; }
             else if (n.state == ItemState.Air) { bool keep = flying && Time.time - t0 < 0.5f; Mine = -1; Fly(n.from, n.vel, !keep); }
             else { Mine = -1; if (n.state == ItemState.Used) flying = false; else if (!flying || first) Settle(n.pos); }
             Show();
         }
+        /// <summary>How far a hand is from it, and which part of it that is.</summary>
+        public virtual float Distance(Vector3 palm, Vector3 tip, out int part) { part = Item.Anywhere; Vector3 a = transform.position; float d = Mathf.Min((palm - a).magnitude, (tip - a).magnitude); return kind == ItemKind.Canister ? Mathf.Min(d, (palm - a - Vector3.up * 0.28f).magnitude) : d; }
         /// <summary>Put it in our hand straight away, before the host has answered.</summary>
-        public void Grab(int hand) { Mine = hand; flying = false; holdK = 0; from = transform.position; Show(); }
+        public virtual void Grab(int hand, int part) { Mine = hand; flying = Dropped = false; holdK = 0; from = transform.position; Show(); }
         /// <summary>The host never agreed: put it back where it says it is.</summary>
-        public void Undo() => Apply(Net, true);
+        public virtual void Undo() => Apply(Net, true);
         /// <summary>Let go, or throw.</summary>
-        public void Release(Vector3 at, Vector3 vel) { Mine = -1; Fly(at, vel, true); }
+        public virtual void Release(Vector3 at, Vector3 vel) { Mine = -1; Dropped = true; Fly(at, vel, true); }
+        /// <summary>How fast it can be thrown.</summary>
+        public float Fastest(bool beast) => Game.Reach(kind, Net.piece, beast);
 
         private void Fly(Vector3 at, Vector3 vel, bool restart) { path.Clear(); path.Add(at); Game.ThrowPath(PhysicsWorld.Instance, at, vel, out _, out _, path); flying = true; if (restart) t0 = Time.time; }
         private void Settle(Vector3 at) { transform.SetPositionAndRotation(at + Vector3.up * restHeight, Quaternion.Euler(0, Net.yaw * Mathf.Rad2Deg, 0) * (liesDown ? Turn.Z(Mathf.PI / 2) : Quaternion.identity)); }
@@ -50,11 +58,12 @@ namespace BeyondApe
             PlayerRig p = PlayerRig.Instance; bool on = Net.state != ItemState.Used && (Mine >= 0 || !p || (transform.position - p.Head).sqrMagnitude < 34 * 34); if (on == shown) return; shown = on; foreach (Renderer r in parts) r.enabled = on;
         }
 
-        private void LateUpdate()
+        private void LateUpdate() { if (PlayerRig.Instance) Follow(PlayerRig.Instance, Time.deltaTime); }
+        /// <summary>Be where it is: in a hand, in the air, or lying down.</summary>
+        protected virtual void Follow(PlayerRig p, float dt)
         {
-            float dt = Time.deltaTime; PlayerRig p = PlayerRig.Instance; if (!p) return;
             if (Mine >= 0) Hold(p.hands[Mine], p.handRots[Mine], Mine, dt);
-            else if (Net.state == ItemState.Held) { NetPlayer f = NetPlayer.BySeat(Net.by); if (f && f.Seen) Hold(Net.hand == 0 ? f.Shown.left : f.Shown.right, Net.hand == 0 ? f.Shown.leftRot : f.Shown.rightRot, Net.hand, dt); }
+            else if (Net.state == ItemState.Held && !Dropped) { NetPlayer f = NetPlayer.BySeat(Net.by); if (f && f.Seen) Hold(Net.hand == 0 ? f.Shown.left : f.Shown.right, Net.hand == 0 ? f.Shown.leftRot : f.Shown.rightRot, Net.hand, dt); }
             else if (flying)
             {
                 float e = (Time.time - t0) * 60; int i = Mathf.FloorToInt(e); if (i >= path.Count - 1) { flying = false; Settle(Net.state == ItemState.Rest ? Net.pos : path[path.Count - 1]); }

@@ -29,13 +29,13 @@ namespace BeyondApe
         /// <summary>The game is using its own copy of this place's floors and walls.</summary>
         public static bool Backup { get; private set; }
         /// <summary>How the last check of Unity's physics went, for the report.</summary>
-        public static string Verdict { get; private set; } = "not checked yet";
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { copy = null; making = null; Backup = false; Verdict = "not checked yet"; }
+        public static string Verdict { get; private set; } = "not checked yet"; private static bool sound;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { copy = null; making = null; Backup = sound = false; Verdict = "not checked yet"; }
 
         /// <summary>Copy the solid surfaces of a place that has just opened. The slow part happens beside the game.</summary>
         public static void Learn(Component place)
         {
-            copy = null; making = null; Backup = false; Verdict = "not checked yet"; var all = new List<SolidMesh>();
+            copy = null; making = null; Backup = sound = false; Verdict = "not checked yet"; var all = new List<SolidMesh>();
             foreach (MeshCollider c in place.GetComponentsInChildren<MeshCollider>()) { Mesh m = c.sharedMesh; if (!m || !m.isReadable || (1 << c.gameObject.layer & Layers.Solid) == 0) continue; SurfaceTag t = c.GetComponent<SurfaceTag>(); all.Add(new SolidMesh { points = m.vertices, triangles = m.triangles, place = c.transform.localToWorldMatrix, surface = t ? t.surface : Surface.Default, opaque = c.gameObject.layer == Layers.World }); }
             if (all.Count > 0) making = Task.Run(() => new MeshWorld(all)); else Verdict = "this place has no solid meshes to check against";
         }
@@ -65,7 +65,7 @@ namespace BeyondApe
                 // A ball pressed into the floor has to be pushed back up.
                 if (copy.Sweep(p, 0.05f, Vector3.down * 2, 0, out SweepHit f) && f.normal.y > 0.9f) { asked++; if (!w.UnityOverlap(f.point + Vector3.up * 0.1f, 0.13f, out Vector3 away, out _) || away.y < 0.5f) { wrong++; if (k == 0) floor = false; } }
             }
-            Verdict = $"{asked - wrong} of {asked} answers right"; if (!floor || wrong * 4 > asked) TakeOver(floor ? "Unity's physics gave wrong answers here" : "Unity's physics did not find the floor");
+            Verdict = $"{asked - wrong} of {asked} answers right"; sound = wrong * 20 <= asked; if (!floor || wrong * 4 > asked) TakeOver(floor ? "Unity's physics gave wrong answers here" : "Unity's physics did not find the floor");
         }
 
         /// <summary>Is the floor under this spot still where our own copy says it is? Asked all the time, so that nobody has to fall first.</summary>
@@ -79,7 +79,7 @@ namespace BeyondApe
         public static bool TakeOver(string why)
         {
             if (Backup || !Ready || copy == null) return false; Backup = true;
-            Debug.LogWarning($"Beyond Ape: {why} ({Verdict}), so the game now uses its own floors and walls. You can keep playing. To repair it, open Edit > Project Settings > Physics, set GameObject SDK to PhysX, then close Unity and open the project again."); return true;
+            Debug.LogWarning($"Beyond Ape: {why} ({Verdict}), so the game now uses its own floors and walls. You can keep playing.{(sound ? "" : " To repair it, open Edit > Project Settings > Physics, set GameObject SDK to PhysX, then close Unity and open the project again.")}"); return true;
         }
 
         // ================================================================================================ the questions

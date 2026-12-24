@@ -27,7 +27,7 @@ namespace BeyondApe
         public static Session Instance { get; private set; }
 
         [Tooltip("Spawned by the host: the player list, leader controls and match flow.")] public NetworkObject roomPrefab;
-        public const string Version = "3";
+        public const string Version = "4";
         /// <summary>This player would like to be the monster in the hunt they are going to.</summary>
         public static bool WantsBeast { get; set; }
 
@@ -101,7 +101,7 @@ namespace BeyondApe
                 }
                 catch (Exception e) when (e is SessionException || e is RequestFailedException) { Debug.LogWarning("Hunts could not be listed: " + e.Message); }
                 if (code != null) { await Go(code, true, true, id, near); return; }
-                code = Words.NewCode(rng); RoomState r = RoomState.Instance; bool along = net.IsServer && net.ConnectedClientsIds.Count > 1, friends = along && !open; if (r && r.IsSpawned) r.HuntRpc(new FixedString32Bytes(code), plan.mode, plan.map, new FixedString64Bytes(Profile.Data.name), along); going = plan; try { await Go(code, !friends, true); /* a private lobby that moves together stays private */ } finally { going = null; }
+                code = Words.NewCode(rng); RoomState r = RoomState.Instance; bool along = net.IsServer && net.ConnectedClientsIds.Count > 1, friends = along && !open; if (r && r.IsSpawned) r.HuntRpc(new FixedString32Bytes(code), plan.mode, plan.map, new FixedString64Bytes(Profile.Data.name), along); going = plan; bool show = plan.mode == GameMode.Sandbox ? open : !friends; try { await Go(code, show, true); /* a private lobby that moves together stays private, and so does a sandbox */ } finally { going = null; }
             });
         }
         /// <summary>Join a hunt somebody from this lobby just left for.</summary>
@@ -140,7 +140,7 @@ namespace BeyondApe
             try { IHostSession h = session.AsHost(); h.IsPrivate = !open; h.SetProperty("open", new SessionProperty(Listed ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1)); h.SetProperty("mode", new SessionProperty((RoomState.Instance ? RoomState.Instance.Info.mode : GameMode.Expedition).ToString(), VisibilityPropertyOptions.Public, PropertyIndex.String2)); await h.SavePropertiesAsync(); }
             catch (SessionException e) { Debug.LogWarning("The public listing could not be updated: " + e.Message); }
         }
-        private bool Listed => open && RoomState.Instance && RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather;
+        private bool Listed => open && RoomState.Instance && (RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather || RoomState.Instance.Info.mode == GameMode.Sandbox);
         /// <summary>The match started or ended, so the public listing should stop or start showing this lobby.</summary>
         public void PhaseChanged() { if (open && session is { IsHost: true }) _ = Publish(); }
         public void Ban(string id) => banned.Add(id);
@@ -218,7 +218,7 @@ namespace BeyondApe
         private void Ready(string code)
         {
             Code = code; banned.Clear(); NetworkObject r = Instantiate(roomPrefab); r.Spawn(false); r.GetComponent<RoomState>().Open(code, open, going); Busy = false; Changed?.Invoke();
-            net.SceneManager.LoadScene(going.HasValue ? Catalog.Maps[(int)going.Value.map].scene : Catalog.LobbyScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
+            net.SceneManager.LoadScene(going.HasValue ? Catalog.Place(going.Value.map).scene : Catalog.LobbyScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
 
         private async Task<bool> Connect(Lan.Found f)
@@ -262,7 +262,7 @@ namespace BeyondApe
         private Lan.Found? Describe()
         {
             if (!net || !net.IsServer || !net.IsListening || Online && session != null || !RoomState.Instance) return null;
-            return new Lan.Found { code = Code, port = port, count = net.ConnectedClientsIds.Count, open = open, busy = !(RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather), mode = RoomState.Instance.Info.mode, map = RoomState.Instance.Info.map };
+            return new Lan.Found { code = Code, port = port, count = net.ConnectedClientsIds.Count, open = open, busy = !(RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather) && RoomState.Instance.Info.mode != GameMode.Sandbox, mode = RoomState.Instance.Info.mode, map = RoomState.Instance.Info.map };
         }
     }
 }

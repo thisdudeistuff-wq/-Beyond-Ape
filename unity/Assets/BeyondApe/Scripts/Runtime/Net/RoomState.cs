@@ -71,7 +71,7 @@ namespace BeyondApe
         public void Open(string code, bool open, HuntPlan? hunt = null)
         {
             var i = new RoomInfo { code = new FixedString32Bytes(code), open = open, count = -1, leader = NetworkManager.ServerClientId };
-            if (hunt.HasValue) { i.mode = hunt.Value.mode; i.map = hunt.Value.map; i.difficulty = hunt.Value.difficulty; i.phase = Phase.Gather; i.count = GatherFor; } info.Value = i;
+            if (hunt.HasValue) { i.mode = hunt.Value.mode; i.map = hunt.Value.map; i.difficulty = hunt.Value.difficulty; i.phase = Phase.Gather; i.count = i.mode == GameMode.Sandbox ? (sbyte)1 : (sbyte)GatherFor; } info.Value = i;
         }
         /// <summary>How long a hunt waits for others to join before it begins.</summary>
         public const int GatherFor = 25;
@@ -114,7 +114,7 @@ namespace BeyondApe
         /// <summary>A real player is coming in: one of the strays makes room for them.</summary>
         private void Yield()
         {
-            if (!info.Value.Hunt) return; int best = -1; for (int i = 0; i < rows.Count; i++) if (rows[i].stray && (best < 0 || !rows[i].beast && rows[best].beast || rows[i].beast == rows[best].beast && rows[i].status == Status.Alive)) best = i;
+            if (!info.Value.Hunt || info.Value.mode == GameMode.Sandbox && rows.Count < Catalog.MaxPlayers) return; int best = -1; for (int i = 0; i < rows.Count; i++) if (rows[i].stray && (best < 0 || !rows[i].beast && rows[best].beast || rows[i].beast == rows[best].beast && rows[i].status == Status.Alive)) best = i;
             if (best < 0 || rows[best].beast && rows.Count < Catalog.MaxPlayers) return; int seat = rows[best].seat; rows.RemoveAt(best); if (GameDirector.Instance) GameDirector.Instance.Remove(seat); NetPlayer.Dismiss(seat);
         }
         private void Left(ulong c)
@@ -133,7 +133,7 @@ namespace BeyondApe
         public bool Here(ulong client) => arrived.Contains(client);
         public void SetStatus(int seat, Status s) { if (Seat(seat, out PlayerRow r)) Edit(r.client, x => { x.status = s; return x; }); }
         /// <summary>Host only: a player's part in the hunt.</summary>
-        public void SetRole(int seat, bool beast, bool masked, int face) { if (Seat(seat, out PlayerRow r)) Edit(r.client, x => { x.beast = beast; x.masked = masked; x.face = (byte)face; return x; }); }
+        public void SetRole(int seat, bool beast, bool masked, int face, BeastKind kind) { if (Seat(seat, out PlayerRow r)) Edit(r.client, x => { x.beast = beast; if (beast) x.kind = kind; x.masked = masked; x.face = (byte)face; return x; }); }
 
         // ================================================================================================ requests from anyone, checked by the host
         private bool FromLeader(RpcParams q, string what)
@@ -207,7 +207,8 @@ namespace BeyondApe
         [Rpc(SendTo.NotMe)]
         public void HuntRpc(FixedString32Bytes code, GameMode mode, MapId map, FixedString64Bytes who, bool closing)
         {
-            Hunt = (code.ToString(), mode, map, who.ToString(), Time.realtimeSinceStartup + GatherFor + 8); if (closing) Party.Follow(code.ToString(), $"{who} is hunting. Everyone comes along"); else { App.Say($"{who} is the monster now. Join the hunt at the Den.", Tone.Bad); Changed?.Invoke(); }
+            bool sand = mode == GameMode.Sandbox; Hunt = (code.ToString(), mode, map, who.ToString(), Time.realtimeSinceStartup + (sand ? 1200 : GatherFor + 8)); if (sand) { if (closing) Party.Follow(code.ToString(), $"{who} is going to the sandbox. Everyone comes along"); else { App.Say($"{who} went to the sandbox. Follow them at the red button.", Tone.Good); Changed?.Invoke(); } return; }
+            if (closing) Party.Follow(code.ToString(), $"{who} is hunting. Everyone comes along"); else { App.Say($"{who} is the monster now. Join the hunt at the Den.", Tone.Bad); Changed?.Invoke(); }
         }
         /// <summary>The last hunt somebody left this lobby for, while it can still be joined before it begins.</summary>
         public (string code, GameMode mode, MapId map, string who, float until)? Hunt { get; private set; }
@@ -233,7 +234,7 @@ namespace BeyondApe
             var map = (MapId)(m.choice < 0 ? luck.Range(mapVotes.Length) : m.choice); byte level = l.choice < 0 ? info.Value.difficulty : (byte)l.choice;
             countAt = Time.time; Room(v => { v.map = map; v.difficulty = level; v.phase = Phase.Countdown; v.count = 5; return v; }); DecidedRpc(map, level, (byte)m.votes, (byte)m.cast, m.tie);
         }
-        [Rpc(SendTo.ClientsAndHost)] private void DecidedRpc(MapId map, byte level, byte votes, byte cast, bool tie) => App.Title(Catalog.Maps[(int)map].title, $"{Catalog.Difficulty[level]}. {Ballot.Why(votes, cast, tie)}".Trim(), 2.6f);
+        [Rpc(SendTo.ClientsAndHost)] private void DecidedRpc(MapId map, byte level, byte votes, byte cast, bool tie) => App.Title(Catalog.Place(map).title, $"{Catalog.Difficulty[level]}. {Ballot.Why(votes, cast, tie)}".Trim(), 2.6f);
         private void Update()
         {
             if (!IsServer || !IsSpawned) return; float t = Time.time;
@@ -267,13 +268,13 @@ namespace BeyondApe
         private void Launch()
         {
             strikes.Clear(); Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); Wipe(Status.Alive);
-            Depart(Catalog.Maps[(int)info.Value.map].scene);
+            Depart(Catalog.Place(info.Value.map).scene);
         }
         private void Depart(string scene) { destination = scene; leaveAt = Time.time + 1.1f; DepartRpc(new FixedString32Bytes(scene)); }
         [Rpc(SendTo.ClientsAndHost)] private void DepartRpc(FixedString32Bytes scene) { if (scene.ToString() != Catalog.LobbyScene) { Results = null; Profile.Data.games++; } App.Instance.Depart(scene.ToString()); }
         private void Loaded(Scene s, LoadSceneMode m)
         {
-            if (s.name == opening) opening = null; if (!IsServer || info.Value.phase != Phase.Game || s.name != Catalog.Maps[(int)info.Value.map].scene) return;
+            if (s.name == opening) opening = null; if (!IsServer || info.Value.phase != Phase.Game || s.name != Catalog.Place(info.Value.map).scene) return;
             Direct(null);
         }
         /// <summary>Set the rules going in the map that is open now.</summary>
@@ -286,7 +287,7 @@ namespace BeyondApe
         /// <summary>The waiting is over: decide who hunts, fill the empty places with strays, and begin.</summary>
         private void Release()
         {
-            RoomInfo q = info.Value; ModeInfo m = Catalog.Modes[(int)q.mode]; if (SceneManager.GetActiveScene().name != Catalog.Maps[(int)q.map].scene) { countAt = Time.time; return; }
+            RoomInfo q = info.Value; ModeInfo m = Catalog.Modes[(int)q.mode]; if (SceneManager.GetActiveScene().name != Catalog.Place(q.map).scene) { countAt = Time.time; return; }
             int people = 0; for (int i = 0; i < rows.Count; i++) if (!rows[i].stray) people++; int need = m.beasts + (q.mode == GameMode.Infection && people > 8 ? 1 : 0); var beasts = new List<int>(); var others = new List<int>();
             for (int i = 0; i < rows.Count; i++) { if (rows[i].stray) continue; if (rows[i].wants && beasts.Count < need) beasts.Add(rows[i].seat); else others.Add(rows[i].seat); } // whoever asked first
             while (beasts.Count < need && others.Count > 1) { int k = luck.Range(others.Count); beasts.Add(others[k]); others.RemoveAt(k); }
@@ -297,6 +298,14 @@ namespace BeyondApe
             }
             Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); for (int i = 0; i < rows.Count; i++) { PlayerRow w = rows[i]; w.ready = false; w.status = Status.Alive; if (!w.Equals(rows[i])) rows[i] = w; } Direct(beasts);
         }
+        /// <summary>Host only: somebody nobody is playing takes a seat in the middle of a round. Returns the seat, or 0 when there is none.</summary>
+        public int Newcomer(BeastKind? kind)
+        {
+            if (rows.Count >= Catalog.MaxPlayers) return 0; int seat = 1; while (Seat(seat, out _)) seat++; var names = new List<string>(Stray.Names); for (int i = 0; i < rows.Count; i++) names.Remove(rows[i].name.ToString()); string name = names.Count > 0 ? names[luck.Range(names.Count)] : "Stray";
+            rows.Add(new PlayerRow { client = StrayId(seat), seat = (byte)seat, id = new FixedString64Bytes("stray" + seat), name = new FixedString64Bytes(name), look = new FixedString128Bytes(Look.Random(luck).Pack()), level = (ushort)(1 + luck.Range(12)), status = Status.Alive, stray = true, kind = kind ?? BeastKind.Howler, beast = kind.HasValue }); NetPlayer.Summon(NetworkManager, seat); return seat;
+        }
+        /// <summary>Host only: and leaves again.</summary>
+        public void Send(int seat) { for (int i = 0; i < rows.Count; i++) if (rows[i].seat == seat && rows[i].stray) { rows.RemoveAt(i); break; } NetPlayer.Dismiss(seat); }
         /// <summary>Strays have a line on the board but no device, so they get numbers no real connection has.</summary>
         public static ulong StrayId(int seat) => ulong.MaxValue - (ulong)seat;
 
@@ -315,7 +324,7 @@ namespace BeyondApe
         }
         [Rpc(SendTo.SpecifiedInParams)] private void TapesRpc(FixedString512Bytes ids, RpcParams to = default) { foreach (string id in ids.ToString().Split(',')) Profile.Tape(id); }
         /// <summary>Host only: end the expedition early and take everybody home.</summary>
-        [Rpc(SendTo.Server)] public void AbandonRpc(RpcParams q = default) { if (info.Value.phase == Phase.Game && FromLeader(q, "end this early") && GameDirector.Instance) GameDirector.Instance.Abandon(); }
+        [Rpc(SendTo.Server)] public void AbandonRpc(RpcParams q = default) { if (info.Value.phase == Phase.Game && FromLeader(q, "end this early") && GameDirector.Instance) { if (info.Value.mode != GameMode.Sandbox) GameDirector.Instance.Abandon(); else if (destination == null) Depart(Catalog.LobbyScene); } }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { Instance = null; Changed = null; }
     }

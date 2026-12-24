@@ -151,6 +151,7 @@ GameObject:
   - component: {fileID: 1631731634503712277}
   - component: {fileID: 3805894851481135098}
   - component: {fileID: 4488376622234102997}
+  - component: {fileID: 3821167854276438959}
   m_Layer: 0
   m_Name: Effects
   m_TagString: Untagged
@@ -216,6 +217,27 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9fbe014071de2dd820eb40eba7b54536, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!114 &3821167854276438959
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2275130207857018175}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4b9cea542adf11b886641915be73b7c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  shapes:
+  - {fileID: 4300012, guid: d959fee16614c105b8212b906cd7a479, type: 2}
+  - {fileID: 4300014, guid: d959fee16614c105b8212b906cd7a479, type: 2}
+  - {fileID: 4300016, guid: d959fee16614c105b8212b906cd7a479, type: 2}
+  - {fileID: 4300018, guid: d959fee16614c105b8212b906cd7a479, type: 2}
+  - {fileID: 4300020, guid: d959fee16614c105b8212b906cd7a479, type: 2}
+  - {fileID: 4300022, guid: d959fee16614c105b8212b906cd7a479, type: 2}
+  material: {fileID: 2100000, guid: 6ade0849c1442f30eee2a7bb7b672300, type: 2}
+  most: 30
 --- !u!1 &3849935021700855826
 GameObject:
   m_ObjectHideFlags: 0

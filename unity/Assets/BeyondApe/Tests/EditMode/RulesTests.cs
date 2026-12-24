@@ -45,7 +45,10 @@ namespace BeyondApe.Tests
             public void Saved(int pid, int by) => saved.Add(pid);
             public readonly List<(int pid, Grip l, Grip r)> held = new List<(int, Grip, Grip)>(); public readonly List<(int pid, Vector3 at, float yaw)> torn = new List<(int, Vector3, float)>();
             public void Held(int pid, int monster, Grip l, Grip g) => held.Add((pid, l, g));
-            public void Torn(int pid, Vector3 at, float yaw) => torn.Add((pid, at, yaw));
+            public void Torn(int pid, Vector3 at, float yaw, Takedown how) => torn.Add((pid, at, yaw));
+            public readonly List<(int pid, int by, Vector3 from, Vector3 vel)> flung = new List<(int, int, Vector3, Vector3)>(); public readonly List<(int pid, float speed)> landed = new List<(int, float)>();
+            public void Flung(int pid, int by, Vector3 from, Vector3 vel) => flung.Add((pid, by, from, vel));
+            public void Landed(int pid, float speed) => landed.Add((pid, speed));
             public void Killing(int pid, int monster) => killing.Add(pid);
             public void Died(int pid, int monster, Vector3 at, float wait) { died.Add(pid); fell.Add(at); waits.Add(wait); }
             public void Returned(int pid, int by, Vector3 head, float yaw) { back.Add(pid); backBy.Add(by); moved?.Invoke(pid, head, yaw); }
@@ -53,6 +56,12 @@ namespace BeyondApe.Tests
             public void PowerUsed(int pid, Power k, float wait) => used.Add((pid, k, wait));
             public void Escaped(int pid) { }
             public void MonsterAppeared(Monster m) { }
+            /// <summary>The sandbox asks for people. There are twelve seats, like in a real lobby.</summary>
+            public readonly List<int> seats = new List<int>(), sent = new List<int>(); public readonly List<Monster> gone = new List<Monster>(); public SandFlag flags; public int ghosts; public Action<int, Vector3, float> came;
+            public void MonsterGone(Monster m) => gone.Add(m);
+            public int Newcomer(Vector3 at, float yaw, BeastKind? k) { for (int i = 1; i <= Catalog.MaxPlayers; i++) if (!seats.Contains(i)) { seats.Add(i); came?.Invoke(i, at, yaw); return i; } return 0; }
+            public void Sent(int pid) { seats.Remove(pid); sent.Add(pid); }
+            public void SandChanged(SandFlag f, int g) { flags = f; ghosts = g; Weight.Pull = (f & SandFlag.Light) != 0 ? Weight.Little : Weight.Normal; }
             public void Finished(bool w, List<ResultRow> r, Dictionary<int, List<string>> t) { finished = true; win = w; rows = r; tapes = t; }
         }
 
@@ -88,7 +97,7 @@ namespace BeyondApe.Tests
         }
 
         [Test]
-        public void EveryMapCanBeFinished([Values] MapId map, [Values(0, 2)] int difficulty, [Values(5, 77)] int seed)
+        public void EveryMapCanBeFinished([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(0, 2)] int difficulty, [Values(5, 77)] int seed)
         {
             var r = new Run(map, 3, difficulty, seed); Game g = r.g;
             r.Go(1, r.E(EntityKind.Shard)); g.Use(1, r.E(EntityKind.Shard).id); Assert.AreEqual(1, r.E(EntityKind.Shard).state);
@@ -177,8 +186,92 @@ namespace BeyondApe.Tests
             }
         }
 
+        // ================================================================================================ the sandbox
+        private sealed class SandRun
+        {
+            public readonly Host host = new Host(); public readonly Game g; public readonly List<Stray> strays = new List<Stray>(); public readonly TestLevel level; public Vector3 me; public Vector3 hand; public float worst;
+            public SandRun(int seed = 3)
+            {
+                level = TestLevels.Open(MapId.Sandbox); me = level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; host.seats.Add(1); g = new Game(MapId.Sandbox, 1, level.nav, level.markers, level.zones, host, seed, new[] { (1, "Me") }, GameMode.Sandbox);
+                host.came = (pid, at, yaw) => strays.Add(new Stray(pid, level.nav, at, yaw, seed * 31 + pid + strays.Count) { game = g }); host.moved = (pid, head, yaw) => { foreach (Stray q in strays) if (q.pid == pid) q.Put(head + Vector3.down * 0.75f, yaw); }; Play(0.1f);
+            }
+            public Marker Spot(string kind, int i = 0) => level.markers.Where(m => m.kind == kind).ElementAt(i);
+            public void Play(float seconds, Action each = null)
+            {
+                for (float t = 0; t < seconds; t += 1f / 30)
+                {
+                    g.Pose(1, me, Vector3.forward, Vector3.zero, me + Vector3.left * 0.2f + hand, me + Vector3.right * 0.2f + hand, 0, false); strays.RemoveAll(s => !g.players.ContainsKey(s.pid)); foreach (Stray s in strays) { Vector3 was = s.head; s.Tick(1f / 30); if (g.players[s.pid].toss == null) worst = Mathf.Max(worst, (s.head - was).magnitude); } g.Tick(1f / 30); each?.Invoke();
+                }
+            }
+            public GamePlayer P(int pid) => g.players[pid]; public int Apes => g.players.Values.Count(p => p.stray && !p.beast); public int Monsters => g.monsters.Count(m => !m.gone && !(m is Beast));
+        }
+
         [Test]
-        public void EveryHuntEndsAndEitherSideCanWin([Values] MapId map, [Values(GameMode.OnePlayer, GameMode.TwoPlayers, GameMode.Infection, GameMode.Shapeshifter)] GameMode mode)
+        public void TheSandboxBringsInWhateverYouAskFor()
+        {
+            var r = new SandRun(); Game g = r.g; Assert.IsFalse(g.Do(9, SandAct.Ape, 0), "nobody by that number"); Assert.IsFalse(g.Do(1, SandAct.Ape, 7)); for (int i = 0; i < 4; i++) Assert.IsTrue(g.Do(1, SandAct.Ape, i)); Assert.AreEqual(4, r.Apes); Assert.AreEqual(Mood.Fight, r.P(5).mood); r.Play(6);
+            Assert.Less(Angle.Flat(r.P(2).prey.head, r.strays[0].pos), 0.4f, "the one that stands stays"); for (int i = 0; i < 3; i++) Assert.IsTrue(g.Do(1, SandAct.Monster, i)); Assert.IsFalse(g.Do(1, SandAct.Monster, 0), "three at most"); Assert.IsTrue(r.host.told.Any(c => c.k == Fx.Full && c.n == 0 && c.onlyTo == 1));
+            Assert.IsTrue(g.Do(1, SandAct.Beast, 2)); Assert.AreEqual(BeastKind.Goliath, r.g.players.Values.First(p => p.beast).kind); while (g.Do(1, SandAct.Ape, 1)) { } Assert.AreEqual(12, g.players.Count, "twelve seats"); Assert.IsTrue(r.host.told.Any(c => c.k == Fx.Full && c.n == 1));
+            r.Play(60); Assert.IsFalse(r.host.finished, "it never ends by itself"); Assert.IsFalse(g.Over); Assert.IsTrue(g.Do(1, SandAct.Empty, 0)); Assert.AreEqual(1, g.players.Count); Assert.AreEqual(0, r.Monsters); Assert.AreEqual(3, r.host.gone.Count); r.Play(3); Assert.AreEqual(PlayerState.Alive, r.P(1).status == PlayerState.Dead ? PlayerState.Alive : r.P(1).status);
+            Assert.IsTrue(g.Do(1, SandAct.Monster, 1)); Assert.LessOrEqual(g.monsters.Count, 5, "places are used again"); for (int i = 0; i < g.monsters.Count; i++) Assert.AreEqual(i, g.monsters[i].id); Assert.Less(r.worst, 1.6f);
+        }
+
+        [Test]
+        public void TheSandboxNeverKeepsScoreAndNobodyStaysDead()
+        {
+            var r = new SandRun(); Game g = r.g; r.Play(Game.Head + 30); for (int k = 0; k < 5; k++) { g.Finish(1, (Takedown)k); Assert.AreEqual(PlayerState.Dead, r.P(1).status); r.Play(3.6f); Assert.AreEqual(PlayerState.Alive, r.P(1).status, "back every time"); }
+            Assert.IsFalse(r.host.finished); Assert.IsTrue(g.Do(1, SandAct.Ape, 0)); int who = r.strays.Last().pid; Assert.IsTrue(g.Do(1, SandAct.Take, (int)Takedown.Waist)); Assert.AreEqual(PlayerState.Dead, r.P(who).status); Assert.IsFalse(g.Do(1, SandAct.Take, 0), "nobody else here"); r.Play(2); Assert.IsFalse(g.players.ContainsKey(who), "the seat is free again");
+            int bodies = g.items.Count(i => i.kind == ItemKind.Body && i.state != ItemState.Used); Assert.Greater(bodies, 1, "what is left stays"); Assert.IsTrue(g.Do(1, SandAct.Clean, 0)); Assert.AreEqual(0, g.items.Count(i => i.kind == ItemKind.Body && i.state != ItemState.Used)); Assert.IsTrue(g.entities.All(e => e.kind != EntityKind.Remains || e.state == 2));
+            Assert.IsTrue(g.Do(1, SandAct.Switch, 5)); Assert.IsTrue(g.Do(1, SandAct.Ape, 0)); g.Do(1, SandAct.Take, 0); r.Play(4); Assert.AreEqual(1, r.Apes, "another one walks in"); Assert.AreEqual(Mood.Stand, g.players.Values.First(p => p.stray).mood);
+        }
+
+        [Test]
+        public void YouCanBeAnyMonsterInTheSandboxAndThrowPeople()
+        {
+            var r = new SandRun(); Game g = r.g; r.Play(1); for (int k = 1; k <= 3; k++) { Assert.IsTrue(g.Do(1, SandAct.Become, k)); Assert.IsFalse(g.Do(1, SandAct.Become, k), "already"); Assert.AreEqual((BeastKind)(k - 1), r.P(1).kind); Assert.IsTrue(r.P(1).beast); r.Play(0.6f); Assert.IsTrue(g.Use(1, Power.Leap)); Assert.IsFalse(g.Use(1, Power.Leap)); }
+            Assert.AreEqual(1, g.monsters.Count, "one body at a time"); g.Do(1, SandAct.Switch, 4); g.Do(1, SandAct.Become, 1); r.Play(0.6f); Assert.IsTrue(g.Use(1, Power.Leap)); r.Play(0.6f); Assert.IsTrue(g.Use(1, Power.Leap), "at once");
+            g.Do(1, SandAct.Ape, 0); int who = r.strays.Last().pid; r.me = r.P(who).prey.head + new Vector3(0, 0.4f, -1.1f); r.Play(0.2f); Assert.IsTrue(g.Seize(1, who, Grip.None, Grip.Chest)); r.Play(0.5f); Assert.IsTrue(g.Fling(1, new Vector3(3, 4, 9))); r.Play(3); Assert.IsNull(r.P(1).toss); Assert.AreEqual(1, r.host.flung.Count);
+            r.Play(1); GamePlayer v = g.players.Values.FirstOrDefault(p => p.stray); if (v == null) { g.Do(1, SandAct.Ape, 0); r.Play(0.1f); v = g.players.Values.First(p => p.stray); } r.me = v.prey.head + new Vector3(0, 0.4f, -1.1f); r.Play(0.2f); Assert.IsTrue(g.Seize(1, v.pid)); Assert.IsTrue(g.Do(1, SandAct.Become, 0)); Assert.AreEqual(PlayerState.Alive, v.status, "an ape lets go"); Assert.IsFalse(r.P(1).beast); Assert.IsFalse(g.Do(1, SandAct.Become, 0));
+        }
+
+        [Test]
+        public void TheSwitchesOfTheSandboxWork()
+        {
+            var r = new SandRun(); Game g = r.g; try
+            {
+                g.Do(1, SandAct.Ape, 1); g.Do(1, SandAct.Monster, 0); g.Do(1, SandAct.Switch, 0); Assert.AreEqual(SandFlag.Still, r.host.flags); Monster lank = g.monsters[0]; r.Play(0.5f); Vector3 a = lank.pos, b = r.strays[0].pos; r.Play(5); Assert.AreEqual(a, lank.pos); Assert.Less((b - r.strays[0].pos).magnitude, 0.01f); g.Do(1, SandAct.Switch, 0); r.Play(12); Assert.Greater((a - lank.pos).magnitude, 0.5f, "and on it goes");
+                Assert.AreEqual(1, g.power[3]); g.Do(1, SandAct.Switch, 3); Assert.Less(g.power[3], 0.1f); g.Do(1, SandAct.Switch, 3); Assert.AreEqual(1, g.power[3]);
+                Vector3 flat = Game.ThrowPath(r.level.nav.world, r.Spot("spawn").pos + Vector3.up, new Vector3(0, 3, 3), out float t0, out _); g.Do(1, SandAct.Switch, 2); Vector3 far = Game.ThrowPath(r.level.nav.world, r.Spot("spawn").pos + Vector3.up, new Vector3(0, 3, 3), out float t1, out _); Assert.Greater(t1, t0 * 1.5f, "everything falls more slowly"); g.Do(1, SandAct.Switch, 2); Assert.AreEqual(Weight.Normal, Weight.Pull);
+                g.Do(1, SandAct.Empty, 0); g.Do(1, SandAct.Ghost, 0); Assert.AreEqual(2, r.host.ghosts); for (int i = 0; i < 3; i++) g.Do(1, SandAct.Monster, i); g.Do(1, SandAct.Beast, 0); int before = r.host.died.Count; r.Play(60); Assert.AreEqual(before, r.host.died.Count, "nothing touches a ghost"); g.Do(1, SandAct.Reset, 0); Assert.AreEqual(0, r.host.ghosts); Assert.AreEqual(1, g.players.Count);
+            }
+            finally { Weight.Pull = Weight.Normal; }
+        }
+
+        [Test]
+        public void ThePressTheCannonThePinsAndThePads()
+        {
+            var r = new SandRun(); Game g = r.g; Marker press = r.Spot("press"), gun = r.Spot("cannon"); Assert.IsTrue(g.Do(1, SandAct.Under, 0)); int who = r.strays.Last().pid; r.Play(0.4f); Assert.IsTrue(g.Do(1, SandAct.Press, 0)); Assert.IsFalse(g.Do(1, SandAct.Press, 0), "one at a time"); r.Play(Game.PressFalls - 0.2f); Assert.AreEqual(PlayerState.Alive, r.P(who).status); r.Play(0.4f); Assert.AreEqual(PlayerState.Dead, r.P(who).status, "flat"); r.Play(4); Assert.IsTrue(g.Do(1, SandAct.Press, 0)); r.Play(5);
+            Item body = g.items.First(i => i.kind == ItemKind.Body && i.main); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Pelt), "what is left under it is hit again");
+            Assert.IsTrue(g.Do(1, SandAct.Load, 0)); who = r.strays.Last().pid; Assert.IsFalse(g.Do(1, SandAct.Cannon, 0)); r.Play(Game.FuseFor + 0.2f); Assert.IsNotNull(r.P(who).toss); Vector3 from = r.P(who).toss.from; float far = r.P(who).toss.Far; Console.WriteLine($"   the cannon throws an ape {far:0.0} m"); Assert.Greater(far, 12, "a long way up the range"); Assert.Less(Vector3.Angle(r.P(who).toss.vel, Game.Barrel(gun.yaw)), 1); Assert.Greater(r.P(who).toss.at.x, from.x, "up the range, not into the wall behind it"); r.Play(5); Assert.IsTrue(r.host.told.Any(c => c.k == Fx.Feat && c.about == 1 && c.n >> 8 == (int)Feat.Throw), "whoever fired it hears how far");
+            r.me = gun.pos + Vector3.up * 0.9f; r.Play(0.1f); g.Do(1, SandAct.Cannon, 0); r.Play(1.1f); Assert.IsTrue(r.host.told.Any(c => c.k == Fx.Blast && c.onlyTo == 1), "a real player flies by themselves"); Assert.IsNull(r.P(1).toss); r.me = r.Spot("spawn").pos + Vector3.up * 0.7f; r.Play(0.1f);
+            g.Do(1, SandAct.Empty, 0); Assert.IsTrue(g.Do(1, SandAct.Pins, 0)); Assert.AreEqual(6, r.Apes); r.Play(1); Assert.IsTrue(g.Do(1, SandAct.Pins, 0), "they are all still there"); Assert.AreEqual(6, r.Apes); g.Do(1, SandAct.Take, 0); r.Play(2); Assert.AreEqual(5, r.Apes); g.Do(1, SandAct.Pins, 0); Assert.AreEqual(6, r.Apes);
+            Marker pad = r.Spot("pad"); Stray s = r.strays[0]; s.Put(pad.pos, 0); r.host.cues.Clear(); r.Play(0.2f); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Pad)); float high = 0; r.Play(1.6f, () => high = Mathf.Max(high, s.head.y)); Assert.Greater(high, 2.2f, "up it goes"); r.Play(2);
+            g.Do(1, SandAct.Clean, 0); Assert.IsTrue(g.Do(1, SandAct.Take, (int)Takedown.Head)); r.Play(1); body = g.items.First(i => i.kind == ItemKind.Body && i.state == ItemState.Rest && i.piece == Piece.Head); r.me = body.pos + Vector3.up * 0.5f; r.hand = Vector3.down * 0.4f; r.Play(0.1f); Assert.IsTrue(g.Take(1, body.id, 0)); r.me = pad.pos + new Vector3(0, 1.1f, 0.4f); r.Play(0.1f); r.host.cues.Clear(); g.Drop(1, body.id, pad.pos + Vector3.up * 0.5f, Vector3.zero); r.Play(8); Console.WriteLine($"   a head bounced {r.host.cues.Count(c => c.k == Fx.Pad)} times"); Assert.Greater(r.host.cues.Count(c => c.k == Fx.Pad), 0); Assert.AreEqual(ItemState.Rest, body.state);
+        }
+
+        [Test]
+        public void TheMoodsOfTheSandboxDiffer()
+        {
+            float[] far = new float[4]; int hits = 0; for (int seed = 1; seed <= 4; seed++) for (int m = 0; m < 4; m++)
+            {
+                var r = new SandRun(seed); Game g = r.g; g.Do(1, SandAct.Ghost, 0); r.me = r.Spot("spawn", 5).pos + Vector3.up * 0.7f; r.Play(0.1f); g.Do(1, SandAct.Ape, m); Stray s = r.strays[0]; Vector3 was = s.pos; r.Play(12, () => { far[m] += Angle.Flat(s.pos, was) / 4; was = s.pos; }); if (m != 3) continue;
+                g.Do(1, SandAct.Beast, 0); r.host.cues.Clear(); r.Play(25); hits += r.host.cues.Count(c => c.k is Fx.Smack or Fx.Shatter);
+            }
+            Console.WriteLine($"   metres in 12 s: stand {far[0]:0.0}, wander {far[1]:0.0}, flee {far[2]:0.0}, fight {far[3]:0.0}; fighters hit something {hits} times"); Assert.Less(far[0], 0.5f); Assert.Greater(far[1], 4); Assert.Greater(hits, 0, "a fighter fights");
+        }
+
+        [Test]
+        public void EveryHuntEndsAndEitherSideCanWin([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(GameMode.OnePlayer, GameMode.TwoPlayers, GameMode.Infection, GameMode.Shapeshifter)] GameMode mode)
         {
             ModeInfo m = Catalog.Modes[(int)mode]; int wins = 0, kills = 0, rounds = 6; float time = 0; for (int seed = 1; seed <= rounds; seed++)
             {
@@ -208,10 +301,10 @@ namespace BeyondApe.Tests
         {
             var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; void All(float s) => r.Play(s, () => { Stand(r, 1, a + Vector3.up * 0.4f, Vector3.right); Stand(r, 2, a + Vector3.right * 1.2f, Vector3.left); Stand(r, 3, a + Vector3.forward * 1.2f, Vector3.back); Stand(r, 4, a + Vector3.forward * 1.4f, Vector3.back); });
             All(Game.Head + 2); Assert.IsFalse(g.Pull(1), "nobody to pull"); Assert.IsTrue(g.Seize(1, 2, Grip.Chest, Grip.Waist)); Assert.AreEqual((2, Grip.Chest, Grip.Waist), r.host.held[0]); Assert.IsFalse(g.Pull(1), "a friend still has a chance");
-            for (int i = 0; i < 90 && g.players[2].status == PlayerState.Held; i++) All(1f / 30); Assert.AreEqual(PlayerState.Dying, g.players[2].status); Assert.IsFalse(g.Pull(1), "too soon"); All(Takedowns.Soonest + 0.1f); Assert.IsFalse(g.Pull(3)); Assert.IsTrue(g.Pull(1)); Assert.IsFalse(g.Pull(1), "only once"); Assert.AreEqual(1, r.host.torn.Count);
+            for (int i = 0; i < 120 && g.players[2].status == PlayerState.Held; i++) All(1f / 30); Assert.AreEqual(PlayerState.Dying, g.players[2].status); Assert.IsFalse(g.Pull(1), "too soon"); All(Takedowns.Soonest + 0.1f); Assert.IsFalse(g.Pull(3)); Assert.IsTrue(g.Pull(1)); Assert.IsFalse(g.Pull(1), "only once"); Assert.AreEqual(1, r.host.torn.Count);
             All(Takedowns.After + 0.2f); Assert.AreEqual(PlayerState.Lost, g.players[2].status); Entity e = g.entities.Last(x => x.kind == EntityKind.Remains); Assert.AreEqual((int)Takedown.Waist, e.index); Assert.AreEqual(r.host.torn[0].at, e.pos, "everybody was told the right place"); Assert.AreEqual(r.host.torn[0].yaw, e.yaw);
             // The player who is the monster leaves at the worst moment.
-            All(3); Assert.IsTrue(g.Seize(1, 3, Grip.Head, Grip.Chest)); for (int i = 0; i < 90 && g.players[3].status == PlayerState.Held; i++) All(1f / 30); All(Takedowns.Strain + 0.1f); Assert.AreEqual(2, r.host.torn.Count, "it happens by itself"); int saved = r.host.saved.Count; g.Leave(1); All(Takedowns.After + 0.2f); Assert.AreEqual(saved, r.host.saved.Count, "nobody is put back together");
+            All(3); Assert.IsTrue(g.Seize(1, 3, Grip.Head, Grip.Chest)); for (int i = 0; i < 120 && g.players[3].status == PlayerState.Held; i++) All(1f / 30); All(Takedowns.Strain + 0.1f); Assert.AreEqual(2, r.host.torn.Count, "it happens by itself"); int saved = r.host.saved.Count; g.Leave(1); All(Takedowns.After + 0.2f); Assert.AreEqual(saved, r.host.saved.Count, "nobody is put back together");
             var s = Quiet(GameMode.TwoPlayers, 4, 2); s.Play(Game.Head + 1, () => { for (int i = 1; i <= 4; i++) Stand(s, i, a + Vector3.right * (i * 0.8f), Vector3.right); }); Assert.IsTrue(s.g.Seize(2, 3, (Grip)77, Grip.None), "nonsense from the network does no harm"); Assert.LessOrEqual((int)s.g.players[3].end, Takedowns.Count - 1); s.g.Leave(2); Assert.AreEqual(PlayerState.Alive, s.g.players[3].status); Assert.AreEqual(Grip.None, s.g.players[3].gripL);
         }
 
@@ -221,18 +314,18 @@ namespace BeyondApe.Tests
             var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; void All(float s) => r.Play(s, () => { Stand(r, 1, a + Vector3.up * 0.4f, Vector3.right); Stand(r, 2, a + Vector3.right * 1.2f, Vector3.left); Stand(r, 3, a + Vector3.forward * 1.2f, Vector3.back); Stand(r, 4, a + Vector3.forward * 1.4f, Vector3.back); });
             All(Game.Head + 2); Assert.IsFalse(g.Regrip(1, Grip.Head, Grip.Chest), "holding nobody"); Assert.IsTrue(g.Seize(1, 2, Grip.None, Grip.Chest)); Assert.AreEqual(Takedown.Slam, g.players[2].end); Assert.IsFalse(g.Regrip(3, Grip.Head, Grip.Chest), "not a monster");
             Assert.IsTrue(g.Regrip(1, Grip.ArmL, Grip.Chest)); Assert.AreEqual(Takedown.ArmL, g.players[2].end); Assert.AreEqual((2, Grip.ArmL, Grip.Chest), r.host.held.Last(), "everybody hears of it");
-            for (int i = 0; i < 90 && g.players[2].status == PlayerState.Held; i++) All(1f / 30); All(Takedowns.Strain + 0.1f); int told = r.host.held.Count; Assert.IsFalse(g.Regrip(1, Grip.Head, Grip.Chest), "it has happened"); Assert.AreEqual(told, r.host.held.Count); Assert.AreEqual(Takedown.ArmL, g.players[2].end);
+            for (int i = 0; i < 120 && g.players[2].status == PlayerState.Held; i++) All(1f / 30); All(Takedowns.Strain + 0.1f); int told = r.host.held.Count; Assert.IsFalse(g.Regrip(1, Grip.Head, Grip.Chest), "it has happened"); Assert.AreEqual(told, r.host.held.Count); Assert.AreEqual(Takedown.ArmL, g.players[2].end);
         }
 
         [Test]
         public void WhateverTheNetworkSaysTheyFallWithinReach()
         {
             var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; bool lost = false; void All(float s) => r.Play(s, () => { Stand(r, 1, a + Vector3.up * 0.4f, Vector3.right); Stand(r, 2, a + Vector3.right * (lost ? 9 : 1.2f), Vector3.left); });
-            All(Game.Head + 2); Assert.IsTrue(g.Seize(1, 2, Grip.Chest, Grip.Head)); lost = true; for (int i = 0; i < 90 && g.players[2].status == PlayerState.Held; i++) All(1f / 30); All(Takedowns.Strain + 0.1f); Assert.AreEqual(1, r.host.torn.Count); Vector3 d = r.host.torn[0].at - a; d.y = 0; Assert.Less(d.magnitude, 3.2f);
+            All(Game.Head + 2); Assert.IsTrue(g.Seize(1, 2, Grip.Chest, Grip.Head)); lost = true; for (int i = 0; i < 120 && g.players[2].status == PlayerState.Held; i++) All(1f / 30); All(Takedowns.Strain + 0.1f); Assert.AreEqual(1, r.host.torn.Count); Vector3 d = r.host.torn[0].at - a; d.y = 0; Assert.Less(d.magnitude, 3.2f);
         }
 
         [Test]
-        public void PiecesComeToRestOnTheFloor([Values] MapId map)
+        public void PiecesComeToRestOnTheFloor([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map)
         {
             TestLevel l = TestLevels.Open(map); var dice = new Rng(9); int apart = 0, tried = 0; for (int i = 0; i < 250; i++)
             {
@@ -246,6 +339,48 @@ namespace BeyondApe.Tests
             Console.WriteLine($"   {map}: {apart} of {tried} pieces landed clear of the body"); Assert.Greater(tried, 400); Assert.Greater(apart, tried * 0.9f);
         }
 
+        [Test]
+        public void AThrownApeFliesAndTheWallDecides()
+        {
+            var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f, far = a + Vector3.forward * 1.4f; void All(float s) => r.Play(s, () => { Stand(r, 1, a + Vector3.up * 0.4f, Vector3.right); if (g.players[2].toss == null) Stand(r, 2, a + Vector3.right * 1.2f, Vector3.left); Stand(r, 3, far, Vector3.back); Stand(r, 4, far, Vector3.back); });
+            Vector3 way = Vector3.right; float open = 0, near = 99; Vector3 wall = way; for (int i = 0; i < 24; i++) { Vector3 d = Angle.Forward(i * 0.2618f); bool hit = r.level.world.Sweep(a + Vector3.right * 1.2f + Vector3.down * Toss.Below, Toss.Girth, d * 14, 0, out SweepHit h); float l = hit ? h.distance : 14; if (l > open) { open = l; way = d; } if (hit && l > 0.8f && l < near && Mathf.Abs(h.normal.y) < 0.2f) { near = l; wall = d; } }
+            All(Game.Head + 2); Assert.IsFalse(g.Fling(1, way * 5), "nobody to throw"); Assert.IsTrue(g.Seize(1, 2)); Assert.IsFalse(g.Fling(3, way * 5), "not a monster"); Assert.IsTrue(g.Fling(1, way * 4 + Vector3.up)); Assert.AreEqual(1, r.host.flung.Count); Assert.IsFalse(g.Fling(1, way * 4), "its hands are empty"); Assert.IsTrue(g.players[1].body.Able, "and free");
+            Assert.IsFalse(g.Seize(1, 2), "still in the air"); All(2); Assert.AreEqual(1, r.host.landed.Count, "a soft landing"); Assert.AreEqual(PlayerState.Alive, g.players[2].status); Assert.AreEqual(0, r.host.died.Count);
+            // The same throw is the same flight for everybody, and it never ends inside a wall.
+            var x = new Toss(r.level.world, r.host.flung[0].from, r.host.flung[0].vel); var y = new Toss(r.level.world, r.host.flung[0].from, r.host.flung[0].vel); Assert.AreEqual(x.at, y.at); Assert.AreEqual(x.time, y.time); Assert.IsFalse(r.level.world.Overlap(x.at, Toss.Girth - 0.02f, out _, out _));
+            All(Game.Bruised + 1); Assert.IsTrue(g.Seize(1, 2)); Assert.IsTrue(g.Fling(1, wall * 14 + Vector3.up)); All(3); Assert.AreEqual(1, r.host.died.Count, "a wall at full speed"); Assert.AreEqual(PlayerState.Lost, g.players[2].status); Assert.AreEqual(1, g.players[1].kills); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Feat && c.n / 256 == (int)Feat.Splat)); Assert.Greater(g.players[1].style, 0);
+            // Limp ones do not get up, however softly they land.
+            Assert.IsTrue(g.Seize(1, 3)); for (int i = 0; i < 120 && g.players[3].status == PlayerState.Held; i++) All(1f / 30); Assert.IsTrue(g.Fling(1, way * 3)); far = a + Vector3.right * 30; All(2.5f); Assert.AreEqual(2, r.host.died.Count); Assert.AreEqual(PlayerState.Lost, g.players[3].status);
+        }
+
+        [Test]
+        public void AFlyingApeKnocksOthersDown()
+        {
+            var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f, way = Vector3.right; float open = 0; for (int i = 0; i < 24; i++) { Vector3 d = Angle.Forward(i * 0.2618f); float l = r.level.world.Sweep(a, 0.3f, d * 9, 0, out SweepHit h) ? h.distance : 9; if (l > open) { open = l; way = d; } } Assert.Greater(open, 3);
+            void All(float s) => r.Play(s, () => { Stand(r, 1, a, way); if (g.players[2].toss == null) Stand(r, 2, a + way, -way); Stand(r, 3, a + way * 2.4f, -way); Stand(r, 4, a - way * 3, way); }); All(Game.Head + 2); Assert.IsTrue(g.Seize(1, 2)); Assert.IsTrue(g.Fling(1, way * 7 + Vector3.up * 1.5f)); All(0.6f);
+            Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Bowl)); Assert.Greater(g.players[3].shakenUntil, g.Time); Assert.LessOrEqual(g.players[4].shakenUntil, 0); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Feat && c.n / 256 == (int)Feat.Bowling));
+        }
+
+        [Test]
+        public void AnybodyCanCarryAndThrowWhatIsLeft()
+        {
+            var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; Vector3 three = a + Vector3.forward * 1.2f; void All(float s) => r.Play(s, () => { Stand(r, 1, a + Vector3.up * 0.4f, Vector3.right); Stand(r, 2, a + Vector3.right * 1.2f, Vector3.left); Stand(r, 3, three, Vector3.back); Stand(r, 4, a + Vector3.forward * 1.4f, Vector3.back); });
+            All(Game.Head + 2); Assert.IsTrue(g.Seize(1, 2, Grip.Chest, Grip.Head)); All(Game.Early + 0.1f); Assert.IsTrue(g.Pull(1), "strong hands do not have to wait"); All(1);
+            Item head = g.items.First(i => i.kind == ItemKind.Body && i.piece == Piece.Head), rest = g.items.First(i => i.kind == ItemKind.Body && i.piece == Piece.NoHead); Assert.AreEqual(ItemState.Held, head.state, "what it tore off is still in its hand"); Assert.AreEqual(1, head.by); Assert.AreEqual(1, head.hand); Assert.AreEqual(ItemState.Rest, rest.state); Assert.AreEqual(2, rest.whose);
+            Assert.IsFalse(g.Take(3, head.id, 0), "not out of a hand"); g.Drop(1, head.id, null, Vector3.forward * 40); Assert.AreEqual(ItemState.Air, head.state); Assert.LessOrEqual(head.vel.magnitude, Toss.Fastest + 0.01f); All(9); Assert.AreEqual(ItemState.Rest, head.state); three = head.pos + Vector3.up * 0.4f; All(0.1f); Assert.IsTrue(g.Take(3, head.id, 1, 2)); Assert.AreEqual(2, head.part); Assert.IsFalse(g.Take(3, rest.id, 1), "that hand is full");
+            three = rest.pos + Vector3.up * 0.4f; All(0.1f); Assert.IsTrue(g.Take(3, rest.id, 0)); g.Drop(3, rest.id, null, Vector3.up * 30); Assert.LessOrEqual(rest.vel.magnitude, 7.51f, "a whole ape is heavy"); All(9); Assert.IsTrue(g.Take(1, rest.id, 0) || (rest.pos - a).magnitude > 1.8f, "monsters may pick up bodies"); Assert.IsFalse(g.Take(1, g.items.First(i => i.kind == ItemKind.Bottle).id, 1), "but not bottles");
+        }
+
+        [Test]
+        public void SomebodyIsCalledBackWhereTheirBodyWasCarried()
+        {
+            var r = new Run(MapId.Yellow, 3); Game g = r.g; r.Wait(16, () => g.monsters.Count > 0); foreach (Monster m in g.monsters) m.pos = new Vector3(-90, 0, -90); GamePlayer p = g.players[2]; Vector3 home = r.At(2); for (int i = 0; i < 40; i++) { int was = g.items.Count(q => q.kind == ItemKind.Body && q.state != ItemState.Used); KillNow(g, p); r.Wait(0.2f); Assert.AreEqual(PlayerState.Dead, p.status); Assert.AreEqual(1 + (p.end == Takedown.Slam ? 0 : p.end == Takedown.Arms ? 2 : 1), g.items.Count(q => q.kind == ItemKind.Body && q.state != ItemState.Used)); p.strikes = 0;
+                Item body = g.items.First(q => q.kind == ItemKind.Body && q.main && q.state != ItemState.Used); Entity e = p.remains; r.Warp(1, body.pos + Vector3.up * 0.3f); r.Wait(0.1f); Assert.IsTrue(g.Take(1, body.id, 0)); Assert.AreEqual(3, e.state, "not while somebody carries it"); g.Use(1, e.id); Assert.AreEqual(PlayerState.Dead, p.status); Vector3 to = r.At(3) + Vector3.up * 0.2f; r.Warp(1, to); r.Wait(0.1f); g.Drop(1, body.id, to, Vector3.zero); r.Wait(1.5f); Assert.AreEqual(0, e.state); Assert.AreEqual(body.pos, e.pos); g.Use(1, e.id); Assert.AreEqual(PlayerState.Alive, p.status, "called back"); Assert.AreEqual(0, g.items.Count(q => q.kind == ItemKind.Body && q.state != ItemState.Used), "whole again"); }
+            Assert.Less(g.items.Count(q => q.kind == ItemKind.Body), 4, "places are used again"); Assert.LessOrEqual(g.entities.Count(q => q.kind == EntityKind.Remains), 2);
+        }
+        /// <summary>The end of somebody, without waiting for a monster.</summary>
+        private static void KillNow(Game g, GamePlayer p) => g.Finish(p.pid);
+
         private static HuntRun Quiet(GameMode mode, int people, int beasts = 1) { var r = new HuntRun(MapId.Yellow, mode, people, beasts, 3); r.strays.Clear(); return r; }
         private static void Stand(HuntRun r, int pid, Vector3 at, Vector3 look, bool torch = false) => r.g.Pose(pid, at, look, Vector3.zero, at + Vector3.left * 0.1f, at + Vector3.right * 0.1f, 0, torch);
         [Test]
@@ -254,7 +389,7 @@ namespace BeyondApe.Tests
             var r = Quiet(GameMode.OnePlayer, 4); Game g = r.g; Vector3 a = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up * 0.7f; void All(float s) => r.Play(s, () => { Stand(r, 1, a + Vector3.up * 0.4f, Vector3.right); Stand(r, 2, a + Vector3.right * 1.2f, Vector3.left); Stand(r, 3, a + Vector3.forward * 1.2f, Vector3.back); Stand(r, 4, a + Vector3.forward * 1.4f, Vector3.back); });
             All(1); Assert.IsFalse(g.Seize(1, 2), "still changing"); Assert.IsFalse(g.Use(1, Power.Leap)); All(Game.Head + 1); Assert.IsFalse(g.Seize(2, 3), "survivors cannot seize"); Assert.IsFalse(g.Can(1, Power.Mask), "no disguises in this mode");
             Assert.IsTrue(g.Seize(1, 2)); Assert.AreEqual(PlayerState.Held, g.players[2].status); Assert.IsFalse(g.Seize(1, 3), "one at a time"); g.Slapped(3, 1, 4); Assert.AreEqual(PlayerState.Alive, g.players[2].status); Assert.IsTrue(g.players[1].body.Stunned); Assert.IsFalse(g.Seize(1, 2), "stunned"); All(4.5f);
-            Assert.IsTrue(g.Seize(1, 2)); All(5); Assert.AreEqual(PlayerState.Lost, g.players[2].status, "one life in this mode"); Assert.AreEqual(1, g.players[1].kills); Assert.AreEqual(2, g.Left); Assert.IsFalse(g.Use(1, Power.Howl), "still feeding"); All(1.5f); Assert.IsTrue(g.Use(1, Power.Howl)); Assert.IsFalse(g.Use(1, Power.Howl), "it has to wait");
+            Assert.IsTrue(g.Seize(1, 2)); All(5); Assert.AreEqual(PlayerState.Lost, g.players[2].status, "one life in this mode"); Assert.AreEqual(1, g.players[1].kills); Assert.AreEqual(2, g.Left); Assert.IsTrue(g.Use(1, Power.Howl), "a player does not have to stand there and eat"); Assert.IsFalse(g.Use(1, Power.Howl), "it has to wait");
             // A bottle in flight stops it too.
             Item b = g.items.First(i => i.kind == ItemKind.Bottle); b.pos = a + Vector3.forward * 1.2f; Assert.IsTrue(g.Take(3, b.id, 0)); g.Drop(3, b.id, a + Vector3.forward * 1.2f, (Vector3.back + Vector3.up * 0.35f) * 8); All(0.4f); Assert.IsTrue(g.players[1].body.Stunned, "the bottle hit it"); g.Leave(1); Assert.IsTrue(r.host.finished); Assert.IsTrue(r.host.win, "no monster left");
         }
@@ -323,7 +458,7 @@ namespace BeyondApe.Tests
         }
 
         [Test]
-        public void EverythingYouNeedCanBeReached([Values] MapId map)
+        public void EverythingYouNeedCanBeReached([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map)
         {
             TestLevel l = TestLevels.Open(map); Vector3 from = Array.Find(l.markers, m => m.kind == "spawn").pos; int far = 0;
             foreach (Marker m in l.markers)
@@ -345,7 +480,7 @@ namespace BeyondApe.Tests
             public readonly LevelNav nav; public readonly List<Prey> prey = new List<Prey>(); public readonly List<Fx> log = new List<Fx>(); public readonly List<int> caught = new List<int>(); public float time; public int difficulty = 1; private readonly Rng rand = new Rng(7);
             public Arena(MapId m) { nav = TestLevels.Open(m).nav; }
             public LevelNav Nav => nav; public float Time => time; public Rng Rand => rand; public IReadOnlyList<Prey> Prey => prey; public int Difficulty => difficulty;
-            public float Lit(int zone) => 1; public bool SteamNear(Vector3 p) => false; public void Cue(Fx k, Vector3 pos, int pid) => log.Add(k);
+            public float Lit(int zone) => 1; public bool SteamNear(Vector3 p) => false; public void Cue(Fx k, Vector3 pos, int pid, MonsterKind who) => log.Add(k);
             public void Grabbed(Monster m, int pid) { caught.Add(pid); prey.Find(p => p.pid == pid).free = false; }
             public Prey Add(int pid, Vector3 feet) { var p = new Prey { pid = pid, head = feet + Vector3.up * 0.6f, fwd = Vector3.forward, free = true, torch = true, zone = 1 }; prey.Add(p); return p; }
             public float Run(Monster m, float s, Func<bool> until = null) { float t = 0; while (t < s && !(until?.Invoke() ?? false)) { time += 1f / 24; t += 1f / 24; m.Tick(1f / 24); } return t; }
