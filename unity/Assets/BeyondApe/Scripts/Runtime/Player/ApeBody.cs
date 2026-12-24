@@ -83,6 +83,11 @@ namespace BeyondApe
         /// <summary>The player's own head is drawn in mirrors and shadows, but not around their eyes.</summary>
         public void MakeOwn() { own = true; foreach (Renderer r in headParts) r.gameObject.layer = Layers.OwnHead; }
 
+        private bool laden;
+        /// <summary>The ore backpack is on: whatever else they wear on their back stays off until they leave the mine.</summary>
+        public bool Laden { get => laden; set { if (laden == value) return; laden = value; Backs(); } }
+        private void Backs() { foreach (KeyValuePair<string, GameObject> w in worn) if (w.Value && Catalog.Find(w.Key)?.slot == Slot.Back) w.Value.SetActive(!laden); }
+
         public void Dress(Look l)
         {
             Look = l; Color raw = Catalog.FurColor(l.fur); if (beast) { float g = raw.r * 0.3f + raw.g * 0.6f + raw.b * 0.1f; raw = Color.Lerp(new Color(g, g, g), raw, 0.55f) * 0.42f + new Color(0.035f, 0.03f, 0.03f); } Color c = (raw * 1.35f).gamma; c.a = 1; // materials take colours the way a colour picker shows them
@@ -96,6 +101,7 @@ namespace BeyondApe
                 bool onHead = item.slot == Slot.Hat || item.slot == Slot.Face; Transform bone = onHead ? head : chest; GameObject g = Instantiate(prefab, bone, false); g.transform.localPosition = -(onHead ? headAt : chestAt); g.name = item.name; worn[id] = g;
                 foreach (Renderer r in g.GetComponentsInChildren<Renderer>()) { lighting.Take(r); if (own && onHead) r.gameObject.layer = Layers.OwnHead; r.enabled = shown; }
             }
+            Backs();
         }
 
         private void LateUpdate()

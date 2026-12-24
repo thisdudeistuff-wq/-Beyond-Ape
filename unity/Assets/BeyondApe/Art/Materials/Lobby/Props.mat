@@ -45,7 +45,7 @@ Material:
     - _AlphaClip: 0
     - _Cull: 2
     - _Grime: 0.35
-    - _LightScale: 1.825463
+    - _LightScale: 2.160234
     - _VertexLit: 1
     m_Colors: []
   m_BuildTextureStacks: []

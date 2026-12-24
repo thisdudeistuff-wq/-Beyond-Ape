@@ -44,6 +44,10 @@ namespace BeyondApe
         /// <summary>Lumps go into the backpack here. They are worth nothing until the machine has turned them into amber, and that is a wish.</summary>
         public static bool Pocket(int ore) { Open(); if (ore < 0 || ore >= shown.ore.Length || shown.Room <= 0) return false; shown.ore[ore]++; if (box.account != shown) Array.Copy(shown.ore, box.account.ore, shown.ore.Length); Save(); Changed?.Invoke(); return true; }
         public static void Keep() { Save(); Changed?.Invoke(); }
+        /// <summary>Most Coins that can be had for trying things out.</summary>
+        public const int TestCoins = 5000;
+        /// <summary>Free Coins to try the shops with. They only exist on this device: an account on the server never takes them over.</summary>
+        public static bool Test(int coins) { Open(); if (Where != Place.Device || CoinStore.Current != null || shown.coins >= TestCoins) return false; shown.coins = Mathf.Min(TestCoins, shown.coins + coins); if (box.account != shown) box.account.coins = shown.coins; Keep(); return true; }
 
         // ---- the file ----------------------------------------------------------------------------------------------------------
         private static string Path(string name)
@@ -112,7 +116,7 @@ namespace BeyondApe
             catch (Exception e) { Debug.LogException(e); } finally { busy = false; }
         }
         /// <summary>What the account server says about somebody in the same lobby.</summary>
-        [Serializable] public sealed class Card { public string look = ""; public int level, escapes, mod; } [Serializable] private sealed class CardCall { public string who, code, proof; } [Serializable] private sealed class CardReply { public Card output; }
+        [Serializable] public sealed class Card { public string look = ""; public int level, escapes, mod, pick, pack, gallery, paint; } [Serializable] private sealed class CardCall { public string who, code, proof; } [Serializable] private sealed class CardReply { public Card output; }
         public static async Task<Card> Look(string who, string code, string proof) { if (!Trusted || string.IsNullOrEmpty(proof)) return null; string s = await Post("Look", JsonUtility.ToJson(new CardCall { who = who, code = code, proof = proof })); Card c = s == null ? null : JsonUtility.FromJson<CardReply>(s)?.output; return c == null || c.level < 1 ? null : c; }
         /// <summary>Proof for one lobby that this is really the owner of the account. It is no use in any other lobby.</summary>
         public static string Proof(string code) { Open(); return box.server.Length == 0 || string.IsNullOrEmpty(box.account.pass) ? "" : Ledger.Proof(box.account.pass, code); }

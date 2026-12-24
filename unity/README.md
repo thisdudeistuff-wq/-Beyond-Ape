@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 2.4". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 2.5". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -59,6 +59,41 @@ These keys work in the Editor and in development builds, not in a finished build
 - **Anything else:** the game notices when you should be able to move but can't, frees you after a few seconds, and says why in the Console. If you have not moved for a while, a short line in front of you says what the game sees: the version, the floor and your hands.
 
 If it still happens, keep the game running, open the **Beyond Ape** menu at the top of Unity and choose **Copy Report For Help**. That copies where you are, what is moving you, what is holding you and the last errors, ready to paste to whoever is helping.
+
+### The Night Market and the Amber Mine
+
+The lobby has a second hall. Walk through the wide opening to the **Night Market**: shops, a café, chess, places to sit, balconies to climb, and the way into the mine.
+
+**Earn amber:** dig, sell, buy something better, dig deeper.
+
+1. **Dig.** In the mine a pickaxe hangs on your back. Squeeze the grip in the air to take it, then swing it at a rock with something shiny in it. On a keyboard, look at a rock and hold the left mouse button.
+2. **Carry.** Every lump goes into your backpack. When it is full you can't collect any more.
+3. **Sell.** Take it to the **Crusher** next to the mine and pull the lever. It pays amber and XP.
+4. **Upgrade** at the **Outfitter**. Harder ore only breaks under a better pickaxe.
+
+| Part of the mine | Ore | Opens for |
+|---|---|---|
+| The Upper Gallery | coal, copper, iron | everyone |
+| The Silver Drift | iron, silver, gold | 600 amber, level 5 |
+| The Heart | silver, gold, Nightglass, Heartstone | 3000 amber, level 14 |
+
+There are six pickaxes, five backpacks (12 to 90 lumps) and five paints. Rocks that are used up grow back. The host decides what every blow does, so all players see the same ore, and digging faster than your pickaxe allows gives nothing extra.
+
+**Chess.** Two tables, with the full rules. Take a chair on the screen next to the board, then pick a piece up with your hand and put it down; the squares it may go to light up. If nobody is around, press **Play the Caretaker** for a computer player.
+
+**Mod menus.** The game has three official ones. They are switched on and off on the **Mods** page of the wrist menu.
+
+| | Coins | Adds |
+|---|---|---|
+| Tinkerer | 400 | longer arms, higher jumps, a glowing trail, night eyes |
+| Trickster | 900 | steps in the air, moon gravity, sticky hands, extra speed |
+| Architect | 1800 | flying, a grapple, drawing in the air, walking through walls |
+
+Each includes the one before it, and going up only costs the difference. They work in the lobby and in the sandbox. In the horror maps and in Be the Monster they are switched off.
+
+**Coins** buy mod menus, some paints and some clothes. They can't be bought with real money until you connect a store (see [the account server](Cloud/README.md)). Until then **the Vault** hands out free test Coins, which stay on your device.
+
+**Your profile** is the **You** page of the wrist menu: player number, level, XP, amber, Coins, pickaxe, backpack, clothes and monsters.
 
 ### Going somewhere: the vote
 
@@ -226,6 +261,10 @@ One player's headset runs each lobby. If that player leaves, the lobby closes an
 **Player reports** are saved on the reporter's and the host's devices. To collect them yourself, put the address of a web service that accepts JSON into **Moderation Url** on the `App` prefab.
 
 **Two players on one computer:** Window > Multiplayer > Multiplayer Play Mode, tick a second player, press Play, and type one player's code on the other's lobby computer.
+
+### If a connection breaks
+
+Nobody is left standing alone. A player whose Wi-Fi drops goes back to the same lobby by themselves. If the host is the one who disappears, the round ends, but the next player in line opens the lobby again and the others meet there. On the same Wi-Fi it keeps its code; over the internet it gets a new one.
 
 ## 5. Tests
 

@@ -15,7 +15,7 @@ namespace BeyondApe.Core
         public int monster, met, pick, pack, gallery;
         public int games, escapes, rescues, caught, mined;
         /// <summary>The lumps in the backpack, one number for each kind of ore.</summary>
-        public int[] ore = new int[0];
+        public int[] ore = new int[Wares.Ores.Length];
         public List<string> owned = new List<string>(), tapes = new List<string>(), eggs = new List<string>();
         /// <summary>The last things that were asked for. Asking twice, because an answer got lost, does nothing twice.</summary>
         public List<string> done = new List<string>();
@@ -120,7 +120,7 @@ namespace BeyondApe.Core
                 n += lumps[i]; worth += o.worth * lumps[i]; xp += o.xp * lumps[i]; work += Work(o, pick) * lumps[i];
             }
             if (n == 0) return No(out why, "Your backpack is empty."); if (n > Wares.Packs[a.pack].holds) return No(out why, "That does not fit into your backpack."); if (a.soldAt > 0 && now - a.soldAt < work * 0.6) return No(out why, "The machine is still busy. Try again in a moment.");
-            a.amber += worth; a.xp += xp; a.mined += n; a.soldAt = now; a.ore = new int[0]; return true;
+            a.amber += worth; a.xp += xp; a.mined += n; a.soldAt = now; a.ore = new int[Wares.Ores.Length]; return true;
         }
         /// <summary>Blows this pickaxe needs for one lump, and the least time that takes.</summary>
         public static int Blows(Ore o, Pick p) => o.power > p.power + 0.001f ? 0 : Math.Max(1, (int)Math.Ceiling(o.tough / p.power - 0.001f));

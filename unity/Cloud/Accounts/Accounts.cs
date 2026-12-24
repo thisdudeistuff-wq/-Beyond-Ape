@@ -22,7 +22,7 @@ namespace BeyondApe.Cloud
     public sealed class Answer { public string account = ""; public long now; public List<string> refused = new List<string>(); public string error = ""; }
 
     /// <summary>What everybody in a lobby may know about a player. Level 0 means that it was not them.</summary>
-    public sealed class Card { public string look = ""; public int level, escapes, mod; }
+    public sealed class Card { public string look = ""; public int level, escapes, mod, pick, pack, gallery, paint; }
 
     /// <summary>
     /// The account server. Every account lies in Unity Cloud Save under the player's own ID, in the part of it that a game can read but not write.
@@ -41,7 +41,7 @@ namespace BeyondApe.Cloud
         [CloudCodeFunction("Look")] public async Task<Card> Look(IExecutionContext c, string who, string code, string proof)
         {
             if (string.IsNullOrEmpty(who) || who.Length > 64 || string.IsNullOrEmpty(proof)) return new Card(); Item had = (await api.CloudSaveData.GetProtectedItemsAsync(c, c.ServiceToken, c.ProjectId, who, new List<string> { Key })).Data.Results.FirstOrDefault(x => x.Key == Key); Account a = Read(had?.Value?.ToString()); if (a == null || string.IsNullOrEmpty(a.pass) || Ledger.Proof(a.pass, code) != proof) return new Card();
-            Ledger.Mend(a); return new Card { look = a.look, level = a.Level, escapes = a.escapes, mod = a.ModTier };
+            Ledger.Mend(a); return new Card { look = a.look, level = a.Level, escapes = a.escapes, mod = a.ModTier, pick = a.pick, pack = a.pack, gallery = a.gallery, paint = Wares.PaintOf(a.finish) };
         }
 
         /// <summary>Do these things, in this order. One that is refused does not stop the others.</summary>

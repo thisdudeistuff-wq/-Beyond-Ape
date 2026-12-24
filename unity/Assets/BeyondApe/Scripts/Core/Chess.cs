@@ -38,7 +38,7 @@ namespace BeyondApe.Core
         }
         /// <summary>What a pawn that reaches the end asks for: a queen, unless something else was chosen.</summary>
         public bool Find(int from, int to, Man into, out ChessMove move) { foreach (ChessMove m in legal) if (m.from == from && m.to == to && (m.into == Man.None || m.into == (into == Man.None ? Man.Queen : into))) { move = m; return true; } move = default; return false; }
-        public void Stop(ChessEnd why, int winner) { if (End != ChessEnd.None) return; End = why; Winner = winner; legal.Clear(); }
+        public void Stop(ChessEnd why, int winner) { if (End != ChessEnd.None || why == ChessEnd.None) return; End = why; Winner = winner; legal.Clear(); }
 
         // ---- the position as text, for somebody who comes to watch -------------------------------------------------------------
         public string Save()

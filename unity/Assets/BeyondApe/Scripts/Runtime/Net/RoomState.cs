@@ -98,7 +98,7 @@ namespace BeyondApe
         private void Introduce()
         {
             if (!IsSpawned) return; Account p = Profile.Data;
-            var w = new Introduction { proof = new FixedString64Bytes(Bank.Proof(info.Value.code.ToString())), id = new FixedString64Bytes(p.id), name = new FixedString64Bytes(p.name), look = new FixedString128Bytes(p.look), level = (ushort)Profile.Level, escapes = (ushort)Mathf.Min(65535, p.escapes), party = new FixedString32Bytes(Party.Code), wants = Session.WantsBeast, kind = Profile.Monster }; if (w.Same(said)) return; said = w; IntroduceRpc(w);
+            var w = new Introduction { proof = new FixedString64Bytes(Bank.Proof(info.Value.code.ToString())), id = new FixedString64Bytes(p.id), name = new FixedString64Bytes(p.name), look = new FixedString128Bytes(p.look), level = (ushort)Profile.Level, escapes = (ushort)Mathf.Min(65535, p.escapes), party = new FixedString32Bytes(Party.Code), wants = Session.WantsBeast, kind = Profile.Monster, pick = (byte)p.pick, pack = (byte)p.pack, gallery = (byte)p.gallery, paint = (byte)Wares.PaintOf(p.finish), mods = (byte)(p.ModTier | (Mods.Trail ? 4 : 0)) }; if (w.Same(said)) return; said = w; IntroduceRpc(w);
         }
         [Rpc(SendTo.Server)]
         private void IntroduceRpc(Introduction w, RpcParams q = default)
@@ -108,7 +108,7 @@ namespace BeyondApe
         /// <summary>Write down who somebody is: what they say, as far as the account server agrees.</summary>
         private void Introduced(ulong c, Introduction w)
         {
-            if (c != NetworkManager.ServerClientId && Bank.Trusted) { if (cards.TryGetValue(c, out Bank.Card k) && k != null) { w.level = (ushort)Mathf.Min(w.level, k.level); w.escapes = (ushort)Mathf.Min(w.escapes, k.escapes); w.look = new FixedString128Bytes(k.look); } else w.level = (ushort)Mathf.Min(w.level, Wares.BeastLevels[1] - 1); }
+            if (c != NetworkManager.ServerClientId && Bank.Trusted) { if (cards.TryGetValue(c, out Bank.Card k) && k != null) { w.level = (ushort)Mathf.Min(w.level, k.level); w.escapes = (ushort)Mathf.Min(w.escapes, k.escapes); w.look = new FixedString128Bytes(k.look); w.pick = (byte)Mathf.Min(w.pick, k.pick); w.pack = (byte)Mathf.Min(w.pack, k.pack); w.gallery = (byte)Mathf.Min(w.gallery, k.gallery); w.paint = (byte)k.paint; w.mods = (byte)(Mathf.Min(w.mods & 3, k.mod) | w.mods & 4); } else { w.level = (ushort)Mathf.Min(w.level, Wares.BeastLevels[1] - 1); w.pick = w.pack = w.gallery = w.paint = w.mods = 0; } }
             string name = Words.Name(w.name.ToString()); int i = Index(c); PlayerRow r;
             if (i < 0)
             {
@@ -116,7 +116,7 @@ namespace BeyondApe
                 if (c != NetworkManager.ServerClientId) SayRpc(new FixedString128Bytes(name + " joined"), (byte)Tone.Dim, RpcTarget.ClientsAndHost);
             }
             else r = rows[i];
-            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; if (!r.beast) { r.wants = w.wants; r.kind = Catalog.Allowed(w.kind, w.level); } if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
+            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; r.pick = (byte)Mathf.Min(w.pick, Wares.Picks.Length - 1); r.pack = (byte)Mathf.Min(w.pack, Wares.Packs.Length - 1); r.gallery = (byte)Mathf.Min(w.gallery, Wares.Galleries.Length - 1); r.paint = (byte)Mathf.Min(w.paint, Wares.Finishes.Length); r.mods = (byte)((w.mods & 3) == 0 ? 0 : w.mods & 7); if (!r.beast) { r.wants = w.wants; r.kind = Catalog.Allowed(w.kind, w.level); } if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
         }
         /// <summary>
         /// Ask the account server what is true about somebody. Until it has answered, and for anybody it does not know, only the levels that everybody
@@ -296,7 +296,7 @@ namespace BeyondApe
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void StayRpc() => App.Instance.Stay();
         private void Launch()
         {
-            strikes.Clear(); Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); Wipe(Status.Alive);
+            strikes.Clear(); if (Commons.Instance) Commons.Instance.Clear(); Room(v => { v.phase = Phase.Game; v.count = 0; return v; }); Wipe(Status.Alive);
             Depart(Catalog.Place(info.Value.map).scene);
         }
         private void Depart(string scene) { destination = scene; leaveAt = Time.time + 1.1f; DepartRpc(new FixedString32Bytes(scene)); }
@@ -377,6 +377,8 @@ namespace BeyondApe
         public static void Invite(PlayerRow who) { Create(); RoomState.Instance.InviteRpc(who.client, new FixedString32Bytes(Code)); App.Say($"Invited {who.name}", Tone.Good); }
         /// <summary>Tell the party where its leader is going, just before leaving.</summary>
         public static void Lead(string code) { if (In && Leading && RoomState.Instance && RoomState.Instance.IsSpawned) RoomState.Instance.FollowRpc(new FixedString32Bytes(Code), new FixedString32Bytes(code)); }
+        /// <summary>On the way to wherever the leader or the host said.</summary>
+        public static bool Following => Time.realtimeSinceStartup < followAt;
         /// <summary>Give the leader a moment to open the new lobby, then join it.</summary>
         public static async void Follow(string code, string why = null)
         {

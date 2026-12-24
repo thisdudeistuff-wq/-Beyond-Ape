@@ -44,7 +44,7 @@ namespace BeyondApe
         public event Action<string> Refused;
         public event Action Changed;
 
-        private NetworkManager net; private UnityTransport wire; private ISession session; private readonly Lan lan = new Lan(); private readonly Rng rng = new Rng(Environment.TickCount); private ushort port = 7777; private bool open, quitting; private string denied; private Task last = Task.CompletedTask;
+        private NetworkManager net; private UnityTransport wire; private ISession session; private readonly Lan lan = new Lan(); private readonly Rng rng = new Rng(Environment.TickCount); private ushort port = 7777; private bool open, quitting; private string denied, arrived; private int place; private float backAt = -99; private Task last = Task.CompletedTask;
         private readonly HashSet<string> banned = new HashSet<string>();
 
         private void Awake()
@@ -52,6 +52,8 @@ namespace BeyondApe
             if (Instance && Instance != this) { Destroy(gameObject); return; }
             Instance = this; net = GetComponent<NetworkManager>(); wire = GetComponent<UnityTransport>(); lan.Describe = Describe;
         }
+        private void OnEnable() => RoomState.Changed += Count;
+        private void OnDisable() => RoomState.Changed -= Count;
         private void OnDestroy() { if (Instance != this) return; Instance = null; lan.Dispose(); }
         private void OnApplicationQuit() { quitting = true; if (session != null) _ = session.LeaveAsync(); }
         private void Update() => lan.Poll();
@@ -82,6 +84,25 @@ namespace BeyondApe
         public void Quick() => Queue(QuickNow);
         /// <summary>Back to a private lobby of your own.</summary>
         public void Alone(string why = null) { if (why != null) App.Say(why, Tone.Bad); Queue(() => Go(Words.NewCode(rng), false, true)); }
+        /// <summary>
+        /// The connection is gone, and nobody asked for that. Back to the same lobby if it is still there. If the host is what went missing, whoever is next in line opens it again and the others meet there.
+        /// A connection that breaks again right after coming back is not getting better: then to a lobby of your own.
+        /// </summary>
+        private void Again(string why)
+        {
+            if (Party.Following || net.IsServer || Code.Length == 0 || Time.realtimeSinceStartup < backAt + 15) { Alone(why); return; }
+            string old = Code; bool was = open; int wait = Mathf.Min(place, 5); WantsBeast = false; App.Say(why + " Getting everyone back together.", Tone.Bad);
+            Queue(async () =>
+            {
+                Busy = true; Changed?.Invoke(); Leaving?.Invoke(); await Stop();
+                if (Online) await Go(Words.After(old), was, true, Id(old)); else { await Task.Delay(400 + wait * 2500); await Go(old, was, true); }
+                backAt = Time.realtimeSinceStartup;
+            });
+        }
+        /// <summary>How many others would open the lobby again before this player does.</summary>
+        private void Count() { RoomState r = RoomState.Instance; if (!r || !r.IsSpawned || !net || net.ShutdownInProgress) return; int n = 0; for (int i = 0; i < r.Count; i++) { PlayerRow p = r.Row(i); if (p.client == net.LocalClientId) { place = n; return; } if (p.client != NetworkManager.ServerClientId) n++; } }
+        private static string Id(string code) => "beyond-ape-" + Version + "-" + code;
+
         /// <summary>Open a new lobby and go there.</summary>
         public void Fresh(bool open) => Queue(() => Go(Words.NewCode(rng), open, true));
 
@@ -173,7 +194,7 @@ namespace BeyondApe
 
         private async Task Go(string code, bool openNew, bool announce, string id = null, Lan.Found? known = null)
         {
-            Busy = true; Changed?.Invoke(); denied = null; if (announce) { Party.Lead(code); Leaving?.Invoke(); await Task.Delay(650); }
+            Busy = true; Changed?.Invoke(); denied = arrived = null; if (announce) { Party.Lead(code); Leaving?.Invoke(); await Task.Delay(650); }
             await Stop(); bool ok = false;
             if (Online) ok = await GoOnline(code, openNew, id);
             else
@@ -181,7 +202,7 @@ namespace BeyondApe
                 Lan.Found? f = known; if (f == null && announce) { List<Lan.Found> l = await lan.Seek(code); if (l.Count > 0) f = l[0]; }
                 if (f != null) { ok = await Connect(f.Value); if (!ok) { Refused?.Invoke(denied ?? "That lobby didn't answer."); code = Words.NewCode(rng); } }
             }
-            if (!ok) { await Host(code, openNew, false); return; } Code = code; Busy = false; Changed?.Invoke(); if (!net.IsServer) App.Instance.Joined();
+            if (!ok) { await Host(code, openNew, false); return; } Code = arrived ?? code; Busy = false; Changed?.Invoke(); if (!net.IsServer) App.Instance.Joined();
         }
 
         private async Task<bool> GoOnline(string code, bool openNew, string id)
@@ -193,9 +214,10 @@ namespace BeyondApe
                     open = openNew; net.NetworkConfig.ConnectionData = Payload(); var o = new SessionOptions { Name = "Beyond Ape " + code, MaxPlayers = Catalog.MaxPlayers, IsPrivate = !openNew }.WithRelayNetwork();
                     o.SessionProperties["code"] = new SessionProperty(code); o.SessionProperties["version"] = new SessionProperty(Version); o.SessionProperties["mode"] = new SessionProperty((going?.mode ?? GameMode.Expedition).ToString(), VisibilityPropertyOptions.Public, PropertyIndex.String2); o.SessionProperties["map"] = new SessionProperty((going?.map ?? MapId.Yellow).ToString());
                     o.SessionProperties["open"] = new SessionProperty(openNew ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1);
-                    session = id != null && attempt == 0 ? await MultiplayerService.Instance.JoinSessionByIdAsync(id) : await MultiplayerService.Instance.CreateOrJoinSessionAsync("beyond-ape-" + Version + "-" + code, o);
+                    session = id != null && attempt == 0 ? await MultiplayerService.Instance.JoinSessionByIdAsync(id) : await MultiplayerService.Instance.CreateOrJoinSessionAsync(Id(code), o);
                     session.RemovedFromSession += Dropped; session.Deleted += Dropped;
-                    if (net.IsServer) Ready(code); else if (!await Admitted()) throw new TimeoutException(denied ?? "That lobby didn't answer.");
+                    string there = session.Properties != null && session.Properties.TryGetValue("code", out SessionProperty at) ? at.Value : code;
+                    if (net.IsServer) Ready(there); else if (!await Admitted()) throw new TimeoutException(denied ?? "That lobby didn't answer."); arrived = there;
                     return true;
                 }
                 catch (Exception e) when (e is SessionException || e is RequestFailedException || e is TimeoutException || e is InvalidOperationException)
@@ -254,11 +276,11 @@ namespace BeyondApe
         private void Gone(ulong client)
         {
             if (net.IsServer || client != net.LocalClientId && net.IsConnectedClient) return; string why = net.DisconnectReason;
-            if (Busy) { denied = string.IsNullOrEmpty(why) ? null : why; return; }
-            if (!quitting) Alone(string.IsNullOrEmpty(why) ? "That lobby closed." : why);
+            if (string.IsNullOrEmpty(why) || why[0] == '[') why = null; // Netcode's own notes start with a bracket and are not meant for players
+            if (Busy) { denied = why; return; } if (quitting) return; if (why != null) Alone(why); else Again("The connection to that lobby was lost.");
         }
-        private void Dropped() { if (!Busy && !quitting && session != null && !net.IsServer) Alone("That lobby closed."); }
-        private void Broken() { if (!Busy && !quitting) Alone("The connection broke."); }
+        private void Dropped() { if (!Busy && !quitting && session != null && !net.IsServer) Again("That lobby closed."); }
+        private void Broken() { if (!Busy && !quitting) Again("The connection broke."); }
         private Lan.Found? Describe()
         {
             if (!net || !net.IsServer || !net.IsListening || Online && session != null || !RoomState.Instance) return null;

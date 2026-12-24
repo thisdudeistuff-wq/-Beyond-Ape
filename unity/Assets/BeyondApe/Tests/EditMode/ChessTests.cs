@@ -17,6 +17,7 @@ namespace BeyondApe.Tests
         [TestCase("rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 2, 1486)]
         public void EveryMoveIsThereAndNoOther(string from, int deep, long moves) => Assert.AreEqual(moves, Count(from, deep));
 
+        [Test] public void NoReasonToStopChangesNothing() { var c = new Chess(); c.Stop(ChessEnd.None, 0); Assert.AreEqual(ChessEnd.None, c.End); Assert.AreEqual(20, c.Legal.Count); }
         [Test] public void TheFoolIsMated() { Chess c = Line("f2f3 e7e5 g2g4 d8h4"); Assert.AreEqual(ChessEnd.Mate, c.End); Assert.AreEqual(1, c.Winner); Assert.IsTrue(c.Check); Assert.AreEqual(0, c.Legal.Count); Assert.IsFalse(c.Play(new ChessMove(8, 16))); }
         [Test] public void NothingLeftToDoIsADraw() { var c = new Chess("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"); Assert.AreEqual(ChessEnd.Stalemate, c.End); Assert.AreEqual(-1, c.Winner); }
         [Test] public void TheSamePositionThreeTimesIsADraw() { Chess c = Line("g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1"); Assert.AreEqual(ChessEnd.None, c.End); Assert.IsTrue(c.Find(45, 62, Man.None, out ChessMove m)); c.Play(m); Assert.AreEqual(ChessEnd.Threefold, c.End); }

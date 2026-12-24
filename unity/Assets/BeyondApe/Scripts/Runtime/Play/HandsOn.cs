@@ -17,6 +17,8 @@ namespace BeyondApe
         /// <summary>Stop working whatever this hand is on.</summary>
         public void LetGo(int hand) => active[hand] = null;
         public Carryable Held(int hand) => held[hand];
+        /// <summary>Nothing in this hand, and nothing right next to it that it could work.</summary>
+        public bool Free(int hand) => !held[hand] && !active[hand] && !(near[hand] && near[hand].Gripped != null);
 
         private void LateUpdate()
         {

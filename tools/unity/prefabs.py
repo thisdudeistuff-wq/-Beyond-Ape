@@ -317,11 +317,13 @@ def gate():
 # ================================================================================================ the Night Market and the mine
 def screen_on(r, name, pos, y=0, foot=None):
     if foot: st = r.node(name + ' Stand', pos=(pos[0], 0, pos[2])); q = euler(0, y, 0); solid(st, 'Post', A.mn['stand', 'post'], A.mm['iron'], pos=tuple(qrot(q, (0, 0, .05))), scale=(1, foot, 1))
+    k = ('stand', 'back', name.split()[0].lower())
+    if k in A.mn: solid(r, name + ' Back', A.mn[k], A.mm['iron'], pos=pos, rot=tuple(euler(0, y, 0)))      # nobody should read a screen from behind
     return r.put(Instance(File.all[f'{UI.FOLDER}/{name}.prefab'], pos=pos, rot=tuple(euler(0, y, 0))))
 def drawn(r, *no): return [n.r for n in r.walk() if hasattr(n, 'r') and n.name not in no]
 def orenode():
     r = Node('Ore Rock'); m, t = A.mn, A.mm; s = solid(r, 'Rock', m['ore', 'stone'], t['rock']); l = solid(r, 'Ore', m['ore', 'metal', 2], t['ore']); box(r.node('Rock Collider', layer=WORLD), (0, 0, .02), (.62, .56, .24), 0)
-    r.comp('OreNode', lumps=l.f, look=l.r, stone=s.r, metal=[m['ore', 'metal', i] for i in range(3)], gems=[m['ore', 'gems', i] for i in range(3)], chip=m['ore', 'chip'], rock=t['rock'], lighting=lit(r, (0, 0, -.45), gain=1.25, lift=.05, renderers=[s.r, l.r])); return r
+    r.comp('OreNode', lumps=l.f, look=l.r, stone=s.r, metal=[m['ore', 'metal', i] for i in range(3)], gems=[m['ore', 'gems', i] for i in range(3)], chip=m['ore', 'chip'], rock=t['rock'], lighting=lit(r, (0, 0, -.45), gain=1.45, lift=.06, renderers=[s.r, l.r])); return r
 def minegate():
     r = Node('Mine Gate'); m, t = A.mn, A.mm; b = r.node('Bars'); solid(b, 'Iron', m['gate', 'bars'], t['iron']); solid(b, 'Rivets', m['gate', 'rivets'], t['bright']); c = r.node('Way Through', layer=CLEAR); box(c, (0, 1.3, 0), (2.14, 2.6, .12), 4, moves=1)
     k = r.node('Lock', pos=(1.20, .74, -.42)); solid(k, 'Box', m['gate', 'lock'], t['bright']); l = solid(k, 'Lamp', m['gate', 'bulb'], MC.Q['button'], shadow=0); r.comp('MineGate', bars=b, solid=c.get('UnityEngine.BoxCollider'), spot=spot(k, (0, -.02, -.10), .26), lamp=l.r, red=MC.Q['button'], green=MC.Q['green']); lit(r, (0, 1.2, -.7), gain=1.15, lift=.04, renderers=drawn(r, 'Lamp')); return r

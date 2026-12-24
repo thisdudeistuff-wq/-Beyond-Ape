@@ -92,6 +92,8 @@ namespace BeyondApe
             File.Light(p, cube); int z = Nav.ZoneAt(p); Vector3 t = z >= 0 && z < Zones ? tint[z] : Vector3.one; float k = lightScale * Gloom(p);
             for (int i = 0; i < 6; i++) { Color c = cube[i]; cube[i] = new Color(c.r * k * t.x, c.g * k * t.y, c.b * k * t.z, c.a); }
         }
+        /// <summary>What kind of air a place has: the name of its background sound.</summary>
+        public string AmbienceAt(Vector3 p) { int id = Nav.ZoneAt(p); foreach (Zone z in zones) if (z.id == id) return z.ambience; return ""; }
         public bool Dark(int zone) { foreach (Zone z in zones) if (z.id == zone) return z.dark; return false; }
 
         // ---- every frame -----------------------------------------------------------------------------------------------

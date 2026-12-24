@@ -94,14 +94,16 @@ namespace BeyondApe.Core
             new Finish { id = "fin_neon", name = "Exit Sign", line = "Finally, one that works.", coins = 160, head = 0x35ff9a, trim = 0x0b2a1a, glow = 0.8f },
             new Finish { id = "fin_void", name = "Behind The Glass", line = "Do not look at it for long.", coins = 240, head = 0x7a3cff, trim = 0x120a26, glow = 1 },
         };
+        /// <summary>A paint as a number that fits into a byte: 0 is none.</summary>
+        public static int PaintOf(string id) => string.IsNullOrEmpty(id) ? 0 : Array.FindIndex(Finishes, f => f.id == id) + 1;
         public static Finish FindFinish(string id) { foreach (Finish f in Finishes) if (f.id == id) return f; return null; }
 
         /// <summary>Each has everything the one before it has. They work in the lobby and in the sandbox, and nowhere else.</summary>
         public static readonly ModPack[] Mods =
         {
             new ModPack { id = "mod_1", name = "Tinkerer", line = "Small changes to yourself.", coins = 400, does = new[] { "Longer arms", "Higher jumps", "Glowing trail", "Night eyes" } },
-            new ModPack { id = "mod_2", name = "Trickster", line = "Everything in Tinkerer, and the air is yours.", coins = 900, does = new[] { "Steps in the air", "Moon gravity", "Tiny or huge", "Extra speed" } },
-            new ModPack { id = "mod_3", name = "Architect", line = "Everything in Trickster, and no limits.", coins = 1800, does = new[] { "Fly", "Grapple", "Bring toys", "Walk through walls" } },
+            new ModPack { id = "mod_2", name = "Trickster", line = "Everything in Tinkerer, and the air is yours.", coins = 900, does = new[] { "Steps in the air", "Moon gravity", "Sticky hands", "Extra speed" } },
+            new ModPack { id = "mod_3", name = "Architect", line = "Everything in Trickster, and no limits.", coins = 1800, does = new[] { "Fly", "Grapple", "Draw in the air", "Walk through walls" } },
         };
         public static readonly CoinPack[] CoinPacks =
         {

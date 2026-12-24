@@ -59,14 +59,16 @@ namespace BeyondApe
         public bool beast, masked, stray, wants; public byte face;
         /// <summary>Which of the three monsters this player is, or would be. The host only ever writes one their level allows.</summary>
         public BeastKind kind;
+        /// <summary>What they dig with and carry, how far into the mine they may go, the paint on their pickaxe (1 is the first), and which official mod menus are theirs.</summary>
+        public byte pick, pack, gallery, paint, mods;
         /// <summary>A monster, and looking like one.</summary>
         public bool Shows => beast && !masked;
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
-            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party); s.SerializeValue(ref mapVote); s.SerializeValue(ref levelVote); s.SerializeValue(ref beast); s.SerializeValue(ref masked); s.SerializeValue(ref stray); s.SerializeValue(ref wants); s.SerializeValue(ref face); s.SerializeValue(ref kind);
+            s.SerializeValue(ref client); s.SerializeValue(ref seat); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref ping); s.SerializeValue(ref status); s.SerializeValue(ref ready); s.SerializeValue(ref silenced); s.SerializeValue(ref party); s.SerializeValue(ref mapVote); s.SerializeValue(ref levelVote); s.SerializeValue(ref beast); s.SerializeValue(ref masked); s.SerializeValue(ref stray); s.SerializeValue(ref wants); s.SerializeValue(ref face); s.SerializeValue(ref kind); s.SerializeValue(ref pick); s.SerializeValue(ref pack); s.SerializeValue(ref gallery); s.SerializeValue(ref paint); s.SerializeValue(ref mods);
         }
-        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party && mapVote == o.mapVote && levelVote == o.levelVote && beast == o.beast && masked == o.masked && stray == o.stray && wants == o.wants && face == o.face && kind == o.kind;
+        public bool Equals(PlayerRow o) => client == o.client && seat == o.seat && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && ping == o.ping && status == o.status && ready == o.ready && silenced == o.silenced && party == o.party && mapVote == o.mapVote && levelVote == o.levelVote && beast == o.beast && masked == o.masked && stray == o.stray && wants == o.wants && face == o.face && kind == o.kind && pick == o.pick && pack == o.pack && gallery == o.gallery && paint == o.paint && mods == o.mods;
     }
 
     public struct RoomInfo : INetworkSerializable, IEquatable<RoomInfo>
@@ -84,9 +86,30 @@ namespace BeyondApe
     public struct Introduction : INetworkSerializable
     {
         /// <summary>Shows, without giving anything away, that this really is the account it says it is. The account server can tell.</summary>
-        public FixedString64Bytes proof; public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party; public bool wants; public BeastKind kind;
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref proof); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); s.SerializeValue(ref wants); s.SerializeValue(ref kind); }
-        public bool Same(in Introduction o) => proof == o.proof && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && party == o.party && wants == o.wants && kind == o.kind;
+        public FixedString64Bytes proof; public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party; public bool wants; public BeastKind kind; public byte pick, pack, gallery, paint, mods;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref proof); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); s.SerializeValue(ref wants); s.SerializeValue(ref kind); s.SerializeValue(ref pick); s.SerializeValue(ref pack); s.SerializeValue(ref gallery); s.SerializeValue(ref paint); s.SerializeValue(ref mods); }
+        public bool Same(in Introduction o) => proof == o.proof && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && party == o.party && wants == o.wants && kind == o.kind && pick == o.pick && pack == o.pack && gallery == o.gallery && paint == o.paint && mods == o.mods;
+    }
+
+    /// <summary>One rock of the mine: what is in it and how many lumps are left. None left means it is gone until it grows back.</summary>
+    public struct VeinNet : INetworkSerializable, IEquatable<VeinNet>
+    {
+        public byte ore, left;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref ore); s.SerializeValue(ref left); }
+        public bool Equals(VeinNet o) => ore == o.ore && left == o.left;
+    }
+
+    /// <summary>One chess board: who sits where, and the game as text.</summary>
+    public struct BoardNet : INetworkSerializable, IEquatable<BoardNet>
+    {
+        /// <summary>The seats of both players, 0 for an empty chair and <see cref="Caretaker"/> for the one who is always there.</summary>
+        public byte white, black; public const byte Caretaker = 255;
+        public ChessEnd end; public sbyte winner; /// <summary>Who would like to call it a draw: 1 for white, 2 for black.</summary>
+        public byte offer; public FixedString128Bytes game;
+        public byte Who(int side) => side == 0 ? white : black;
+        public bool Full => white != 0 && black != 0;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref white); s.SerializeValue(ref black); s.SerializeValue(ref end); s.SerializeValue(ref winner); s.SerializeValue(ref offer); s.SerializeValue(ref game); }
+        public bool Equals(BoardNet o) => white == o.white && black == o.black && end == o.end && winner == o.winner && offer == o.offer && game == o.game;
     }
 
     public struct EntityNet : INetworkSerializable, IEquatable<EntityNet>

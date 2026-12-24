@@ -52,7 +52,7 @@ namespace BeyondApe
         /// <summary>A monster has no lamp and does not need one.</summary>
         private void See(bool on)
         {
-            sight = Mathf.MoveTowards(sight, on ? 1 : 0, Time.deltaTime * 1.4f); Level.Sight = sight * 0.55f; if (!night) return; night.enabled = sight > 0.01f; night.intensity = sight * 1.5f; if (sight > 0) night.transform.position = rig.Head + Vector3.up * 0.1f;
+            sight = Mathf.MoveTowards(sight, on ? 1 : 0, Time.deltaTime * 1.4f); Level.Sight = Mathf.Max(sight * 0.55f, Mods.On(Mod.Eyes) ? 0.75f : 0); if (!night) return; night.enabled = sight > 0.01f; night.intensity = sight * 1.5f; if (sight > 0) night.transform.position = rig.Head + Vector3.up * 0.1f;
         }
         private void OnDisable() { Level.Sight = 0; if (night) night.enabled = false; sight = 0; }
 

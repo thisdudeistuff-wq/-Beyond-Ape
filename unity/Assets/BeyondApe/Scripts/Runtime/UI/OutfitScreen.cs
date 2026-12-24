@@ -1,0 +1,61 @@
+using System;
+using BeyondApe.Core;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace BeyondApe
+{
+    [Serializable] public sealed class OutfitCell { public UiButton cell; public Image picture; public TMP_Text name, state; public Image tick, amber; }
+
+    /// <summary>The Outfitter: pickaxes, backpacks, deeper parts of the mine, and paint for the pickaxe.</summary>
+    public sealed class OutfitScreen : Panel
+    {
+        public static OutfitScreen Instance { get; private set; }
+        public UiChoice tabs = new UiChoice(); public TMP_Text amber, coins; public OutfitCell[] cells = new OutfitCell[6]; public Image picture; public TMP_Text title, rarity, blurb, price, missing; public TMP_Text[] facts = new TMP_Text[3], values = new TMP_Text[3]; public RectTransform[] bars = new RectTransform[3]; public GameObject cost; public Image priceAmber, priceCoin; public UiButton buy;
+        [Tooltip("Pickaxes, backpacks, galleries, paints.")] public Sprite[] pictures = new Sprite[19]; private int tab, at; private bool sure; private float sureAt;
+
+        private static int Count(int t) => t switch { 0 => Wares.Picks.Length, 1 => Wares.Packs.Length, 2 => Wares.Galleries.Length, _ => Wares.Finishes.Length };
+        private static int Have(int t) { Account a = Bank.Account; return t switch { 0 => a.pick, 1 => a.pack, 2 => a.gallery, _ => -1 }; }
+        private static readonly int[] First = { 0, 6, 11, 14 };
+        private void Awake()
+        {
+            Instance = this; tabs.Bind(i => Turn(i, Mathf.Min(Count(i) - 1, i == 3 ? Mathf.Max(0, Wares.PaintOf(Bank.Account.finish) - 1) : Have(i) + 1))); for (int i = 0; i < cells.Length; i++) { int k = i; cells[i].cell.Clicked += () => Turn(tab, k); } buy.Clicked += Buy; at = 1;
+        }
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+        /// <summary>Show one thing, from here or from the rack beside the screen.</summary>
+        public void Turn(int t, int i) { tab = t; at = Mathf.Clamp(i, 0, Count(t) - 1); sure = false; Dirty(); }
+
+        private void Buy()
+        {
+            string why; if (tab == 3) { Finish f = Wares.Finishes[at]; bool on = Bank.Account.finish == f.id; if (Profile.Owns(f.id)) { if (Bank.Ask(Ask.Paint, out why, on ? "" : f.id)) Sound.Ui("ui_good", 0.7f); return; } if (f.coins > 0 && !Sure()) return; if (!Bank.Ask(Ask.Buy, out why, f.id)) { App.Say(why, Tone.Bad); return; } Sound.Ui("buy"); App.Say($"{f.name}: your pickaxe wears it now", Tone.Good); return; }
+            string name = tab == 0 ? Wares.Picks[at].name : tab == 1 ? Wares.Packs[at].name : Wares.Galleries[at].name; if (!Bank.Ask(tab == 0 ? Ask.Pick : tab == 1 ? Ask.Pack : Ask.Gallery, out why, null, at)) { App.Say(why, Tone.Bad); return; } Sound.Ui("buy"); App.Say(tab == 2 ? $"{name} is open" : $"{name} is yours", Tone.Good); if (at + 1 < Count(tab)) at++; Dirty();
+        }
+        private bool Sure() { if (sure && Time.time - sureAt < 5) { sure = false; return true; } sure = true; sureAt = Time.time; Dirty(); return false; }
+        protected override float Every => 1;
+
+        protected override void Draw()
+        {
+            Account a = Bank.Account; int level = a.Level, have = Have(tab); if (sure && Time.time - sureAt > 5) sure = false; tabs.Show(tab); Put(amber, a.amber.ToString()); Put(coins, a.coins.ToString());
+            for (int i = 0; i < cells.Length; i++)
+            {
+                OutfitCell c = cells[i]; bool on = i < Count(tab); if (c.cell.gameObject.activeSelf != on) c.cell.gameObject.SetActive(on); if (!on) continue; What(tab, i, out string n, out int p, out int k, out int l); bool own = tab == 3 ? Profile.Owns(Wares.Finishes[i].id) : i <= have, used = tab == 3 ? a.finish == Wares.Finishes[i].id : tab == 2 ? i <= have : i == have; c.cell.Chosen = i == at; c.picture.sprite = pictures[First[tab] + i]; Put(c.name, n); c.tick.enabled = own; c.amber.enabled = !own && k == 0;
+                Put(c.state, own ? tab == 2 ? "Open" : used ? "In use" : tab == 3 ? "Yours" : "Replaced" : level < l ? "Level " + l : k > 0 ? k + " Coins" : p.ToString()); c.state.color = own ? used ? Palette.Good : Palette.Dim : level < l ? Palette.Bad : (k > 0 ? a.coins >= k : a.amber >= p) ? Palette.Text : Palette.Dim;
+            }
+            What(tab, at, out string name, out int cash, out int coin, out int needs); bool mine = tab == 3 ? Profile.Owns(Wares.Finishes[at].id) : at <= have; picture.sprite = pictures[First[tab] + at]; Put(title, name); for (int i = 0; i < 3; i++) Fact(i, "", "", 0);
+            if (tab == 0) { Pick p = Wares.Picks[at]; Put(rarity, p.rarity); Put(blurb, p.line); Fact(0, "Mining power", p.power.ToString("0.0"), p.power / 7); Fact(1, "Blows a second", (1 / p.gap).ToString("0.0"), 0.32f / p.gap); Fact(2, "Breaks", Best(p.power), 0); }
+            else if (tab == 1) { Pack p = Wares.Packs[at]; Put(rarity, at == a.pack ? $"{a.Load} of {p.holds} lumps in it" : ""); Put(blurb, "What it holds is what one trip can earn you."); Fact(0, "Holds", p.holds + " lumps", p.holds / 90f); }
+            else if (tab == 2) { Gallery g = Wares.Galleries[at]; Put(rarity, at == 0 ? "Always open" : "A deeper part of the mine"); Put(blurb, g.line); int n = 0; foreach (Ore o in Wares.Ores) if (o.area == at && n < 3) Fact(n++, o.name, o.worth + " amber", o.worth / 80f); }
+            else { Finish f = Wares.Finishes[at]; Put(rarity, "Paint for any pickaxe. It only looks good"); Put(blurb, f.line); }
+            bool next = tab == 3 || at == have + 1, able = level >= needs && next && (coin > 0 ? a.coins >= coin : a.amber >= cash); cost.SetActive(!mine); priceAmber.enabled = coin == 0; priceCoin.enabled = coin > 0; Put(price, (coin > 0 ? coin : cash).ToString()); price.color = able ? Palette.Accent : Palette.Bad;
+            Put(missing, mine ? "" : level < needs ? $"Needs level {needs}" : !next ? "Get the one before it first" : able ? "" : coin > 0 ? $"{coin - a.coins} more Coins" : $"{cash - a.amber} more amber"); buy.Text = tab == 3 && mine ? a.finish == Wares.Finishes[at].id ? "Take it off" : "Use it" : mine ? tab == 2 ? "Open" : "Yours" : sure ? "Tap again to pay" : tab == 2 ? "Unlock" : "Buy"; buy.Usable = mine ? tab == 3 : able;
+        }
+        private static void What(int t, int i, out string name, out int amber, out int coins, out int level)
+        {
+            coins = 0; level = 1; switch (t) { case 0: name = Wares.Picks[i].name; amber = Wares.Picks[i].price; level = Wares.Picks[i].level; return; case 1: name = Wares.Packs[i].name; amber = Wares.Packs[i].price; level = Wares.Packs[i].level; return; case 2: name = Wares.Galleries[i].name; amber = Wares.Galleries[i].price; level = Wares.Galleries[i].level; return; default: name = Wares.Finishes[i].name; amber = Wares.Finishes[i].price; coins = Wares.Finishes[i].coins; return; }
+        }
+        private static string Best(float power) { string s = ""; foreach (Ore o in Wares.Ores) if (o.power <= power + 0.001f) s = o.name; return "up to " + s; }
+        private void Fact(int i, string l, string v, float k) { bool on = l.Length > 0; if (facts[i].gameObject.activeSelf != on) { facts[i].gameObject.SetActive(on); values[i].gameObject.SetActive(on); } bool bar = k > 0; GameObject rail = bars[i].parent.gameObject; if (rail.activeSelf != bar) rail.SetActive(bar); if (!on) return; Put(facts[i], l); Put(values[i], v); bars[i].anchorMax = new Vector2(Mathf.Clamp(k, 0.02f, 1), 1); }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => Instance = null;
+    }
+}

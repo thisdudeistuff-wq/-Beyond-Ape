@@ -16,6 +16,8 @@ namespace BeyondApe
         public bool menuDown, lampDown, talk;
         /// <summary>What a monster does besides taking hold of people, which is the left mouse button: hit them, use its blade or its hook, and change its skin.</summary>
         public bool punch, weapon, mask;
+        /// <summary>For the official mod menus: held to fly, and held to pull at a rope or draw.</summary>
+        public bool lift, tug;
         private readonly DeskArms arms = new DeskArms(); private readonly bool[] want = new bool[2];
 
         /// <summary>The Editor and test builds on a computer. Never on the headset itself, and never in a finished build.</summary>
@@ -36,7 +38,7 @@ namespace BeyondApe
             // The arrows type nothing, so they always move you, even at the lobby computer.
             float Go(Key letter, Key arrow) => On(letter) || k != null && k[arrow].isPressed ? 1 : 0;
             float x = Go(Key.D, Key.RightArrow) - Go(Key.A, Key.LeftArrow), f = Go(Key.W, Key.UpArrow) - Go(Key.S, Key.DownArrow);
-            menuDown = k != null && !typing && (k.mKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame); lampDown = k != null && !typing && k.fKey.wasPressedThisFrame; talk = On(Key.V); bool Now(Key a) => k != null && !typing && k[a].wasPressedThisFrame; punch = Now(Key.R); weapon = Now(Key.T); mask = Now(Key.G);
+            menuDown = k != null && !typing && (k.mKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame); lampDown = k != null && !typing && k.fKey.wasPressedThisFrame; talk = On(Key.V); bool Now(Key a) => k != null && !typing && k[a].wasPressedThisFrame; punch = Now(Key.R); weapon = Now(Key.T); mask = Now(Key.G); lift = On(Key.G); tug = On(Key.R);
             if (m != null)
             {
                 if (m.rightButton.isPressed) { Vector2 d = m.delta.ReadValue(); yaw += d.x * 0.13f; pitch = Mathf.Clamp(pitch + d.y * 0.13f, -84, 84); }

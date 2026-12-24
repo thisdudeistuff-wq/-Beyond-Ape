@@ -34,6 +34,7 @@ namespace BeyondApe.Tests
             var a = new Account { amber = 100_000, xp = Wares.XpFor(40) }; Refused(a, Want(Ask.Pick, "", 5)); for (int i = 1; i < Wares.Picks.Length; i++) { int had = a.amber; Assert.IsTrue(Do(a, Want(Ask.Pick, "", i))); Assert.AreEqual(had - Wares.Picks[i].price, a.amber); } Refused(a, Want(Ask.Pick, "", 1)); Refused(a, Want(Ask.Pick, "", 6)); Refused(a, Want(Ask.Pack, "", -1)); Assert.IsTrue(Do(a, Want(Ask.Pack, "", 1))); Assert.AreEqual(24, a.Room);
             var poor = new Account { amber = 100_000 }; Assert.IsTrue(Do(poor, Want(Ask.Pick, "", 1))); StringAssert.Contains("level 4", Refused(poor, Want(Ask.Pick, "", 2)));
         }
+        [Test] public void TheBackpackWorksAgainAfterSelling() { var a = new Account(); a.ore[0] = 3; Assert.IsTrue(Do(a, Want(Ask.Sell, "", 0, (int[])a.ore.Clone()))); Assert.AreEqual(Wares.Ores.Length, a.ore.Length); Assert.AreEqual(0, a.Load); Assert.Greater(a.Room, 0); a.ore[6]++; Assert.AreEqual(1, a.Load); }
         [Test] public void EveryOreHasAPickaxeAndPaysBetterThanTheOneBefore()
         {
             for (int i = 0; i < Wares.Ores.Length; i++)

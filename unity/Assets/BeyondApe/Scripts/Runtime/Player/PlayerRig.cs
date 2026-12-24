@@ -82,9 +82,13 @@ namespace BeyondApe
         {
             if (Instance && Instance != this) { Destroy(gameObject); return; }
             Instance = this; Body = GetComponent<Rigidbody>(); Body.isKinematic = true; actions.Enable(); controls[0] = new HandControls(actions, false); controls[1] = new HandControls(actions, true); headState = actions.FindActionMap("Head", true).FindAction("Tracking State", true);
-            Solver = new ArmSolver(PhysicsWorld.Instance, feel); veilMat = veil.material; Time.maximumDeltaTime = 0.05f; if (DeskControls.Allowed && Headset.Skip && Headset.Running) Headset.Stop(eyes);
+            Solver = new ArmSolver(senses, feel); veilMat = veil.material; Time.maximumDeltaTime = 0.05f; if (DeskControls.Allowed && Headset.Skip && Headset.Running) Headset.Stop(eyes);
         }
         private void OnDestroy() { if (Instance == this) Instance = null; if (veilMat) Destroy(veilMat); }
+        /// <summary>What the arms feel of the world. Only the official mod menus change it.</summary>
+        public readonly Senses senses = new Senses(); private float armsBy = 1, pushBy = 1, topBy = 1, fallBy = 1;
+        /// <summary>Kept in the air on purpose, so nothing is wrong.</summary>
+        [NonSerialized] public bool floating;
         private float ghostly, beastly; private readonly ArmTuning small = new ArmTuning(); private bool measured; private float cramped;
 
         // ================================================================================================ placing
@@ -110,9 +114,15 @@ namespace BeyondApe
         /// <summary>Grow or shrink towards a size, a little every frame. Growing waits until there is room overhead.</summary>
         public void Resize(float want, float dt)
         {
-            if (Mathf.Abs(want - Size) < 1e-3f) { cramped = 0; return; } if (!measured) { measured = true; Copy(feel, small, 1); } float next = Mathf.MoveTowards(Size, want, dt * 0.85f); if (!Placed) next = want;
+            if (Mathf.Abs(want - Size) < 1e-3f) { cramped = 0; return; } Measure(); float next = Mathf.MoveTowards(Size, want, dt * 0.85f); if (!Placed) next = want;
             else if (next > Size && !Room(next)) { cramped += dt; if (cramped > 1) { cramped = -4; App.Say("There is no room to change. Move into the open.", Tone.Bad); } return; }
-            Vector3 head = Head + Vector3.up * ((next - Size) * 0.7f); Size = next; Copy(small, feel, Size); transform.localScale = Vector3.one * Size; if (Placed) { Vector3 local = HeadLocal(); Vector3 keep = Solver.velocity; Solver.Teleport(head, Solver.yaw, local); Solver.velocity = keep; transform.position = Solver.rig; }
+            Vector3 head = Head + Vector3.up * ((next - Size) * 0.7f); Size = next; Tune(armsBy, pushBy, topBy, fallBy); transform.localScale = Vector3.one * Size; if (Placed) { Vector3 local = HeadLocal(); Vector3 keep = Solver.velocity; Solver.Teleport(head, Solver.yaw, local); Solver.velocity = keep; transform.position = Solver.rig; }
+        }
+        private void Measure() { if (measured) return; measured = true; Copy(feel, small, 1); }
+        /// <summary>Longer arms, stronger pushes, a higher top speed and another weight, all as a share of normal.</summary>
+        public void Tune(float arms, float push, float top, float fall)
+        {
+            Measure(); armsBy = arms; pushBy = push; topBy = top; fallBy = fall; Copy(small, feel, Size); feel.maxArmLength *= arms; feel.maxHandSpeed *= arms; feel.launchMultiplier *= push; feel.maxLaunchSpeed *= top; feel.gravity = small.gravity * fall;
         }
         private void Copy(ArmTuning from, ArmTuning to, float k)
         {
@@ -164,7 +174,7 @@ namespace BeyondApe
             bool tumbling = thrown && dazed > 0 && Placed && !held && !Dark; Solver.enabled = tumbling || Blocked.Length == 0; if (!Solver.enabled) Solver.velocity = Vector3.zero; Solver.rig = transform.position;
             Vector3 look = eyes.transform.forward; look.y = 0; Solver.facing = InHeadset && look.sqrMagnitude > 0.04f ? look.normalized : Vector3.zero;
             Solver.Fall(dt, Solver.grounded && !Solver.springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
-            HandInput lh = controls[0].ToSolver(carrying[0], Size), rh = controls[1].ToSolver(carrying[1], Size); if (tumbling || numb[0] > 0) lh.tracked = false; if (tumbling || numb[1] > 0) rh.tracked = false; if (Hunter.Instance) { lh.swinging = Hunter.Instance.Punching(0); rh.swinging = Hunter.Instance.Punching(1); } // knocked off their hands: they fly and land, but cannot push or catch themselves
+            HandInput lh = controls[0].ToSolver(carrying[0], Size), rh = controls[1].ToSolver(carrying[1], Size); if (armsBy != 1) { lh.pos = local + (lh.pos - local) * armsBy; rh.pos = local + (rh.pos - local) * armsBy; } if (tumbling || numb[0] > 0) lh.tracked = false; if (tumbling || numb[1] > 0) rh.tracked = false; if (Hunter.Instance) { lh.swinging = Hunter.Instance.Punching(0); rh.swinging = Hunter.Instance.Punching(1); } // knocked off their hands: they fly and land, but cannot push or catch themselves
             Solver.Step(dt, local, lh, rh);
             Solver.Carry(dt); if (Solver.enabled) { Vector3 went = Solver.rig - transform.position; went.y = 0; Travelled += Mathf.Min(went.magnitude, 0.5f); } transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0));
             headBall.center = local / Size; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z) / Size;
@@ -212,7 +222,7 @@ namespace BeyondApe
             {
                 Vector3 at = controls[i].pos; if (Solver.hands[i].touching && Solver.enabled) { touch = true; float d = Mathf.Min(0.2f, (at - lastHand[i]).magnitude); if (d > 0.002f) { rub += d; Worked += d; } } lastHand[i] = at;
             }
-            if (!Solver.enabled || (Solver.rig - mark).sqrMagnitude > 0.0016f) { mark = Solver.rig; hang = rub = 0; return; }
+            if (!Solver.enabled || floating || (Solver.rig - mark).sqrMagnitude > 0.0016f) { mark = Solver.rig; hang = rub = 0; return; }
             hang = Solver.grounded || touch || Solver.submerged > 0 ? 0 : hang + Mathf.Min(0.05f, dt);
             if (hang < 1 && rub < 4) return; bool air = hang >= 1; string why = air ? "you were hanging in the air" : "your hands were pushing but you did not move";
             if (PhysicsWorld.TakeOver(why)) { hang = rub = 0; return; } if (!air) { rub = 0; return; } // leaning on a wall in a corner looks the same, and that is fine

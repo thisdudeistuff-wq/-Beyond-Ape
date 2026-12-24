@@ -266,7 +266,7 @@ namespace BeyondApe
         private void Air(Level l)
         {
             if (loading.On) { Bed(loading.Bed, 0.8f); return; } if (!l || !There) return; float q = 1 - rig.fade; Zone z = l.Here; Bed(l.Power(z.id) < 0.4f && z.ambience == "hum" ? "dark" : z.ambience, q);
-            if (l.lobby) { bool shop = z.ambience == "shop", radio = Radio.Playing; Sound.Layer("m_lobby", radio ? 0.04f : shop ? 0 : 0.24f * q); Sound.Layer("m_shop", shop && !radio ? 0.26f * q : 0); }
+            if (l.lobby) { bool shop = z.ambience == "shop", radio = Radio.Playing; Sound.Layer("m_lobby", z.ambience == "mine" ? 0 : radio ? 0.04f : shop ? 0 : 0.24f * q); Sound.Layer("m_shop", shop && !radio ? 0.26f * q : 0); }
             else Expedition.Music(q);
         }
     }

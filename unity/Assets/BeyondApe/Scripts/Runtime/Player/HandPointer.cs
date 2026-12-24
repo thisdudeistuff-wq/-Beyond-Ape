@@ -16,7 +16,9 @@ namespace BeyondApe
     {
         public bool right; public XRRayInteractor ray; public XRPokeInteractor finger; [Tooltip("Glowing material for the beam.")] public Material glow; [Tooltip("Marks the spot on the screen.")] public Renderer dot; [Tooltip("How far away a screen can be, in metres.")] public float reach = 6;
         private const float Tilt = -0.32f * Mathf.Rad2Deg; // fingers rest a little below where the controller aims
-        private LineRenderer beam; private bool pressed;
+        private LineRenderer beam; private bool pressed; private static readonly bool[] over = new bool[2];
+        /// <summary>This hand is pointing at a screen, so its trigger is for that.</summary>
+        public static bool Over(bool right) => over[right ? 1 : 0];
 
         private void Awake()
         {
@@ -41,7 +43,7 @@ namespace BeyondApe
                     if (k > 0.02f) { show = true; beam.SetPosition(0, o); beam.SetPosition(1, o + d * k); dot.transform.SetPositionAndRotation(o + d * (k - 0.004f), t.rotation); dot.transform.localScale = Vector3.one * (0.026f * Mathf.Max(0.6f, k * 0.75f)); }
                 }
             }
-            if (beam.enabled != show) beam.enabled = dot.enabled = show;
+            over[i] = show || on && near; if (beam.enabled != show) beam.enabled = dot.enabled = show;
         }
     }
 }

@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 3968968102919105218}
   - component: {fileID: 1528261415912734923}
   - component: {fileID: 4115064362741112084}
+  - component: {fileID: 1188434380371283757}
   m_Layer: 0
   m_Name: Room State
   m_TagString: Untagged
@@ -65,3 +66,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   directorPrefab: {fileID: 2109728700722480833, guid: ca2c0c1ddc6f8086bb617f799a5cd0cf, type: 3}
+--- !u!114 &1188434380371283757
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3763357528342725261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cdd2c51d17ee7b366281955ba4f1cad3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
