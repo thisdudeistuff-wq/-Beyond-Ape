@@ -54,6 +54,8 @@ namespace BeyondApe
         [NonSerialized] public float fade = 1, fadeTo = 1, fadeRate = 3, hurt;
         /// <summary>1 while dead: the world goes cold and pale. Dazed: seconds until a stunned beast can push again.</summary>
         [NonSerialized] public float spirit, dazed; private bool thrown;
+        /// <summary>Seconds until a hand that was hit can push again, and until a head that was hit is clear.</summary>
+        [NonSerialized] public readonly float[] numb = new float[2]; [NonSerialized] public float ringing;
         /// <summary>Drops of somebody else's blood at the edges of the view.</summary>
         [NonSerialized] public float spatter;
         /// <summary>How big this player is. A beast is larger, and so are its reach and its strength.</summary>
@@ -92,7 +94,7 @@ namespace BeyondApe
             float yaw = heading; Vector3 local = HeadLocal();
             if (InHeadset) { Vector3 f = eyes.transform.localRotation * Vector3.forward; yaw = heading - Mathf.Atan2(f.x, f.z); } else { Desk.yaw = heading * Mathf.Rad2Deg; Desk.pitch = 0; yaw = 0; }
             Solver.Teleport(head, yaw, local); transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0)); 
-            foreach (Swing s in swing) s.Clear(); Head = safe = head; Velocity = Vector3.zero; Placed = true; Travelled = Worked = hang = rub = 0; mark = Solver.rig;
+            foreach (Swing s in swing) s.Clear(); Head = safe = head; Velocity = Vector3.zero; Placed = true; ringing = numb[0] = numb[1] = 0; Travelled = Worked = hang = rub = 0; mark = Solver.rig;
         }
         /// <summary>Stand on a spawn point.</summary>
         public void Spawn(Vector3 ground, float heading) => Teleport(ground + Vector3.up * (0.75f * Size), heading);
@@ -118,6 +120,8 @@ namespace BeyondApe
         }
         /// <summary>Thrown by something other than their own arms.</summary>
         public void Throw(Vector3 v) { if (!Placed) return; for (int i = 0; i < 2; i++) Solver.hands[i].touching = false; Solver.velocity = v; thrown = true; }
+        /// <summary>Take some of their speed away, without taking their hands away.</summary>
+        public void Slow(Vector3 less) { if (Placed) Solver.velocity -= less; }
         /// <summary>Being pulled along by whatever is holding them, never through a wall. On a flat screen the view turns to face it too.</summary>
         public void Drag(Vector3 to, Vector3 face, float dt)
         {
@@ -138,7 +142,7 @@ namespace BeyondApe
         // ================================================================================================ input and pushing
         private void Update()
         {
-            float dt = Tick; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); spatter = Mathf.Max(0, spatter - dt * (Solver.submerged > 0.8f ? 2 : 0.16f)); dazed = Mathf.Max(0, dazed - dt); if (dazed <= 0) thrown = false; // first, so that nothing further on can leave the view, or the player, stuck
+            float dt = Tick; bool was = InHeadset; fade = Mathf.MoveTowards(fade, fadeTo, dt * fadeRate); hurt = Mathf.Max(0, hurt - dt * 0.7f); spatter = Mathf.Max(0, spatter - dt * (Solver.submerged > 0.8f ? 2 : 0.16f)); dazed = Mathf.Max(0, dazed - dt); ringing = Mathf.Max(0, ringing - dt); for (int i = 0; i < 2; i++) numb[i] = Mathf.Max(0, numb[i] - dt); if (dazed <= 0) thrown = false; // first, so that nothing further on can leave the view, or the player, stuck
             if (DeskControls.Allowed && Headset.Running && DeskControls.Pressed) KeysWhileInVr();
             InHeadset = XRSettings.isDeviceActive && (was || ((InputTrackingState)headState.ReadValue<int>() & InputTrackingState.Rotation) != 0); if (InHeadset != was) Application.targetFrameRate = -1;
             Vector3 local;
@@ -160,7 +164,7 @@ namespace BeyondApe
             bool tumbling = thrown && dazed > 0 && Placed && !held && !Dark; Solver.enabled = tumbling || Blocked.Length == 0; if (!Solver.enabled) Solver.velocity = Vector3.zero; Solver.rig = transform.position;
             Vector3 look = eyes.transform.forward; look.y = 0; Solver.facing = InHeadset && look.sqrMagnitude > 0.04f ? look.normalized : Vector3.zero;
             Solver.Fall(dt, Solver.grounded && !Solver.springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
-            HandInput lh = controls[0].ToSolver(carrying[0], Size), rh = controls[1].ToSolver(carrying[1], Size); if (tumbling) lh.tracked = rh.tracked = false; // knocked off their hands: they fly and land, but cannot push or catch themselves
+            HandInput lh = controls[0].ToSolver(carrying[0], Size), rh = controls[1].ToSolver(carrying[1], Size); if (tumbling || numb[0] > 0) lh.tracked = false; if (tumbling || numb[1] > 0) rh.tracked = false; if (Hunter.Instance) { lh.swinging = Hunter.Instance.Punching(0); rh.swinging = Hunter.Instance.Punching(1); } // knocked off their hands: they fly and land, but cannot push or catch themselves
             Solver.Step(dt, local, lh, rh);
             Solver.Carry(dt); if (Solver.enabled) { Vector3 went = Solver.rig - transform.position; went.y = 0; Travelled += Mathf.Min(went.magnitude, 0.5f); } transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0));
             headBall.center = local / Size; torso.center = new Vector3(local.x, local.y - feel.torsoDrop, local.z) / Size;
@@ -256,7 +260,7 @@ namespace BeyondApe
 
         private void Veil(float dt)
         {
-            riding = Mathf.Max(0, riding - dt); float want = InHeadset ? Settings.Data.vignette * (riding > 0 ? 1 : Mathf.Clamp01((Velocity.magnitude - 2.2f) / 6)) : 0; vign += (want - vign) * Mathf.Min(1, dt * 6);
+            riding = Mathf.Max(0, riding - dt); float want = InHeadset ? Settings.Data.vignette * (riding > 0 ? 1 : Mathf.Clamp01((Velocity.magnitude - 2.2f) / 6)) : 0; if (ringing > 0) want = Mathf.Max(want, Mathf.Min(0.85f, 0.35f + ringing)); vign += (want - vign) * Mathf.Min(1, dt * 6);
             veilMat.SetFloat(Vig, vign * 0.9f); veilMat.SetFloat(Fad, fade); veilMat.SetFloat(Hur, Mathf.Min(1, hurt)); ghostly = Mathf.MoveTowards(ghostly, spirit, dt); beastly = Mathf.MoveTowards(beastly, Size > 1.3f ? 1 : 0, dt); veilMat.SetFloat(Spi, ghostly); veilMat.SetFloat(Bea, beastly); veilMat.SetFloat(Spa, spatter); veil.enabled = spatter > 0.01f || vign > 0.01f || fade > 0.004f || hurt > 0.01f || ghostly > 0.01f || beastly > 0.01f;
         }
 

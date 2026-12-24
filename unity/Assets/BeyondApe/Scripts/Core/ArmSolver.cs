@@ -51,6 +51,8 @@ namespace BeyondApe.Core
         public bool tracked;
         /// <summary>0..1 squeeze. Above 0.6 holds on to climbable things.</summary>
         public float grip;
+        /// <summary>A fist on its way to somebody. It slides along what it brushes, where a hand would push the player away.</summary>
+        public bool swinging;
     }
 
     /// <summary>A hand touched something this frame.</summary>
@@ -69,7 +71,7 @@ namespace BeyondApe.Core
         public Vector3 pos;
         public Vector3 normal = Vector3.up;
         public Vector3 velocity;
-        public bool touching, latched, wasTouching, tracked, inWater;
+        public bool touching, latched, wasTouching, tracked, inWater, gliding; internal bool brushed;
         /// <summary>
         /// How far the controller is inside something the hand cannot enter. Arms that hang down reach below the floor of a game played this close
         /// to the ground, so this is normal: the hand rests on the surface and pushes from there, and eases onto its controller.
@@ -122,6 +124,8 @@ namespace BeyondApe.Core
         private float cos = 1, sin;
         private bool ready;
         private SweepHit lastHit;
+        /// <summary>What each hand ran into this frame, before the body was moved out of the way.</summary>
+        private readonly SweepHit[] met = new SweepHit[2];
 
         public ArmSolver(IWorldQuery world, ArmTuning tune) { this.world = world; this.tune = tune; }
 
@@ -156,14 +160,14 @@ namespace BeyondApe.Core
             for (int i = 0; i < 2; i++)
             {
                 HandState h = hands[i]; HandInput inp = i == 0 ? left : right;
-                target[i] = ToWorld(inp.pos);
+                target[i] = ToWorld(inp.pos); bool glided = h.gliding; h.gliding = inp.swinging && inp.tracked && !h.latched && (glided || !h.touching); if (!h.gliding) h.brushed = false;
                 if (inp.tracked)
                 {
                     Vector3 arm = target[i] - head;
                     if (arm.sqrMagnitude > tune.maxArmLength * tune.maxArmLength) target[i] = head + arm.normalized * tune.maxArmLength;
                     // A tracking glitch is not a swing: put the hand back instead of launching the player across the room.
                     float jump = (target[i] - h.prevTarget - (rig - lastRig)).magnitude;
-                    if (!h.tracked || jump > tune.maxHandSpeed * dt + 0.12f) Seat(h, target[i]); else Ease(h, target[i], dt);
+                    if (!h.tracked || glided && !h.gliding || jump > tune.maxHandSpeed * dt + 0.12f) Seat(h, target[i]); else Ease(h, target[i], dt);
                     h.velocity = (target[i] - h.prevTarget) / dt; target[i] += h.outward * h.buried;
                 }
                 else { h.velocity = Vector3.zero; h.touching = h.wasTouching = h.latched = false; }
@@ -328,11 +332,11 @@ namespace BeyondApe.Core
             {
                 HandState h = hands[i];
                 reach[i] = Vector3.zero; colliding[i] = false;
-                if (!h.tracked) continue;
+                if (!h.tracked || h.gliding) continue;
                 if (h.latched) { reach[i] = h.pos - target[i]; colliding[i] = true; continue; }
                 // The small downward bias keeps a resting hand in contact while gravity works on the body.
                 Vector3 travel = target[i] - h.pos + Vector3.down * (2f * tune.gravity * Weight.Share * dt * dt);
-                if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, true)) { reach[i] = (h.wasTouching ? h.pos : end) - target[i]; colliding[i] = true; }
+                if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, true)) { reach[i] = (h.wasTouching ? h.pos : end) - target[i]; colliding[i] = true; met[i] = lastHit; }
             }
             if (colliding[0] || colliding[1]) velocity = Vector3.zero;
 
@@ -358,12 +362,12 @@ namespace BeyondApe.Core
                 Vector3 travel = target[i] - h.pos; float speed = travel.magnitude / dt;
                 if (SweepHand(h.pos, tune.handRadius, travel, out Vector3 end, !bothPlanted))
                 {
-                    h.slideSpeed = (end - h.pos).magnitude / dt; h.pos = end; colliding[i] = true; h.normal = lastHit.normal; h.surface = lastHit.surface;
-                    if (!h.wasTouching) Emit(i, lastHit.surface, Mathf.Max(speed, h.velocity.magnitude), lastHit.point, lastHit.normal);
+                    h.slideSpeed = (end - h.pos).magnitude / dt; h.pos = end; colliding[i] = !h.gliding; h.normal = lastHit.normal; h.surface = lastHit.surface; bool first = !h.wasTouching && !h.brushed; h.brushed = h.gliding;
+                    if (first) Emit(i, lastHit.surface, Mathf.Max(speed, h.velocity.magnitude), lastHit.point, lastHit.normal);
                 }
                 else
                 {
-                    if (colliding[i] && !h.wasTouching) Emit(i, lastHit.surface, Mathf.Max(speed, h.velocity.magnitude), lastHit.point, lastHit.normal);
+                    if (colliding[i] && !h.wasTouching) Emit(i, met[i].surface, Mathf.Max(speed, h.velocity.magnitude), met[i].point, met[i].normal);
                     h.pos = target[i]; h.slideSpeed = 0;
                 }
             }

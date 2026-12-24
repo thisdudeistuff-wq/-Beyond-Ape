@@ -83,6 +83,7 @@ class Node:
         return c
     def get(s, *t):
         """The component of a type (or of a type derived from it) on this object."""
+        for b in t: assert b in TYPES or b.startswith(UNITY) and b[len(UNITY):] in ('Object', 'Component', 'Behaviour', *NATIVE), f'no type is called {b}'
         for q in s.comps:
             if any(b in q.bases for b in t): return q
         return None

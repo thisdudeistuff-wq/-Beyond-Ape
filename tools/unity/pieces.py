@@ -29,16 +29,18 @@ def drawn():
         p = np.array(pts, 'f8'); n = 90; t = np.linspace(0, 1, n)[:, None]; c = (1 - t) ** 2 * p[0] + 2 * (1 - t) * t * p[1] + t ** 2 * p[2]
         for k in range(n): v = np.interp(k / (n - 1), np.linspace(0, 1, len(w)), w) * Q; x, y = c[k] * Q; d.ellipse((x - v, y - v, x + v, y + v), fill=fill)
     im, d = new(); [sweep(d, [(34 + 27 * i, 12 + 5 * abs(i - 1)), (52 + 23 * i, 60), (22 + 27 * i, 118 - 7 * abs(i - 1))], (1, 7.5, 8, 5, .8)) for i in range(3)]; done('IconClaw', im)
-    im, d = new(); sweep(d, [(16, 92), (44, -22), (92, 74)], (3, 6, 8, 8)); d.polygon([(q[0] * Q, q[1] * Q) for q in ((70, 72), (118, 62), (100, 106))], fill=255); [d.rounded_rectangle([v * Q for v in b], 4 * Q, fill=255) for b in ((8, 110, 50, 118), (62, 110, 120, 118))]; done('IconLeap', im)
-    im, d = new(); d.polygon([(q[0] * Q, q[1] * Q) for q in ((8, 48), (28, 48), (58, 20), (58, 108), (28, 80), (8, 80))], fill=255); [d.arc([v * Q for v in (52 - r_, 64 - r_, 52 + r_, 64 + r_)], -42, 42, fill=255, width=9 * Q) for r_ in (28, 46, 64)]; done('IconHowl', im)
-    im, d = new(); d.ellipse([v * Q for v in (30, 8, 98, 76)], fill=255); d.polygon([(q[0] * Q, q[1] * Q) for q in ((42, 66), (86, 66), (80, 92), (48, 92))], fill=255); [d.rounded_rectangle([v * Q for v in b], 3 * Q, fill=255) for b in ((48, 97, 80, 104), (52, 109, 76, 116))]; sweep(d, [(16, 112), (64, 64), (112, 12)], (9, 9, 9), 0); sweep(d, [(16, 112), (64, 64), (112, 12)], (4.5, 4.5, 4.5)); done('IconDark', im)
     # ---- the Skulk's and the Goliath's
     P_ = lambda *q: [(x * Q, y * Q) for x, y in q]; B_ = lambda *v: [x * Q for x in v]
-    im, d = new(); d.ellipse(B_(38, 6, 90, 62), fill=255); d.pieslice(B_(16, 52, 112, 172), 180, 360, fill=255); [d.line(P_((0, y), (128, y - 22)), fill=0, width=7 * Q) for y in (52, 74, 96, 118)]; [sweep(d, [(104, y), (114, y - 6), (126, y - 2)], (.8, 3.4, .8)) for y in (34, 52)]; [sweep(d, [(2, y), (13, y - 6), (24, y - 2)], (.8, 3.4, .8)) for y in (30, 48)]; done('IconVanish', im)
-    im, d = new(); d.pieslice(B_(46, 10, 126, 118), 90, 270, fill=255); d.rectangle(B_(86, 10, 100, 118), fill=255); d.polygon(P_((52, 44), (34, 64), (52, 72)), fill=255); d.polygon(P_((40, 78), (66, 74), (66, 92)), fill=0); [sweep(d, q, (.8, 4.2, .8)) for q in ([(34, 72), (18, 66), (6, 74)], [(34, 84), (20, 86), (10, 98)], [(38, 94), (30, 102), (26, 116)])]; done('IconWhisper', im)
-    im, d = new(); sweep(d, [(44, 74), (8, 66), (14, 14)], (15, 11, .8)); sweep(d, [(84, 74), (120, 66), (114, 14)], (15, 11, .8)); d.polygon(P_((34, 58), (94, 58), (86, 96), (74, 118), (54, 118), (42, 96)), fill=255); [d.polygon(P_(*q), fill=0) for q in (((44, 76), (60, 84), (46, 88)), ((84, 76), (68, 84), (82, 88)))]; [d.ellipse(B_(x - 3.5, 103, x + 3.5, 110), fill=0) for x in (58, 70)]; done('IconCharge', im)
-    im, d = new(); d.rounded_rectangle(B_(48, 2, 80, 30), 5 * Q, fill=255); d.rounded_rectangle(B_(32, 24, 96, 74), 12 * Q, fill=255); [d.line(P_((x, 52), (x, 76)), fill=0, width=4 * Q) for x in (48, 64, 80)]; [d.polygon(P_(*q), fill=255) for q in (((4, 92), (54, 84), (46, 98)), ((124, 92), (74, 84), (82, 98)), ((20, 122), (56, 92), (54, 110)), ((108, 122), (72, 92), (74, 110)), ((58, 90), (70, 90), (64, 126)))]; done('IconSlam', im)
-    im, d = new(); d.polygon([(q[0] * Q, q[1] * Q) for q in ((62, 2), (74, 26), (92, 38), (98, 22), (112, 52), (114, 82), (100, 108), (78, 124), (50, 124), (26, 108), (14, 82), (18, 56), (32, 36), (38, 52), (48, 44), (50, 22))], fill=255); im = im.filter(ImageFilter.GaussianBlur(5 * Q)).point(lambda v: 255 if v > 118 else 0); d = ImageDraw.Draw(im); d.polygon(P_((64, 62), (76, 82), (84, 94), (78, 114), (64, 120), (50, 114), (44, 94), (56, 84)), fill=0); done('IconRage', im)
+    # ---- what a monster does with its hands, and with what it carries
+    im, d = new(); d.ellipse(B_(36, 58, 92, 116), fill=255); [sweep(d, q, (9, 7.5, 3.4)) for q in ([(44, 74), (16, 46), (36, 18)], [(56, 64), (42, 26), (60, 6)], [(72, 64), (80, 26), (72, 8)], [(84, 74), (108, 44), (92, 22)], [(88, 96), (120, 86), (116, 56)])]; done('IconGrab', im)
+    im, d = new(); d.ellipse(B_(6, 78, 48, 120), fill=255); sweep(d, [(40, 66), (62, -2), (100, 62)], (2.5, 7, 9)); d.polygon(P_((80, 56), (122, 50), (106, 94)), fill=255); [sweep(d, q, (.8, 3.2, .8)) for q in ([(56, 112), (66, 104), (72, 90)], [(70, 122), (84, 112), (90, 98)])]; done('IconThrow', im)
+    im, d = new(); d.rounded_rectangle(B_(26, 40, 88, 104), 13 * Q, fill=255); [d.rounded_rectangle(B_(76, y, 100, y + 15), 6 * Q, fill=255) for y in (40, 56, 72, 88)]; [d.line(P_((62, y), (101, y)), fill=0, width=3 * Q) for y in (55.5, 71.5, 87.5)]; d.rounded_rectangle(B_(38, 82, 74, 98), 8 * Q, fill=0); d.rounded_rectangle(B_(41, 85, 78, 95), 5 * Q, fill=255); [sweep(d, [(a, b), ((a + e) / 2, (b + f) / 2), (e, f)], (1, 4, 1)) for a, b, e, f in ((104, 34), (122, 18)) and [(104, 32, 122, 14), (108, 72, 127, 72), (104, 112, 122, 126)]]; [sweep(d, [(2, y), (12, y), (20, y)], (.8, 3.6, 2.4)) for y in (54, 72, 90)]; done('IconPunch', im)
+    im, d = new(); d.polygon(P_((36, 80), (48, 92), (116, 32), (124, 4), (96, 12)), fill=255); d.line(P_((46, 80), (108, 20)), fill=0, width=int(2.6 * Q)); d.polygon(P_((22, 70), (30, 62), (66, 98), (58, 106)), fill=255); d.polygon(P_((38, 82), (46, 90), (22, 114), (14, 106)), fill=255); d.ellipse(B_(5, 101, 25, 121), fill=255); done('IconBlade', im)
+    im, d = new(); d.pieslice(B_(-14, -8, 122, 128), 278, 60, fill=255); d.pieslice(B_(-30, -14, 104, 120), 260, 80, fill=0); sweep(d, [(16, 116), (92, 104), (112, 22)], (.8, 6, .8)); [d.polygon(P_((x, y - 15 * k), (x + 8 * k, y + 2 * k), (x - 8 * k, y + 2 * k)), fill=255) or d.ellipse(B_(x - 8 * k, y - 6 * k, x + 8 * k, y + 10 * k), fill=255) for x, y, k in ((34, 48, 1.25), (58, 76, .9), (18, 82, .8))]; done('IconCut', im)
+    im, d = new(); d.arc(B_(26, 46, 100, 120), -20, 200, fill=255, width=15 * Q); d.polygon(P_((16, 86), (30, 52), (50, 84)), fill=255); d.rounded_rectangle(B_(84, 34, 99, 88), 4 * Q, fill=255); d.ellipse(B_(74, 4, 109, 39), fill=255); d.ellipse(B_(84, 14, 99, 29), fill=0); done('IconHook', im)
+    im, d = new()
+    for k in range(3): c = np.array([22 + 30 * k, 106 - 30 * k]); e = np.array([.7071, -.7071]) * 15; sweep(d, [c - e, c, c + e], (10.5,) * 3); sweep(d, [c - e * .75, c, c + e * .75], (4.4,) * 3, 0)
+    d.polygon(P_((124, 4), (78, 12), (116, 50)), fill=255); done('IconPull', im)
     im, d = new(); d.pieslice([v * Q for v in (16, -34, 112, 62)], 0, 180, fill=255); d.pieslice([v * Q for v in (16, -34, 112, 118)], 0, 180, fill=255); d.rectangle([v * Q for v in (0, 0, 128, 14)], fill=0); [d.ellipse([v * Q for v in b], fill=0) for b in ((30, 34, 56, 54), (72, 34, 98, 54))]; [sweep(d, q, (1, 5, 1), 0) for q in ([(44, 84), (64, 100), (84, 84)], )]; d.line([(q[0] * Q, q[1] * Q) for q in ((84, 12), (74, 30), (90, 58), (78, 76), (88, 104))], fill=0, width=5 * Q, joint='curve'); done('IconMask', im)
     return o
 def sprites():
@@ -57,7 +59,7 @@ def sprites():
         w = Image.open(f'{WEB}/ui/{f}.webp'); s = w.width // len(names)
         for i, n in enumerate(names): put(w.crop((i * s, 0, i * s + s, w.height)), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
     here = os.path.dirname(os.path.abspath(__file__))
-    for f, n in (('lobby', 'MapLobby'), ('hunt1', 'HuntOne'), ('hunt2', 'HuntTwo'), ('hunt3', 'HuntInfection'), ('hunt4', 'HuntShapeshifter'), ('beast1', 'BeastHowler'), ('beast2', 'BeastSkulk'), ('beast3', 'BeastGoliath')): put(Image.open(f'{here}/{f}.jpg'), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
+    for f, n in (('lobby', 'MapLobby'), ('sanctuary', 'MapSanctuary'), ('hunt1', 'HuntOne'), ('hunt2', 'HuntTwo'), ('hunt3', 'HuntInfection'), ('hunt4', 'HuntShapeshifter'), ('beast1', 'BeastHowler'), ('beast2', 'BeastSkulk'), ('beast3', 'BeastGoliath')): put(Image.open(f'{here}/{f}.jpg'), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
 SHEET, CUT = UI + '/Interface.png', set()
 def icon(n):
     n = X.pascal(n); assert n in CUT, n; return cut(SHEET, n)
@@ -72,11 +74,23 @@ def flat(F, name, P, N, U, I, **k): return F.add(name, {POS: (F32, np.asarray(P,
 def from_web(F, name, d, **k):
     """A mesh exported by pictures.mjs: mirror z, reverse the triangles, flip v."""
     P, N, U = (np.array(d[q], 'f8').reshape(-1, c) for q, c in (('p', 3), ('n', 3), ('u', 2))); I = np.array(d['i']).reshape(-1, 3)[:, ::-1]; return flat(F, name, P * [1, 1, -1], N * [1, 1, -1], U, I, **k)
-def grid(F, name, w, d, n, m):
-    x, z = np.meshgrid(np.linspace(-w / 2, w / 2, n + 1), np.linspace(-d / 2, d / 2, m + 1)); P = np.stack([x, x * 0, z], -1).reshape(-1, 3); U = np.stack([x / w + .5, z / d + .5], -1).reshape(-1, 2); I = []
+def grid(F, name, w, d, n, m, basin=False):
+    """A flat sheet of water. In a round basin the square is drawn in to a disc."""
+    x, z = np.meshgrid(np.linspace(-w / 2, w / 2, n + 1), np.linspace(-d / 2, d / 2, m + 1))
+    if basin: a, c = x / w * 2, z / d * 2; x, z = 1.015 * x * np.sqrt(1 - c * c / 2), 1.015 * z * np.sqrt(1 - a * a / 2)
+    P = np.stack([x, x * 0, z], -1).reshape(-1, 3); U = np.stack([x / w + .5, z / d + .5], -1).reshape(-1, 2); I = []
     for j in range(m):
         for i in range(n): a = j * (n + 1) + i; b = a + n + 1; I += [a, b, a + 1, a + 1, b, b + 1]
     return flat(F, name, P, np.tile([0, 1, 0], (len(P), 1)), U, I)
+def dome(F, n=40, m=14):
+    """The night sky: a dome of radius 60, seen from inside. The shader puts it as far away as can be."""
+    P, I = [], []
+    for j in range(m + 1):
+        a = np.pi * (.5 + .08 - .58 * j / m)
+        for i in range(n): b = 2 * np.pi * i / n; P.append([60 * np.sin(a) * np.cos(b), 60 * np.cos(a), 60 * np.sin(a) * np.sin(b)])
+    for j in range(m):
+        for i in range(n): a, b = j * n + i, j * n + (i + 1) % n; I += [a, b, a + n, b, b + n, a + n]
+    P = np.array(P); return flat(F, 'Sky Dome', P, -P / 60, np.zeros((len(P), 2)), I)
 def shapes():
     d = json.load(open(PICS + '/shapes.json')); F = MeshFile(f'{G}/Shapes.asset'); r = {}
     q = [[-.5, -.5, 0], [.5, -.5, 0], [-.5, .5, 0], [.5, .5, 0]]; u = [[0, 0], [1, 0], [0, 1], [1, 1]]
@@ -91,10 +105,10 @@ def shapes():
         for i in range(n): a, b = np.pi * j / m, 2 * np.pi * i / n; P.append([.6 * np.sin(a) * np.cos(b), .6 * np.cos(a), .6 * np.sin(a) * np.sin(b)])
     for j in range(m):
         for i in range(n): a, b = j * n + i, j * n + (i + 1) % n; I += [a, a + n, b, b, a + n, b + n]
-    r['ball'] = flat(F, 'Veil Ball', P, -np.array(P) / .6, np.zeros((len(P), 2)), I); r['caps'] = from_web(F, 'Keycaps', d['caps'], readable=1); r['leaf'] = {k: from_web(F, f'Lift Door {LEVELS[k]}', v) for k, v in d['leaf'].items()}
+    r['ball'] = flat(F, 'Veil Ball', P, -np.array(P) / .6, np.zeros((len(P), 2)), I); r['caps'] = from_web(F, 'Keycaps', d['caps'], readable=1); r['leaf'] = {k: from_web(F, f'Lift Door {LEVELS[k]}', v) for k, v in d['leaf'].items()}; w = {**d['leaf']['baths']}; w['p'] = [q * (1.93 / 1.97 if i % 3 == 0 else 1) for i, q in enumerate(w['p'])]; r['leaf']['sanctuary'] = from_web(F, 'Lift Door Sanctuary', w); r['sky'] = dome(F)
     r['water'] = {}
     for k in LEVELS:
-        for i, w in enumerate(Lvl(k).h['water']): s = 1 if w['kind'] == 'puddle' else 24; r['water'][k, i] = grid(F, f'Water {LEVELS[k]} {i + 1}', w['x1'] - w['x0'], w['z1'] - w['z0'], s, s)
+        for i, w in enumerate(Lvl(k).h['water']): s = 1 if w['kind'] == 'puddle' else 24; r['water'][k, i] = grid(F, f'Water {LEVELS[k]} {i + 1}', w['x1'] - w['x0'], w['z1'] - w['z0'], s, s, w['kind'] == 'pond')
     F.save(); return r, d
 
 SIDES = [((0, 0, -1), (1, 0, 0), (0, 1, 0)), ((1, 0, 0), (0, 0, 1), (0, 1, 0)), ((0, 0, 1), (-1, 0, 0), (0, 1, 0)), ((-1, 0, 0), (0, 0, -1), (0, 1, 0)), ((0, 1, 0), (1, 0, 0), (0, 0, 1)), ((0, -1, 0), (1, 0, 0), (0, 0, -1))]
@@ -102,7 +116,7 @@ def loading():
     """The three places you can stand in while the game loads. Returns {map: (shell mesh, shell material, figure material, header)}."""
     F = MeshFile(f'{G}/LoadingRooms.asset'); r = {}
     for k, U in LEVELS.items():
-        if k in ('lobby', 'sandbox'): continue
+        if not os.path.exists(f'{WEB}/load/{k}.bin'): continue
         b = open(f'{WEB}/load/{k}.bin', 'rb').read(); n = struct.unpack('<I', b[:4])[0]; h = json.loads(b[4:4 + n]); o = 4 + n; nv = sum(s[0] for s in h['sides']); ni = sum(s[1] for s in h['sides']); src = np.frombuffer(b, '<u2', nv * 3, o).reshape(-1, 3).astype('f8'); tri = np.frombuffer(b, '<u2', ni, o + nv * 6).astype('i8'); P, R, C, I = [], [], [], []; v = t = 0
         for s, (f, rt, up) in enumerate(SIDES):
             f, rt, up = map(np.array, (f, rt, up)); c, l = h['sides'][s]; q = src[v:v + c]; a, e = q[:, 0] / h['n'] * 2 - 1, q[:, 1] / h['n'] * 2 - 1; D = f + a[:, None] * rt + e[:, None] * up; D = D / np.linalg.norm(D, axis=1)[:, None] * (h['near'] / np.maximum(1e-4, q[:, 2] / 65535))[:, None]; w = D @ f
@@ -184,10 +198,11 @@ def materials():
     r = {}; E = M + '/Effects/'
     r['shadow'] = material(E + 'ContactShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.55)); r['deskshadow'] = material(E + 'DeskShadow.mat', shader('ContactShadow'), floats=dict(_Strength=.62)); r['veil'] = material(E + 'Veil.mat', shader('Veil'), floats=dict(_Vignette=0, _Fade=0, _Hurt=0, _Spirit=0, _Beast=0, _Spatter=0)); r['overlay'] = material(f'{M}/UI/Overlay.mat', shader('Overlay')); r['mirror'] = material(f'{M}/Lobby/Mirror.mat', shader('Mirror'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Live=0)); r['tone'] = material(E + 'TonePad.mat', shader('TonePad'), floats=dict(_Glow=.12, _Dots=1), colors=dict(_Tint=(1, 1, 1, 1)))
     leg = tex(put(Image.open(PICS + '/legends.png'), f'{T}/Characters/Keycaps', wrap=1, aniso=8, android=48)); r['caps'] = material(f'{M}/Characters/Keycaps.mat', shader('Character'), dict(_BaseMap=leg), dict(_RoughnessOffset=-.537, _MetallicOffset=-1), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)))
-    r['splat'] = material(E + 'Splat.mat', shader('Splat'), dict(_BaseMap=tex(put(stains(), f'{T}/Effects/Stains', wrap=1, aniso=4, android=50, png=True))), dict(_Shine=1), dict(_Color=(.46, .021, .017, 1), _Dry=(.27, .060, .040, 1))); r['sense'] = material(E + 'Sense.mat', shader('Sense'), colors=dict(_Color=(1.4, .05, .02, 1))); r['vanish'] = material(E + 'Vanish.mat', shader('Vanish'), {}, dict(_Faint=1), {})
+    r['splat'] = material(E + 'Splat.mat', shader('Splat'), dict(_BaseMap=tex(put(stains(), f'{T}/Effects/Stains', wrap=1, aniso=4, android=50, png=True))), dict(_Shine=1), dict(_Color=(.46, .021, .017, 1), _Dry=(.27, .060, .040, 1))); r['sense'] = material(E + 'Sense.mat', shader('Sense'), colors=dict(_Color=(1.4, .05, .02, 1)))
     s = tex(put(Image.open(PICS + '/scrawls.png'), f'{T}/Characters/Scrawls', wrap=1, aniso=6, android=48)); r['scrawl'] = material(f'{M}/Props/Scrawl.mat', shader('Character'), dict(_BaseMap=s), dict(_MetallicOffset=-1, _AlphaBlend=1, _SrcBlend=5, _DstBlend=10, _ZWrite=0), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)), keywords=['_ALPHABLEND'], queue=2960)
+    r['sky'] = material(E + 'NightSky.mat', shader('Sky'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Strength=1, _Trees=.10), dict(_Moon=(.42, .62, .66, .030), _MoonColor=(.95, .98, 1, 1), _High=(.05, .08, .14, 1), _Low=(.12, .16, .22, 1)))
     r['door'] = material(f'{M}/Props/LiftDoor.mat', shader('Character'), tex3(T + '/Surfaces/PaintMetal'), dict(_RoughnessOffset=-.1, _MetallicOffset=.35), dict(_BaseColor=screen((.78, .8, .79)), _EmissionColor=(0, 0, 0, 1)))
-    look = dict(puddle=('1d1a0c', '070603', .22, .58), dark=('05161a', '010607', .7, .8)); r['water'] = {}
+    look = dict(puddle=('1d1a0c', '070603', .22, .58), dark=('05161a', '010607', .7, .8), lake=('0c1f22', '020709', .85, .86), pond=('16261c', '040a07', .3, .72)); r['water'] = {}
     for k, U in LEVELS.items():
         L = Lvl(k); h = L.h; g = h['probes']; B = L.a(g['o'], 'u1', g['nx'] * g['nz'] * len(g['ys']) * 18).reshape(-1, 18)[::7, 6:9] / 255.0; B = B[B.sum(1) >= .02]; light = (B ** 2).mean(0) * h['lmScale'] if len(B) else np.zeros(3)
         for w in h['water']:

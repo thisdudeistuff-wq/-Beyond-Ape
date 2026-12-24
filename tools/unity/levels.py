@@ -5,7 +5,7 @@ from uy import *
 import textures as X
 SRC = os.path.join(ROOT, 'client', 'public', 'assets', 'levels')
 OWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'levels')   # maps that differ from the browser version: the lobby has no mission desk, because you vote instead
-LEVELS = dict(lobby='Lobby', yellow='YellowHalls', pipes='Pipeworks', baths='DrownedBaths', sandbox='Sandbox')
+LEVELS = dict(lobby='Lobby', yellow='YellowHalls', pipes='Pipeworks', baths='DrownedBaths', sandbox='Sandbox', sanctuary='Sanctuary')
 SURFACES = ['Default', 'Carpet', 'Wallpaper', 'Concrete', 'Metal', 'Tile', 'Wood', 'Water', 'Wet', 'Climb', 'Bouncy', 'Fabric', 'Glass', 'Foliage']   # BeyondApe.Core.Surface
 SHADER = BASE + '/Art/Shaders/'
 def shader(n): return SHADER + n + '.shader'
@@ -20,12 +20,12 @@ class Lvl:
     def pos(s, p): return V((float(p[0]), float(p[1]), s.D - float(p[2])))
     def col(s):
         c = s.h['col']; return s.flip(s.a(c['p'], '<f4', c['nv'] * 3).reshape(-1, 3)), s.a(c['i'], '<u4', c['nt'] * 3).reshape(-1, 3)[:, ::-1].copy(), s.a(c['s'], 'u1', c['nt']).copy(), s.a(c['q'], 'u1', c['nt']).copy()
-    def chunk(s, c): p = s.h['pvs']; return (p['cz'] - 1 - c // p['cx']) * p['cx'] + c % p['cx']
+    def chunk(s, c): p = s.h['pvs']; n = p['cx'] * p['cz']; k, c = divmod(c, n); return k * n + (p['cz'] - 1 - c // p['cx']) * p['cx'] + c % p['cx']      # second layer: what stands out of doors
     def data(s):
         """The .bytes file read by BeyondApe.Core.LevelFile: walkable grid, zones, visibility and light probes."""
         h = s.h; o = struct.pack('<I3f', 0x31564c42, s.W, s.D, s.col()[0][:, 1].min()); n = h['nav']; o += struct.pack('<iif', n['nx'], n['nz'], n['step']) + s.grid('nav').tobytes()
         z = h['zoneGrid']; o += struct.pack('<iif', z['nx'], z['nz'], z['cell']) + s.grid('zoneGrid').tobytes()
-        p = h['pvs']; W = s.a(p['o'], 'u1', p['nx'] * p['nz'] * p['stride']).reshape(p['nz'], p['nx'], p['stride'])[::-1]; bits = np.unpackbits(W, axis=2, bitorder='little')[:, :, :p['cx'] * p['cz']].reshape(p['nz'], p['nx'], p['cz'], p['cx'])[:, :, ::-1].copy()
+        p = h['pvs']; W = s.a(p['o'], 'u1', p['nx'] * p['nz'] * p['stride']).reshape(p['nz'], p['nx'], p['stride'])[::-1]; la = p.get('layers', 1); bits = np.unpackbits(W, axis=2, bitorder='little')[:, :, :la * p['cx'] * p['cz']].reshape(p['nz'], p['nx'], la * p['cz'], p['cx']); bits = np.concatenate([bits[:, :, k * p['cz']:(k + 1) * p['cz']][:, :, ::-1] for k in range(la)], 2)
         bits[~bits.any((2, 3))] = 1   # nobody can stand there; show everything
         q = np.packbits(bits.reshape(p['nz'], p['nx'], -1), axis=2, bitorder='little'); o += struct.pack('<iifiii', p['nx'], p['nz'], p['cell'], p['cx'], p['cz'], q.shape[2]) + q.tobytes()
         g = h['probes']; ny = len(g['ys']); B = s.a(g['o'], 'u1', g['nx'] * g['nz'] * ny * 18).reshape(ny, g['nz'], g['nx'], 6, 3)[:, ::-1].copy()[:, :, :, [0, 1, 2, 3, 5, 4]]   # +z and -z swap
@@ -45,6 +45,8 @@ def surface_material(L, m):
     if k == 'dc': return material(f'{d}/Decals.mat', shader('Decal'), dict(_BaseMap=tex(T + '/Surfaces/Decals.png'), **{q: w for q, w in tex3(T + '/Surfaces/Plaster').items() if q != '_BaseMap'}, **baked), dict(**f, _BumpScale=.15))
     q = h['materials'][n]; u = 65535 / 1024 * (1.7 if q['tex'] == 'carpet' else 1); t = q.get('tint') or [1, 1, 1]
     if isinstance(t, (int, str)): raise ValueError(t)
+    if q.get('layers'):   # open ground: grass, and three more painted over it by the vertex colours
+        l = [f'{T}/Surfaces/{X.pascal(a)}' for a in q['layers']]; g = tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'); return material(f'{d}/{X.pascal(n)}.mat', shader('Ground'), dict(_BaseMap=g['_BaseMap'], _BumpMap=g['_BumpMap'], **{f'_Layer{i + 1}Map': tex(X.find(a + 'Color')) for i, a in enumerate(l)}, **{f'_Layer{i + 1}Normal': tex(X.find(a + 'Normal')) for i, a in enumerate(l)}, **macro, **baked), dict(**f, _UVScale=65535 / 1024, _RockScale=.29, _Wet=q.get('wet') or .8))
     return material(f'{d}/{X.pascal(n)}{"Baked" if k == "lm" else ""}.mat', shader('World'), {**tex3(f'{T}/Surfaces/{X.pascal(q["tex"])}'), **macro, **(baked if k == 'lm' else {})}, dict(**f, _RoughnessOffset=q.get('rough') or 0, _MetallicOffset=q.get('metal') or 0, _UVScale=u, _Grime=q.get('grime') or .8, _Wet=q.get('wet') or 0, _Decay=float(L.name == 'yellow' and n.startswith(('wallpaper', 'carpet', 'ceiltile'))), _VertexLit=int(k != 'lm')), dict(_BaseColor=screen(t)), keywords=[] if k == 'lm' else ['_VERTEXLIT'])
 
 def corners(ms, light):
@@ -107,17 +109,34 @@ def shafts(L, F):
     for m in L.h['markers'].get('shaft', ()):
         x, y, z = L.pos(m['pos']); n = 22; a = np.linspace(0, 2 * np.pi, n + 1); c, s = np.cos(a), np.sin(a); e = .55; q = np.stack([np.sign(c) * np.abs(c) ** e, np.sign(s) * np.abs(s) ** e], 1); k = m['spread'] * .20; low = m['drop'] * .94; top = q * (m['w'] / 2, m['d'] / 2); r = np.stack([c, s], 1); bot = top * .8 + r * (low * k + min(m['w'], m['d']) * .1); N = np.c_[c, np.full(n + 1, k * .6), s]; N /= np.linalg.norm(N, axis=1, keepdims=True)
         P = np.r_[np.c_[x + top[:, 0], np.full(n + 1, y - .03), z + top[:, 1]], np.c_[x + bot[:, 0], np.full(n + 1, y - low), z + bot[:, 1]]]; U = np.r_[np.c_[a / 6.2832, np.zeros(n + 1)], np.c_[a / 6.2832, np.ones(n + 1)]]; R = np.c_[np.r_[N, N] * 127, np.full(2 * n + 2, m['zone'])]; C = np.tile(np.r_[np.clip(m['color'], 0, 1), min(1, m['power'] / 2)] * 255, (2 * n + 2, 1)); I = np.array([(j, n + 1 + j, j + 1, j + 1, n + 1 + j, n + 2 + j) for j in range(n)]).reshape(-1, 3)
-        g = got.setdefault(L.chunk(int(m['pos'][2] // 8) * 8 + int(m['pos'][0] // 8)), [[], [], [], [], [], 0]); [g[i].append(v) for i, v in enumerate((P, R, U, C, I + g[5]))]; g[5] += 2 * n + 2
+        g = got.setdefault(L.chunk(int(m['pos'][2] // 8) * L.h['pvs']['cx'] + int(m['pos'][0] // 8)), [[], [], [], [], [], 0]); [g[i].append(v) for i, v in enumerate((P, R, U, C, I + g[5]))]; g[5] += 2 * n + 2
     mt = material(f'{BASE}/Art/Materials/Glow/Shaft.mat', shader('Shaft'), {}, dict(_Strength=1)); r = []
     for c, g in sorted(got.items()): P, R, U, C, I = (np.concatenate(v) for v in g[:5]); nm = f'{c:02d} Light Shafts'; r.append((nm, F.add(nm, {POS: (F32, P, 0), NRM: (SN8, np.round(R).astype('i1'), 0), UV0: (F32, U, 0), COL: (UN8, np.round(C).astype('u1'), 0)}, I), mt, c, 'sh'))
     return r
+
+def join(L, ms):
+    """Neighbouring squares share one piece where a material has little in each of them: a headset minds a thousand small things more than a few triangles it cannot see.
+    A joined piece's square is its lowest corner, with the size of the block above bit 16; LevelFile.Visible reads it."""
+    p = L.h['pvs']; n, cx = p['cx'] * p['cz'], p['cx']; out = list(ms)
+    for size, most in ((4, 2500), (2, 5000)):
+        G, left = {}, []
+        for m in out:
+            k, c = divmod(m['chunk'], n)
+            if m['chunk'] >> 16: left.append(m)
+            else: G.setdefault((m['key'], k, c // cx // size, c % cx // size), []).append(m)
+        for (key, k, j, i), g in G.items():
+            if len(g) == 1 or sum(len(m['I']) for m in g) > most: left += g; continue
+            off = np.cumsum([0] + [len(m['ch'][POS][1]) for m in g]); corner = k * n + j * size * cx + i * size
+            left.append(dict(name=f'{corner:02d} {X.pascal(key[1])} {key[0]} x{size}', key=key, chunk=corner | size << 16, ch={c: (f, np.concatenate([m['ch'][c][1] for m in g]), s) for c, (f, _, s) in g[0]['ch'].items()}, I=np.concatenate([m['I'] + o for m, o in zip(g, off)])))
+        out = left
+    print(f'{L.h["name"]}: {len(ms)} pieces joined into {len(out)}'); return out
 
 def build(name):
     """Writes the map's assets and returns what the scene needs: [(object name, mesh, material, chunk, kind)], [(surface, clear, mesh)]."""
     L = Lvl(name); h = L.h; U = LEVELS[name]; F = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}.asset'); parts = []; mats = {}; seen = {}; ms = []
     ce = np.array(h['center'])
     for m in h['meshes']:
-        n = m['n']; P = L.flip(L.a(m['p'], '<i2', n * 4).reshape(n, 4)[:, :3] * .001 + ce); R = L.a(m['nr'], 'i1', n * 4).reshape(n, 4).copy(); R[:, 2] = -R[:, 2]
+        n = m['n']; P = L.flip(L.a(m['p'], '<i2', n * 4).reshape(n, 4)[:, :3] / m.get('st', 1000) + np.array(m.get('at', ce))); R = L.a(m['nr'], 'i1', n * 4).reshape(n, 4).copy(); R[:, 2] = -R[:, 2]
         uv = L.a(m['uv'], '<u2', n * 2).reshape(n, 2).astype('f8'); K = 1 if m['m'].startswith('props') or m['k'] in ('em', 'dc') else 1024
         if K == 1: uv = np.c_[uv[:, 0], 65535 - uv[:, 1]]                          # 0..1 across one picture
         else: w = 10240 if h['materials'][m['m']]['tex'] == 'carpet' else 1024; top = np.ceil(uv[:, 1].max() / w) * w; assert top - uv[:, 1].min() < 65537; uv = np.minimum(np.c_[uv[:, 0], top - uv[:, 1]], 65535)   # 1/1024 steps, shifted by whole tiles
@@ -131,7 +150,7 @@ def build(name):
         ms.append(dict(name=nm, ch=ch, I=I, key=key, chunk=c))
     from PIL import Image; pic = np.asarray(Image.open(full(X.find(f'{X.T}/Levels/{X.pascal(name)}Light'))).convert('RGB')).astype('f8').sum(2); s = pic.shape
     n = corners(ms, lambda q: pic[min(int((1 - q[1] / 65535) * s[0]), s[0] - 1), min(int(q[0] / 65535 * s[1]), s[1] - 1)]); print(f'{name}: closed {n} box corners')
-    for m in ms: parts.append((m['name'], F.add(m['name'], m['ch'], m['I']), mats[m['key']], m['chunk'], m['key'][0]))
+    for m in join(L, ms): parts.append((m['name'], F.add(m['name'], m['ch'], m['I']), mats[m['key']], m['chunk'], m['key'][0]))
     parts += shafts(L, F); F.save(); G = MeshFile(f'{BASE}/Art/Meshes/Levels/{U}Collision.asset'); P, I, s, q = L.col(); cols = []
     for su in np.unique(s):
         for clear in (0, 1):

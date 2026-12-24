@@ -25,7 +25,7 @@ def jobs():
         n, k = b.rsplit('_', 1); j.append((f'{SRC}/tex/{f}', f'{T}/Surfaces/{pascal(n)}{NICE[k]}', KIND[k], dict(android=ASTC[k], aniso=6 if k != 'r' else 2, coverage=(n == 'grate' and k == 'c'))))
     for f in sorted(os.listdir(SRC + '/chars')):
         if f.endswith('.png'): n, k = f[:-4].rsplit('_', 1); j.append((f'{SRC}/chars/{f}', f'{T}/Characters/{pascal(n)}{NICE[k]}', KIND[k], dict(android=ASTC[k], wrap=1)))
-    for l in ('lobby', 'yellow', 'pipes', 'baths', 'sandbox'):
+    for l in ('lobby', 'yellow', 'pipes', 'baths', 'sandbox', 'sanctuary'):
         j.append((f'{SRC}/levels/{l}_lm.png', f'{T}/Levels/{pascal(l)}Light', 'color', dict(android=48, wrap=1, mips=0, aniso=1, jpg=False)))
         j.append((f'{SRC}/levels/{l}_dir.png', f'{T}/Levels/{pascal(l)}Direction', 'data', dict(android=50, wrap=1, mips=0, aniso=1, jpg=True)))
         for k in 'cnr': j.append((f'{SRC}/levels/{l}_props_{k}.png', f'{T}/Levels/{pascal(l)}Props{NICE[k]}', KIND[k], dict(android=ASTC[k], wrap=1, coverage=k == 'c')))

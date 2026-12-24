@@ -3,7 +3,7 @@ import json, sys
 from ub import *
 from levels import LEVELS, Lvl, screen, shader, tex3
 from uikit import Ui
-import audio as AU, characters as CH, machines as MC, pieces as PC, ui as UI
+import arms as AR, audio as AU, characters as CH, machines as MC, pieces as PC, ui as UI
 import textures as X
 P = BASE + '/Prefabs'; M = BASE + '/Art/Materials'
 WORLD, CLEAR, BODY, LOADING, FRONT = 6, 7, 8, 10, 5
@@ -24,11 +24,11 @@ class Art:
             lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
-        s.quad = lambda k: s.sh[k]; s.mc = MC.build()
+        s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build()
 A = None
 def solid(parent, name, mesh, mat, pos=(0, 0, 0), rot=None, scale=1, shadow=1, layer=None, order=0):
     """An ordinary mesh object."""
-    n = parent.node(name, pos=pos, rot=rot, scale=scale, layer=layer); n.comp('MeshFilter', m_Mesh=mesh); n.r = n.comp('MeshRenderer', m_Materials=[mat], m_CastShadows=shadow, m_ReceiveShadows=int(shadow > 0), m_ReflectionProbeUsage=3 if shadow else 0, m_SortingOrder=order); return n
+    n = parent.node(name, pos=pos, rot=rot, scale=scale, layer=layer); n.f = n.comp('MeshFilter', m_Mesh=mesh); n.r = n.comp('MeshRenderer', m_Materials=[mat], m_CastShadows=shadow, m_ReceiveShadows=int(shadow > 0), m_ReflectionProbeUsage=3 if shadow else 0, m_SortingOrder=order); return n
 class Kit:
     """Collects the detailed and simple versions of an object's parts so that one LOD Group can switch them."""
     def __init__(s, root, src='gear', mat=None): s.root, s.src, s.mat, s.lod = root, src, mat or src, {}
@@ -118,7 +118,7 @@ def carry(kind, name, gap, drop, lies, rest, prompt, src='gear', group=None, siz
     r = Node(name); k = Kit(r, src); k.part(r, group or name.lower(), name='Model'); r.comp('Carryable').set(kind=kind, palmGap=gap, drop=drop, liesDown=lies, restHeight=rest, prompt=prompt, lighting=lit(r, every=.15), parts=k.all); k.close(size, (0, size / 2, 0), [2.5], 60); return r
 def doors(m):
     """The two halves of a lift door, across local X, centred on the doorway."""
-    w, h = dict(yellow=(1.77, 2.3), pipes=(1.83, 2.98), baths=(1.97, 2.4))[m]; r = Node(f'Lift Doors {LEVELS[m]}'); B = []
+    w, h = dict(yellow=(1.77, 2.3), pipes=(1.83, 2.98), baths=(1.97, 2.4), sanctuary=(1.93, 2.4))[m]; r = Node(f'Lift Doors {LEVELS[m]}'); B = []
     for s, n in ((-1, 'Left'), (1, 'Right')):
         l = r.node(n, pos=(s * w / 2, 0, 0), layer=WORLD); solid(l, 'Leaf', A.sh['leaf'][m], A.mt['door']); box(l, (0, h / 2, 0), (w, h, .11), 4, 1); B.append(l.comp('Rigidbody', m_Mass=200, m_UseGravity=0, m_IsKinematic=1))
     r.comp('LiftDoors', left=B[0], right=B[1], travel=round(w - .06, 3)); lit(r, (0, 1.2, -.8)); return r
@@ -146,10 +146,33 @@ def ape(root):
     k = Kit(root); chest = np.array(at['chest']); p = tuple(map(float, np.array([.07, -.205, .092]) - chest)); L = k.part(N['chest'], 'lamp', p, eul(np.degrees(-.08), np.degrees(-.12)), .82, name='Lamp'); G = k.part(L, 'lamp_lens', mat='lens', name='Lens'); w = k.part(root, 'watch', name='Watch'); w.active = False
     beam = root.node('Beam').comp('Light', m_Type=0, m_Range=17, m_SpotAngle=61.4, m_InnerSpotAngle=34.5, m_Intensity=4.4, m_Color=C((1, .9, .72, 1)), m_Enabled=0, m_Shadows=dict(m_Type=1, m_Resolution=-1, m_CustomResolution=-1, m_Strength=1, m_Bias=.02, m_NormalBias=.35, m_NearPlane=.12, m_CullingMatrixOverride=MTX, m_UseCullingMatrixOverride=0)); beam.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=0, m_AdditionalLightsShadowResolutionTier=2)
     lod = lods(N['chest'], [(4.5, [R['body', 0], R['head', 0]] + k.lod[0]), (11, [R['body', 1], R['head', 1]] + k.lod[1]), (70, [R['body', 2], R['head', 2]])], 1.4); return posed(root, N, R, lens=G.rs[0], lamp=L, watch=w, beam=beam, lods=lod)
+def frame(y, z):
+    """The rotation that turns up into y and forward as far towards z as it can."""
+    y, z = np.array(y, 'f8'), np.array(z, 'f8'); y /= np.linalg.norm(y); z -= y * (z @ y); z /= np.linalg.norm(z); return quat(np.stack([np.cross(y, z), y, z], 1))
+def sword(n): a = A.ar; return [solid(n, 'Steel', a['blade'], a['steel']).r, solid(n, 'Guard', a['guard'], a['iron']).r, solid(n, 'Grip', a['grip'], a['wrap']).r]
+def armed(name, s, N, hand=None):
+    """What this monster carries, hung on its bones. Returns (everything that can be seen, the parts its script moves)."""
+    at = {n: a for n, _, a in s.bones}; on = lambda b, n, p, r, z=1: N[b].node(n, pos=tuple(map(float, np.array(p) - at[b])), rot=r, scale=z); a = A.ar
+    if name == 'skulk':
+        if hand:                                    # a statue has it drawn
+            f, q = (np.array(s.h['hands'][hand], 'f8')[i] * (1, 1, -1) for i in (0, 2)); t = np.cross(q, f) * (1 if hand == 'R' else -1); return sword(N['hand' + hand].node('Blade', pos=tuple(map(float, (f * .078 + q * .034) * FIENDS[name])), rot=frame(.955 * t + .297 * f, .955 * f - .297 * t), scale=FIENDS[name])), None
+        return [], dict(rest=on('chest', 'Blade Rest', (.21, -.02, -.335), frame((-.47, -.88, -.03), (.88, -.47, 0))))
+    if name == 'goliath':
+        c = on('belly', 'Spare Chain', (-.475, -.70, -.14), eul(0, 14)); o = [solid(c, 'Links', a['coil'], a['iron']).r]; h = on('belly', 'Hook Rest', (.50, -.90, -.13), frame((.06, -1, 0), (0, 0, 1)))
+        if hand: o.append(solid(h, 'Hook', a['hook'], a['iron']).r)
+        return o, dict(rest=h)
+    return [], None
 def beast(root, name='beast'):
-    """A monster a player turns into: the ape's own bones, bigger, with eyes that burn by themselves."""
-    s = A.msh[name]; z = FIENDS[name]; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, name, dict(body=name, head=name, eyes=name + 'eyes'), (0, 0, 0) + (round(1.3 * z, 2),) * 3); lod = lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((7, 16, 90))], round(1.42 * z, 2))
-    return posed(root, N, R, lods=lod, size=z, beast=1, burning=[R['eyes', l] for l in range(3)], vanished=A.mt['vanish'])
+    """A monster a player turns into: the ape's own bones, bigger, with eyes that burn by themselves, and what it carries."""
+    s = A.msh[name]; z = FIENDS[name]; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, name, dict(body=name, head=name, eyes=name + 'eyes'), (0, 0, 0) + (round(1.3 * z, 2),) * 3); seen, own = armed(name, s, N); burn = [R['eyes', l] for l in range(3)]; a = A.ar
+    if name == 'skulk': held = root.node('Blade', scale=z); steel = sword(held); seen += steel
+    if name == 'goliath':
+        hook = solid(root, 'Hook', a['hook'], a['iron']); seen.append(hook.r)
+        fire = N['chest'].node('Fire', pos=(0, -.12, .42)).comp('Light', m_Type=2, m_Range=4.2, m_Intensity=1.4, m_Color=C((1, .42, .12, 1)), m_Shadows=dict(m_Type=0)); fire.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1)
+    lod = lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')] + seen) for l, d in enumerate((7, 16, 90))], round(1.42 * z, 2)); body = posed(root, N, R, lods=lod, size=z, beast=1, burning=burn)
+    if name == 'skulk': body.arms = root.comp('Blade', body=body, blade=held, rest=own['rest'], steel=steel[0], streak=A.fx['glow'])
+    if name == 'goliath': body.arms = root.comp('Chain', body=body, hook=hook, rest=own['rest'], link=a['link'], metal=a['iron'], furnace=fire)
+    return body
 def posed(root, N, R, **more):
     fingers = [N[f'{f}{j}{h}'] for h in 'LR' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for j in (1, 2)]; sh = [shadow(root, n, .3) for n in ('Head Shadow', 'Left Hand Shadow', 'Right Hand Shadow')]
     return root.comp('ApeBody', **{n: N[n] for n in ('chest', 'belly', 'neck', 'head', 'jaw', 'eyeL', 'eyeR', 'lidL', 'lidR')}, arms=[N[a + h] for h in 'LR' for a in ('up', 'fore', 'hand')], fingers=fingers, fur=[r for (g, _), r in R.items() if g != 'eyes'], headParts=[r for (g, _), r in R.items() if g != 'body'], lighting=lit(root, (0, 0, 0), every=.066), contactShadows=sh, **more)
@@ -177,15 +200,15 @@ def stand(s, N, arms, turns, flat=False):
 # How each of them stands on the plinth: how much bigger than itself, how high the eyes are, the hands, how far it leans and how far the mouth hangs open.
 STAND = dict(
     beast=(1.62, 1.052, dict(L=((-.46, -.745, -.30), (-1, .30, .6), (-.25, -.12, -1), (.05, -1, .1), 8), R=((.62, -.02, -.80), (1, -.5, .45), (-.12, .22, -1), (-.25, -.95, -.2), 26)), -10, -24),
-    skulk=(1.50, 1.10, dict(L=((-.52, -.98, -.42), (-1, .45, .5), (-.25, -.06, -1), (.05, -1, .05), 4), R=((.60, .02, -.74), (1, -.6, .4), (-.10, .35, -1), (-.15, -.95, -.30), 24)), -14, -16),
+    skulk=(1.50, 1.10, dict(L=((-.52, -.98, -.42), (-1, .45, .5), (-.25, -.06, -1), (.05, -1, .05), 4), R=((.66, -.10, -.66), (1, -.6, .4), (-.35, .10, -1), (-1, -.10, .30), 78)), -14, -16),
     goliath=(1.10, 1.21, dict(L=((-.72, -1.08, -.36), (-1, .40, .5), (-.05, .06, -1), (.05, -1, -.05), 12), R=((.72, -1.08, -.42), (1, .40, .5), (.05, .06, -1), (-.05, -1, -.05), 12)), -8, -16))
 def den():
     """What moves in the Den: the thing on the plinth, which is whichever monster this player has chosen, and two lights that breathe with the room."""
     r = Node('Den'); rx = lambda a: about((1, 0, 0), a); st, hd, ey = [], [], []; shadow(r, 'Shadow', 2.4, (4.15, .572, 0))
     for name, (z, up, arms, chest, jaw) in STAND.items():
         q = r.node(f'Watcher {X.pascal(name)}', pos=(4.30, .56 + up * z, 0), rot=tuple(yaw(-np.pi / 2)), scale=z); s = A.msh[name]; B = skeleton(s, q.node('Skeleton')); N = {n: b for (n, _, _), b in zip(s.bones, B)}; R = skins(q, B, name, dict(body=name + 'statue', head=name + 'statue', eyes=name + 'eyes'), (0, 0, 0, 1.4, 1.4, 1.4))
-        stand(s, N, arms, dict(chest=rx(chest), neck=rx(4), head=rx(2), jaw=rx(jaw)), flat=name != 'beast')
-        lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')]) for l, d in enumerate((6, 13, 60))], 2.3); lit(q, (0, 0, -.5), renderers=[c for (g, _), c in R.items() if g != 'eyes']); q.active = name == 'beast'; st.append(q); hd.append(N['head']); ey.append(R['eyes', 0])
+        stand(s, N, arms, dict(chest=rx(chest), neck=rx(4), head=rx(2), jaw=rx(jaw)), flat=name != 'beast'); own = armed(name, s, N, 'R')[0]
+        lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')] + own) for l, d in enumerate((6, 13, 60))], 2.3); lit(q, (0, 0, -.5), renderers=[c for (g, _), c in R.items() if g != 'eyes'] + own); q.active = name == 'beast'; st.append(q); hd.append(N['head']); ey.append(R['eyes', 0])
     def glow(n, p, reach, power): l = r.node(n, pos=p).comp('Light', m_Type=2, m_Range=reach, m_Intensity=power, m_Color=C((1, .14, .06, 1)), m_Shadows=dict(m_Type=0)); l.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); return l
     r.comp('Den', glow=[glow('Glow Behind', (5.3, 1.9, 0), 4.2, 2.6), glow('Glow Below', (2.4, .7, 0), 3.4, 1.5)], mouth=r.node('Mouth', pos=(-6.0, 1.9, 0)), statues=st, heads=hd, eyes=ey, turn=38); return r
 def light_all(root, comp): comp.set(renderers=[c for n in root.walk() for c in n.comps if c.short in ('MeshRenderer', 'SkinnedMeshRenderer') and not n.name.endswith('Shadow')])
@@ -220,7 +243,11 @@ def save_net(name, root):
 def player():
     r = Node('Ape Player'); network(r, 0); b = r.node('Body'); body = ape(b); light_all(b, body.f['lighting']); big = []
     for k, n in zip(FIENDS, ('Howler', 'Skulk', 'Goliath')): g = r.node(n); g.active = False; big.append(beast(g, k)); light_all(g, big[-1].f['lighting'])
-    eyes = solid(r, 'Eyeshine', A.sh['eyes'], A.fx['glow'], shadow=0); t = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); m = r.node('Mouth'); m.comp('AudioSource', m_PlayOnAwake=0, Loop=1, m_Volume=0); v = m.comp('VoiceOut'); v.set(muffle=m.comp('AudioLowPassFilter')); r.comp('NetPlayer', ape=body, beasts=big, tag=t, mouth=v, glare=eyes); return r
+    eyes = solid(r, 'Eyeshine', A.sh['eyes'], A.fx['glow'], shadow=0); t = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); m = r.node('Mouth'); m.comp('AudioSource', m_PlayOnAwake=0, Loop=1, m_Volume=0); v = m.comp('VoiceOut'); v.set(muffle=m.comp('AudioLowPassFilter')); me = r.comp('NetPlayer', ape=body, beasts=big, tag=t, mouth=v, glare=eyes)
+    for q in big:
+        if hasattr(q, 'arms'): q.arms.set(owner=me)
+    assert me is not None and sum(hasattr(q, 'arms') for q in big) == 2
+    return r
 def room(director): r = Node('Room State'); network(r, 0); r.comp('RoomState', directorPrefab=director); return r
 def director(monsters): r = Node('Game Director'); network(r, 0); r.comp('GameDirector', monsterPrefabs=monsters); return r
 
@@ -253,6 +280,26 @@ def launchpad():
     m, q = A.mc, MC.Q; r = Node('Launch Pad'); p = r.node('Plate'); a = [solid(p, 'Disc', m['plate'], q['steel']), solid(p, 'Spring', m['spring'], q['dark'])]; g = solid(p, 'Ring', m['ring'], q['aqua'], shadow=0); r.comp('LaunchPad', plate=p, glow=g.r, radius=.62); lit(r, (0, .6, 0), renderers=[x.r for x in a]); return r
 def home():
     c = (.90, .62, .26); m = material(f'{M}/Machines/HomeDoor.mat', shader('Portal'), floats=dict(_Seed=31.7, _Open=.35), colors=dict(_Tint=(*c, 1))); r = Node('Way Home'); q = solid(r, 'Surface', A.sh['wall'], m, scale=(2.4, 2.7, 1), shadow=0); r.comp('HomeDoor', surface=q.r, size=(2.4, 2.7), color=C((*c, 1))); return r
+def door(size, boards):
+    """A doorway of the Sanctuary with something in it (see GatePart): a door of one or two wings, or boards with a gap under them."""
+    m, q = A.mc, MC.Q; w, h, n = MC.DOORS[size]; r = Node(('Boards' if boards else 'Door') + (' Wide' if size == 'wide' else '')); L, all_ = [], []; gap = .74
+    if boards:
+        g = r.node('Boards'); b = solid(g, 'Wood', m['boards', size, 0], q['board'], layer=WORLD); i = solid(g, 'Nails', m['nails', size], q['iron'], shadow=0); c = box(g.node('Solid', layer=WORLD), (0, (gap + h) / 2, -.18), (w + .1, h - gap, .07), 7); L.append(dict(hinge=g, shape=b.f, solid=c, spot=None, side=0, looks=[m['boards', size, s] for s in range(3)])); all_ += [b.r, i.r]
+    else:
+        for s in ((1,) if n == 1 else (1, -1)):
+            tag = size + ('' if s > 0 else ' right'); g = r.node('Wing' + ('' if s > 0 else ' Right'), pos=(-s * w / 2, 0, 0)); b = solid(g, 'Wood', m['door', tag, 0], q['wood'], layer=WORLD); i = solid(g, 'Iron', m['iron', tag], q['iron'], shadow=0); lw = w / n; k = g.node('Solid', layer=WORLD); c = box(k, (s * lw / 2, h / 2, 0), (lw - .01, h - .04, .075), 7, moves=1)
+            L.append(dict(hinge=g, shape=b.f, solid=c, spot=spot(g, (s * (lw - .12), .86, 0), .34, 'Grip to open the door'), side=-s, looks=[m['door', tag, z] for z in range(3)])); all_ += [b.r, i.r]
+    e = r.node('Remains'); a = solid(e, 'Wood', m['boardends' if boards else 'stump', size], q['board' if boards else 'wood']); b = solid(e, 'Iron', m['nails' if boards else 'stumpiron', size], q['iron'], shadow=0); all_ += [a.r, b.r]; e.active = False
+    low = box(r.node('Too Low For A Monster', layer=CLEAR), (0, gap / 2, -.18), (w + .1, gap, .07), 7) if boards else None
+    if low: low.set(m_Enabled=0)
+    r.comp('GatePart', leaves=L, stump=e, low=low, plank=m['plank'], wood=q['board' if boards else 'wood'], size=(w, h), under=spot(r, (0, .40, -.18), .5, 'Crawl under') if boards else None); lit(r, (0, 1.0, -.45), renderers=all_); lods(r, [(70, all_)], 2.5, (0, 1.2, 0)); return r
+def fusebox():
+    m, q = A.mc, MC.Q; r = Node('Fusebox'); b = r.node('Box', layer=WORLD); parts = [solid(b, 'Housing', m['fbox'], q['grey']), solid(b, 'Clips', m['clips'], q['steel'], shadow=0), solid(b, 'Pivot', m['fpivot'], q['steel'], shadow=0)]; box(b, (0, 0, -.05), (.52, .70, .16), 4); d = r.node('Door', pos=(-.25, 0, -.135)); parts += [solid(d, 'Panel', m['fdoor'], q['grey']), solid(d, 'Stripes', m['fstripe'], q['hazard'], shadow=0)]
+    w = r.node('Whole'); parts.append(solid(w, 'Fuses', m['fuses'], q['red'], shadow=0)); t = r.node('Torn'); parts.append(solid(t, 'Cables', m['cables'], q['dark'], shadow=0)); t.active = False; h = r.node('Handle', pos=(.300, 0, -.075)); parts.append(solid(h, 'Lever', m['fhandle'], q['red'])); g = solid(r, 'Lamp', m['fbulb'], q['green'], shadow=0)
+    r.comp('FuseboxPart', door=d, handle=h, whole=w, torn=t, spot=spot(r, (.30, 0, -.27), .26, 'Pump the handle'), light_=g.r, on=q['green'], off=q['bore'], mending=q['amber'], sparks=r.node('Sparks', pos=(0, 0, -.12))); lit(r, (0, 0, -.5), renderers=[p.r for p in parts]); lods(r, [(45, [p.r for p in parts] + [g.r])], .9); return r
+def heavy(name, kind, mesh, mat, half, band=None):
+    m, q = A.mc, MC.Q; r = Node(name); a = [solid(r, 'Body', m[mesh], q[mat])] + ([solid(r, 'Stripes', m[band], q['hazard'], shadow=0)] if band else []); k = r.node('Solid', layer=WORLD); c = box(k, (0, 0, 0), (.52, half * 2, .52), 4 if band else 7, moves=1); c.set(m_Enabled=0)
+    r.comp('HeavyItem').set(kind=kind, palmGap=.30, drop=-.05, liesDown=0, restHeight=half, prompt='Grip to lift', lighting=lit(r, (0, .1, 0), every=.15, renderers=[p.r for p in a]), parts=[p.r for p in a], solid=c, plank=m['plank'], wood=q['board'], half=half, round=.27); lods(r, [(60, [p.r for p in a])], .8); return r
 def gate():
     """In Departures: the way to the sandbox, with a red button that asks to be pressed. It is low: the eyes of an ape are half a metre up."""
     m, q = A.mc, MC.Q; r = Node('Sandbox Gate'); b = r.node('Body', layer=WORLD); parts = [solid(b, 'Housing', m['gate'], q['dark']), solid(b, 'Frame', m['gateframe'], q['steel']), solid(b, 'Stripes', m['gateedge'], q['hazard']), solid(b, 'Desk', m['desk'], q['red']), solid(b, 'Collar', m['collar'], q['hazard'])]; box(b, (0, 1.9, -.48), (2.68, 3.8, .96), 4); box(b.node('Desk Collider', layer=WORLD), (0, .175, -1.10), (.84, .35, .56), 4); solid(r, 'Sign', A.sh['wall'], q['sign'], (0, 3.30, -.925), scale=(1.98, .33, 1), shadow=0)
@@ -300,6 +347,7 @@ def build():
     global A; A = Art(); UI.build(); o = {}
     for k, f in dict(breaker=breaker, keypad=keypad, digit=digit, valve=valve, board=board, lever=lever, socket_canister=lambda: socket(1), socket_idol=lambda: socket(0), pad=pad, remains=remains, tape=tape, shard=shard,
         fuse=lambda: carry('Fuse', 'Fuse', .035, 0, 1, -.018, 'Fuse: grip to carry', size=.14), canister=lambda: carry('Canister', 'Canister', .075, -.31, 0, -.05, 'Fuel: grip to carry', size=.35), idol=lambda: carry('Idol', 'Idol', .045, -.12, 0, -.05, 'Idol: grip to carry', 'idol', 'body', .25), bottle=lambda: carry('Bottle', 'Bottle', .035, -.10, 1, -.012, 'Bottle: grip, then throw it as a decoy', size=.25),
+        door=lambda: door('narrow', 0), door_wide=lambda: door('wide', 0), boards=lambda: door('narrow', 1), boards_wide=lambda: door('wide', 1), fusebox=fusebox, barrel=lambda: heavy('Barrel', 5, 'drum', 'drum', .37, 'drumband'), crate=lambda: heavy('Crate', 6, 'crate', 'board', .29),
         **{f'torn_{n.lower()}': lambda n=n: torn(n) for n in WEIGHT},
         phantom_lank=lambda: monster('lank', 0), phantom_hark=lambda: monster('hark', 0), phantom_bather=lambda: monster('bather', 0)).items(): r = f(); o[k] = save('Props/' + r.name, r)
     W = {i: save('Wear/' + i.title(), wear(i)) for i in WEAR}
@@ -307,7 +355,7 @@ def build():
     L = asset(BASE + '/Settings/Library.asset', 'Library', wear=[dict(id=k, prefab=v) for k, v in W.items()], props=[dict(id=k, prefab=v) for k, v in o.items()], pictures=[dict(id=k, sprite=v) for k, v in pics.items()]); S = asset(BASE + '/Settings/SoundBank.asset', 'SoundBank', clips=[audio(p) for p in AU.clips()])
     mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for k, r in dummies().items(): o[f'dummy_{k}'] = save('Props/' + r.name, r)
-    for m in ('yellow', 'pipes', 'baths'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
+    for m in ('yellow', 'pipes', 'baths', 'sanctuary'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
     o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', i] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))
     return o

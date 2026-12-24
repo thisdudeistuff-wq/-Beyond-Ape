@@ -27,6 +27,11 @@ SPEC = {
  'Ottoman_01': (1100, 256, 'hull', 'fabric'), 'bar_chair_round_01': (1400, 256, 'hull', 'fabric'), 'wooden_bookshelf_worn': (1800, 512, 'mesh', 'wood'), 'fancy_picture_frame_01': (1300, 512, 'none', 'wood'), 'fancy_picture_frame_02': (1300, 512, 'none', 'wood'), 'painted_wooden_bench': (900, 256, 'hull', 'wood'),
  'chinese_screen_panels': (1800, 512, 'mesh', 'wood'), 'vintage_cabinet_01': (1800, 512, 'hull', 'wood'), 'brass_vase_01': (900, 256, 'none', 'metal'), 'tool_cart': (1800, 512, 'mesh', 'metal'), 'industrial_storage_cart': (1600, 512, 'mesh', 'metal'), 'portable_welding_cart': (2600, 512, 'hull', 'metal'), 'drill_press_01': (2400, 512, 'hull', 'metal'),
  'old_bed_frame': (1500, 256, 'mesh', 'metal'), 'wicker_basket_01': (1400, 256, 'hull', 'fabric'), 'medical_box': (700, 256, 'none', 'metal'),
+ 'grass_tuft': (400, 512, 'none', 'foliage'), 'reed_clump': (400, 512, 'none', 'foliage'), 'twig_fan': (400, 512, 'none', 'foliage'), 'ivy_hang': (400, 512, 'none', 'foliage'), 'hedge_shoots': (400, 512, 'none', 'foliage'),      # painted by paint_plants.py
+ 'shrub_03': (1400, 512, 'none', 'foliage'), 'shrub_sorrel_01': (900, 256, 'none', 'foliage'), 'weed_plant_02': (1200, 512, 'none', 'foliage'), 'namaqualand_boulder_04': (1000, 512, 'mesh', 'concrete'), 'rock_07': (800, 512, 'mesh', 'concrete'), 'rock_09': (800, 512, 'mesh', 'concrete'), 'rock_face_01': (1500, 512, 'mesh', 'concrete'), 'rock_face_02': (1500, 512, 'mesh', 'concrete'),
+ 'tree_stump_01': (1200, 512, 'hull', 'wood'), 'dead_tree_trunk': (1600, 512, 'mesh', 'climb'), 'root_cluster_01': (1800, 512, 'mesh', 'wood'), 'dry_branches_medium_01': (900, 256, 'none', 'wood'), 'wooden_picnic_table': (900, 512, 'mesh', 'wood'), 'large_iron_gate': (2600, 512, 'mesh', 'climb'), 'planter_box_02': (1000, 512, 'hull', 'wood'), 'watering_can_metal_01': (900, 256, 'none', 'metal'),
+ 'outdoor_table_chair_set_01': (1800, 512, 'mesh', 'metal'), 'concrete_road_barrier_02': (700, 512, 'hull', 'concrete'), 'covered_car': (2600, 1024, 'hull', 'fabric'), 'stone_fire_pit': (900, 256, 'mesh', 'concrete'), 'wooden_stool_01': (900, 256, 'hull', 'wood'), 'street_lamp_01': (1500, 512, 'none', 'metal'), 'street_lamp_02': (1300, 512, 'none', 'metal'),
+ 'metal_toolbox': (1000, 256, 'hull', 'metal'), 'old_military_crate': (900, 512, 'hull', 'wood'), 'wooden_barrels_01': (1600, 512, 'hull', 'wood'), 'wine_barrel_01': (1000, 512, 'hull', 'wood'), 'barrel_stove': (1200, 512, 'hull', 'metal'), 'wooden_ladder_02': (700, 256, 'none', 'wood'), 'wooden_bucket_01': (700, 256, 'none', 'wood'), 'rubber_boots': (1200, 256, 'none', 'fabric'), 'industrial_microscope': (1400, 256, 'none', 'metal'),
  'fishermans_hat': (1800, 512, 'none', 'fabric'), 'old_gas_mask': (3600, 512, 'none', 'fabric'), 'round_spectacles': (1600, 256, 'none', 'metal'), 'vintage_oil_lamp': (1800, 256, 'none', 'metal'),
 }
 # Some assets ship as a catalogue of variants laid out in a row. Keep only the named parts and move them to the origin.
@@ -39,14 +44,17 @@ def _pick(first, *rest):
     return f
 _end = lambda *e: (lambda n: n.endswith(e))
 SOURCE = {'calathea_solo': 'calathea_orbifolia_01', 'fern_far': 'fern_02', 'lantern_far': 'Lantern_01'}
-SPEC['fern_far'] = (1000, *SPEC['fern_02'][1:]); SPEC['lantern_far'] = (900, *SPEC['Lantern_01'][1:])      # for places nobody can get close to
+SOURCE |= {'moss_rock1': 'rock_moss_set_01', 'moss_rock2': 'rock_moss_set_01', 'moss_rock3': 'rock_moss_set_01', 'barrel_wood': 'wooden_barrels_01', 'crate_army': 'old_military_crate'}
+for k in (1, 2, 3): SPEC[f'moss_rock{k}'] = (700, 512, 'mesh', 'concrete')
+SPEC['barrel_wood'] = (900, 512, 'hull', 'wood'); SPEC['crate_army'] = (900, 512, 'hull', 'wood'); SPEC['fern_far'] = (1000, *SPEC['fern_02'][1:]); SPEC['lantern_far'] = (900, *SPEC['Lantern_01'][1:])      # for places nobody can get close to
 # Framed pictures: a scanned frame around one of our own paintings (paintings.py). name: (frame, picture)
 # Clear panes would come out solid here and hide what is behind them, so they are left out.
-PANES = {'wall_clock': (1,), 'vintage_grandfather_clock_01': (1,), 'vintage_cabinet_01': (2,), 'Lantern_01': (1,), 'lantern_far': (1,), 'CashRegister_01': (1,)}
+PANES = {'wall_clock': (1,), 'vintage_grandfather_clock_01': (1,), 'vintage_cabinet_01': (2,), 'Lantern_01': (1,), 'lantern_far': (1,), 'CashRegister_01': (1,), 'street_lamp_01': (1,), 'street_lamp_02': (1,)}
 OPAL = (0.4678, 0.1416)
 FRAMED = {'art_founder': ('fancy_picture_frame_02', 'founder'), 'art_guest': ('fancy_picture_frame_02', 'guest'), 'art_canopy': ('fancy_picture_frame_02', 'canopy'), 'art_doorway': ('fancy_picture_frame_01', 'doorway'), 'art_bananas': ('fancy_picture_frame_01', 'bananas'), 'print_hallway': ('hanging_picture_frame_01', 'hallway'), 'print_guest': ('hanging_picture_frame_01', 'guest'), 'print_canopy': ('hanging_picture_frame_01', 'canopy')}
 for k, (f, _) in FRAMED.items(): SPEC[k] = SPEC[f]; SOURCE[k] = f
 PICK = {
+ 'moss_rock1': _pick((_end('rock01'), (2.8, .5, 2.1))), 'moss_rock2': _pick((_end('rock02'), (-.05, .35, 2.1))), 'moss_rock3': _pick((_end('rock05'), (-.2, .45, -1.6))), 'barrel_wood': _pick((_end('barrel01'), (-1.475, 0, 1.56))), 'crate_army': _pick((_end('_a'), (.5, 0, 0))), 'shrub_03': _pick((_end('_a'), (0, 0, 0)), (_end('_b'), (-.36, 0, .06))), 'weed_plant_02': _pick((_end('_a_LOD0'), (0, 0, 0))), 'dry_branches_medium_01': _pick((_end('_a'), (.4, 0, 0)), (_end('_b'), (0, 0, 0))),
  'pachira_aquatica_01': _pick((_end('_d'), (-4.0, 0, 0)), (_end('_a'), (2.12, 0, .13))),
  'calathea_solo': _pick((_end('_a'), (1.0, 0, 0)), (_end('_c'), (-.86, 0, .10)), (_end('_b'), (-.13, 0, -.10))),
  'industrial_caged_sconce': _pick((_end('sconce_a'), (-.5, 0, 0))),
@@ -70,9 +78,28 @@ def weld(*arrs):
     key = np.concatenate([np.round(np.asarray(a, 'f8').reshape(len(a), -1) * s).astype('i8') for a, s in arrs], 1)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); return first, inv.ravel()
 
+def lite(name, tris):
+    """Register a lighter version of a prop, for maps where there are very many of it. Returns its name."""
+    n = f'{name}~{tris}'
+    if n not in SPEC:
+        SPEC[n] = (tris, *SPEC[name][1:]); SOURCE[n] = SOURCE.get(name, name)
+        for d in (PICK, PANES):
+            if name in d: d[n] = d[name]
+    return n
+def thin(r, tris):
+    """Fewer leaves, each a little bigger, so that a plant keeps its outline. Collapsing edges would tear the leaves instead."""
+    I = r['I']; f, inv = np.unique(np.round(r['P'] * 1e4).astype('i8'), axis=0, return_inverse=True); inv = inv.ravel(); g = scipy_groups(inv[I], len(f)); part = g[inv[I[:, 0]]]; ids, of, count = np.unique(part, return_inverse=True, return_counts=True); rng = np.random.default_rng(len(I)); order = rng.permutation(len(ids)); left = order[np.cumsum(count[order]) <= max(tris, count[order[0]])]
+    keep = np.isin(of, left); grow = min(1.45, (len(I) / max(keep.sum(), 1)) ** .5 * .82); P = r['P'].copy(); J = I[keep]
+    for k in left: v = np.unique(I[of == k]); c = P[v].mean(0); P[v] = c + (P[v] - c) * max(1, grow)
+    u, back = np.unique(J, return_inverse=True); q = dict(r); q.update(P=P[u], N=r['N'][u], UV=r['UV'][u], M=r['M'][u], I=back.reshape(-1, 3)); q['P'][:, 1] = np.maximum(q['P'][:, 1], r['P'][:, 1].min()); q['lo'], q['hi'] = q['P'].min(0), q['P'].max(0); return q
+def scipy_groups(T, n):
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    return connected_components(coo_matrix((np.ones(len(T) * 2), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), shape=(n, n)), directed=False)[1]
 def load_prop(name):
     """-> dict(P,N,UV,M(material per vertex),I, mats=[(diff,nor,arm,alpha)], col=(P,I))"""
     if name in _cache: return _cache[name]
+    if '~' in name and SPEC[name][3] == 'foliage': _cache[name] = thin(load_prop(name.split('~')[0]), SPEC[name][0]); return _cache[name]
     tris, px, col, surf, *sc = SPEC[name]; sc = sc[0] if sc else 1.0; file = SOURCE.get(name, name); path = f'{CACHE}/models/{file}/{file}.gltf'; npz = f'{CACHE}/cooked/{name}_{tris}{"_v2" if name in PICK else ""}.npz'
     g = json.load(open(path)); mats = []
     for m in g.get('materials', []):
@@ -113,8 +140,10 @@ def atlas(names, enc, out, extra=()):
         for i, m in enumerate(r['mats']):
             if m in same: alias.append(((n, i), same[m])); continue      # frames share one tile, only the picture differs
             same[m] = (n, i); tiles.append((r['px'] if i == 0 or i == r.get('big') else min(r['px'], 256), n, i, m))
-    tiles.sort(key=lambda t: -t[0]); area = sum(t[0] ** 2 for t in tiles); W = 2048 if area > 1024 * 1024 else 1024; H = W if area > W * W / 2 else W // 2
-    tall = max(H * 2, 6144 if W == 2048 else 0); cells = np.zeros((tall // 256, W // 256), bool); place = {}; top = 0
+    area = sum(t[0] ** 2 for t in tiles); huge = area > 2048 * 6144 * .97
+    if huge: size = {n: float((load_prop(n)['hi'] - load_prop(n)['lo']).max()) for n in names}; tiles = [(px // 2 if px > 256 and px > 610 * max(size[n], .1) and not (px == 512 and size[n] > .6) else px, n, i, m) for px, n, i, m in tiles]; area = sum(t[0] ** 2 for t in tiles)      # a big map with very many kinds of things: only what is small gives something up
+    tiles.sort(key=lambda t: -t[0]); W = 4096 if huge else 2048 if area > 1024 * 1024 else 1024; H = W if area > W * W / 2 else W // 2
+    tall = max(H * 2, 6144 if W >= 2048 else 0); cells = np.zeros((tall // 256, W // 256), bool); place = {}; top = 0
     C, Nn, R = np.zeros((tall, W, 4), 'f4'), np.zeros((tall, W, 3), 'f4') + (.5, .5, 1), np.ones((tall, W, 3), 'f4') * (1, .8, 0)
     for px, n, i, (d, nr, arm, al) in tiles:
         k = px // 256; done = False

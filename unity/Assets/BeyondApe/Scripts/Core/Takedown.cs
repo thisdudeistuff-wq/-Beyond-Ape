@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BeyondApe.Core
 {
     /// <summary>Where a monster's hand has closed on somebody.</summary>
-    public enum Grip : byte { None, Head, ArmL, ArmR, Chest, Waist }
+    public enum Grip : byte { None, Head, ArmL, ArmR, Chest, Waist, Back, HipL, HipR }
     /// <summary>How somebody is finished. It follows from where they were grabbed, and with how many hands.</summary>
     public enum Takedown : byte { Slam, Head, ArmL, ArmR, Arms, Waist, Split }
     /// <summary>A part that comes away, or what stays behind without it.</summary>
@@ -27,10 +27,12 @@ namespace BeyondApe.Core
         public static IReadOnlyList<Piece> Pieces(Takedown t) => Made[(int)t < Count ? (int)t : 0];
 
         private static bool Arm(Grip g) => g == Grip.ArmL || g == Grip.ArmR;
+        /// <summary>The part of the skeleton a grip pulls on: a back is the other side of a chest, and either hip is the waist.</summary>
+        public static Grip Part(Grip g) => g == Grip.Back ? Grip.Chest : g == Grip.HipL || g == Grip.HipR ? Grip.Waist : g;
         /// <summary>What two hands, or one, are about to do.</summary>
         public static Takedown From(Grip left, Grip right)
         {
-            if (left == Grip.Head || right == Grip.Head) return Takedown.Head;
+            left = Part(left); right = Part(right); if (left == Grip.Head || right == Grip.Head) return Takedown.Head;
             if (Arm(left) && Arm(right) && left != right) return Takedown.Arms;
             if (Arm(left) || Arm(right)) return (Arm(right) ? right : left) == Grip.ArmL ? Takedown.ArmL : Takedown.ArmR;
             if (left == Grip.Waist || right == Grip.Waist) return Takedown.Waist;
@@ -48,9 +50,9 @@ namespace BeyondApe.Core
         /// <summary>The hand a piece stays in once it has come away: 0 left, 1 right, or -1 when it simply falls.</summary>
         public static int Hand(Takedown t, Piece p, Grip left, Grip right)
         {
-            switch (p)
+            left = Part(left); right = Part(right); switch (p)
             {
-                case Piece.Head: return right == Grip.Head ? 1 : 0; case Piece.ArmL: return right == Grip.ArmL ? 1 : 0; case Piece.ArmR: return left == Grip.ArmR && right != Grip.ArmR ? 0 : 1;
+                case Piece.Whole: return right != Grip.None ? 1 : left != Grip.None ? 0 : -1; case Piece.Head: return right == Grip.Head ? 1 : 0; case Piece.ArmL: return right == Grip.ArmL ? 1 : 0; case Piece.ArmR: return left == Grip.ArmR && right != Grip.ArmR ? 0 : 1;
                 case Piece.Lower: return right == Grip.Waist ? 1 : 0; case Piece.Upper: return right == Grip.Waist ? left == Grip.None ? -1 : 0 : right == Grip.None ? -1 : 1;
                 case Piece.Left: return 1; case Piece.Right: return 0; default: return -1;
             }

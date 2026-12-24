@@ -98,7 +98,7 @@ namespace BeyondApe.Core
         /// <summary>Become one of the three, or an ape again. Whatever they had in their hands gets away.</summary>
         private bool Turn(GamePlayer p, int n)
         {
-            if (p.status != PlayerState.Alive || p.toss != null) return false; if (p.beast) { if (n > 0 && p.kind == (BeastKind)(n - 1)) return false; Unveil(p); p.body.gone = true; LetVictimGo(p.body); p.body = null; p.beast = p.masked = false; p.rageUntil = 0; Roll(); } else if (n == 0) return false;
+            if (p.status != PlayerState.Alive || p.toss != null) return false; if (p.beast) { if (n > 0 && p.kind == (BeastKind)(n - 1)) return false; Reel(p, 0); p.body.gone = true; LetVictimGo(p.body); p.body = null; p.beast = p.masked = false; p.hook = null; p.hooked = null; p.health = Whole; Roll(); } else if (n == 0) return false;
             if (n > 0) Become(p, true, (BeastKind)(n - 1)); host.RoleChanged(p); host.Cue(Fx.Turn, p.prey.head, n, 0, p.pid); return true;
         }
         /// <summary>An ape that died for good leaves its seat to the next one. What is left of it stays.</summary>

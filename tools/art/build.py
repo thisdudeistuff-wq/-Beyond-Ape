@@ -68,13 +68,24 @@ class Builder:
             s.albedo[m] = np.load(f) * srgb2lin(d.get('tint', (1, 1, 1)))
         return s.albedo[m]
 
+    def albedo_of(s, p):
+        """Average colour per corner; blended ground mixes its layers by the painted weights."""
+        d = s.meta['materials'][p.mat]
+        if p.C is None: return np.tile(s.mean_albedo(p.mat), (len(p.P), 1))
+        a = s.mean_albedo(p.mat); o = [s.mean_tex(x) for x in d['layers']]; w = np.asarray(p.C)[:, :len(o)]; return a * (1 - w.sum(1, keepdims=True)).clip(0) + sum(w[:, i:i + 1] * q for i, q in enumerate(o))
+    def mean_tex(s, name):
+        from materials import M
+        f = f"{CACHE}/cooked/albedo_{name}.npy"
+        if not os.path.exists(f): np.save(f, srgb2lin(M[name]()[0]).mean((0, 1)))
+        return np.load(f)
     def gather(s):
         L = s.L; small = lambda p: max(p.size) < 1.25 and (min(p.size) < .16 or p.size[0] * p.size[1] < .06)
         tiny = [p for p in L.patches if small(p)]; Q = s.Q = [p for p in L.patches if not small(p)]; W = 1024 if DRAFT else s.meta.get('lm', 2048); d, R = pack(Q, W, L.lm_density); s.W = W; s.dens = d; log(f'{len(Q)} charts, {d:.1f} texels/m at {W}')
         P, N, UV, LM, I, Z, Alb, mats, n0 = [], [], [], [], [], [], [], [], 0
         for p, (x, y, w, h, rot) in zip(Q, R):
             l = p.L[:, ::-1] if rot else p.L; LM.append((np.array([x, y]) + .5 + l * (np.array([w, h]) - 1)) / W)
-            P.append(p.P); N.append(p.N); UV.append(p.UV); I.append(p.I.reshape(-1, 3) + n0); Z.append(np.full(len(p.P), p.zone)); Alb.append(np.tile(s.mean_albedo(p.mat), (len(p.P), 1))); mats += [p.mat] * (len(p.I) // 3); n0 += len(p.P)
+            P.append(p.P); N.append(p.N); UV.append(p.UV); I.append(p.I.reshape(-1, 3) + n0); Z.append(np.full(len(p.P), p.zone)); Alb.append(s.albedo_of(p)); mats += [p.mat] * (len(p.I) // 3); n0 += len(p.P)
+        s.vcol = np.concatenate([p.C if p.C is not None else np.zeros((len(p.P), 4)) for p in Q]) if any(p.C is not None for p in Q) else None
         s.R = R; s.lm = dict(P=np.concatenate(P), N=np.concatenate(N), UV=np.concatenate(UV), LM=np.concatenate(LM), I=np.concatenate(I), Z=np.concatenate(Z), A=np.concatenate(Alb), M=np.array(mats))
         # Vertex-lit set: small trim (tiling materials) first, then props (atlas materials).
         P, N, UV, I, Z, Alb, G, n0 = [], [], [], [], [], [], [], 0
@@ -114,7 +125,8 @@ class Builder:
         def vcol(o): a = o.data.color_attributes.new('bake', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a
         if s.vc: vo = mesh('props', s.vc); vcol(vo)
         for k, l in enumerate(s.L.lights):
-            if l['kind'] == 'spot': d = bpy.data.lights.new(f'l{k}', 'SPOT'); d.spot_size = l['angle'] or 1.6; d.spot_blend = .7; d.shadow_soft_size = l['size'][0]
+            if l['kind'] == 'sun': d = bpy.data.lights.new(f'l{k}', 'SUN'); d.angle = l['size'][0]
+            elif l['kind'] == 'spot': d = bpy.data.lights.new(f'l{k}', 'SPOT'); d.spot_size = l['angle'] or 1.6; d.spot_blend = .7; d.shadow_soft_size = l['size'][0]
             elif l['kind'] == 'point': d = bpy.data.lights.new(f'l{k}', 'POINT'); d.shadow_soft_size = l['size'][0]
             else: d = bpy.data.lights.new(f'l{k}', 'AREA'); d.shape = 'RECTANGLE'; d.size, d.size_y = l['size']
             d.energy = l['power']; d.color = l['color']; o = bpy.data.objects.new(f'l{k}', d); o.location = l['pos']; dr = Vector(l['dir']); o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = dr.to_track_quat('-Z', 'Y'); sc.collection.objects.link(o)
@@ -166,6 +178,10 @@ class Builder:
         p = s.plan; s.pstep = 2.0; s.pn = (int(p.nx * p.c / 2), int(p.nz * p.c / 2)); s.pys = s.meta.get('probe_y', [.6, 2.3])
         g = [(i * 2 + 1., y, j * 2 + 1.) for y in s.pys for j in range(s.pn[1]) for i in range(s.pn[0])]; return np.array(g)
 
+    def floor(s, zid, x, z): g = s.zones[zid].get('ground'); return g(x, z) if g else s.zones[zid].get('floor_y', 0)
+    @property
+    def layers(s): return 2 if any(z.get('out') for z in s.zones.values()) else 1      # indoors and outdoors are culled apart, so a house seen from outside does not draw its rooms
+
     # ---- derived data ----------------------------------------------------------------------------------------
     def merged_collision(s):
         P, I, S, O, n = [], [], [], [], 0
@@ -177,7 +193,7 @@ class Builder:
             for i in range(nx):
                 x, z = (i + .5) * st, (j + .5) * st; zid = p.zone(x, z)
                 if not zid: continue
-                fy = s.zones[zid].get('floor_y', 0); h = bvh.ray_cast(Vector((x, fy + 1.0, z)), down, 1.5)
+                fy = s.floor(zid, x, z); h = bvh.ray_cast(Vector((x, fy + 1.0, z)), down, 1.5)
                 if h[0] is None or abs(h[1][1]) < .7: continue
                 y = h[0][1]
                 if all(bvh.ray_cast(Vector((x, y + yy, z)), d, .42)[0] is None for yy in (.35, .9, 1.7) for d in dirs) and bvh.ray_cast(Vector((x, y + .3, z)), Vector((0, 1, 0)), 1.7)[0] is None: H[j, i] = y
@@ -191,22 +207,25 @@ class Builder:
                 if 0 <= j + a < nz and 0 <= i + b < nx and not np.isnan(H[j + a, i + b]) and abs(H[j + a, i + b] - H[j, i]) < .55: q.append((j + a, i + b))
         log(f'nav: {seen.sum()} of {np.isfinite(H).sum()} walkable cells reachable'); return dict(step=st, nx=nx, nz=nz), np.where(seen, np.round(np.nan_to_num(H) * 20) + 100, 0).astype('u1'), H, seen
     def pvs(s, bvh, H):
-        p = s.plan; c = 4.0; nx, nz = int(np.ceil(p.nx * p.c / c)), int(np.ceil(p.nz * p.c / c)); cx, cz = int(np.ceil(p.nx * p.c / CHUNK)), int(np.ceil(p.nz * p.c / CHUNK)); V = np.zeros((nz * nx, cx * cz), bool); rng = np.random.default_rng(1); n = 500 if DRAFT else 1500; far = p.nx * p.c * 1.5
+        p = s.plan; c = 4.0; nx, nz = int(np.ceil(p.nx * p.c / c)), int(np.ceil(p.nz * p.c / c)); cx, cz = int(np.ceil(p.nx * p.c / CHUNK)), int(np.ceil(p.nz * p.c / CHUNK)); lay = s.layers; V = np.zeros((nz * nx, lay * cx * cz), bool); rng = np.random.default_rng(1); n = 500 if DRAFT else 1500; far = p.nx * p.c * 1.5
+        Out = np.array([bool(s.zones.get(i, {}).get('out', i == 0)) for i in range(32)]); Top = np.array([s.zones.get(i, {}).get('h', 0) for i in range(32)])
         for j in range(nz):
             for i in range(nx):
                 k = j * nx + i; hs = []
                 for z in np.arange(j * c + .25, j * c + c, .75):
                     for x in np.arange(i * c + .25, i * c + c, .75):
                         zid = p.zone(x, z)
-                        if zid: hs.append((x, z, s.zones[zid].get('floor_y', 0), s.zones[zid]['h']))
+                        if zid: hs.append((x, z, s.floor(zid, x, z), s.zones[zid]['h']))
                 if not hs: continue
-                V[k, int(j * c // CHUNK) * cx + int(i * c // CHUNK)] = True
+                for a in range(lay): V[k, a * cx * cz + int(j * c // CHUNK) * cx + int(i * c // CHUNK)] = True
                 for x, z, f, h in hs:
                     for _ in range(n // len(hs) + 1):
                         o = np.array([x + rng.uniform(-.35, .35), rng.uniform(f + .15, h - .1), z + rng.uniform(-.35, .35)]); a = rng.uniform(0, 2 * np.pi); e = rng.normal(0, .22); d = np.array([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)]); r = bvh.ray_cast(Vector(o), Vector(d), far); t = r[3] if r[0] is not None else far
-                        q = o + d * np.arange(0, t + 2, 2.0).clip(0, t + .05)[:, None]; u, v = (q[:, 0] // CHUNK).astype(int), (q[:, 2] // CHUNK).astype(int); ok = (u >= 0) & (u < cx) & (v >= 0) & (v < cz); V[k, v[ok] * cx + u[ok]] = True
+                        q = o + d * np.arange(0, t + 2, 2.0).clip(0, t + .05)[:, None]; u, v = (q[:, 0] // CHUNK).astype(int), (q[:, 2] // CHUNK).astype(int); ok = (u >= 0) & (u < cx) & (v >= 0) & (v < cz)
+                        if lay == 1: V[k, v[ok] * cx + u[ok]] = True
+                        else: q = np.r_[q, [o + d * max(t - .05, 0)]]; q = q[(q[:, 0] >= 0) & (q[:, 2] >= 0) & (q[:, 0] < p.nx * p.c) & (q[:, 2] < p.nz * p.c)]; iz = p.z[(q[:, 2] // p.c).astype(int), (q[:, 0] // p.c).astype(int)]; out = Out[iz] | (q[:, 1] > Top[iz] + .05); V[k, out * cx * cz + (q[:, 2] // CHUNK).astype(int) * cx + (q[:, 0] // CHUNK).astype(int)] = True
         G_ = V.reshape(nz, nx, -1); U = G_.copy(); U[1:] |= G_[:-1]; U[:-1] |= G_[1:]; U[:, 1:] |= G_[:, :-1]; U[:, :-1] |= G_[:, 1:]; V = np.where(G_.any(2, keepdims=True), U, False).reshape(nz * nx, -1)   # neighbours' views too, so nothing pops at a cell border
-        log(f'pvs: {V.sum(1)[V.any(1)].mean():.1f} of {cx * cz} chunks visible on average'); return dict(cell=c, nx=nx, nz=nz, cx=cx, cz=cz), np.packbits(V, axis=1, bitorder='little')
+        log(f'pvs: {V.sum(1)[V.any(1)].mean():.1f} of {lay * cx * cz} chunks visible on average'); return dict(cell=c, nx=nx, nz=nz, cx=cx, cz=cz, **(dict(layers=lay) if lay > 1 else {})), np.packbits(V, axis=1, bitorder='little')
 
     # ---- export ----------------------------------------------------------------------------------------------
     def export(s):
@@ -219,17 +238,18 @@ class Builder:
         half = ndi.zoom(lum, (basis.shape[0] / lum.shape[0],) * 2, order=1) if basis.shape[0] * 2 != lum.shape[0] else lum.reshape(basis.shape[0], 2, basis.shape[1], 2).mean((1, 3)); ratio = np.clip(basis / np.maximum(half, 2e-3)[..., None], 0, 2) / 2
         s.enc.add(f'{s.out}/{L.name}_lm.ktx2', lin2srgb(glow(even_hue(flat, S) / S)), mode='uastc', srgb=True, mips=False, rdo=.6); s.enc.add(f'{s.out}/{L.name}_dir.ktx2', ratio, mode='uastc', srgb=False, mips=False, rdo=1.2)
         enc3 = lambda c: (np.sqrt(np.clip(glow(c / S), 0, 1)) * 255 + .5).astype('u1')
-        meshes = []
+        meshes = []; lay, wide = s.layers, max(C0) > 32; Out = np.array([bool(s.zones.get(i, {}).get('out')) for i in range(32)])
         def emit(kind, mat, P, N, UV, I, Zn, lm=None, col=None, uvs=1024):
             tri = P[I].mean(1); ch = (tri[:, 2] // CHUNK).clip(0, cz - 1).astype(int) * cx + (tri[:, 0] // CHUNK).clip(0, cx - 1).astype(int)
+            if lay > 1: ch = ch + Out[Zn[I[:, 0]].astype(int)] * cx * cz
             for k in np.unique(ch):
-                f = I[ch == k]; u, inv = np.unique(f, return_inverse=True); inv = inv.ravel(); n = len(u); p = P[u] - C0; q = np.round(p * 1000)
-                assert np.abs(q).max() < 32767, 'level too large for the vertex format'
+                f = I[ch == k]; u, inv = np.unique(f, return_inverse=True); inv = inv.ravel(); n = len(u); at = C0 if not wide else np.array([(k % (cx * cz) % cx + .5) * CHUNK, 0, (k % (cx * cz) // cx + .5) * CHUNK]); p = P[u] - at; step = 1000 if np.abs(p).max() < 32.7 else 500 if np.abs(p).max() < 65 else 250; q = np.round(p * step)
+                if step < 1000: log(f'wide piece: {kind} {mat} {np.ptp(P[u], 0).round(1)}')
                 uv = UV[u].copy()
                 if uvs == 1024:
                     uv[:, 1] *= -1; tr = inv.reshape(-1, 3); uv -= np.floor(uv.min(0))
                     if uv.max() > 31.9: uv = np.minimum(uv, 31.9)
-                d = dict(k=kind, m=mat, c=int(k), n=n, i=len(inv), box=[round(float(x), 3) for x in (*P[u].min(0), *P[u].max(0))])
+                d = dict(k=kind, m=mat, c=int(k), n=n, i=len(inv), box=[round(float(x), 3) for x in (*P[u].min(0), *P[u].max(0))], **(dict(at=[float(x) for x in at]) if wide else {}), **(dict(st=step) if step < 1000 else {}))
                 d['p'] = put(np.c_[q, np.zeros(n)].astype('i2')); d['nr'] = put(np.c_[np.round(N[u] * 127), Zn[u]].astype('i1'))
                 d['uv'] = put(np.round(uv * (1024 if uvs == 1024 else 65535)).clip(0, 65535).astype('u2'))
                 if lm is not None: d['lm'] = put(np.round(lm[u] * 65535).clip(0, 65535).astype('u2'))
@@ -239,7 +259,7 @@ class Builder:
         for m in sorted(set(g['M'])):
             k = g['M'] == m; mid = np.where(k)[0]; I = g['I'][mid]
             # tiling UVs: recentre each patch so 16-bit coordinates keep sub-texel precision
-            emit('lm', m, s.grown(), g['N'], s.patch_uv(), I, g['Z'], lm=g['LM'])
+            emit('lm', m, s.grown(), g['N'], s.patch_uv(), I, g['Z'], lm=g['LM'], col=(s.vcol * 255 + .5).clip(0, 255) if s.meta['materials'][m].get('layers') else None)
         if s.vc:
             v = s.vc; col = enc3(z['vc'])
             for nm in sorted(set(v['G'])): emit('vc', nm, v['P'], v['N'], v['UV'], v['I'][v['G'] == nm], v['Z'], col=col, uvs=1 if nm.startswith('props') else 1024)
@@ -253,11 +273,14 @@ class Builder:
         for k, ms in L.markers.items():
             for m in ms:
                 if k in s.meta.get('ground_markers', ()):
+                    if k == 'shard' and s.meta.get('sky') and any(s.meta['sky']):      # amber that landed on something nobody can stand on goes to the nearest place where they can
+                        J, I_ = np.nonzero(seen); d = np.hypot((I_ + .5) * .5 - m['pos'][0], (J + .5) * .5 - m['pos'][2]) + 3 * np.abs(H[J, I_] - m['pos'][1]); q = int(d.argmin())
+                        if .5 < d[q] < 6: m['pos'] = [float((I_[q] + .5) * .5), float(H[J[q], I_[q]]), float((J[q] + .5) * .5)]
                     i, j = int(m['pos'][0] / .5), int(m['pos'][2] / .5)
                     if not seen[max(j - 1, 0):j + 2, max(i - 1, 0):i + 2].any(): log(f'WARNING: {k} marker at {m["pos"]} is not near the navmesh')
         pg = z['probe']; pn = s.pn; pg = s.fix_probes(pg, bv)
-        head = dict(name=L.name, title=s.meta['title'], center=C0.tolist(), size=[s.plan.nx * s.plan.c, s.plan.nz * s.plan.c], chunk=CHUNK, lmScale=S, materials=s.meta['materials'], meshes=meshes, zones={str(k): {a: b for a, b in v.items() if a in ('name', 'h', 'floor_y', 'fog', 'fogColor', 'ambience', 'reverb', 'dark', 'group')} for k, v in s.zones.items()},
-            zoneGrid=dict(nx=s.plan.nx, nz=s.plan.nz, cell=s.plan.c, o=put(s.plan.z.astype('u1'))), lights=[dict(p=[round(x, 2) for x in l['pos']], z=int(l['zone']), c=[round(float(x), 3) for x in l['color']], e=round(l['power'], 1), **(dict(s=[round(float(x), 3) for x in l['size']], y=round(float(l['dir'][1]), 2)) if l['kind'] == 'rect' else {}), **(dict(f=1) if l.get('flick') else {})) for l in L.lights], water=L.water, markers=L.markers,
+        head = dict(name=L.name, title=s.meta['title'], center=C0.tolist(), size=[s.plan.nx * s.plan.c, s.plan.nz * s.plan.c], chunk=CHUNK, lmScale=S, materials=s.meta['materials'], meshes=meshes, zones={str(k): {a: b for a, b in v.items() if a in ('name', 'h', 'floor_y', 'fog', 'fogColor', 'ambience', 'reverb', 'dark', 'group', 'out')} for k, v in s.zones.items()},
+            zoneGrid=dict(nx=s.plan.nx, nz=s.plan.nz, cell=s.plan.c, o=put(s.plan.z.astype('u1'))), lights=[dict(p=[round(x, 2) for x in l['pos']], z=int(l['zone']), c=[round(float(x), 3) for x in l['color']], e=round(l['power'], 1), **(dict(s=[round(float(x), 3) for x in l['size']], y=round(float(l['dir'][1]), 2)) if l['kind'] == 'rect' else {}), **(dict(f=1) if l.get('flick') else {})) for l in L.lights if l['kind'] != 'sun'], water=L.water, markers=L.markers, **(dict(outside=1) if any(s.meta.get('sky', ())) else {}),
             probes=dict(nx=pn[0], nz=pn[1], ys=s.pys, step=2.0, o=put(enc3(pg))), nav=dict(**navh, o=put(navd)), pvs=dict(**pvh, o=put(pvd), stride=pvd.shape[1]),
             col=dict(nv=len(P), nt=len(I), p=put(P), i=put(I), s=put(Sf), q=put(O.astype('u1'))), hasProps=bool(L.props), tris=int(sum(m['i'] for m in meshes) // 3))
         js = json.dumps(head, separators=(',', ':'), default=lambda o: o.item() if hasattr(o, 'item') else o.tolist()).encode(); js += b' ' * (-len(js) % 4)
@@ -297,7 +320,7 @@ class Builder:
         nx, nz = s.pn; G = pg.reshape(len(s.pys), nz, nx, 6, 3).copy(); pos = s.probe_grid().reshape(len(s.pys), nz, nx, 3); ok = np.zeros(G.shape[:3], bool)
         for a in range(len(s.pys)):
             for j in range(nz):
-                for i in range(nx): q = pos[a, j, i]; zid = s.plan.zone(q[0], q[2]); h = bv.find_nearest(Vector(q)); ok[a, j, i] = bool(zid) and q[1] < s.zones[zid]['h'] and (h[0] is None or h[3] > .07)
+                for i in range(nx): q = pos[a, j, i]; zid = s.plan.zone(q[0], q[2]); h = bv.find_nearest(Vector(q)); ok[a, j, i] = bool(zid) and q[1] < (s.zones[zid]['h'] if not s.zones[zid].get('out') else 99) and q[1] > s.floor(zid, q[0], q[2]) + .1 and (h[0] is None or h[3] > .07)
         for _ in range(4):
             w = ndi.uniform_filter(ok.astype('f4'), (0 or 1, 3, 3), mode='constant'); f = np.stack([[ndi.uniform_filter(np.where(ok, G[..., k, c], 0), (1, 3, 3), mode='constant') for c in range(3)] for k in range(6)]); f = np.moveaxis(f, (0, 1), (3, 4)) / np.maximum(w, 1e-6)[..., None, None]
             new = ~ok & (w > .01); G[new] = f[new]; ok |= new

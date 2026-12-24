@@ -1,4 +1,4 @@
-"""The six scenes: Boot (what starts the game), the lobby, the three horror maps and the Proving Ground, which is the sandbox."""
+"""The seven scenes: Boot (what starts the game), the lobby, the three horror maps, the Proving Ground, which is the sandbox, and the Sanctuary, where players are the monsters."""
 import sys
 import prefabs as PF
 from prefabs import *
@@ -11,7 +11,7 @@ def settings(f):
     '--- !u!196 &4\nNavMeshSettings:\n  serializedVersion: 2\n  m_ObjectHideFlags: 0\n  m_BuildSettings:\n    serializedVersion: 2\n    agentTypeID: 0\n    agentRadius: 0.5\n    agentHeight: 2\n    agentSlope: 45\n    agentClimb: 0.4\n    ledgeDropHeight: 0\n    maxJumpAcrossDistance: 0\n    minRegionArea: 2\n    manualCellSize: 0\n    cellSize: 0.16666667\n    manualTileSize: 0\n    tileSize: 256\n    buildHeightMesh: 0\n    maxJobWorkers: 0\n    preserveTilesOutsideBounds: 0\n    debug:\n      m_Flags: 0\n  m_NavMeshData: {fileID: 0}\n')
 def scene(name, roots): f = File(f'{BASE}/Scenes/{name}.unity', roots); f.save(settings(f)); return f
 def at(L, m): return dict(pos=L.pos(m['pos']), rot=tuple(yaw(-m.get('yaw', 0))))
-MAPS = ('yellow', 'pipes', 'baths', 'sandbox')      # in the order of MapId
+MAPS = ('yellow', 'pipes', 'baths', 'sandbox', 'sanctuary')      # in the order of MapId
 
 def markers(L, root):
     q = root.node('Markers')
@@ -31,7 +31,7 @@ def world(name):
     """Rooms, collision, water, markers and the Level component that runs them."""
     L, parts, cols, data = LV.build(name); h = L.h; U = LEVELS[name]; r = Node(' '.join(X.words(U)) if hasattr(X, 'words') else CH.nice(U)); pieces, squares = [], []; rooms = r.node('Rooms'); G = {}
     for nm, mesh, mt, c, k in parts:
-        g = G.get(c) or G.setdefault(c, rooms.node(f'Square {c:02d}')); n = solid(g, nm, mesh, mt, shadow=int(k in ('lm', 'vc')), layer=WORLD); n.r.set(m_DynamicOccludee=0, m_ReflectionProbeUsage=3 if k in ('lm', 'vc') else 0); n.static = 0; pieces.append(n.r); squares.append(c)
+        g = G.get(c) or G.setdefault(c, rooms.node(f'Square {c & 65535:02d}' + (f' x{c >> 16}' if c >> 16 else ''))); n = solid(g, nm, mesh, mt, shadow=int(k in ('lm', 'vc')), layer=WORLD); n.r.set(m_DynamicOccludee=0, m_ReflectionProbeUsage=3 if k in ('lm', 'vc') else 0); n.static = 0; pieces.append(n.r); squares.append(c)
     q = r.node('Collision'); P = PF.A.pc['physics']
     for su, clear, mesh in cols: n = q.node(LV.SURFACES[su] + (' See-through' if clear else ''), layer=CLEAR if clear else WORLD); n.comp('MeshCollider', m_Mesh=mesh, m_Material=P['Bouncy'] if su == 10 else None); n.comp('SurfaceTag', surface=su)
     if h['water']:
@@ -39,9 +39,10 @@ def world(name):
         for i, w in enumerate(h['water']):
             sx, sz = w['x1'] - w['x0'], w['z1'] - w['z0']; n = solid(q, f'{w["kind"].title()} {i + 1}', PF.A.sh['water'][name, i], PF.A.mt['water'][name, w['kind']], pos=((w['x0'] + w['x1']) / 2, w['y'], L.D - (w['z0'] + w['z1']) / 2), shadow=0, layer=4); d = max(.3, w['y'] - low)
             n.comp('BoxCollider', m_IsTrigger=1, m_Center=V((0, -d / 2, 0)), m_Size=V((sx, d, sz))); n.comp('WaterVolume', surface=n.r); pieces.append(n.r); squares.append(-1)
+    if h.get('outside'): s = solid(r, 'Night Sky', PF.A.sh['sky'], PF.A.mt['sky'], pos=(L.W / 2, 0, L.D / 2), shadow=0, layer=WORLD); s.r.set(m_DynamicOccludee=0); pieces.append(s.r); squares.append(-1)
     k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
     Z = [dict(id=int(i), name=z['name'], fog=z['fog'], fogColor=tuple(z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
-    r.comp('Level', lobby=name == 'lobby', map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], mist=dict(yellow=.9, pipes=1.7, baths=1.6).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
+    r.comp('Level', lobby=name == 'lobby', map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.050, .070, .105, 1)).get(name, (0, 0, 0, 0)), mist=dict(yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
 
 def horror(name, o):
     L, r = world(name); m = L.h['markers']['exit'][0]; dx, dz, _ = m['door']; p = L.pos((dx, m['pos'][1], dz)); e = L.pos(m['pos']); d = np.array(p) - np.array(e); turn = np.arctan2(-d[0], -d[2]); d = np.round(turn / (np.pi / 2)) * np.pi / 2
@@ -77,5 +78,5 @@ def boot(o):
 def build():
     o = PF.build(); boot(o); lobby(o)
     for m in MAPS[:3]: horror(m, o)
-    sandbox(o); folders(); return o
-if __name__ == '__main__': build(); print('6 scenes,', len(written), 'files')
+    sandbox(o); horror('sanctuary', o); folders(); return o
+if __name__ == '__main__': build(); print('7 scenes,', len(written), 'files')

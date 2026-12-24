@@ -148,6 +148,36 @@ def bark(): return scan('bark_brown_02', (.33, .235, .16), .7, 1.1)
 @mat
 def moss(): return scan('forest_floor', (.20, .215, .095), .8, 1.2)
 @mat
+def grass(): return scan('forrest_ground_01', (.185, .215, .105), .75, 1.15)
+@mat
+def mud(): return scan('brown_mud_leaves_01', (.205, .165, .115), .7, 1.1)
+@mat
+def gravel(): return scan('gravel_ground_01', (.37, .345, .30), .5, 1.1)
+@mat
+def rock(): return scan('rock_face_03', (.34, .33, .31), .45, 1.2)
+@mat
+def cobble(): return scan('cobblestone_floor_08', (.33, .32, .30), .5, 1.2)
+@mat
+def asphalt(): return scan('asphalt_02', (.20, .20, .20), .4, 1.2)
+@mat
+def corrugated(): return scan('corrugated_iron', (.42, .40, .37), .8, 1.1)
+@mat
+def rooftile(): return scan('grey_roof_tiles', (.24, .205, .185), .6, 1.15)
+@mat
+def oldstone(): return scan('old_stone_wall_02', (.40, .375, .33), .55, 1.15)
+@mat
+def caverock(): return scan('rock_wall_08', (.30, .26, .22), .6, 1.2)
+@mat
+def cavefloor(): return scan('rocks_ground_04', (.27, .23, .19), .6, 1.1)
+@mat
+def hedge():
+    """A wall of small leaves, seen from close by: thousands of them, each with its own shade, darker the deeper it sits."""
+    r = np.random.default_rng(88); h = np.zeros((N, N), 'f4'); c = np.zeros((N, N, 3), 'f4') + rgb(.020, .026, .012); yy, xx = np.mgrid[-26:27, -26:27].astype('f4'); nx = np.zeros((N, N), 'f4'); ny = nx.copy()
+    for k in range(5200):
+        z = k / 5200; a = r.uniform(0, 6.283); s = r.uniform(11, 19); u, v = (xx * np.cos(a) + yy * np.sin(a)) / s, (-xx * np.sin(a) + yy * np.cos(a)) / (s * .52); m = u * u + v * v * (1 + .35 * u) < 1; X, Y = r.integers(0, N, 2); iy, ix = (Y + yy[m].astype(int)) % N, (X + xx[m].astype(int)) % N
+        tone = rgb(.085, .135, .045) * r.uniform(.6, 1.5) * (.22 + .78 * z) + rgb(r.uniform(0, .045) * z, 0, 0); c[iy, ix] = tone * (1 - .25 * np.exp(-(v[m] * 6) ** 2))[:, None]; tx, ty = r.normal(0, .42, 2); h[iy, ix] = z; nx[iy, ix] = tx + (-np.sin(a)) * v[m] * .5; ny[iy, ix] = ty + np.cos(a) * v[m] * .5
+    n = np.stack([nx, -ny, np.ones_like(nx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); return c, n * .5 + .5, orm(np.clip(.35 + .65 * h, 0, 1), .62)
+@mat
 def cloth(): return scan('denim_fabric', (.30, .37, .37), .45, .9)
 @mat
 def acoustic_red():

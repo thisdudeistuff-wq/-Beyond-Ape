@@ -45,7 +45,7 @@ namespace BeyondApe
         public ulong Client => IsStray ? RoomState.StrayId(stray.Value) : OwnerClientId;
         private readonly NetworkVariable<byte> stray = new NetworkVariable<byte>(); private byte wantStray;
         public readonly float[] handSpeed = new float[2];
-        private readonly Vector3[] lastHand = new Vector3[2]; private float acc; private string dressed; private bool ghost, big, startled; private BeastKind shape; private float turnAt = -9, shineUntil, faintUntil, rageUntil; private bool turning; private const float Slow = 1.5f, Quick = 0.75f; private readonly FriendSteps steps = new FriendSteps();
+        private readonly Vector3[] lastHand = new Vector3[2]; private float acc; private string dressed; private bool ghost, big, startled; private BeastKind shape; private float turnAt = -9, shineUntil, work; private bool turning; private const float Slow = 1.5f, Quick = 0.75f; private readonly FriendSteps steps = new FriendSteps();
 
         public override void OnNetworkSpawn()
         {
@@ -67,17 +67,16 @@ namespace BeyondApe
         public void Startle() => startled = true;
         /// <summary>Eyes that give a disguise away.</summary>
         public void Shine(float seconds) => shineUntil = Time.time + seconds;
-        /// <summary>Hard to see for this long. Zero ends it.</summary>
-        public void Vanish(float seconds) => faintUntil = seconds > 0 ? Time.time + seconds : 0;
-        /// <summary>Burning with rage for this long.</summary>
-        public void Rage(float seconds) => rageUntil = Time.time + seconds;
+        /// <summary>How hard this monster is working right now, from 0 to 1. It wears off in a second or two.</summary>
+        public float Busy => work;
+        public void Work(float k) => work = Mathf.Max(work, k);
         private void Turn(float dt)
         {
-            if (!big) faintUntil = rageUntil = 0; else { body.faint = Mathf.MoveTowards(body.faint, Time.time < faintUntil ? 1 : 0, dt * 1.7f); body.heat = Mathf.MoveTowards(body.heat, Time.time < rageUntil ? 1 : 0, dt * 2.5f); if (body.heat > 0.3f && Seen && Effects.Instance && Random.value < dt * 16) Effects.Instance.Ember(Shown.head + Vector3.down * (0.35f * Size) + Random.insideUnitSphere * 0.4f, new Vector3(Random.Range(-0.5f, 0.5f), Random.Range(0.6f, 1.6f), Random.Range(-0.5f, 0.5f)), new Color(1.4f, 0.4f, 0.06f)); }
-            bool shine = HasShown && Seen && (big ? body.faint < 0.4f : Time.time < shineUntil); if (glare && glare.activeSelf != shine) glare.SetActive(shine); if (shine) { Vector3 e = (body.eyeL.position + body.eyeR.position) / 2; glare.transform.SetPositionAndRotation(e, body.headRot); glare.transform.localScale = Vector3.one * (body.size * (big ? 1 : 0.8f + 0.2f * Mathf.Sin(Time.time * 9))); }
-            body.snarl = big ? 0.12f + 0.06f * Mathf.Sin(Time.time * 1.9f + Seat) + 0.6f * body.heat : 0; body.tremble = 0; if (!turning) return; float t = Time.time - turnAt, full = startled || !Row.Shows ? Quick : Slow; body.tremble = Row.Shows ? Mathf.Clamp01(t / full) : 0.3f; if (Row.Shows) body.snarl = Mathf.Clamp01(t / full);
+            work = Mathf.MoveTowards(work, big && Killing.By(Seat, out _, out _) ? 0.8f : 0, dt * 0.7f);
+            bool shine = HasShown && Seen && (big || Time.time < shineUntil); if (glare && glare.activeSelf != shine) glare.SetActive(shine); if (shine) { Vector3 e = (body.eyeL.position + body.eyeR.position) / 2; glare.transform.SetPositionAndRotation(e, body.headRot); glare.transform.localScale = Vector3.one * (body.size * (big ? 1 : 0.8f + 0.2f * Mathf.Sin(Time.time * 9))); }
+            body.snarl = big ? 0.12f + 0.06f * Mathf.Sin(Time.time * 1.9f + Seat) + 0.5f * work : 0; body.tremble = 0; if (!turning) return; float t = Time.time - turnAt, full = startled || !Row.Shows ? Quick : Slow; body.tremble = Row.Shows ? Mathf.Clamp01(t / full) : 0.3f; if (Row.Shows) body.snarl = Mathf.Clamp01(t / full);
             Effects fx = Effects.Instance; if (fx && Seen && Random.value < dt * 26) fx.Smoke(Shown.head + Vector3.down * 0.35f, 1, 0.8f); if (t < full) return;
-            ApeBody old = body; big = Row.Shows; if (big) shape = (BeastKind)Mathf.Min((int)Row.kind, beasts.Length - 1); turning = startled = false; old.Shown = false; old.gameObject.SetActive(false); body.gameObject.SetActive(true); if (big) { if (Local && !body.own) body.MakeOwn(); body.Dress(Look.Unpack(Row.look.ToString())); body.faint = body.heat = 0; } body.Snap(); body.Shown = Seen; if (fx && HasShown) { fx.Smoke(Shown.head + Vector3.down * 0.3f, 22, 1.5f); if (big && Blood.Instance) Blood.Instance.Burst(Shown.head + Vector3.down * 0.4f, Vector3.up, 7, 0.9f); } if (big && HasShown) Sound.Play(Form.roar, Shown.head, Settings.Data.softScares ? 0.4f : 0.9f, 1, 3, 60);
+            ApeBody old = body; big = Row.Shows; if (big) shape = (BeastKind)Mathf.Min((int)Row.kind, beasts.Length - 1); turning = startled = false; old.Shown = false; old.gameObject.SetActive(false); body.gameObject.SetActive(true); if (big) { if (Local && !body.own) body.MakeOwn(); body.Dress(Look.Unpack(Row.look.ToString())); } body.Snap(); body.Shown = Seen; if (fx && HasShown) { fx.Smoke(Shown.head + Vector3.down * 0.3f, 22, 1.5f); if (big && Blood.Instance) Blood.Instance.Burst(Shown.head + Vector3.down * 0.4f, Vector3.up, 7, 0.9f); } if (big && HasShown) Sound.Play(Form.roar, Shown.head, Settings.Data.softScares ? 0.4f : 0.9f, 1, 3, 60);
         }
         /// <summary>Something being tried on in the shop, seen only by you until it is bought.</summary>
         public string Preview { get => preview; set { if (preview == value) return; preview = value; Refresh(); } }
@@ -95,15 +94,20 @@ namespace BeyondApe
         /// <summary>Host only: where a stray is now. It goes out like anyone's pose, and the host watches it the same way everyone else does.</summary>
         public void Drive(Stray s)
         {
-            Vector3 f = Angle.Forward(s.yaw); Quaternion Flat(int i) => s.down[i] ? Quaternion.LookRotation(f, i == 0 ? Vector3.Cross(f, Vector3.down) : Vector3.Cross(f, Vector3.up)) : Quaternion.LookRotation((f + Vector3.down * 0.5f).normalized, i == 0 ? Vector3.Cross(f, Vector3.down) : Vector3.Cross(f, Vector3.up)); PoseFlags g = PoseFlags.None; if (s.down[0]) g |= PoseFlags.TouchL; if (s.down[1]) g |= PoseFlags.TouchR; if (s.torch) g |= PoseFlags.Torch;
-            var p = new BodyPose { head = s.head, headRot = Quaternion.LookRotation(s.fwd), left = s.hands[0], right = s.hands[1], leftRot = Flat(0), rightRot = Flat(1), velocity = s.vel, c0 = s.down[0] ? 0.05f : 0.35f, c1 = s.down[0] ? 0.05f : 0.4f, c2 = s.down[1] ? 0.05f : 0.35f, c3 = s.down[1] ? 0.05f : 0.4f, flags = g };
+            Vector3 f = Angle.Forward(s.yaw); Quaternion Flat(int i) => s.down[i] ? Quaternion.LookRotation(f, i == 0 ? Vector3.Cross(f, Vector3.down) : Vector3.Cross(f, Vector3.up)) : Quaternion.LookRotation((f + Vector3.down * 0.5f).normalized, i == 0 ? Vector3.Cross(f, Vector3.down) : Vector3.Cross(f, Vector3.up)); PoseFlags g = PoseFlags.None; if (s.down[0]) g |= PoseFlags.TouchL; if (s.down[1]) g |= PoseFlags.TouchR; if (s.torch) g |= PoseFlags.Torch; if (s.armed) g |= PoseFlags.ArmR;
+            Vector3 right = s.hands[1]; Quaternion turn = Flat(1); if (s.armed)
+            {
+                // Held up beside it, and brought across in one long stroke.
+                Quaternion q = Quaternion.Euler(0, s.yaw * Mathf.Rad2Deg, 0); float k = Mathf.Clamp01(s.Swing), u = k * k * (3 - 2 * k), z = big ? Size : 1.42f; bool cuts = k < 1; g &= ~PoseFlags.TouchR; right = s.head + q * (cuts ? new Vector3(Mathf.Lerp(0.52f, -0.38f, u), Mathf.Lerp(0.05f, -0.34f, u), 0.30f + 0.22f * Mathf.Sin(u * Mathf.PI)) : new Vector3(0.40f, -0.26f, 0.24f)) * z; Vector3 edge = q * (cuts ? new Vector3(Mathf.Lerp(0.9f, -1.1f, u), Mathf.Lerp(0.75f, -0.1f, u), 0.75f) : new Vector3(0.25f, 0.9f, 0.35f)).normalized; turn = Quaternion.LookRotation(Vector3.Cross(q * Vector3.right, edge), edge) * Quaternion.AngleAxis(-17.3f, Vector3.right);
+            }
+            var p = new BodyPose { head = s.head, headRot = Quaternion.LookRotation(s.fwd), left = s.hands[0], right = right, leftRot = Flat(0), rightRot = turn, velocity = s.vel, c0 = s.down[0] ? 0.05f : 0.35f, c1 = s.down[0] ? 0.05f : 0.4f, c2 = s.down[1] ? 0.05f : 0.35f, c3 = s.down[1] ? 0.05f : 0.4f, flags = g };
             Latest = p; HasPose = true; ushort now = Stamp; Track.Push(now, p, Time.realtimeSinceStartupAsDouble * 1000); PoseRpc(new PosePacket(p, now));
         }
 
         private static ushort Stamp => (ushort)((long)(Time.realtimeSinceStartupAsDouble * 1000) & 0xffff);
 
-        [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable)]
-        private void PoseRpc(PosePacket p) { BodyPose b = p.Read(); if (Track.Push(p.time, b, Time.realtimeSinceStartupAsDouble * 1000) && IsServer) { Latest = b; HasPose = true; } }
+        [Rpc(SendTo.NotMe, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
+        private void PoseRpc(PosePacket p) { BodyPose b = p.Read(); if (Track.Push(p.time, b, Time.realtimeSinceStartupAsDouble * 1000) && IsServer) { Latest = b; HasPose = true; if (!IsStray && !Local) RoomState.Instance.Watch(this, b.head); } }
 
         private void LateUpdate()
         {
@@ -114,7 +118,7 @@ namespace BeyondApe
         {
             PlayerRig rig = PlayerRig.Instance; if (!rig) return; ArmSolver s = rig.Solver; PoseFlags f = PoseFlags.None;
             for (int i = 0; i < 2; i++) { HandState h = s.hands[i]; if (h.touching && !h.latched) f |= i == 0 ? PoseFlags.TouchL : PoseFlags.TouchR; if (h.latched || rig.carrying[i]) f |= i == 0 ? PoseFlags.LatchL : PoseFlags.LatchR; }
-            MicCapture mic = MicCapture.Instance; if (rig.torch) f |= PoseFlags.Torch; if (s.submerged > 0.3f) f |= PoseFlags.Water; if (mic && mic.Talking) f |= PoseFlags.Speaking; if (!rig.InHeadset) f |= PoseFlags.Desk;
+            MicCapture mic = MicCapture.Instance; if (rig.torch) f |= PoseFlags.Torch; if (s.submerged > 0.3f) f |= PoseFlags.Water; if (mic && mic.Talking) f |= PoseFlags.Speaking; if (!rig.InHeadset) f |= PoseFlags.Desk; if (Hunter.Instance && big) { int w = Mathf.Max(Hunter.Instance.Drawn, Hunter.Instance.Swinging); if (w >= 0) f |= w == 0 ? PoseFlags.ArmL : PoseFlags.ArmR; }
             var p = new BodyPose { head = rig.Head, headRot = rig.HeadRot, left = rig.hands[0], right = rig.hands[1], leftRot = rig.handRots[0], rightRot = rig.handRots[1], velocity = rig.Velocity, c0 = rig.controls[0].curlIndex, c1 = rig.controls[0].curlRest, c2 = rig.controls[1].curlIndex, c3 = rig.controls[1].curlRest, voice = mic ? mic.Level : 0, flags = f };
             Apply(p, dt); HasShown = rig.Placed; body.aim = rig.Aim; body.Shown = Seen = rig.Placed && !ghost && !Killing.Gone(Seat); body.watchOn = rig.InHeadset && GameDirector.Instance && rig.Placed;
             Latest = p; HasPose = rig.Placed; if (!rig.Placed) return; acc += dt; if (acc < Rate) return; acc = Mathf.Min(acc - Rate, Rate); PoseRpc(new PosePacket(p, Stamp));
@@ -139,13 +143,13 @@ namespace BeyondApe
         }
 
         // ---- voice travels through the player it belongs to; the host passes it on to those close enough to hear
-        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
         public void SpeakRpc(byte seq, byte[] frame, RpcParams q = default)
         {
-            if (q.Receive.SenderClientId != OwnerClientId || frame == null || frame.Length > 420 || Row.silenced || !HasPose) return; bool Gone(NetPlayer p) => p.Row.status is Status.Dead or Status.Out; bool quiet = RoomState.Instance.Info.Hunt && RoomState.Instance.Info.mode != GameMode.Sandbox && Gone(this); // in a hunt the dead only have each other to talk to
+            if (q.Receive.SenderClientId != OwnerClientId || frame == null || frame.Length > 420 || Row.silenced || !HasPose || !RoomState.Instance.guard.Fair(OwnerClientId, Guard.Kind.Voice, Time.time)) return; bool Gone(NetPlayer p) => p.Row.status is Status.Dead or Status.Out; bool quiet = RoomState.Instance.Info.Hunt && RoomState.Instance.Info.mode != GameMode.Sandbox && Gone(this); // in a hunt the dead only have each other to talk to
             foreach (NetPlayer o in All) if (o != this && !o.IsStray && o.HasPose && (!quiet || Gone(o)) && (o.Latest.head - Latest.head).sqrMagnitude < 26 * 26) HearRpc(seq, frame, RpcTarget.Single(o.OwnerClientId, RpcTargetUse.Temp));
         }
-        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable)] private void HearRpc(byte seq, byte[] frame, RpcParams to = default) => mouth.Receive(seq, frame);
+        [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)] private void HearRpc(byte seq, byte[] frame, RpcParams to = default) => mouth.Receive(seq, frame);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { All.Clear(); Mine = null; }
     }

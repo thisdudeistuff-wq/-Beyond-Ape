@@ -614,7 +614,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconCharge
+      name: IconBlade
       rect:
         serializedVersion: 2
         x: 16
@@ -628,8 +628,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 0ea8005b4e81ae69024981f84516686a
-      internalID: 795162661
+      spriteID: 558b57270add0e6c36e334a37533698a
+      internalID: 598680401
       vertices: []
       indices: 
       edges: []
@@ -656,7 +656,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconDark
+      name: IconCut
       rect:
         serializedVersion: 2
         x: 344
@@ -670,14 +670,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 1172273032df4db40383c52e50922942
-      internalID: 1854067885
+      spriteID: 148453e769bd1f3c25f10d698643b464
+      internalID: 1619533715
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconHowl
+      name: IconGrab
       rect:
         serializedVersion: 2
         x: 508
@@ -691,14 +691,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 5b5cfa267d1cbaad41cc071035563499
-      internalID: 854228515
+      spriteID: 5248a06c6818c96c9f098102518e6a30
+      internalID: 27588867
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconLeap
+      name: IconHook
       rect:
         serializedVersion: 2
         x: 672
@@ -712,8 +712,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 81b531d2a32f1ae3c0205cdd176ec0d8
-      internalID: 1021205911
+      spriteID: 67634dc95d98917482313ea6f5c210f9
+      internalID: 864665843
       vertices: []
       indices: 
       edges: []
@@ -740,7 +740,7 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconRage
+      name: IconPull
       rect:
         serializedVersion: 2
         x: 16
@@ -754,14 +754,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 94a57de6e5cbc4da1022f59e5e5499e9
-      internalID: 2055009473
+      spriteID: f40842dec4e9bf65dadbc803354f2fe9
+      internalID: 1678251827
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconSlam
+      name: IconPunch
       rect:
         serializedVersion: 2
         x: 180
@@ -775,14 +775,14 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: 971dca1f1dc5ce6d5fdd1ab00b7ceaf3
-      internalID: 94525291
+      spriteID: 2f4dcdf0be2ae468470c111c89b59000
+      internalID: 45308823
       vertices: []
       indices: 
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconVanish
+      name: IconThrow
       rect:
         serializedVersion: 2
         x: 344
@@ -796,29 +796,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: 0
       bones: []
-      spriteID: dcbf5aadcb6cae7510c35f1a1a9fa240
-      internalID: 1884318163
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
-      name: IconWhisper
-      rect:
-        serializedVersion: 2
-        x: 508
-        y: 60
-        width: 128
-        height: 128
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: de6f27888755b0a6027d03ec9f57111e
-      internalID: 1879732951
+      spriteID: e53b4fe0019ad347b9397bfe98378360
+      internalID: 1791791067
       vertices: []
       indices: 
       edges: []
@@ -1133,30 +1112,29 @@ TextureImporter:
       EdgeThin: 911702999
       IconAmber: 1481036045
       IconBack: 367336943
-      IconCharge: 795162661
+      IconBlade: 598680401
       IconCheck: 154328351
       IconClaw: 1570993397
       IconCross: 62251183
       IconCrown: 1903019529
-      IconDark: 1854067885
+      IconCut: 1619533715
       IconDoor: 1574344279
       IconDot: 1901547635
       IconFlag: 301013719
       IconGear: 1916395061
-      IconHowl: 854228515
-      IconLeap: 1021205911
+      IconGrab: 27588867
+      IconHook: 864665843
       IconLock: 1756438609
       IconMask: 891789351
       IconMic: 926146953
       IconMuted: 2103796233
       IconPeople: 1738298739
       IconPlus: 790737677
-      IconRage: 2055009473
+      IconPull: 1678251827
+      IconPunch: 45308823
       IconSkull: 1106824349
-      IconSlam: 94525291
       IconTape: 1882552975
-      IconVanish: 1884318163
-      IconWhisper: 1879732951
+      IconThrow: 1791791067
       ShapeCircle: 1233491439
       ShapeHexagon: 412516023
       ShapeSquare: 499946167

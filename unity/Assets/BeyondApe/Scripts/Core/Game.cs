@@ -10,15 +10,15 @@ namespace BeyondApe.Core
         None, Flicker, Blackout, Relight, Whisper, Phantom, Knock, Drag, Footsteps, Phone, Groan, Splash, Tannoy,
         Notice, Withdraw, Charge, Lost, Screech, Listen, Slam, Freeze, Stun, Smack, Arrive,
         Shatter, Clunk, Insert, Ready, PowerUp, Key, Denied, Valve, Burst, Lever, Release, Tone, Chime, YourTurn, Drain, Lift, Doors, Departing, Scald,
-        Turn, Howl, Leap, Dread, Mask, Reveal, Eyes, Loose, Rise,
-        Vanish, Appear, Murmur, Quake, Shaken, Rage, Shrug,
+        Turn, Mask, Reveal, Eyes, Loose, Rise, Shaken, Slipped, Snapped,
         Bowl, Pelt, Feat,
         Press, Cannon, Blast, Pad, PopIn, PopOut, Tidy, Full, Switch,
         Gloom, Approach, Cross, Prints, Mimic, Faces, Breath, Stare, Pound,
+        Latch, Batter, Splinter, Rip, Mended, Crash,
     }
-    public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad }
-    /// <summary>Body: a piece of somebody, or all of them.</summary>
-    public enum ItemKind : byte { Fuse, Canister, Idol, Bottle, Body }
+    public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad, Gate, Fusebox }
+    /// <summary>Body: a piece of somebody, or all of them. Barrels and crates are too heavy for anybody but a monster.</summary>
+    public enum ItemKind : byte { Fuse, Canister, Idol, Bottle, Body, Barrel, Crate }
     public enum ItemState : byte { Rest, Held, Air, Used }
     /// <summary>Held: in something's hands, and a friend can still knock it off. Dying: too late. Dead: a spirit that may come back. Lost: a spirit for good.</summary>
     public enum PlayerState : byte { Alive, Held, Dying, Dead, Escaped, Lost }
@@ -34,9 +34,9 @@ namespace BeyondApe.Core
         public int state;
         /// <summary>Position among its own kind (valve 0 to 3, pad 0 to 3, ...).</summary>
         public int index;
-        /// <summary>Breaker: fuses in. Keypad: digits typed. Digit: its number. Valve: its colour. Board: the order, as four decimal digits. Tape: which one. Shard and tape once taken: by whom. Remains: whose they are and what colour their fur was.</summary>
+        /// <summary>Breaker: fuses in. Keypad: digits typed. Digit: its number. Valve: its colour. Board: the order, as four decimal digits. Tape: which one. Shard and tape once taken: by whom. Remains: whose they are and what colour their fur was. Gate: a door or boards. Fusebox: the area it feeds.</summary>
         public int value;
-        /// <summary>Valve: how far it has been turned, 0 to 1.</summary>
+        /// <summary>Valve: how far it has been turned, 0 to 1. Gate: how badly it has been beaten up. Fusebox: how much of it has been mended.</summary>
         public float turn;
     }
 
@@ -58,7 +58,7 @@ namespace BeyondApe.Core
         /// <summary>For bodies: the part of it that is in the hand.</summary>
         public int part = Anywhere; public const int Anywhere = 255;
         /// <summary>The largest piece: where it lies is where its owner can be called back.</summary>
-        public bool main; internal List<Vector3> way; internal int last, struck, hops;
+        public bool main; internal Vector3 home; internal List<Vector3> way; internal int last, struck, hops;
     }
 
     [Serializable]
@@ -85,7 +85,15 @@ namespace BeyondApe.Core
         /// <summary>A beast has thrown somebody. Where they left its hands and how fast is all anybody needs to know.</summary>
         void Flung(int pid, int by, Vector3 from, Vector3 vel);
         /// <summary>They hit something, and lived.</summary>
-        void Landed(int pid, float speed);
+        void Landed(int pid, float speed, int health);
+        /// <summary>A monster hit somebody: with what, where on the body, where in the world, which way, and what is left of them. by is 0 when nobody did it.</summary>
+        void Struck(int by, int pid, Blow k, Grip where, Vector3 at, Vector3 way, int health);
+        /// <summary>The Goliath has thrown its hook. The start and the direction are all anybody needs.</summary>
+        void Hooked(int pid, int hand, Vector3 from, Vector3 dir);
+        /// <summary>The hook has somebody.</summary>
+        void Caught(int pid, int who);
+        /// <summary>The chain is on its way back, and this is how long until it can be thrown again.</summary>
+        void Unhooked(int pid, float wait);
         /// <summary>Nobody came. The next seconds are the same for everyone who can see it.</summary>
         void Killing(int pid, int monster);
         /// <summary>It is over, and this is where they fell. back is how long until they return by themselves, or 0 for never.</summary>
@@ -97,8 +105,8 @@ namespace BeyondApe.Core
         void RoleChanged(GamePlayer p);
         /// <summary>Which of the three monsters this player is, if they are one.</summary>
         BeastKind KindOf(int pid);
-        /// <summary>A beast used one of its powers and has to wait before the next time.</summary>
-        void PowerUsed(int pid, Power k, float wait);
+        /// <summary>A shapeshifter changed, and has to wait before the next time.</summary>
+        void MaskReady(int pid, float wait);
         void MonsterAppeared(Monster m);
         /// <summary>Sandbox only. A monster of the maps has been sent away.</summary>
         void MonsterGone(Monster m);
@@ -180,9 +188,9 @@ namespace BeyondApe.Core
             Put(EntityKind.Exit, All("exit")[0]);
             foreach (Marker m in All("shard")) Put(EntityKind.Shard, m);
             var ids = new List<int>(); for (int i = 0; i < Catalog.Tapes.Length; i++) if (Catalog.Tapes[i].map == map) ids.Add(i);
-            var spots = Shuffle(All("tape")); for (int i = 0; i < ids.Count && i < spots.Count; i++) Put(EntityKind.Tape, spots[i], 0, ids[i]);
+            var spots = Shuffle(Some("tape")); for (int i = 0; i < ids.Count && i < spots.Count; i++) Put(EntityKind.Tape, spots[i], 0, ids[i]);
 
-            if (Hunt) { Bottles(); StartHunt(beasts); return; }
+            if (Hunt) { Bottles(); StartPark(); StartHunt(beasts); return; }
             List<Marker> where;
             if (map == MapId.Baths) { var rest = new List<Marker>(All("item")); Marker first = rest[0]; rest.RemoveAt(0); where = Shuffle(rest).GetRange(0, Wanted - 1); where.Insert(0, first); } // the first idol always sinks
             else where = Spread(All("item"), Wanted);
@@ -287,11 +295,11 @@ namespace BeyondApe.Core
         public bool Take(int pid, int id, int hand, int part = Item.Anywhere)
         {
             if (id < 0 || id >= items.Count || hand < 0 || hand > 1 || !players.TryGetValue(pid, out GamePlayer p) || p.status != PlayerState.Alive) return false;
-            Item i = items[id]; if (i.state == ItemState.Held || i.state == ItemState.Used || i.kind != ItemKind.Body && !Acting(pid, out _)) return false;
+            Item i = items[id]; bool heavy = Gates.Heavy(i.kind); if (i.state == ItemState.Held || i.state == ItemState.Used || heavy && !Swinging(pid, out _) || !heavy && i.kind != ItemKind.Body && !Acting(pid, out _)) return false;
             Vector3 at = i.state == ItemState.Air && Time < i.lands ? p.hands[hand] : i.pos;
-            if (!Near(p.hands[hand], at, i.kind != ItemKind.Body ? 0.8f : i.state == ItemState.Air ? 9 : 1.9f)) return false; // a body is long, and nobody's lies in quite the same way
+            if (!Near(p.hands[hand], at, heavy ? 1.3f : i.kind != ItemKind.Body ? 0.8f : i.state == ItemState.Air ? 9 : 1.9f)) return false; // a body is long, and nobody's lies in quite the same way
             if (Full(pid, hand)) return false;
-            i.state = ItemState.Held; i.by = pid; i.hand = hand; i.part = part; i.way = null; host.ItemChanged(i); if (i.kind == ItemKind.Body && i.main) Warm(i.remains);
+            if (heavy) Nav.Bar(i.pos, 0, 0.7f, 0.7f, 0); i.state = ItemState.Held; i.by = pid; i.hand = hand; i.part = part; i.way = null; host.ItemChanged(i); if (i.kind == ItemKind.Body && i.main) Warm(i.remains);
             return true;
         }
 
@@ -309,14 +317,14 @@ namespace BeyondApe.Core
         /// <summary>Through the air it goes, and this is what happens where it comes down.</summary>
         private void Send(Item i, Vector3 at, Vector3 vel, int pid)
         {
-            bool body = i.kind == ItemKind.Body;
-            List<Vector3> way = body ? new List<Vector3>() : null; Vector3 land = ThrowPath(Nav.world, at, vel, out float t, out float speed, way, body ? Takedowns.Girth(i.piece) : 0.05f); if (body) land += Vector3.down * Takedowns.Girth(i.piece); i.way = way; i.last = pid; i.struck = 0;
+            bool body = i.kind == ItemKind.Body, heavy = Gates.Heavy(i.kind); float girth = heavy ? Gates.Girth : body ? Takedowns.Girth(i.piece) : 0.05f;
+            List<Vector3> way = body || heavy ? new List<Vector3>() : null; Vector3 land = ThrowPath(Nav.world, at, vel, out float t, out float speed, way, girth); if (body || heavy) land += Vector3.down * girth; i.way = way; i.last = pid; i.struck = 0;
             i.state = ItemState.Air; i.by = 0; i.from = at; i.vel = vel; i.pos = land; i.lands = Time + t; i.flight = t; i.yaw = Rand.Next() * 6; host.ItemChanged(i);
             float due = i.lands;
             After(t, () =>
             {
                 if (i.state != ItemState.Air || i.lands != due) return;
-                if (Hops(i, land)) return;
+                if (Hops(i, land)) return; if (heavy) { i.way = null; Crashed(i, land, speed); return; }
                 i.state = ItemState.Rest; i.way = null; if (body) { MakeNoise(land, Mathf.Clamp(speed * 0.09f, 0.1f, 0.8f), 0, NoiseKind.Item); host.ItemChanged(i); if (i.main) Warm(i.remains); return; }
                 float loud = Mathf.Min(1.1f, speed * 0.11f * (i.kind == ItemKind.Bottle ? 1.7f : 1));
                 if (loud > 0.12f) MakeNoise(land, loud, 0, NoiseKind.Item);
@@ -351,8 +359,8 @@ namespace BeyondApe.Core
         /// <summary>Work something in the map. v is the digit for a keypad, or how far a valve was turned.</summary>
         public void Use(int pid, int id, float v = 0)
         {
-            if (!Acting(pid, out GamePlayer p) || p.beast || id < 0 || id >= entities.Count) return;
-            Entity e = entities[id];
+            if (!Acting(pid, out GamePlayer p) || id < 0 || id >= entities.Count) return;
+            Entity e = entities[id]; if (p.beast && e.kind != EntityKind.Gate) return;      // a disguised monster opens doors like everybody else, and helps with nothing
             bool Close(float r) => Near(p.hands[0], e.pos, r) || Near(p.hands[1], e.pos, r) || Near(p.prey.head, e.pos, r);
             switch (e.kind)
             {
@@ -376,6 +384,8 @@ namespace BeyondApe.Core
                 case EntityKind.Valve: if (Close(1.1f)) TurnValve(pid, e, v); break;
                 case EntityKind.Lever: if (Close(1.1f)) PullLever(pid, e); break;
                 case EntityKind.Pad: if (Close(1.3f)) PressPad(pid, e); break;
+                case EntityKind.Gate: if (Close(e.size.x / 2 + 1.1f)) Swing(pid, e); break;
+                case EntityKind.Fusebox: if (Close(1.1f)) Mend(pid, p, e, v); break;
             }
         }
 
@@ -444,7 +454,7 @@ namespace BeyondApe.Core
         public void Hit(int pid, int monster, float speed)
         {
             if (!Acting(pid, out GamePlayer p) || monster < 0 || monster >= monsters.Count || speed < 2.2f) return;
-            Monster m = monsters[monster]; Vector3 c = m.pos + Vector3.up * (m.Height * 0.5f);
+            Monster m = monsters[monster]; Vector3 c = m.pos + Vector3.up * (m.Height * 0.5f); if (m is Beast) return; // nobody fights a player who is the monster
             if (Mathf.Min((p.hands[0] - c).magnitude, (p.hands[1] - c).magnitude) > m.Height * 0.5f + 0.7f) return;
             host.Cue(Fx.Smack, c); if (m.state == MonsterState.Grab) Interrupt(m, pid);
         }
@@ -466,12 +476,11 @@ namespace BeyondApe.Core
             p.restYaw = Angle.Wrap(m != null ? Angle.Towards(m.pos, p.restAt) + (Rand.Next() - 0.5f) : Rand.Next() * 6); host.Torn(p.pid, p.restAt, p.restYaw, p.end); MakeNoise(p.restAt, 0.7f, 0, NoiseKind.Machine);
         }
         /// <summary>A player who is the monster has pulled its hands apart.</summary>
-        /// <param name="slam">They were driven into the floor or a wall instead.</param>
-        public bool Pull(int pid, bool slam = false)
+        public bool Pull(int pid)
         {
             if (!players.TryGetValue(pid, out GamePlayer p) || !p.beast || p.body == null) return false; foreach (GamePlayer q in players.Values)
             {
-                if (q.heldBy != p.body || q.tornAt > 0) continue; if (slam) q.end = Takedown.Slam; if (q.status == PlayerState.Held && Time - q.heldAt >= Early) { Doom(q); Tear(q); return true; } if (q.status == PlayerState.Dying && Time - q.heldAt >= Takedowns.Soonest) { Tear(q); return true; }
+                if (q.heldBy != p.body || q.tornAt > 0) continue; if (q.status == PlayerState.Held && Time - q.heldAt >= Early) { Doom(q); Tear(q); return true; } if (q.status == PlayerState.Dying && Time - q.heldAt >= Takedowns.Soonest) { Tear(q); return true; }
             }
             return false;
         }
@@ -501,7 +510,7 @@ namespace BeyondApe.Core
         /// <summary>Alive again: beside whoever called them, or at the way in when nobody did.</summary>
         private void Return(GamePlayer q, int by)
         {
-            q.status = PlayerState.Alive; q.backAt = 0; Entity e = q.remains; q.remains = null; if (e != null && e.state != 1 && e.state != 2) { Changed(e, by != 0 ? 2 : 1); if (by != 0) Gather(e.id); } // called back, they are whole again; alone, they start over and this stays as a warning
+            q.status = PlayerState.Alive; q.health = Whole; q.backAt = 0; Entity e = q.remains; q.remains = null; if (e != null && e.state != 1 && e.state != 2) { Changed(e, by != 0 ? 2 : 1); if (by != 0) Gather(e.id); } // called back, they are whole again; alone, they start over and this stays as a warning
             Vector3 at; float yaw;
             if (by != 0 && e != null) { at = e.pos; yaw = players.TryGetValue(by, out GamePlayer p) ? Angle.Towards(at, p.prey.head) : e.yaw; } else { List<Marker> s = All("spawn"); Marker m = s[Mathf.Max(0, q.pid - 1) % s.Count]; at = m.pos; yaw = m.yaw; }
             host.Returned(q.pid, by, at + Vector3.up * 0.75f, yaw);
@@ -559,8 +568,8 @@ namespace BeyondApe.Core
             for (int n = 0; n < noises.Count; n++) { Noise q = noises[n]; foreach (Monster m in monsters) if (!m.gone) m.Hear(q); }
             noises.Clear();
             foreach (GamePlayer p in players.Values) p.prey.free = p.status == PlayerState.Alive && !p.ghost && p.prey.head.y > -40;
-            foreach (Monster m in monsters) if (!m.gone && (m is Beast || m.Busy || !Has(SandFlag.Still))) m.Tick(dt); else m.speed = 0; foreach (Item i in items) if (i.kind == ItemKind.Body && i.state == ItemState.Air && Time < i.lands) Pelt(i);
-            foreach (GamePlayer p in new List<GamePlayer>(players.Values)) { TickPlayer(p); if (Over) return; }
+            foreach (Monster m in monsters) if (!m.gone && (m is Beast || m.Busy || !Has(SandFlag.Still))) m.Tick(dt); else m.speed = 0; foreach (Item i in items) if (i.state == ItemState.Air && Time < i.lands) { if (i.kind == ItemKind.Body) Pelt(i); else if (Gates.Heavy(i.kind)) Crush(i); }
+            foreach (GamePlayer p in new List<GamePlayer>(players.Values)) { if (Hunt && !p.beast) Recover(p, dt); TickPlayer(p); if (Over) return; }
 
             if (liftAt > 0 && !doorOpen && Time >= liftAt) { doorOpen = true; Entity x = First(EntityKind.Exit); Changed(x, 1); host.Cue(Fx.Doors, x.pos); Goal(); }
             if (doorOpen && TickLift()) return;

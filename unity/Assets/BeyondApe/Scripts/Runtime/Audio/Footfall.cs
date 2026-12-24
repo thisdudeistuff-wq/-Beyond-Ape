@@ -54,7 +54,7 @@ namespace BeyondApe
                 if (air && fell < -2.2f) Footfall.Land(Footfall.Under(p.head, at), at, -fell, who); else Footfall.Step(Footfall.Under(p.head, at), at, Mathf.Max(0.6f, handSpeed[i]), fast, who, false);
             }
             if (any) { if (p.velocity.y > 2.6f && high < 0.5f) { Footfall.Jump(Footfall.Under(p.head, p.head + Vector3.down * 0.9f), p.head + Vector3.down * (0.6f * size), p.velocity.y, who); high = 1; } air = false; fell = 0; } else { air = true; fell = Mathf.Min(fell, p.velocity.y); } if (p.velocity.y < 0.5f) high = 0;
-            if (pant != null && who?.breath != pants) Quiet(); if (who != null) { pants = who.breath; pant ??= Sound.Loop(pants, p.head, 0, 2.2f, Mathf.Clamp(who.carry * 0.5f, 10, 32), 0.6f); breath += ((0.45f + Mathf.Clamp01(fast / 6) * 0.45f) * Mathf.Clamp(who.loud, 0.5f, 1.2f) * (1 - body.faint * 0.8f) - breath) * Mathf.Min(1, dt * 2); pant.pos = p.head; pant.gain = breath; pant.rate = 0.92f + Mathf.Clamp01(fast / 6) * 0.25f; } else Quiet();
+            if (pant != null && who?.breath != pants) Quiet(); if (who != null) { pants = who.breath; pant ??= Sound.Loop(pants, p.head, 0, 2.2f, Mathf.Clamp(who.carry * 0.5f, 10, 32), 0.6f); breath += ((0.45f + Mathf.Clamp01(fast / 6) * 0.45f) * Mathf.Clamp(who.loud, 0.5f, 1.2f) - breath) * Mathf.Min(1, dt * 2); pant.pos = p.head; pant.gain = breath; pant.rate = 0.92f + Mathf.Clamp01(fast / 6) * 0.25f; } else Quiet();
         }
         /// <summary>Their hands leave prints too.</summary>
         private static void Print(in BodyPose p, int i, Vector3 at, float size, ApeBody body)

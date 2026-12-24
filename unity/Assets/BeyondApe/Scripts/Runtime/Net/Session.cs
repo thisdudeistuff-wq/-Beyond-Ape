@@ -27,7 +27,7 @@ namespace BeyondApe
         public static Session Instance { get; private set; }
 
         [Tooltip("Spawned by the host: the player list, leader controls and match flow.")] public NetworkObject roomPrefab;
-        public const string Version = "5";
+        public const string Version = "7";
         /// <summary>This player would like to be the monster in the hunt they are going to.</summary>
         public static bool WantsBeast { get; set; }
 
@@ -67,7 +67,7 @@ namespace BeyondApe
                 try
                 {
                     var o = new InitializationOptions(); o.SetProfile("ape" + ((uint)Application.dataPath.GetHashCode()).ToString("x8")); Task t = SignIn(o); if (await Task.WhenAny(t, Task.Delay(9000)) != t) throw new TimeoutException("Signing in took too long.");
-                    await t; Online = true;
+                    await t; Online = true; await Task.WhenAny(Bank.SignedIn(), Task.Delay(4000));
                 }
                 catch (Exception e) when (e is ServicesInitializationException || e is RequestFailedException || e is TimeoutException) { Debug.LogWarning("Playing on the local network only: " + e.Message); OfflineReason = "Can't reach the internet. Codes work on this Wi-Fi."; }
             }

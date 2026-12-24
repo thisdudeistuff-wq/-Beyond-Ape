@@ -156,7 +156,7 @@ namespace BeyondApe
         {
             if (!d || !L || !P) return; bool chased = P.held; float near = 99; Vector3 at = Vector3.zero; bool hunting = false; int me = RoomState.Instance.MySeat;
             foreach (MonsterActor m in MonsterActor.All) { if (m.Hidden) continue; float r = (m.transform.position - P.Head).magnitude; if (m.State.state == MonsterState.Chase && (m.State.target == me || r < 9) || r < 5) chased = true; if (r < near) { near = r; at = m.transform.position; hunting = m.State.state == MonsterState.Chase; } }
-            foreach (NetPlayer q in NetPlayer.All) { if (!q.HasShown || !q.Row.Shows || q.body.faint > 0.2f || q.Local) continue; float r = (q.Shown.head - P.Head).magnitude; if (r < near) { near = r; at = q.Shown.head + Vector3.down; hunting = true; } }
+            foreach (NetPlayer q in NetPlayer.All) { if (!q.HasShown || !q.Row.Shows || q.Local) continue; float r = (q.Shown.head - P.Head).magnitude; if (r < near) { near = r; at = q.Shown.head + Vector3.down; hunting = true; } }
             if (chased && (running.Count > 0 || figure) && !rolling) Calm();
             // The light does not like it either. It gets darker where a monster stands, so you can see it coming without seeing it.
             aura = Mathf.MoveTowards(aura, near < 30 ? Soft ? 0.25f : hunting ? 0.38f : 0.55f : 0, dt * 0.8f); if (near < 30) auraAt = (auraAt - at).sqrMagnitude > 36 ? at : Vector3.Lerp(auraAt, at, Mathf.Min(1, dt * 8)); L.Dark(Level.Aura, auraAt + Vector3.up * 1.3f, 5.6f, aura);

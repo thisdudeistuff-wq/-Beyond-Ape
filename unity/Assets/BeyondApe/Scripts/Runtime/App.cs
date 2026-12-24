@@ -109,7 +109,7 @@ namespace BeyondApe
         public void Depart(string scene)
         {
             MapInfo m = null; int id = 0; for (int i = 0; i < Catalog.Maps.Length; i++) if (Catalog.Maps[i].scene == scene) { m = Catalog.Maps[i]; id = i; }
-            if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
+            if (scene == Catalog.Park.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sanctuary, Catalog.Park.title); return; } if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
         }
         private void Away() { HuntPlan? h = session.Going; if (h.HasValue) { Sound.Ui("depart", 0.9f); Travel(h.Value.map, h.Value.mode == GameMode.Sandbox ? Catalog.Ground.title : Catalog.Modes[(int)h.Value.mode].title); } else Travel(RandomMap(), "Beyond Ape"); }
         private void Travel(MapId show, string title) { Proving.Reset(); if ((int)show >= Catalog.Maps.Length) show = RandomMap(); if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
@@ -189,7 +189,7 @@ namespace BeyondApe
         {
             Rescue(Time.unscaledDeltaTime);
             HandControls L = rig.controls[0], R = rig.controls[1], menu = Settings.Data.leftMenu ? L : R, other = Settings.Data.leftMenu ? R : L; DeskControls desk = rig.Desk; mic.pushed = other.low || desk.talk; if (!There) return;
-            Expedition.Tick(Time.deltaTime); if (Hunter.Shows) { if (menu.lowDown || desk.menuDown && !rig.InHeadset) wrist.Toggle(); return; } // a beast has no lamp: those buttons are its powers
+            Expedition.Tick(Time.deltaTime); if (Hunter.Shows) { if (menu.lowDown || desk.menuDown && !rig.InHeadset) wrist.Toggle(); return; } // a monster has no lamp and needs none
             if (L.highDown || R.highDown || desk.lampDown && !rig.InHeadset) { rig.torch = !rig.torch; gloom = -60; Sound.Ui("torch", 0.8f); } if (menu.lowDown || desk.menuDown && !rig.InHeadset) { if (!rig.InHeadset) vote.Close(); wrist.Toggle(); }
         }
 
@@ -259,7 +259,7 @@ namespace BeyondApe
             switch (kind)
             {
                 case "dark": Sound.Layer("a_dark", 0.8f * q); break; case "red": Sound.Layer("a_red", 0.8f * q); break; case "den": Sound.Layer("a_red", 0.55f * q); Sound.Layer("a_dark", 0.35f * q); break; case "shaft": Sound.Layer("a_shaft", 0.8f * q); break; case "drip": Sound.Layer("a_drip", 0.7f * q); Sound.Layer("a_dark", 0.25f * q); break;
-                case "machine": Sound.Layer("a_machine", 0.6f * q); break; case "pipes": Sound.Layer("a_pipes", 0.7f * q); break; case "boiler": Sound.Layer("a_boiler", 0.8f * q); break; case "baths": { float vast = Mathf.InverseLerp(150, 1500, Sound.Room.volume); Sound.Layer("a_pool", (0.55f + 0.35f * vast) * q); Sound.Layer("a_baths", 0.30f * q); Sound.Layer("a_vast", 0.75f * vast * q); break; } case "steam": Sound.Layer("a_steam", 0.5f * q); Sound.Layer("a_pool", 0.35f * q); break;
+                case "machine": Sound.Layer("a_machine", 0.6f * q); break; case "night": Sound.Layer("a_night", 0.75f * q); break; case "pipes": Sound.Layer("a_pipes", 0.7f * q); break; case "boiler": Sound.Layer("a_boiler", 0.8f * q); break; case "baths": { float vast = Mathf.InverseLerp(150, 1500, Sound.Room.volume); Sound.Layer("a_pool", (0.55f + 0.35f * vast) * q); Sound.Layer("a_baths", 0.30f * q); Sound.Layer("a_vast", 0.75f * vast * q); break; } case "steam": Sound.Layer("a_steam", 0.5f * q); Sound.Layer("a_pool", 0.35f * q); break;
                 case "nook": Sound.Layer("a_nook", 0.55f * q); break; case "lobby": Sound.Layer("a_lobby", 0.6f * q); break; case "shop": Sound.Layer("a_lobby", 0.35f * q); break; case "portal": Sound.Layer("a_lobby", 0.35f * q); Sound.Layer("a_dark", 0.22f * q); break; default: Sound.Layer("a_hum", 0.55f * q); break;
             }
         }

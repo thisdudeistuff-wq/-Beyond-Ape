@@ -24,6 +24,8 @@ namespace BeyondApe.Core
         private readonly float zoneCell;
         /// <summary>Extra step cost close to walls, so monsters take corridors down the middle.</summary>
         private readonly byte[] wall;
+        /// <summary>What it costs on top of that to go through here just now: a shut door, or something heavy that somebody has put down.</summary>
+        private readonly byte[] bars;
         private readonly List<int> cells = new List<int>();
         private readonly float[] g, f;
         private readonly int[] from;
@@ -38,7 +40,7 @@ namespace BeyondApe.Core
             this.world = world; this.nx = nx; this.nz = nz; this.step = step; this.nav = nav;
             this.zoneNx = zoneNx; this.zoneNz = zoneNz; this.zoneCell = zoneCell; this.zones = zones; this.bottom = bottom;
             int n = nx * nz;
-            g = new float[n]; f = new float[n]; from = new int[n]; mark = new uint[n]; shut = new uint[n]; wall = new byte[n];
+            g = new float[n]; f = new float[n]; from = new int[n]; mark = new uint[n]; shut = new uint[n]; wall = new byte[n]; bars = new byte[n];
             for (int c = 0; c < n; c++)
             {
                 if (nav[c] == 0) continue;
@@ -87,6 +89,15 @@ namespace BeyondApe.Core
         }
 
         public bool Sees(Vector3 a, Vector3 b) => world.Sees(a, b);
+
+        /// <summary>Forget everything that stood in the way in the last round.</summary>
+        public void Clear() => Array.Clear(bars, 0, bars.Length);
+        /// <summary>Make a patch of floor dearer to walk on, or with 0 like any other again. It is as wide and as deep as a doorway that is turned by yaw.</summary>
+        public void Bar(Vector3 at, float yaw, float wide, float deep, int cost)
+        {
+            float r = Mathf.Max(wide, deep) * 0.71f + step, s = Mathf.Sin(yaw), c = Mathf.Cos(yaw); int x0 = Mathf.Max(0, Mathf.FloorToInt((at.x - r) / step)), x1 = Mathf.Min(nx - 1, Mathf.FloorToInt((at.x + r) / step)), z0 = Mathf.Max(0, Mathf.FloorToInt((at.z - r) / step)), z1 = Mathf.Min(nz - 1, Mathf.FloorToInt((at.z + r) / step));
+            for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) { float dx = (x + 0.5f) * step - at.x, dz = (z + 0.5f) * step - at.z; if (Mathf.Abs(dx * c - dz * s) <= wide / 2 && Mathf.Abs(dx * s + dz * c) <= deep / 2) bars[z * nx + x] = (byte)Mathf.Clamp(cost, 0, 255); }
+        }
 
         private float Guess(int c, int ex, int ez)
         {
@@ -148,7 +159,7 @@ namespace BeyondApe.Core
                     if (!Open(X, Z) || (k > 3 && (!Open(X, z) || !Open(x, Z)))) continue;
                     int n = Z * nx + X;
                     if (shut[n] == run || Math.Abs(nav[n] - nav[c]) > 11) continue;
-                    float w = g[c] + (k > 3 ? 1.414f : 1f) + wall[n] * 0.35f + (cost != null ? cost(n) : 0f);
+                    float w = g[c] + (k > 3 ? 1.414f : 1f) + wall[n] * 0.35f + bars[n] + (cost != null ? cost(n) : 0f);
                     if (mark[n] == run && w >= g[n]) continue;
                     g[n] = w; f[n] = w + Guess(n, ex, ez); mark[n] = run; from[n] = c; Push(n);
                 }
@@ -183,7 +194,7 @@ namespace BeyondApe.Core
             for (int i = 1; i < n; i++)
             {
                 int X = Mathf.RoundToInt(x0 + (x1 - x0) * i / (float)n), Z = Mathf.RoundToInt(z0 + (z1 - z0) * i / (float)n), c = Z * nx + X;
-                if (nav[c] == 0 || wall[c] > 2) return false;
+                if (nav[c] == 0 || wall[c] > 2 || bars[c] > 20) return false;
             }
             return true;
         }

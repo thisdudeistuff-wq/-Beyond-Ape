@@ -20,8 +20,8 @@ def rotz(a): c, s = math.cos(a), math.sin(a); return np.array([[c, -s, 0], [s, c
 
 class Patch:
     """A connected bit of surface that gets one rectangular lightmap chart."""
-    __slots__ = ('mat', 'P', 'N', 'UV', 'L', 'I', 'size', 'zone', 'lm')
-    def __init__(s, mat, P, N, UV, L, I, size, zone): s.mat, s.P, s.N, s.UV, s.L, s.I, s.size, s.zone = mat, np.asarray(P, 'f8'), np.asarray(N, 'f8'), np.asarray(UV, 'f8'), np.asarray(L, 'f8'), np.asarray(I, 'i4'), size, zone
+    __slots__ = ('mat', 'P', 'N', 'UV', 'L', 'I', 'size', 'zone', 'lm', 'C')
+    def __init__(s, mat, P, N, UV, L, I, size, zone, C=None): s.C = C; s.mat, s.P, s.N, s.UV, s.L, s.I, s.size, s.zone = mat, np.asarray(P, 'f8'), np.asarray(N, 'f8'), np.asarray(UV, 'f8'), np.asarray(L, 'f8'), np.asarray(I, 'i4'), size, zone
 
 class Level:
     def __init__(s, name, uvscale):
@@ -223,9 +223,13 @@ class Plan:
                 k = s.H.get((i, j)); k = k if (a and b) else ('wall' if (a or b) else None)
                 if k: yield 'H', i, j, k
 
+    @staticmethod
+    def look(zones, z, behind):
+        """How a wall looks from room z. Out of doors that depends on the building it belongs to: `facade` maps what is behind the wall to other values."""
+        Z = zones.get(z); F = Z and Z.get('facade'); return {**Z, **F.get(behind, F.get(0, {}))} if F else Z
     def build(s, L, zones, t=.22, ceil=True):
         """zones: id -> dict(h, wall, floor, ceil, wsurf, fsurf, base, floor_y)."""
-        c = s.c; L.zone_at = lambda x, z, y=0: s.zone(x, z); solids = []; openings = []; s.jambs = {}
+        s.t = t; c = s.c; L.zone_at = lambda x, z, y=0: s.zone(x, z); solids = []; openings = []; s.jambs = {}
         for ax, i, j, k in s.edges():
             p = A(i * c, 0, j * c); d = A(0, 0, c) if ax == 'V' else A(c, 0, 0)
             def seg(a, b): q0, q1 = p + d * a, p + d * b; return sbox(min(q0[0], q1[0]) - t / 2, min(q0[2], q1[2]) - t / 2, max(q0[0], q1[0]) + t / 2, max(q0[2], q1[2]) + t / 2)
@@ -255,7 +259,7 @@ class Plan:
         if l < 1e-3: return
         d /= l; out = A(d[1], -d[0]); cuts = [0.0]; n = max(1, int(l / .1)); prev = None
         for k in range(n):
-            q = a + d * l * (k + .5) / n + out * .15; z = s.zone(q[0], q[1])
+            q = a + d * l * (k + .5) / n + out * .15; z = s.zone(q[0], q[1]); w = q - out * (.3 + s.t); z = (z, s.zone(w[0], w[1]) if (zones.get(z) or {}).get('facade') else 0)
             if prev is not None and z != prev[0]: cuts.append(l * k / n)
             if prev is None or z != prev[0]: prev = (z,); cuts.append(('z', z))
         spans = []; cur = None; start = 0.0
@@ -264,7 +268,7 @@ class Plan:
             else: spans.append((start, e, cur)); start = e
         spans.append((start, l, cur))
         for s0, s1, z in spans:
-            Z = zones.get(z)
+            z, bh = z or (0, 0); Z = s.look(zones, z, bh)
             if not Z or s1 - s0 < .02: continue
             h = Z['h'] if y1 is None else min(y1, Z['h']); lo = max(y0, 0) + (Z.get('floor_y', 0) if y0 == 0 else 0)
             if h <= lo: continue
@@ -282,7 +286,7 @@ class Plan:
     def _opening(s, L, zones, ax, p, d, g, top, sill, k, t):
         o = A(1, 0, 0) if ax == 'V' else A(0, 0, 1); dn = norm(d); a = p + d * g; b = p + d * (1 - g)
         for sg in (-1, 1):
-            q = (a + b) / 2 + o * sg * .3; z = s.zone(q[0], q[2]); Z = zones.get(z)
+            q = (a + b) / 2 + o * sg * .3; w = (a + b) / 2 - o * sg * .3; z = s.zone(q[0], q[2]); Z = s.look(zones, z, s.zone(w[0], w[2]))
             if not Z: continue
             e = [a, b] if (np.cross(b - a, A(0, 1, 0)) @ (o * sg)) > 0 else [b, a]; off = o * sg * t / 2; trim = Z.get('trim', 'paint_white')
             fy = Z.get('floor_y', 0); low = Z.get('panel', Z['wall']) if k == 'half' else Z['wall']
@@ -331,7 +335,9 @@ class Plan:
                 for i in range(s.nx - di):
                     a, b = int(s.z[j, i]), int(s.z[j + dj, i + di])
                     if not a or not b or a == b or zid != a: continue
-                    ZA, ZB = L.zdefs[a], L.zdefs[b]; key = (i + 1, j) if di else (i, j + 1)
+                    ZA, ZB = L.zdefs[a], L.zdefs[b]
+                    if ZA.get('facade') or ZB.get('facade'): continue      # out of doors: whoever leaves such a gap frames it too
+                    key = (i + 1, j) if di else (i, j + 1)
                     if (s.V if di else s.H).get(key) in ('wall',): continue
                     p = A(key[0] * c, 0, key[1] * c); e = A(0, 0, c) if di else A(c, 0, 0); o = A(1, 0, 0) if di else A(0, 0, 1)
                     lo, hi, tall, sg = (ZA['h'], ZB['h'], b, 1) if ZA['h'] < ZB['h'] else (ZB['h'], ZA['h'], a, -1)

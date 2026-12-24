@@ -17,17 +17,17 @@ namespace BeyondApe
         public Vector3 head, left, right, velocity; public Quaternion headRot, leftRot, rightRot; public float c0, c1, c2, c3; public float voice; public PoseFlags flags;
     }
 
-    /// <summary>One pose on the wire: 44 bytes, millimetre positions.</summary>
+    /// <summary>One pose on the wire: 45 bytes, positions in steps of 2 mm. Every map has to fit between -Base and Span - Base metres: the Sanctuary is 96 m wide.</summary>
     public struct PosePacket : INetworkSerializable
     {
-        public ushort time, hx, hy, hz; public short lx, ly, lz, rx, ry, rz; public uint hq, lq, rq; public sbyte vx, vy, vz; public byte c0, c1, c2, c3, voice, flags;
-        private const float Span = 80f, Base = 8f, Arm = 4000f, Speed = 5f;
+        public ushort time, hx, hy, hz; public short lx, ly, lz, rx, ry, rz; public uint hq, lq, rq; public sbyte vx, vy, vz; public byte c0, c1, c2, c3, voice; public ushort flags;
+        private const float Span = 131.07f, Base = 16f, Arm = 4000f, Speed = 5f;
 
         public PosePacket(in BodyPose p, ushort time)
         {
             this.time = time; hx = P(p.head.x); hy = P(p.head.y); hz = P(p.head.z); lx = A(p.left.x - p.head.x); ly = A(p.left.y - p.head.y); lz = A(p.left.z - p.head.z); rx = A(p.right.x - p.head.x); ry = A(p.right.y - p.head.y); rz = A(p.right.z - p.head.z);
             Quaternion a = p.headRot, b = p.leftRot, c = p.rightRot; hq = QuaternionCompressor.CompressQuaternion(ref a); lq = QuaternionCompressor.CompressQuaternion(ref b); rq = QuaternionCompressor.CompressQuaternion(ref c);
-            vx = S(p.velocity.x); vy = S(p.velocity.y); vz = S(p.velocity.z); c0 = U(p.c0); c1 = U(p.c1); c2 = U(p.c2); c3 = U(p.c3); voice = U(p.voice); flags = (byte)p.flags;
+            vx = S(p.velocity.x); vy = S(p.velocity.y); vz = S(p.velocity.z); c0 = U(p.c0); c1 = U(p.c1); c2 = U(p.c2); c3 = U(p.c3); voice = U(p.voice); flags = (ushort)p.flags;
         }
         private static ushort P(float v) => (ushort)Mathf.Clamp(Mathf.RoundToInt((v + Base) / Span * 65535f), 0, 65535);
         private static float P(ushort v) => v / 65535f * Span - Base;
@@ -83,8 +83,10 @@ namespace BeyondApe
     /// <summary>What a player says about themselves when they arrive or change something.</summary>
     public struct Introduction : INetworkSerializable
     {
-        public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party; public bool wants; public BeastKind kind;
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); s.SerializeValue(ref wants); s.SerializeValue(ref kind); }
+        /// <summary>Shows, without giving anything away, that this really is the account it says it is. The account server can tell.</summary>
+        public FixedString64Bytes proof; public FixedString64Bytes id, name; public FixedString128Bytes look; public ushort level, escapes; public FixedString32Bytes party; public bool wants; public BeastKind kind;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref proof); s.SerializeValue(ref id); s.SerializeValue(ref name); s.SerializeValue(ref look); s.SerializeValue(ref level); s.SerializeValue(ref escapes); s.SerializeValue(ref party); s.SerializeValue(ref wants); s.SerializeValue(ref kind); }
+        public bool Same(in Introduction o) => proof == o.proof && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && party == o.party && wants == o.wants && kind == o.kind;
     }
 
     public struct EntityNet : INetworkSerializable, IEquatable<EntityNet>

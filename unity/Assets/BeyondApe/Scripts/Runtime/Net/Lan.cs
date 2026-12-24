@@ -82,7 +82,7 @@ namespace BeyondApe
                     if (Time.realtimeSinceStartup >= again) { again = Time.realtimeSinceStartup + 0.25f; foreach (IPEndPoint e in to) Send(mouth, Ask + code, e); }
                     while (Read(mouth, out string s, out IPEndPoint who))
                     {
-                        if (!s.StartsWith(Tell, StringComparison.Ordinal)) continue; string[] p = s.Substring(Tell.Length).Split('|'); if (p.Length < 7 || !ushort.TryParse(p[1], out ushort port) || !int.TryParse(p[2], out int n) || !byte.TryParse(p[5], out byte mode) || mode >= Core.Catalog.Modes.Length || !byte.TryParse(p[6], out byte map) || map > (byte)Core.MapId.Sandbox) continue;
+                        if (!s.StartsWith(Tell, StringComparison.Ordinal)) continue; string[] p = s.Substring(Tell.Length).Split('|'); if (p.Length < 7 || !ushort.TryParse(p[1], out ushort port) || !int.TryParse(p[2], out int n) || !byte.TryParse(p[5], out byte mode) || mode >= Core.Catalog.Modes.Length || !byte.TryParse(p[6], out byte map) || map > (byte)Core.MapId.Sanctuary) continue;
                         if (code != "*" && p[0] != code || found.Exists(f => f.code == p[0])) continue; found.Add(new Found { address = who.Address.ToString(), code = Core.Words.Code(p[0]), port = port, count = n, open = p[3] == "1", busy = p[4] == "1", mode = (Core.GameMode)mode, map = (Core.MapId)map });
                     }
                     await Task.Yield();

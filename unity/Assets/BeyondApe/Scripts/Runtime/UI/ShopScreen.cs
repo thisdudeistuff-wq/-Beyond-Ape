@@ -34,7 +34,7 @@ namespace BeyondApe
         protected override void OnDisable() { base.OnDisable(); Turned -= Dirty; Undress(); }
         protected override void Draw()
         {
-            int coins = Profile.Data.coins, level = Profile.Level; Look look = Profile.Look; Put(amber, coins.ToString());
+            int coins = Profile.Data.amber, level = Profile.Level; Look look = Profile.Look; Put(amber, coins.ToString());
             for (int i = 0; i < cells.Length; i++) { Cosmetic q = Catalog.Cosmetics[i]; WareCell w = cells[i]; bool have = Profile.Owns(q.id); w.cell.Chosen = i == Picked; w.tick.enabled = have; w.amber.enabled = !have; Put(w.state, have ? look[q.slot] == q.id ? "Wearing" : "Owned" : q.price.ToString()); w.state.color = have ? Palette.Good : coins >= q.price ? Palette.Text : Palette.Bad; Put(w.level, !have && level < q.level ? "Lv " + q.level : ""); }
             Cosmetic c = Catalog.Cosmetics[Picked]; bool own = Profile.Owns(c.id), on = look[c.slot] == c.id; picture.sprite = Library.Active.Image("wear_" + c.id); Put(title, c.name); Put(where, Where[(int)c.slot]); Put(blurb, c.blurb); cost.SetActive(!own); Put(price, c.price.ToString()); price.color = coins >= c.price ? Palette.Accent : Palette.Bad; Put(missing, own ? "" : level < c.level ? $"Unlocks at level {c.level}" : coins < c.price ? $"{c.price - coins} more amber needed" : ""); buy.Text = own ? on ? "Take off" : "Wear it" : "Buy"; buy.Usable = own || coins >= c.price && level >= c.level;
         }

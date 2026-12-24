@@ -32,7 +32,7 @@ namespace BeyondApe
         private void Make(EntityNet e)
         {
             if (e.kind == EntityKind.Exit) { if (lift) lift.Set(e.state != 0, true); return; } if (e.kind == EntityKind.Steam) { SteamVent v = SteamVent.Find(e.index); if (v) v.On = e.state == 1; return; }
-            string id = e.kind == EntityKind.Socket ? d.Map == MapId.Baths ? "socket_idol" : "socket_canister" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponentInChildren<PuzzlePart>(true); parts[e.id] = p; p.Bind(d, e); if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
+            string id = e.kind == EntityKind.Gate ? (e.value == Gates.Boards ? "boards" : "door") + (e.size.x > 1.5f ? "_wide" : "") : e.kind == EntityKind.Socket ? d.Map == MapId.Baths ? "socket_idol" : "socket_canister" : e.kind.ToString().ToLowerInvariant(); PuzzlePart p = Instantiate(Library.Active.Prop(id), e.pos, Quaternion.Euler(0, e.yaw * Mathf.Rad2Deg, 0), transform).GetComponentInChildren<PuzzlePart>(true); parts[e.id] = p; p.Bind(d, e); if (p is KeypadPart k) keypad = k; else if (p is TonePad t) pads[e.index] = t;
         }
         /// <summary>Something that was not here when the round began.</summary>
         public void Add(EntityNet e) { if (!parts.ContainsKey(e.id)) Make(e); }

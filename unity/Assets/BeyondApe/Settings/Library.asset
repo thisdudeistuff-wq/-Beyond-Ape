@@ -74,6 +74,20 @@ MonoBehaviour:
     prefab: {fileID: 1649027714185482906, guid: aea908e01035ee4f878c3a02c46f4c1b, type: 3}
   - id: bottle
     prefab: {fileID: 4539040759567094150, guid: 6cd3643fbf7b1e221a468391387965c1, type: 3}
+  - id: door
+    prefab: {fileID: 4467682398209467667, guid: e18c31920945a9c0f6a8af48eeec2c30, type: 3}
+  - id: door_wide
+    prefab: {fileID: 1848845350822430713, guid: 390db003c9957ebd79a25f24e963b9d3, type: 3}
+  - id: boards
+    prefab: {fileID: 4303660464929662094, guid: 1173e355e97a722d8bf980b94e3754cd, type: 3}
+  - id: boards_wide
+    prefab: {fileID: 1747583192376736315, guid: 0bb741bf8cba4c2e09351dfce32e0ce0, type: 3}
+  - id: fusebox
+    prefab: {fileID: 3856874776107859778, guid: 367068579c38bdbc519d2864bef2fae2, type: 3}
+  - id: barrel
+    prefab: {fileID: 4150008467820397473, guid: c3f3b925b19b6c7e989f8a2d9627f88a, type: 3}
+  - id: crate
+    prefab: {fileID: 2190377751146172267, guid: 909c4741116b586e8271cb4e0c91802e, type: 3}
   - id: torn_whole
     prefab: {fileID: 1246703017773797847, guid: fd3ac9ae4a0d54bba5b66ba586b77684, type: 3}
   - id: torn_head

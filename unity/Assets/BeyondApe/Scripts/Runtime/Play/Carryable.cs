@@ -48,7 +48,8 @@ namespace BeyondApe
         public float Fastest(bool beast) => Game.Reach(kind, Net.piece, beast);
 
         private void Fly(Vector3 at, Vector3 vel, bool restart) { path.Clear(); path.Add(at); Game.ThrowPath(PhysicsWorld.Instance, at, vel, out _, out _, path); flying = true; if (restart) t0 = Time.time; }
-        private void Settle(Vector3 at) { transform.SetPositionAndRotation(at + Vector3.up * restHeight, Quaternion.Euler(0, Net.yaw * Mathf.Rad2Deg, 0) * (liesDown ? Turn.Z(Mathf.PI / 2) : Quaternion.identity)); }
+        /// <summary>Come to rest on the floor there.</summary>
+        protected virtual void Settle(Vector3 at) { transform.SetPositionAndRotation(at + Vector3.up * restHeight, Quaternion.Euler(0, Net.yaw * Mathf.Rad2Deg, 0) * (liesDown ? Turn.Z(Mathf.PI / 2) : Quaternion.identity)); }
         private void Hold(Vector3 palm, Quaternion q, int hand, float dt)
         {
             holdK = Mathf.Min(1, holdK + dt * 7); Vector3 to = palm + q * (Palm[hand] * palmGap + new Vector3(0, drop, 0.012f)); transform.position = holdK < 1 ? Vector3.Lerp(from, to, holdK * (2 - holdK)) : to; transform.rotation = Quaternion.Slerp(transform.rotation, q, Mathf.Min(1, dt * 18));

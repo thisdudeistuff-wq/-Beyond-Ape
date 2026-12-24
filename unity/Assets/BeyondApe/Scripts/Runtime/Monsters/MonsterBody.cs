@@ -56,7 +56,7 @@ namespace BeyondApe
             if (gore != Vector4.zero) gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (WaterVolume.Any && WaterVolume.HeightAt(pos + Vector3.up * 0.2f) > pos.y + 0.5f ? 0.3f : 0.008f)); if (Mathf.Approximately(coat, Gore.Coat) && (gore - shown).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shown != Vector4.zero)) return; shown = gore; coat = Gore.Coat; Vector4 g = gore * coat; foreach (Renderer r in all) foreach (Material m in r.sharedMaterials) if (m && m.HasProperty(GoreAt)) m.SetVector(GoreAt, g);
         }
         /// <summary>In the middle of killing somebody: how hard it is striking right now, 0 to 1.</summary>
-        protected float Blow => state == MonsterState.Maul ? Killing.Blow(since) : 0;
+        protected float Blow => state == MonsterState.Maul ? Killing.Heave(since) : 0;
         /// <summary>Holding somebody, whether or not there is still hope for them.</summary>
         protected bool Holds => state == MonsterState.Grab || state == MonsterState.Maul;
         private float chewAt;

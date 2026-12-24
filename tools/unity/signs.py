@@ -36,8 +36,17 @@ def board(text, c):
     w, h = 1536, 256; n = 150
     while sum(ImageDraw.Draw(Image.new('L', (8, 8))).textlength(q, font(n)) + 14 for q in text) > w - 300: n -= 4
     a = neon(text, n, w, h, [v * .55 for v in c], [min(1, .55 + .5 * v) for v in c], (.018, .018, .020), 14); y, x = np.mgrid[0:h, 0:w]; s = ((x + y) // 34 % 2).astype('f4')[..., None]; e = ((x < 84) | (x >= w - 84))[..., None]; a = np.where(e, s * np.array(c, 'f4') * .62 + .012, a); return Image.fromarray((np.clip(a, 0, 1) * 255).astype('u1')).convert('RGBA')
+PARK = dict(title='THE SANCTUARY', apes='APE HOUSE', clinic='CLINIC', cafe='CANOPY CAFE', shop='WORKSHOP', birds='AVIARY', wood='THE WOOD', hedge='HEDGE GARDEN', lake='BOAT LAKE', play='PLAYGROUND', glass='GLASSHOUSE', pit='APE PIT')
+def enamel(text, seed):
+    """A sign of the Sanctuary: cream letters on green enamel, lit from behind, chipped and streaked since nobody comes to clean it."""
+    w, h = 1536, 256; n = 158
+    while sum(ImageDraw.Draw(Image.new('L', (8, 8))).textlength(q, font(n)) + 12 for q in text) > w - 230: n -= 4
+    r = np.random.default_rng(seed); m = Image.new('L', (w, h), 0); letters(ImageDraw.Draw(m), text, w / 2, h * .49, font(n), 255, 12, 'm'); a = np.asarray(m, 'f4')[..., None] / 255; halo = np.asarray(m.filter(ImageFilter.GaussianBlur(16)), 'f4')[..., None] / 255
+    y, x = np.mgrid[0:h, 0:w]; wear = lambda k: np.asarray(Image.fromarray((r.random((max(2, h // k), max(2, w // k))) * 255).astype('u1')).resize((w, h), Image.BICUBIC), 'f4')[..., None] / 255; base = np.array((.030, .105, .070), 'f4') * (.75 + .5 * wear(40)); c = base + halo * np.array((.10, .16, .09), 'f4')
+    e = np.minimum.reduce([x, w - 1 - x, y, h - 1 - y]); rim = ((e > 14) & (e < 22))[..., None]; cream = np.array((.98, .90, .68), 'f4') * (.86 + .14 * wear(60)); c = np.where(rim, cream * .55, c); c = c * (1 - a) + cream * a
+    streak = np.asarray(Image.fromarray((r.random((3, w // 9)) * 255).astype('u1')).resize((w, h), Image.BICUBIC), 'f4')[..., None] / 255; c *= 1 - .42 * np.clip(streak * 1.8 - 1.0, 0, 1); chip = np.clip((wear(7) * .55 + wear(22) * .45 - .70) * 14, 0, 1); c = c * (1 - chip) + np.array((.10, .045, .022), 'f4') * chip; return Image.fromarray((np.clip(c, 0, 1) * 255).astype('u1')).convert('RGBA')
 def metres(n):
     w, h = 512, 256; im = Image.new('RGB', (w, h), (16, 17, 19)); d = ImageDraw.Draw(im); d.rectangle((10, 10, w - 11, h - 11), outline=(236, 176, 40), width=8); letters(d, f'{n} M', w / 2, h * .49, font(176), (250, 224, 170), 8, 'm'); return im.convert('RGBA')
-def draw(): return dict(monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)}, **{f'sb_{k}': board(*v) for k, v in BOARDS.items()}, **{f'sb_m{n}': metres(n) for n in range(5, 36, 5)}, sandbox=board('SANDBOX', (1.0, .62, .20)))
+def draw(): return dict(monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)}, **{f'sb_{k}': board(*v) for k, v in BOARDS.items()}, **{f'sb_m{n}': metres(n) for n in range(5, 36, 5)}, **{f'sn_{k}': enamel(v, i) for i, (k, v) in enumerate(PARK.items())}, sandbox=board('SANDBOX', (1.0, .62, .20)))
 if __name__ == '__main__':
     o = draw(); s = Image.new('RGB', (1536, 760)); s.paste(o['monster'].convert('RGB'), (0, 0)); [s.paste(o[f'hunt{i + 1}'].convert('RGB').resize((320, 488)), (i * 330, 264)) for i in range(4)]; s.save(sys.argv[1])

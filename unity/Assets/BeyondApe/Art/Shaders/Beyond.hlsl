@@ -15,6 +15,8 @@ float _TvFace;              // 0 to 1: something looks out of every television
 
 half3 ZoneLight(float zone) { return half3(1.0 - _ZoneDim[(int)(zone + 0.5)].rgb); }
 
+/// What little light a clear night leaves everywhere, so that no shadow outdoors is quite black.
+float4 _Night;
 /// What the pools of darkness leave of the light at a point. Dying lamps, monsters and worse things use these.
 half Gloom(float3 p)
 {

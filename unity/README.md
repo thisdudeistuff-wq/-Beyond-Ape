@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 2.3". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 2.4". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -79,32 +79,44 @@ The red mouth in the lobby, next to the door of the Drowned Baths, leads to the 
 | Mode | Monsters | What makes it different |
 |---|---|---|
 | One Player | 1 | One monster at full strength. Survivors have one life, find amber to call the lift, and get in. |
-| Two Players | 2 | Slower powers, but a howl shows the prey to both. Survivors have two lives. |
+| Two Players | 2 | The monsters see each other through walls. Survivors have two lives, and friends can call them back. |
 | Infection | 1, then more | Whoever dies gets up as a monster. There is no lift: the last apes have to last three minutes. |
-| Shapeshifter | 1 | The monster looks and sounds like one of the others until it drops the disguise. A lamp held on its eyes for a moment makes them shine, and a slap then forces it out. |
+| Shapeshifter | 1 | The monster looks and sounds like one of the others until it drops the disguise. A lamp held on its eyes makes them shine, and holding it there longer burns the disguise off. |
 
 2. **Pick your monster.** There are three, and new ones unlock as you level up. You earn XP in every round, on either side.
 
-| Monster | Unlocks at | What it is like |
-|---|---|---|
-| The Howler | level 1 | Loud and fair at everything. |
-| The Skulk | level 4 | Thin, pale and quiet. It can vanish for 6 seconds, but one slap puts it down for longer than the others. |
-| The Goliath | level 8 | Huge and horned. It takes two slaps to get somebody out of its hands, and nothing stops it while it rages. |
+| Monster | Unlocks at | Strong | Weak |
+|---|---|---|---|
+| The Howler | level 1 | strong hands and a hard punch | has to get close to hurt anyone |
+| The Skulk | level 10 | a blade on its back, a long reach, quiet steps | weak hands without the blade |
+| The Goliath | level 25 | a hook on a chain that reaches across a room | slow, and heard from far away |
 
-   The host checks that the level you arrive with allows your monster, and gives you the Howler if it does not. Levels are kept in your own save on your headset or PC. In Infection, everybody who is turned gets up as the monster they picked last.
+   The host checks that the level you arrive with allows your monster, and gives you the Howler if it does not. In Infection, everybody who is turned gets up as the monster they picked last.
 
-3. **Pick a map and how scary it is**, then **Become the monster** or **Survive one instead**.
+3. **Pick a map and how scary it is**, then **Become the monster** or **Survive one instead**. The first map, **the Sanctuary**, was made for this mode and is only played here: an abandoned ape park at night, 96 by 96 metres, with a visitor centre, a café, an ape house, a clinic, a wood, a hedge maze, a lake, an aviary and a pit. The three horror maps can be hunted in as well.
 4. **You leave for a lobby of its own**, standing in that map. Friends you left behind see the hunt on the Den's screen and on their own, and can join it. If you lead a lobby with others in it, they come along, and a private lobby stays private. After a short wait the hunt begins; simulated apes fill empty places.
-5. **The survivors get a 9 second head start.** Then the monster can use its hands: close one on somebody and hold on. Friends can slap it off before the first bite, and a thrown bottle stuns it.
+5. **The survivors get a 9 second head start.** Then the monster can use its hands.
 
-| Button: Quest, Index | Keyboard | The Howler | The Skulk | The Goliath |
-|---|---|---|---|---|
-| B | 1 | Pounce: a leap where you look | Spring: a longer, higher leap | Charge: a low, fast rush |
-| Y (Index: left B) | 2 | Howl: shows you everybody through the walls for a few seconds | Vanish: nobody can see you for 6 seconds, or until you grab somebody or are slapped | Ground slam: throws and dazes everybody within 7.5 metres |
-| press the left stick | 3 | Lights out: the lights and lamps around you die | Whisper: the nearest ape hears you behind them, and you see where they are | Rage: for 8 seconds nothing can stop you |
-| press the right stick | 4 | Disguise (Shapeshifter only) | Disguise (Shapeshifter only) | Disguise (Shapeshifter only) |
+#### What the monster can do
 
-The third power is only for whoever started the round as a monster, not for those who were turned.
+There are no powers on buttons. Everything is done with your hands, and nothing happens just because a hand touches something.
+
+| | In a headset | Keyboard and mouse |
+|---|---|---|
+| Grab | put a hand on them, then squeeze the grip. A hand that was already shut takes hold of nothing | right-hand button (E) |
+| Throw or put down | open the hand. If it was moving they fly; if it was still they are put down unhurt | the same button again |
+| Slam | drive whoever you hold into the floor or a wall | R while holding them |
+| Punch | shut the hand first (or hold the trigger), then hit | R |
+| Push | hit with an open hand | |
+| The Skulk's blade | reach over a shoulder and squeeze, then swing. Open the hand to put it away | T |
+| The Goliath's hook | hold the trigger, swing, let go. Then pull your arm back to drag them in. If it is stuck in a wall, you fly there | T |
+| Disguise (Shapeshifter only) | press the right stick | G |
+
+You can take hold of any part of somebody: head, chest, back, waist, arms, and the left or right side at the bottom. Apes have no legs, so those two sides are what you grab instead. Where a punch or a cut lands decides how much it hurts and what they do. Health comes back after a while without being hit.
+
+**Survivors cannot fight a player's monster.** They run, hide, shut doors, help each other and share what they find. Whoever is held can shake their arms to slip out sooner, and nobody can be held for longer than eight seconds.
+
+**In the Sanctuary** survivors can shut doors. The monster has to open them or break them down, and only the monster can smash through boarded-up ones. It can tear fuse boxes out to put out the lights of an area, and survivors can pump the lever to repair them. It can also pick up heavy crates and throw them, or block a way with them.
 
 When the round is over everyone returns to a lobby together, as apes.
 
@@ -119,9 +131,8 @@ Where your hands take hold decides how it ends, and the other hand can still cha
 | both arms | both come off |
 | the waist, or chest and waist | the body parts across the middle |
 | the chest with both hands | it splits from top to bottom |
-| the chest with one hand | you slam them into the floor |
 
-Once friends have run out of time to slap you off (about a second), **pull your hands apart** to tear, or drive somebody you hold by the chest into the floor or a wall. If you do neither, it happens by itself after about three seconds. What you tore off stays in your hand. Apes have no legs, so the lower half of the body comes off instead of a leg. The other monsters do the same with their own hands, each with its favorites.
+After about a second, **pull your hands apart** to tear. What you tore off stays in your hand.
 
 #### Throwing
 
@@ -131,7 +142,7 @@ Squeeze the hand you hold somebody with, swing, and **open it to let go**. They 
 - **Hard, or badly twice in a row:** that was it for them.
 - **Very hard:** they come apart where they hit.
 
-Anybody in the way goes down too. On the keyboard, look where you want to throw and click the right-hand button again.
+Anybody in the way goes down too.
 
 The host decides who is held, how, and when, and every headset plays the same thing from that, so everybody finds the same pieces in the same places.
 
@@ -139,7 +150,7 @@ The host decides who is held, how, and when, and every headset plays the same th
 
 Nobody is put in a cage any more. The monster drags you to its face, and everyone near sees and hears what follows. In a normal game you come back after a while, or at once if a friend puts a hand on what is left of you. The third death is final. If a friend calls you back, the pieces come together again.
 
-**What is left of somebody is real.** It falls, flops, slides and hangs from the hand that has it. Anyone, ape or monster, can grip any piece, carry it, hand it over and throw it. A thrown piece knocks a monster off whoever it is holding, and a hard enough slap sends one flying. To call somebody back, put a hand on the biggest piece and **keep it there** for a moment. That does not work while somebody is carrying it.
+**What is left of somebody is real.** It falls, flops, slides and hangs from the hand that has it. Anyone, ape or monster, can grip any piece, carry it, hand it over and throw it. A thrown piece knocks one of the maps' own monsters off whoever it is holding, and a hard enough slap sends a piece flying. In Be the Monster nobody can hurt or stop the monster. To call somebody back, put a hand on the biggest piece and **keep it there** for a moment. That does not work while somebody is carrying it.
 
 **Settings > Gore** decides how much of this you see. It is on the settings screen in the lobby and in your wrist menu, and you can change it at any time, even in the middle of a round.
 
@@ -176,8 +187,8 @@ The screens on the walls do everything, for everybody in there:
 | Bring in apes | one that stands there, walks around, runs away or fights back, or a whole crowd |
 | Bring in monsters | the three from the maps, at most three at a time |
 | Monster apes | a Howler, a Skulk or a Goliath that hunts by itself |
-| Turn me into | any of the three monster apes, whatever your level, with all its powers, and back |
-| The place | freeze everyone, slow motion, low gravity, lights out, powers without waiting, and new apes for the ones you use up |
+| Turn me into | any of the three monster apes, whatever your level, with its blade or hook, and back |
+| The place | freeze everyone, slow motion, low gravity, lights out, the hook without waiting, and new apes for the ones you use up |
 | Nothing can hurt me | monsters leave you alone. Only for you |
 | Take one apart | every takedown, on the ape nearest to you |
 | Clean up, send everyone away, reset | start over |
@@ -207,6 +218,10 @@ Without this step, lobby codes work between headsets on the same Wi-Fi, and noth
 Codes, public lobbies and joining from anywhere then work, with no server to rent. Unity's free allowance has limits; its pricing page has the current ones.
 
 One player's headset runs each lobby. If that player leaves, the lobby closes and everyone else gets a new one of their own.
+
+**Accounts.** Every player has a permanent Player ID, and level, amber, clothes and monsters belong to it, not to the name. Out of the box the account is kept on the player's own device. To keep accounts on a server that players cannot edit, follow [`Cloud/README.md`](Cloud/README.md); the project must be linked to Unity Cloud first.
+
+**Cheating.** The player who runs the lobby checks what everybody else's headset claims: speed, reach, hits, and, with the account server on, level and unlocked monsters. Somebody who keeps moving faster than anybody can is taken out of the lobby with a message saying why.
 
 **Player reports** are saved on the reporter's and the host's devices. To collect them yourself, put the address of a web service that accepts JSON into **Moderation Url** on the `App` prefab.
 

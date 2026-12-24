@@ -38,7 +38,15 @@ namespace BeyondApe.Core
             int i = Mathf.FloorToInt(p.x / pvsCell), j = Mathf.FloorToInt(p.z / pvsCell);
             return i < 0 || j < 0 || i >= pvsNx || j >= pvsNz ? -1 : j * pvsNx + i;
         }
-        public bool Visible(int cell, int chunk) => cell < 0 || (pvs[cell * pvsStride + (chunk >> 3)] & (1 << (chunk & 7))) != 0;
+        /// <summary>Whether anything in a square of the map can be seen from a cell. Above bit 16 a square may carry a size: then it is the lowest corner of a block that many squares wide.</summary>
+        public bool Visible(int cell, int chunk)
+        {
+            if (cell < 0) return true;
+            int size = chunk >> 16, low = chunk & 0xffff, row = cell * pvsStride; if (size == 0) return (pvs[row + (low >> 3)] & (1 << (low & 7))) != 0;
+            int x0 = low % chunksX, z0 = low / chunksX % chunksZ;
+            for (int z = 0; z < size && z0 + z < chunksZ; z++) for (int x = 0; x < size && x0 + x < chunksX; x++) { int k = low + z * chunksX + x; if ((pvs[row + (k >> 3)] & (1 << (k & 7))) != 0) return true; }
+            return false;
+        }
 
         /// <summary>
         /// Baked light at a point as six linear colours, one per axis direction: +x, -x, +y, -y, +z, -z.

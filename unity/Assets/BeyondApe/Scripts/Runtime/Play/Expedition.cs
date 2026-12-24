@@ -21,7 +21,7 @@ namespace BeyondApe
 
         public static void Begin(GameDirector g)
         {
-            d = g; liftAt = 0; Scares.Begin(g); Killing.Clear(); backAt = 0; dread = 0; for (int i = 0; i < 4; i++) Digits[i] = -1; g.Cued += Cue; g.GoalUpdated += Goal; g.EntityUpdated += Entity; g.EntityAdded += Added; for (int i = 0; i < g.EntityCount; i++) Note(g.EntityAt(i));
+            d = g; liftAt = 0; Scares.Begin(g); Killing.Clear(); Blows.Clear(); Chain.Clear(); backAt = 0; for (int i = 0; i < 4; i++) Digits[i] = -1; g.Cued += Cue; g.GoalUpdated += Goal; g.EntityUpdated += Entity; g.EntityAdded += Added; for (int i = 0; i < g.EntityCount; i++) Note(g.EntityAt(i));
             var o = new GameObject("Puzzle Parts"); props = o.AddComponent<PropSet>(); props.Build(g); App.Instance.StartCoroutine(Opening(g)); App.Instance.StartCoroutine(TornPiece.Prepare());
         }
         private static System.Collections.IEnumerator Opening(GameDirector g)
@@ -33,8 +33,8 @@ namespace BeyondApe
         public static void Role(out string big, out string small)
         {
             GameMode m = d.Mode; Hunter.Me(out PlayerRow me); string wait = $"You are loose in {Mathf.CeilToInt(Hunter.Until)} seconds.";
-            if (me.beast) { big = m == GameMode.Shapeshifter ? "You are the shapeshifter" : $"You are {Catalog.Of(me.kind).The}"; small = (m == GameMode.Shapeshifter ? "You look like one of them. Drop the disguise to kill." : m == GameMode.Infection ? "Close a hand on them. Whoever you kill joins you." : m == GameMode.TwoPlayers ? "There are two of you. Close a hand on them. Leave nobody." : "Close a hand on them. Leave nobody.") + (Hunter.Until > 1 ? " " + wait : ""); return; }
-            big = m == GameMode.Shapeshifter ? "One of you is not an ape" : m == GameMode.TwoPlayers ? "Two of them are coming" : m == GameMode.Infection ? "Do not let them touch you" : Foe(out BeastInfo foe) ? $"{foe.The} is hunting you" : "It used to be one of you"; small = m == GameMode.Infection ? "Whoever dies gets up again on their side. Last three minutes." : m == GameMode.Shapeshifter ? "Hold your lamp on their eyes. If they shine, hit it. Find amber to call the lift." : m == GameMode.OnePlayer && Foe(out BeastInfo it) ? it.weak + ". Find amber to call the lift." : "Run. Find amber to call the lift.";
+            if (me.beast) { big = m == GameMode.Shapeshifter ? "You are the shapeshifter" : $"You are {Catalog.Of(me.kind).The}"; small = (m == GameMode.Shapeshifter ? "You look like one of them. Drop the disguise to hunt." : m == GameMode.Infection ? "Grab them or hit them. Whoever you kill joins you." : m == GameMode.TwoPlayers ? "There are two of you. Grab them, hit them, leave nobody." : Catalog.Of(me.kind).arms switch { Arms.Blade => "Your blade is on your back. Leave nobody.", Arms.Chain => "Throw your hook and drag them in. Leave nobody.", _ => "Grab them, hit them, throw them. Leave nobody." }) + (Hunter.Until > 1 ? " " + wait : ""); return; }
+            big = m == GameMode.Shapeshifter ? "One of you is not an ape" : m == GameMode.TwoPlayers ? "Two of them are coming" : m == GameMode.Infection ? "Do not let them get hold of you" : Foe(out BeastInfo foe) ? $"{foe.The} is hunting you" : "It used to be one of you"; small = m == GameMode.Infection ? "Whoever dies gets up again on their side. Last three minutes." : m == GameMode.Shapeshifter ? "Hold your lamp on their eyes. If they shine, keep it there. Find amber to call the lift." : m == GameMode.OnePlayer && Foe(out BeastInfo it) ? it.weak + ". You cannot fight it. Find amber to call the lift." : "You cannot fight them. Hide, run, find amber to call the lift.";
         }
         /// <summary>The monster everybody is running from.</summary>
         private static bool Foe(out BeastInfo b) { b = null; RoomState r = RoomState.Instance; for (int i = 0; i < r.Count; i++) if (r.Row(i).beast) { b = Catalog.Of(r.Row(i).kind); return true; } return false; }
@@ -46,7 +46,7 @@ namespace BeyondApe
         }
         /// <summary>Apes that are still alive.</summary>
         public static int Left { get { int n = 0; RoomState r = RoomState.Instance; for (int i = 0; r && i < r.Count; i++) if (!r.Row(i).beast && r.Row(i).status is Status.Alive or Status.Dead) n++; return n; } }
-        public static void End() { Scares.End(); if (props) UnityEngine.Object.Destroy(props.gameObject); props = null; d = null; Killing.Clear(); backAt = 0; if (P) { P.held = false; P.spirit = 0; P.carrying[0] = P.carrying[1] = false; } }
+        public static void End() { Scares.End(); if (props) UnityEngine.Object.Destroy(props.gameObject); props = null; d = null; Killing.Clear(); Blows.Clear(); Chain.Clear(); backAt = 0; if (P) { P.held = false; P.spirit = 0; P.carrying[0] = P.carrying[1] = false; } }
 
         private static void Note(EntityNet e) { if (e.kind == EntityKind.Digit && e.state == 1 && e.index >= 0 && e.index < 4) Digits[e.index] = e.value; }
         private static void Entity(EntityNet e)
@@ -59,7 +59,7 @@ namespace BeyondApe
         }
 
         // ================================================================================================ being caught
-        private static float backAt, dread; private static Vector3 fellAt;
+        private static float backAt; private static Vector3 fellAt;
         /// <summary>Seconds until this player lives again by themselves. 0 when they will not, or do not need to.</summary>
         public static float BackIn => backAt > 0 ? Mathf.Max(0, backAt - Time.time) : 0;
         private static string Name(int seat) => RoomState.Instance.NameOf(seat);
@@ -70,8 +70,8 @@ namespace BeyondApe
         public static void Held(int seat, int monster, int beast, Grip l, Grip r)
         {
             bool again = held.TryGetValue(seat, out float since) && Time.time - since < 6 && Killing.By(beast, out _, out _); Killing.Hold(seat, monster, beast, l, r); if (again) return; held[seat] = Time.time; bool soft = Settings.Data.softScares; string who = beast > 0 ? NetPlayer.BySeat(beast)?.Form?.roar ?? "beast_roar" : Who(monster) + "_grab"; NetPlayer b = beast > 0 ? NetPlayer.BySeat(beast) : null, v = NetPlayer.BySeat(seat); Vector3 p = b && b.Seen ? b.Shown.head : v && v.HasShown ? v.Shown.head : P.Head;
-            if (Me(seat)) { P.held = true; P.hurt = 1; props.DropAll(); App.Instance.wrist.Close(); Sound.Play(who, p, soft ? 0.3f : 1, 1, 3); P.Buzz(1, 0.4f); return; }
-            Sound.Play(who, p, soft ? 0.35f : 0.9f, 1, 2, 45); if (Hunter.Is) { if (Me(beast)) P.Buzz(1, 0.3f); } else if (!Extra(seat)) App.Say($"{Name(seat)} has been grabbed. Hit it!", Tone.Bad);
+            if (Me(seat)) { P.held = true; P.hurt = 1; if (beast > 0) App.Say("Shake your arms to wriggle free", Tone.Bad); props.DropAll(); App.Instance.wrist.Close(); Sound.Play(who, p, soft ? 0.3f : 1, 1, 3); P.Buzz(1, 0.4f); return; }
+            Sound.Play(who, p, soft ? 0.35f : 0.9f, 1, 2, 45); if (Hunter.Is) { if (Me(beast)) P.Buzz(1, 0.3f); } else if (!Extra(seat)) App.Say(beast > 0 ? $"{Name(seat)} has been grabbed" : $"{Name(seat)} has been grabbed. Hit it!", Tone.Bad);
         }
         private static readonly System.Collections.Generic.Dictionary<int, float> held = new System.Collections.Generic.Dictionary<int, float>();
         public static void Saved(int seat, int by)
@@ -79,11 +79,11 @@ namespace BeyondApe
             Killing.Let(seat); held.Remove(seat); if (Me(seat)) { P.held = false; P.fadeTo = 0; P.hurt = 0.2f; App.Say(by != 0 ? $"{Name(by)} got it off you. Run." : "It let go. Run.", Tone.Good); } else if (Me(by)) App.Say($"You saved {Name(seat)}", Tone.Good); else if (!Hunter.Is && !Extra(seat)) App.Say($"{Name(seat)} got away", Tone.Good); if (Me(seat) || !Extra(seat)) Sound.Ui("freed", 1);
         }
         /// <summary>They were thrown, and they got away with it.</summary>
-        public static void Landed(int seat, float speed) { Killing.Land(seat, speed); held.Remove(seat); if (Me(seat)) { P.held = false; P.fadeTo = 0; App.Say(speed > Toss.Hurts ? "That hurt. Once more and you will not get up." : "You are still alive. Run.", Tone.Bad); } }
+        public static void Landed(int seat, float speed, int health) { Killing.Land(seat, speed); Blows.Set(seat, health); held.Remove(seat); if (Me(seat)) { P.held = false; P.fadeTo = 0; App.Say(health < 40 ? "That hurt. Once more and you will not get up." : "You are still alive. Run.", Tone.Bad); } }
         public static void Died(int seat, Vector3 at, float back)
         {
             Killing.End(seat, at); held.Remove(seat); if (!Me(seat)) { bool far = (P.Head - at).magnitude > 18; if (far) Sound.Play("scream" + seat % 3, at, 0.5f, 0.9f, 10, 90); if (!Extra(seat)) App.Say(Hunter.Is ? $"{Name(seat)} is dead" : back > 0 && d.Mode != GameMode.Infection ? $"{Name(seat)} is dead. Touch what is left to call them back." : $"{Name(seat)} is dead", Hunter.Is ? Tone.Good : Tone.Bad); return; }
-            if (!d.Sandbox) Profile.Data.caught++; fellAt = at; backAt = back > 0 ? Time.time + back : 0; App.Instance.StartCoroutine(After(at, back));
+            if (!d.Sandbox) Profile.Caught(); fellAt = at; backAt = back > 0 ? Time.time + back : 0; App.Instance.StartCoroutine(After(at, back));
         }
         /// <summary>Darkness, and then your own remains, seen from outside.</summary>
         private static System.Collections.IEnumerator After(Vector3 at, float back)
@@ -94,7 +94,7 @@ namespace BeyondApe
         }
         public static void Returned(int seat, int by, Vector3 head, float yaw)
         {
-            Killing.Let(seat);
+            Killing.Let(seat); Blows.Set(seat, (int)Game.Whole);
             if (!Me(seat)) { if (d.Mode == GameMode.Infection) App.Say($"{Name(seat)} is one of them now", Hunter.Is ? Tone.Good : Tone.Bad); else if (Me(by)) App.Say($"You called {Name(seat)} back", Tone.Good); else if (by != 0) App.Say($"{Name(seat)} is back", Tone.Good); return; }
             backAt = 0; P.held = false; P.spirit = 0; P.hurt = 0; P.Teleport(head, yaw); P.fade = 1; P.fadeRate = 1.1f; P.fadeTo = 0; NetPlayer.Mine?.body.Snap(); if (d.Mode == GameMode.Infection) { Role(out string big, out string small); App.Title(big, small, 5); Sound.Ui("role_beast", 0.8f); return; }
             Sound.Ui("return", 1); if (d.Sandbox) return; App.Say(by != 0 ? $"{Name(by)} called you back" : "You're back. Stay close to the others.", Tone.Good);
@@ -106,7 +106,7 @@ namespace BeyondApe
         public static void Tick(float dt)
         {
             if (tidy > 0 && (tidy -= dt) <= 0 && Blood.Instance) Blood.Instance.ClearAll(); // what the last pieces dripped on their way out
-            if (!d) return; Killing.Tick(dt); if (!RoomState.Instance || !RoomState.Instance.Me(out PlayerRow me)) return; Scares.Tick(dt); if (dread > 0) { dread -= dt; P.torch = false; }
+            if (!d) return; Killing.Tick(dt); if (!RoomState.Instance || !RoomState.Instance.Me(out PlayerRow me)) return; Scares.Tick(dt); Chain.Hold(P, me.seat, dt);
             if (me.status == Status.Dead && P.spirit > 0) App.Hint(backAt > 0 && d.Mode != GameMode.Infection ? $"You return in {Mathf.CeilToInt(BackIn)}" : "This was you", fellAt + Vector3.up * 0.75f);
             if (me.status is Status.Dead or Status.Out && !P.held && P.spirit == 0 && P.fade < 0.5f) P.spirit = 1;
         }
@@ -133,45 +133,39 @@ namespace BeyondApe
                 case Fx.Lost: At(kind == 0 ? "lank_lost" : "hark_listen", p, 0.8f); break; case Fx.Screech: At("hark_screech", p, soft ? 0.5f : 1, 60, 4); break; case Fx.Listen: At("hark_listen", p, 0.95f, 30, 2); break;
                 case Fx.Slam: At("hark_slam", p, 1, 45, 3); fx.Impact(p, Vector3.up, Footfall.Under(p + Vector3.up * 0.4f, p), 1); if ((p - P.Head).sqrMagnitude < 64) P.Buzz(0.5f, 0.09f); break; case Fx.Freeze: At("bather_freeze", p, 0.8f, 26, 1.6f); break; case Fx.Stun: At("stun", p, 0.95f, 40, 2.4f); if (mine) { P.Buzz(1, 0.5f); P.hurt = 0.7f; P.dazed = 3.6f; App.Say("You were hit. Wait for it to pass.", Tone.Bad); } break; case Fx.Smack: At("smack", p, 1, 34, 2); fx.Flesh(p, (p - P.Head).normalized, 1); break;
                 case Fx.Loose: Hunter.Loose(d); Sound.Play("loose", p, soft ? 0.5f : 1, 1, 14, 120, 0.6f); if (Hunter.Is) App.Title("Hunt", "", 1.6f); else if (about != 0) App.Say("It is loose", Tone.Bad); else App.Say("One of you has stopped pretending inside", Tone.Bad); break;
-                case Fx.Howl: Sound.Play("howl", p, soft ? 0.6f : 1.1f, 1, 9, 110, 0.5f); if (Hunter.Shows && (mine || d.Mode == GameMode.TwoPlayers || d.Mode == GameMode.Infection)) Hunter.Instance.Sense(n); if (!Hunter.Is && (p - P.Head).magnitude < 30) { P.Buzz(0.5f, 0.5f); P.hurt = Mathf.Max(P.hurt, 0.25f); } break;
-                case Fx.Leap: BeastKind leaper = (BeastKind)Mathf.Clamp(n, 0, Catalog.Beasts.Length - 1); At(Catalog.Of(leaper).leap, p, leaper == BeastKind.Skulk ? 0.6f : 1, leaper == BeastKind.Skulk ? 18 : 40, 2.6f); if (mine) Hunter.Instance.Leap(leaper); fx.Impact(p + Vector3.down, Vector3.up, Footfall.Under(p, p + Vector3.down * 0.9f), 0.8f); break;
-                case Fx.Dread: At("dread", p, soft ? 0.6f : 1, 45, 4); fx.Smoke(p, 26, 2.4f); if (!Hunter.Is && (p - P.Head).magnitude < 16) { if (P.torch) App.Say("Your lamp has died", Tone.Bad); dread = n; Sound.Ui("whisper", soft ? 0.2f : 0.6f); } break;
                 case Fx.Mask: if (mine) App.Say("You look like one of them again"); break;
                 case Fx.Reveal: NetPlayer.BySeat(about)?.Startle(); At("reveal", p, soft ? 0.5f : 1, 50, 3); break;
                 case Fx.Eyes: NetPlayer.BySeat(about)?.Shine(n); At("eyes", p, 0.9f, 18, 1.4f); if (mine) App.Say("Your eyes are shining. Get away from the light.", Tone.Bad); break;
-                case Fx.Vanish: NetPlayer.BySeat(about)?.Vanish(n); At("vanish", p, 0.8f, 16, 1.6f); fx.Smoke(p + Vector3.down * 0.3f, 12, 1.2f); if (mine) App.Say("They can hardly see you"); break;
-                case Fx.Appear: NetPlayer.BySeat(about)?.Vanish(0); At("appear", p, 0.8f, 20, 1.6f); if (mine) App.Say("You can be seen again"); break;
-                case Fx.Murmur: // only the Skulk and the one it found are told
-                    if (mine) { Sound.Play("murmur", P.Head - P.Forward * 0.55f + Vector3.up * 0.05f, soft ? 0.5f : 1.1f, 1, 1.2f, 20, 0.2f); P.Buzz(0.35f, 0.5f); P.hurt = Mathf.Max(P.hurt, 0.3f); App.Say("It knows where you are", Tone.Bad); }
-                    else if (Hunter.Instance) { Hunter.Instance.Know(about, n); Sound.Ui("murmur", 0.6f); App.Say($"{Name(about)} is {Mathf.RoundToInt((p - P.Head).magnitude)} metres away", Tone.Good); }
-                    break;
-                case Fx.Quake:
-                    Sound.Play("quake", p, soft ? 0.7f : 1.25f, 1, 7, 85, 0.6f); Surface ground = Footfall.Under(p + Vector3.up * 0.6f, p + Vector3.up * 0.1f); fx.Impact(p, Vector3.up, ground, 1); for (int i = 0; i < 14; i++) { Vector3 way = Angle.Forward(i * Mathf.PI / 7); fx.Dust(p + way * 1.1f + Vector3.up * 0.1f, (way + Vector3.up * 0.35f).normalized, 3.4f, Effects.DustOf(ground)); }
-                    float off = (p - P.Head).magnitude; if (off < 18) P.Buzz(1 - off / 24, 0.35f); if (off < 12 && !mine) P.Jolt(Vector3.down); Level.Current.Flicker(Level.Current.Nav.ZoneAt(p + Vector3.up), 0.6f);
-                    if (Hunter.Shows && (mine || d.Mode is GameMode.TwoPlayers or GameMode.Infection)) foreach (NetPlayer q in NetPlayer.All) if (q.HasShown && !q.Row.beast && (q.Shown.head - p).magnitude < 14) Hunter.Instance.Know(q.Seat, 4);
-                    break;
                 case Fx.Shaken: float hard = n / 100f; Vector3 from = P.Head - p; from.y = 0; from = from.sqrMagnitude < 0.01f ? P.Forward : from.normalized; P.Throw(from * (4.6f * hard) + Vector3.up * (3.4f * hard)); P.dazed = 0.45f + hard; P.hurt = Mathf.Max(P.hurt, 0.5f); P.Buzz(1, 0.4f); Sound.Ui("shaken", 0.9f); App.Say("The ground threw you. Get up and run.", Tone.Bad); break;
-                case Fx.Rage: NetPlayer.BySeat(about)?.Rage(n); Sound.Play("rage", p, soft ? 0.6f : 1.2f, 1, 8, 90, 0.5f); if (mine) { App.Title("Rage", "Nothing can make you let go.", 1.8f); P.Buzz(1, 0.6f); } else if (!Hunter.Is && (p - P.Head).magnitude < 26) { P.Buzz(0.5f, 0.5f); App.Say("It is raging. Hitting it will not help.", Tone.Bad); } break;
-                case Fx.Shrug: At("shrug", p, 1, 34, 2.4f); if (mine) P.Buzz(0.8f, 0.2f); if (n == 0) { if (mine) App.Say("One more hit and you will let go", Tone.Bad); else if (!Hunter.Is && (p - P.Head).magnitude < 14) App.Say("It hardly noticed. Hit it again!", Tone.Bad); } break;
+                case Fx.Slipped: if (mine) { App.Say("You slipped out of its hands. Run!", Tone.Good); Sound.Ui("freed", 1); } else if (Hunter.Shows) App.Say($"{Name(about)} slipped out of your hands", Tone.Bad); break;
+                case Fx.Snapped: At("chain_snap", p, 0.9f, 26, 1.6f); if (mine) App.Say("The hook has let go of you. Keep moving!", Tone.Good); break;
                 case Fx.Bowl: At("slam_body", p, 0.9f, 34, 2); fx.Flesh(p, Vector3.up, 1); if (Blood.Instance && !soft) Blood.Instance.Burst(p, Vector3.up, 8, 1.4f); break;
                 case Fx.Pelt: At("splat" + UnityEngine.Random.Range(0, 3), p, 1, 30, 2); if (Blood.Instance && !soft) { Blood.Instance.Burst(p, (p - P.Head).normalized * 1.2f + Vector3.up, 14, 1.8f); Blood.Instance.Splash(p, Vector3.down, 4, 1); } if (mine) { P.Buzz(1, 0.15f); P.hurt = Mathf.Max(P.hurt, 0.3f); if (Gore.OnView) P.spatter = Mathf.Max(P.spatter, 0.8f); } break;
                 case Fx.Feat: Cheer((Feat)(n >> 8), n & 255, p); break;
-                case Fx.Turn: if (!mine) break; Hunter.Me(out PlayerRow now); if (n == 0) { App.Say("You are an ape again", Tone.Good); break; } BeastInfo form = Catalog.Beasts[Mathf.Clamp(n - 1, 0, Catalog.Beasts.Length - 1)]; App.Title("You are " + form.The, "Close a hand on somebody. Squeeze, swing and let go to throw them.", 5); Sound.Ui("role_beast", 0.7f); break;
+                case Fx.Turn: if (!mine) break; Hunter.Me(out PlayerRow now); if (n == 0) { App.Say("You are an ape again", Tone.Good); break; } BeastInfo form = Catalog.Beasts[Mathf.Clamp(n - 1, 0, Catalog.Beasts.Length - 1)]; App.Title("You are " + form.The, form.arms switch { Arms.Blade => "Reach over your shoulder and grip to draw the blade.", Arms.Chain => "Hold a trigger, swing your arm and let go to throw the hook.", _ => "Grip somebody to hold them. Swing and let go to throw them." }, 5); Sound.Ui("role_beast", 0.7f); break;
                 case Fx.Press: PressRam.Instance?.Go(); break; case Fx.Cannon: CannonPart.Instance?.Fire(p, n); break; case Fx.Pad: if (n >= 0 && n < LaunchPad.All.Count) foreach (LaunchPad pad in LaunchPad.All) if (pad.index == n) pad.Kick(); break;
                 case Fx.Blast: P.Throw(CannonPart.Instance ? CannonPart.Instance.Way * (n / 10f) : Vector3.up * 6); P.dazed = 0.35f; P.hurt = 0.4f; P.Buzz(1, 0.5f); App.Say("You are the cannonball", Tone.Good); break;
                 case Fx.PopIn: At("popin", p, n > 0 ? 1 : 0.7f, 26, 2); fx.Smoke(p + Vector3.up * (n > 0 ? 0.9f : 0.5f), n > 0 ? 26 : 12, 1.3f); break; case Fx.PopOut: At("vanish", p, 0.6f, 20, 1.6f); fx.Smoke(p, n > 0 ? 24 : 12, 1.2f); break;
                 case Fx.Full: App.Say(n == 0 ? $"{Game.MostMonsters} monsters at once is all this place can take" : "All twelve places are taken. Send somebody away first", Tone.Bad); break;
                 case Fx.Switch: Sound.Play("lever", p, 0.5f, 1.2f, 3, 30); App.Say(Switches[Mathf.Clamp(n, 0, Switches.Length - 1)], n % 2 == 1 ? Tone.Good : Tone.Dim); break;
                 case Fx.Tidy: fx.ClearAll(); tidy = 0.8f; foreach (NetPlayer q in NetPlayer.All) { q.body.gore = Vector4.zero; q.body.ink[0] = q.body.ink[1] = 0; } P.spatter = 0; PressRam.Instance?.Wipe(); Sound.Ui("ui_good", 0.8f); break;
+                case Fx.Latch: At(n == 2 ? "door_stuck" : n == Gates.Shut ? "door_shut" + UnityEngine.Random.Range(0, 2) : "door_open" + UnityEngine.Random.Range(0, 2), p + Vector3.up, 1, n == Gates.Shut ? 34 : 20, 2); if (mine && n == 2) App.Say("Somebody is standing in it"); break;
+                case Fx.Batter: At("door_hit" + UnityEngine.Random.Range(0, 3), p, 1, 60, 3); fx.Impact(p, (P.Head - p).normalized, Surface.Wood, 0.6f + n * 0.004f); Shake(p, 0.5f); break;
+                case Fx.Splinter: At("door_break", p, 1, 75, 4); fx.Impact(p, Vector3.up, Surface.Wood, 1); fx.Smoke(p, 8, 1); Shake(p, 1); if (mine) App.Cheer(n == Gates.Boards ? "THROUGH" : "DOWN", p, Tone.Good); break;
+                case Fx.Rip: At("box_rip", p, 1, 60, 3); fx.Sparks(p, 26, false); fx.Smoke(p, 6, 0.6f); if (mine) App.Cheer("LIGHTS OUT", p, Tone.Good); break;
+                case Fx.Mended: At("powerup", p, 0.9f, 50, 3); fx.Sparks(p, 8); if (mine) App.Say("The lights are back on", Tone.Good); break;
+                case Fx.Crash: { bool breaks = n >= 1000; float force = Mathf.Clamp01((n % 1000) / 90f); At(breaks ? "door_break" : "heavy_land" + UnityEngine.Random.Range(0, 2), p, 0.35f + 0.65f * force, 26 + 34 * force, 2.5f); fx.Dust(p, Vector3.up, 2 + 4 * force, Effects.DustOf(Surface.Concrete)); Shake(p, 0.7f * force); if (breaks && about < props.Items.Count && props.Items[about] is HeavyItem box) box.Smash(p); break; }
                 case Fx.Rise: At("rise", p, soft ? 0.5f : 1, 45, 3); fx.Smoke(p + Vector3.up * 0.4f, 20, 1.6f); break;
             }
         }
+        /// <summary>Something heavy hit something solid close by: felt in the hands, never by moving the camera.</summary>
+        private static void Shake(Vector3 at, float k) { float d = Vector3.Distance(at, P.Head), s = Mathf.Clamp01(1 - d / 8) * k; if (s > 0.05f) P.Buzz(s * 0.7f, 0.06f + 0.12f * k); }
         /// <summary>What the switches of the sandbox say, off and on, in the order of SandFlag.</summary>
-        private static readonly string[] Switches = { "Everything moves again", "Everything holds still", "Normal speed", "Slow motion", "Normal gravity", "Low gravity", "The lights are back", "Lights out", "Powers take their time again", "Powers are ready at once", "The dead stay dead", "The dead are replaced" };
+        private static readonly string[] Switches = { "Everything moves again", "Everything holds still", "Normal speed", "Slow motion", "Normal gravity", "Low gravity", "The lights are back", "Lights out", "Monsters rest between blows again", "Monsters never rest", "The dead stay dead", "The dead are replaced" };
         /// <summary>Somebody did something worth shouting about, and only they hear it.</summary>
         private static void Cheer(Feat f, int n, Vector3 p)
         {
-            string text = f switch { Feat.Throw => n + " metres", Feat.Splat => n >= 13 ? "Paste" : n >= 10 ? "Splat" : "Crunch", Feat.Bowling => n == 1 ? "Knocked down" : n == 2 ? "Two down" : "Strike", Feat.Double => "Double kill", Feat.Parts => "Spare parts", _ => "Rescue" }; App.Cheer(text, p + Vector3.up * 0.55f, f is Feat.Splat or Feat.Double ? Tone.Bad : Tone.Dim); Sound.Ui(f is Feat.Bowling or Feat.Double ? "cheer1" : "cheer0", 0.7f, 1 + 0.06f * Mathf.Min(6, n));
+            string text = f switch { Feat.Throw => n + " metres", Feat.Splat => n >= 13 ? "Paste" : n >= 10 ? "Splat" : "Crunch", Feat.Bowling => n == 1 ? "Knocked down" : n == 2 ? "Two down" : "Strike", Feat.Double => "Double kill", Feat.Parts => "Spare parts", Feat.Punch => "Knockout", Feat.Cut => "Clean cut", Feat.Hooked => "Get over here", _ => "Rescue" }; App.Cheer(text, p + Vector3.up * 0.55f, f is Feat.Splat or Feat.Double or Feat.Cut or Feat.Punch ? Tone.Bad : Tone.Dim); Sound.Ui(f is Feat.Bowling or Feat.Double ? "cheer1" : "cheer0", 0.7f, 1 + 0.06f * Mathf.Min(6, n));
         }
 
         // ================================================================================================ music that knows how close it is
@@ -183,6 +177,6 @@ namespace BeyondApe
             bool hold = liftAt > 0 && props && !props.DoorsOpen; Sound.Layer("m_tension", Mathf.Clamp01((18 - near) / 14) * 0.7f * (1 - chased) * q); Sound.Layer("m_chase", chased * 0.75f * q); if (hold && chased == 0) Sound.Layer("m_hold", 0.5f * q);
             if (near < 11 && Time.time > heartAt && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Game) { float k = 1 - near / 11; heartAt = Time.time + 1.15f - k * 0.55f; Sound.Ui("heart", 0.35f + k * 1.05f); }
         }
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { d = null; props = null; liftAt = heartAt = backAt = dread = 0; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { d = null; props = null; liftAt = heartAt = backAt = 0; }
     }
 }

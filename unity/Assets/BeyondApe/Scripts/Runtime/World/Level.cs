@@ -16,6 +16,7 @@ namespace BeyondApe
         public bool lobby;
         public MapId map;
         [Tooltip("Walk grid, room grid, visibility and baked light probes.")] public TextAsset grids;
+        [Tooltip("The faint light of the night sky that reaches every corner. Black for places without a sky.")] public Color night = Color.clear;
         [Tooltip("Strength of the baked light, the same number the materials use.")] public float lightScale = 1;
         [Tooltip("How much mist lies on the floor.")] public float mist;
         public Zone[] zones = new Zone[0];
@@ -31,7 +32,7 @@ namespace BeyondApe
         public event System.Action<Zone> ZoneChanged;
 
         private const int Zones = 24;
-        private static readonly int ZoneDim = Shader.PropertyToID("_ZoneDim"), AirColor = Shader.PropertyToID("_AirColor"), MistId = Shader.PropertyToID("_Mist"), DarkX = Shader.PropertyToID("_DarkX"), DarkY = Shader.PropertyToID("_DarkY"), DarkZ = Shader.PropertyToID("_DarkZ"), DarkI = Shader.PropertyToID("_DarkI"), DarkA = Shader.PropertyToID("_DarkA"), TvFace = Shader.PropertyToID("_TvFace"), Exposure = Shader.PropertyToID("_ExposureOffset");
+        private static readonly int ZoneDim = Shader.PropertyToID("_ZoneDim"), AirColor = Shader.PropertyToID("_AirColor"), Night = Shader.PropertyToID("_Night"), MistId = Shader.PropertyToID("_Mist"), DarkX = Shader.PropertyToID("_DarkX"), DarkY = Shader.PropertyToID("_DarkY"), DarkZ = Shader.PropertyToID("_DarkZ"), DarkI = Shader.PropertyToID("_DarkI"), DarkA = Shader.PropertyToID("_DarkA"), TvFace = Shader.PropertyToID("_TvFace"), Exposure = Shader.PropertyToID("_ExposureOffset");
         private readonly float[] power = new float[Zones], shown = new float[Zones], until = new float[Zones], seed = new float[Zones];
         private readonly Vector4[] dim = new Vector4[Zones];
         private readonly Vector3[] tint = new Vector3[Zones];
@@ -64,7 +65,7 @@ namespace BeyondApe
         private void OnDestroy()
         {
             if (Current != this) return;
-            Current = null; Shader.SetGlobalVectorArray(ZoneDim, new Vector4[Zones]); Shader.SetGlobalVector(AirColor, Vector4.zero); Shader.SetGlobalFloat(Exposure, 0); Shader.SetGlobalVector(DarkA, Vector4.zero); Shader.SetGlobalVector(MistId, Vector4.zero); Shader.SetGlobalFloat(TvFace, 0); Sight = 0;
+            Current = null; Shader.SetGlobalVectorArray(ZoneDim, new Vector4[Zones]); Shader.SetGlobalVector(AirColor, Vector4.zero); Shader.SetGlobalFloat(Exposure, 0); Shader.SetGlobalVector(DarkA, Vector4.zero); Shader.SetGlobalVector(MistId, Vector4.zero); Shader.SetGlobalVector(Night, Vector4.zero); Shader.SetGlobalFloat(TvFace, 0); Sight = 0;
         }
 
         public IReadOnlyList<LevelMarker> Markers(string kind) => markers.TryGetValue(kind, out var l) ? l : None;
@@ -118,7 +119,7 @@ namespace BeyondApe
         private void Push()
         {
             for (int i = 0; i < Zones; i++) dim[i] = new Vector4(1 - tint[i].x, 1 - tint[i].y, 1 - tint[i].z, 0);
-            Shader.SetGlobalVectorArray(ZoneDim, dim); Shader.SetGlobalVector(MistId, mist > 0 ? new Vector4(mist, 0, 1.9f, 1.4f) : Vector4.zero); Shader.SetGlobalVector(DarkX, dx); Shader.SetGlobalVector(DarkY, dy); Shader.SetGlobalVector(DarkZ, dz); Shader.SetGlobalVector(DarkI, di); Shader.SetGlobalVector(DarkA, da); Shader.SetGlobalVector(AirColor, new Vector4(air.r, air.g, air.b, thick)); Shader.SetGlobalFloat(Exposure, Settings.Data.brightness - 1 + Sight);
+            Shader.SetGlobalVectorArray(ZoneDim, dim); Shader.SetGlobalVector(MistId, mist > 0 ? new Vector4(mist, 0, 1.9f, 1.4f) : Vector4.zero); Shader.SetGlobalVector(Night, night); Shader.SetGlobalVector(DarkX, dx); Shader.SetGlobalVector(DarkY, dy); Shader.SetGlobalVector(DarkZ, dz); Shader.SetGlobalVector(DarkI, di); Shader.SetGlobalVector(DarkA, da); Shader.SetGlobalVector(AirColor, new Vector4(air.r, air.g, air.b, thick)); Shader.SetGlobalFloat(Exposure, Settings.Data.brightness - 1 + Sight);
         }
         /// <summary>Extra brightness for eyes that are used to the dark.</summary>
         public static float Sight;

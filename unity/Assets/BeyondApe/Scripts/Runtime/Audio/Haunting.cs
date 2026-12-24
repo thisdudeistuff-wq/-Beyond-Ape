@@ -15,6 +15,7 @@ namespace BeyondApe
             new[] { "pipes_bang", "pipes_scrape", "pipes_rumble", "groan", "pipes_valve", "pipes_moan" },
             new[] { "pool_drop", "pool_moan", "pool_far", "pool_tile", "pool_song", "pool_gurgle" },
             new[] { "pipes_bang", "groan", "pipes_rumble", "yellow_door", "pipes_moan" },
+            new[] { "park_howl", "park_branch", "park_owl", "yellow_door", "park_fence", "park_leaves", "groan" },
         };
         private static float wait = 9; private static int last = -1; private static float dripAt;
 

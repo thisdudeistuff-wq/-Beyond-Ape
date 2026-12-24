@@ -6,14 +6,6 @@ using UnityEngine;
 
 namespace BeyondApe.Core
 {
-    public enum Slot : byte { Hat, Face, Neck, Back }
-
-    public sealed class Cosmetic
-    {
-        public readonly string id, name, blurb; public readonly Slot slot; public readonly int price, level;
-        public Cosmetic(string id, Slot slot, string name, int price, int level, string blurb) { this.id = id; this.slot = slot; this.name = name; this.price = price; this.level = level; this.blurb = blurb; }
-    }
-
     /// <summary>What an ape looks like: a fur colour and one item per slot.</summary>
     [Serializable]
     public struct Look : IEquatable<Look>
@@ -48,24 +40,28 @@ namespace BeyondApe.Core
 
     /// <summary>What kind of round is being played. Everything but an expedition is a hunt, in which players are the monsters.</summary>
     public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter, Sandbox }
-    /// <summary>What a beast can do besides grabbing people.</summary>
-    public enum Power : byte { Leap, Howl, Dread, Mask }
 
     /// <summary>The three monsters a player can be. The ape is still in there somewhere.</summary>
     public enum BeastKind : byte { Howler, Skulk, Goliath }
 
-    /// <summary>One of the monsters a player can be: when it is unlocked, how it moves, and what its three powers are called.</summary>
+    /// <summary>One of the monsters a player can be: when it is unlocked, how it moves, and what it does to people.</summary>
     public sealed class BeastInfo
     {
         public string name, line, strong, weak; public int level;
         public string The => "The " + name;
-        /// <summary>How much bigger than an ape, how hard its arms throw it, how fast it runs when nobody is playing it, and how long a hit leaves it helpless.</summary>
-        public float size, push, pace, stun;
+        /// <summary>How much bigger than an ape, how hard its arms throw it, and how fast it runs when nobody is playing it.</summary>
+        public float size, push, pace;
         /// <summary>How far it throws what it has in its hands, compared to the others.</summary>
         public float throws;
-        /// <summary>For Leap, Howl and Dread, in that order: what this one calls them, what they do, and seconds to wait afterwards.</summary>
-        public string[] powers, does; public float[] waits;
-        public string step, breath, roar, leap; public float voice;
+        /// <summary>What a punch on the chest takes out of a hundred, how fast it sends them flying, and seconds until the next one.</summary>
+        public float punch, knock, recover;
+        /// <summary>How quickly a door gives way to it, compared to the others.</summary>
+        public float smash = 1;
+        /// <summary>What it carries, and what a cut on the chest takes.</summary>
+        public Arms arms; public float edge;
+        /// <summary>The three things worth knowing about playing it, and how each is done.</summary>
+        public string[] moves, how;
+        public string step, breath, roar; public float voice;
         /// <summary>How loud it is when it moves, and from how many metres away it can be heard.</summary>
         public float loud, carry;
     }
@@ -80,7 +76,7 @@ namespace BeyondApe.Core
     /// <summary>Everything that is data rather than code: shop stock, fur colours, maps, tapes, levels.</summary>
     public static class Catalog
     {
-        public const int MaxPlayers = 12, CodeMax = 8, NameMax = 16, EggReward = 25, AllEggsReward = 200, StartCoins = 120;
+        public const int MaxPlayers = 12, CodeMax = Wares.CodeMax, NameMax = Wares.NameMax, EggReward = Wares.EggAmber, AllEggsReward = Wares.AllEggsAmber;
         public const string LobbyScene = "Lobby";
 
         public static readonly MapInfo[] Maps =
@@ -91,8 +87,14 @@ namespace BeyondApe.Core
         };
         /// <summary>The place to try everything out in. It is not one of the maps, so nobody can vote for it.</summary>
         public static readonly MapInfo Ground = new MapInfo("The Proving Ground", "Bring in anything. Break it. Do it again.", "Whatever you like", "Sandbox", 0);
+        /// <summary>The big one, indoors and out. It was made for Be the Monster and is only ever played there.</summary>
+        public static readonly MapInfo Park = new MapInfo("The Sanctuary", "They were safe here once. Slam the doors, cut the lights, and listen to the trees.", "You", "Sanctuary", 0);
+        /// <summary>Where a hunt can be, the one that was made for it first.</summary>
+        public static readonly MapId[] Hunts = { MapId.Sanctuary, MapId.Yellow, MapId.Pipes, MapId.Baths };
         /// <summary>Any place a round can be in.</summary>
-        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : Ground;
+        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : m == MapId.Sanctuary ? Park : Ground;
+        /// <summary>Does this kind of round go with this place? Nobody explores the Sanctuary, and the sandbox is only a sandbox.</summary>
+        public static bool Fits(GameMode g, MapId m) => g == GameMode.Sandbox ? m == MapId.Sandbox : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
         /// <summary>One for each GameMode, in the same order.</summary>
         public static readonly ModeInfo[] Modes =
         {
@@ -100,26 +102,26 @@ namespace BeyondApe.Core
             new ModeInfo("One Player", "You against everybody.", 7, 1, 5, "One monster, at full strength", "Nobody you kill comes back", "They need amber to call the lift"),
             new ModeInfo("Two Players", "Hunt as a pair.", 7, 2, 6, "Two monsters see each other through walls", "Everyone gets one second chance", "Friends can call back the dead"),
             new ModeInfo("Infection", "Everyone you catch joins you.", 3, 1, 7, "The dead rise as monsters", "There is no lift", "They win if one lasts three minutes"),
-            new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "Lamplight in your eyes gives you away"),
+            new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "A lamp held on your eyes burns it off"),
             new ModeInfo("Sandbox", "Nobody keeps score.", 0, 0, 0),
         };
-        /// <summary>One for each BeastKind, in the same order. Two hunters share what one has alone, so their waits are longer.</summary>
+        /// <summary>One for each BeastKind, in the same order.</summary>
         public static readonly BeastInfo[] Beasts =
         {
             new BeastInfo
             {
-                name = "Howler", line = "It was an ape once. It remembers how to climb.", level = 1, size = 1.62f, push = 1, throws = 1.1f, pace = 1, stun = 3.6f, strong = "Good at everything", weak = "One slap makes it let go",
-                powers = new[] { "Pounce", "Howl", "Lights out" }, does = new[] { "Leap at whoever you look at", "See everyone through the walls", "Kill the lamps and the lights" }, waits = new[] { 5f, 20, 34 }, step = "beast_step", breath = "beast_breath", roar = "beast_roar", leap = "leap", voice = 1, loud = 1, carry = 46,
+                name = "Howler", line = "It was an ape once. It remembers how to climb.", level = 1, size = 1.62f, push = 1, throws = 1.2f, pace = 1, punch = 32, knock = 4.4f, recover = 0.42f, strong = "Strong hands and a hard punch", weak = "Has to get close to hurt anyone",
+                moves = new[] { "Grab", "Throw", "Punch" }, how = new[] { "Touch them and squeeze the grip", "Swing and let go of the grip", "Hold the trigger and hit" }, step = "beast_step", breath = "beast_breath", roar = "beast_roar", voice = 1, loud = 1, carry = 46,
             },
             new BeastInfo
             {
-                name = "Skulk", line = "Thin, quick, and very quiet.", level = 4, size = 1.42f, push = 1.12f, throws = 1, pace = 1.1f, stun = 5.5f, strong = "Fast, and nobody hears it walk", weak = "A hit leaves it helpless for longer",
-                powers = new[] { "Spring", "Vanish", "Whisper" }, does = new[] { "The longest leap of the three", "Almost invisible for six seconds", "Find the nearest ape, and let it know" }, waits = new[] { 4f, 22, 18 }, step = "skulk_step", breath = "skulk_breath", roar = "skulk_roar", leap = "skulk_leap", voice = 1.24f, loud = 0.36f, carry = 15,
+                name = "Skulk", line = "Thin, quick, and it kept the blade.", level = 10, size = 1.42f, push = 1.12f, throws = 0.85f, pace = 1.1f, punch = 14, knock = 2.8f, recover = 0.34f, smash = 0.8f, arms = Arms.Blade, edge = 46, strong = "A long reach, and nobody hears it walk", weak = "Weak hands without the blade",
+                moves = new[] { "Draw", "Cut", "Grab" }, how = new[] { "Reach over a shoulder and squeeze", "Swing it. Where it lands matters", "With the hand that is empty" }, step = "skulk_step", breath = "skulk_breath", roar = "skulk_roar", voice = 1.24f, loud = 0.36f, carry = 15,
             },
             new BeastInfo
             {
-                name = "Goliath", line = "There is a fire where its heart was.", level = 8, size = 1.86f, push = 0.82f, throws = 1.35f, pace = 0.88f, stun = 2.6f, strong = "Takes two hits to make it let go", weak = "Slow, and heard from far away",
-                powers = new[] { "Charge", "Ground slam", "Rage" }, does = new[] { "Straight ahead, very hard", "Knock down everyone close by", "Nothing can stop you for eight seconds" }, waits = new[] { 7f, 16, 36 }, step = "goliath_step", breath = "goliath_breath", roar = "goliath_roar", leap = "goliath_charge", voice = 0.78f, loud = 1.35f, carry = 68,
+                name = "Goliath", line = "There is a fire where its heart was.", level = 25, size = 1.86f, push = 0.82f, throws = 1.35f, pace = 0.88f, punch = 40, knock = 6.6f, recover = 0.95f, smash = 1.7f, arms = Arms.Chain, strong = "Its hook reaches across a room", weak = "Slow, and heard from far away",
+                moves = new[] { "Hook", "Pull", "Grab" }, how = new[] { "Hold the trigger, swing, let go", "Pull your arm back. A wall pulls you", "Squeeze the grip on them, then throw" }, step = "goliath_step", breath = "goliath_breath", roar = "goliath_roar", voice = 0.78f, loud = 1.35f, carry = 68,
             },
         };
         public static BeastInfo Of(BeastKind k) => Beasts[Mathf.Min((int)k, Beasts.Length - 1)];
@@ -131,26 +133,10 @@ namespace BeyondApe.Core
         public const string MaskName = "Disguise";
         public static readonly string[] Difficulty = { "Uneasy", "Dreadful", "Nightmare" };
         public static readonly string[] ReportReasons = { "Harassment", "Cheating or exploiting", "Inappropriate behaviour", "Voice chat abuse", "Something else" };
-        public static readonly string[] Eggs = { "gnome", "cat", "bananas", "tv", "orb0", "orb1", "orb2", "orb3" };
+        public static string[] Eggs => Wares.Eggs;
 
-        public static readonly Cosmetic[] Cosmetics =
-        {
-            new Cosmetic("hardhat", Slot.Hat, "Site Helmet", 120, 1, "Someone else was sent down here first."),
-            new Cosmetic("fisher", Slot.Hat, "Fisherman\u2019s Hat", 90, 1, "Smells of a lake that is not on any map."),
-            new Cosmetic("beanie", Slot.Hat, "Lost & Found Beanie", 60, 1, "Hand-knitted. The label is just your name."),
-            new Cosmetic("tophat", Slot.Hat, "The Undertaker", 260, 3, "Formal wear for informal endings."),
-            new Cosmetic("crown", Slot.Hat, "Paper-Thin Crown", 600, 6, "King of a very long corridor."),
-            new Cosmetic("cap", Slot.Hat, "Night Shift Cap", 80, 1, "Employee of the month, forty months running."),
-            new Cosmetic("gasmask", Slot.Face, "Filter Mask", 340, 4, "The filter is still warm."),
-            new Cosmetic("specs", Slot.Face, "Reading Glasses", 110, 1, "You can almost read the wallpaper."),
-            new Cosmetic("phones", Slot.Face, "Big Headphones", 180, 2, "Not recommended in the Pipeworks."),
-            new Cosmetic("bowtie", Slot.Neck, "Velvet Bow Tie", 70, 1, "Always dress for the exit you want."),
-            new Cosmetic("scarf", Slot.Neck, "Long Red Scarf", 140, 2, "Easy to follow. Easy to be followed."),
-            new Cosmetic("medal", Slot.Neck, "Survivor\u2019s Medal", 400, 5, "Awarded to whoever was left."),
-            new Cosmetic("backpack", Slot.Back, "Expedition Pack", 220, 2, "Contains rope, crackers and somebody\u2019s diary."),
-            new Cosmetic("lifebuoy", Slot.Back, "Municipal Lifebuoy", 240, 3, "Property of the Drowned Baths. Please return."),
-        };
-        public static Cosmetic Find(string id) { foreach (Cosmetic c in Cosmetics) if (c.id == id) return c; return null; }
+        public static Cosmetic[] Cosmetics => Wares.Cosmetics;
+        public static Cosmetic Find(string id) => Wares.Find(id);
 
         public static readonly (string name, Color color)[] Furs =
         {
@@ -183,8 +169,8 @@ namespace BeyondApe.Core
         public static bool ValidFur(int f) => (f >= 0 && f < Furs.Length) || FurDigits(f, out _, out _, out _);
 
         /// <summary>Total experience needed to reach a level.</summary>
-        public static int XpFor(int level) => Mathf.RoundToInt(120 * (level - 1) + 40 * (level - 1) * (level - 1));
-        public static int LevelOf(int xp) { int l = 1; while (l < 99 && xp >= XpFor(l + 1)) l++; return l; }
+        public static int XpFor(int level) => Wares.XpFor(level);
+        public static int LevelOf(int xp) => Wares.LevelOf(xp);
 
         public struct Tape { public string id, title, text; public MapId map; }
         public static readonly Tape[] Tapes =
@@ -211,37 +197,5 @@ namespace BeyondApe.Core
             for (int i = 0; i < 4; i++) { string id = l[(Slot)i]; Cosmetic c = Find(id); o[(Slot)i] = c != null && c.slot == (Slot)i && owned.Contains(id) ? id : ""; }
             return o;
         }
-    }
-
-    /// <summary>Cleans whatever players type before anybody else sees it.</summary>
-    public static class Words
-    {
-        private static readonly Regex Bad = new Regex(@"(n[i1!]gg|f[a@]gg?[o0]t|k[i1]ke|sp[i1]c\b|ch[i1]nk|tr[a@]nny|r[e3]t[a@]rd|n[a@]z[i1]|h[i1]tl[e3]r|r[a@]p[e3]|c[u]nt|f[u]ck|sh[i1]t|b[i1]tch|wh[o0]re|p[e3]d[o0])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        private const string CodeLetters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
-        public static bool Rude(string s) => Bad.IsMatch(Regex.Replace(s ?? "", @"[ _.\-]", ""));
-
-        /// <summary>Lobby codes are 3 to 8 letters or digits.</summary>
-        public static string Code(string s)
-        {
-            var b = new StringBuilder();
-            foreach (char c in (s ?? "").ToUpperInvariant()) if (((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) && b.Length < Catalog.CodeMax) b.Append(c);
-            return b.ToString();
-        }
-        public static bool CodeAllowed(string code) => code.Length >= 3 && !Bad.IsMatch(code);
-
-        /// <summary>A tidy name, or null when it is empty or rude.</summary>
-        public static string Name(string s)
-        {
-            string n; try { n = (s ?? "").Normalize(NormalizationForm.FormKC); } catch (ArgumentException) { return null; }
-            n = Regex.Replace(n, @"[^\p{L}\p{N} _.\-]", ""); n = Regex.Replace(n, @"\s+", " ").Trim();
-            if (n.Length > Catalog.NameMax) n = n.Substring(0, Catalog.NameMax).Trim();
-            return n.Length == 0 || Rude(n) ? null : n;
-        }
-        public static string NewCode(Rng r, int n = 4)
-        {
-            for (;;) { var b = new StringBuilder(); for (int i = 0; i < n; i++) b.Append(CodeLetters[r.Range(CodeLetters.Length)]); string c = b.ToString(); if (CodeAllowed(c)) return c; }
-        }
-        public static string NewName(Rng r) => "Ape" + (100 + r.Range(900));
     }
 }

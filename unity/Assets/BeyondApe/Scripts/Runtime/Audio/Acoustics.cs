@@ -54,8 +54,17 @@ namespace BeyondApe
             return false;
         }
 
+        /// <summary>Under the sky nothing rings. What is left is the slap that comes back from the nearest big wall, late and dull, and almost nothing of that in the middle of a field.</summary>
+        private RoomShape Outside(float sky)
+        {
+            float near = Reach, wall = 0, best = 0; int to = 0; for (int i = 0; i < Around; i++) { near = Mathf.Min(near, d[i]); if (d[i] >= Reach) continue; float hard = 1 - Mathf.Clamp01(soak[i] * 2.6f); wall += hard / Around; float worth = hard * Mathf.Clamp01((d[i] - 5) / 5) * Mathf.Clamp01((48 - d[i]) / 14); if (worth > best) { best = worth; to = i; } }
+            int back = (to + Around / 2) % Around; float shut = 1 - sky, far = best > 0 ? d[to] : near;
+            return new RoomShape { tail = 0.45f + 1.1f * wall + 0.6f * shut, wet = Mathf.Clamp(0.03f + 0.13f * wall + 0.12f * shut, 0.03f, 0.22f), bright = 3600, deep = 0, near = near, far = far, high = 30, narrow = 1, echo = 0.42f * best, volume = 900, farEnd = from + Ways[to] * Mathf.Min(far, 42), backEnd = from + Ways[back] * Mathf.Min(d[back], 42) };
+        }
+
         private RoomShape Read(string character)
         {
+            int sky = 0; for (int i = Around; i < Rays; i++) if (i != Around + 1 && d[i] >= Reach) sky++; if (sky >= 3) return Outside(sky / 5f);
             // The walls as a polygon seen from above, the ceiling from the rays that go up.
             float area = 0, edge = 0, near = Reach, far = 0; int longest = 0; float slice = Mathf.Sin(Mathf.PI * 2 / Around);
             for (int i = 0; i < Around; i++) { float a = Mathf.Min(d[i], 40), b = Mathf.Min(d[(i + 1) % Around], 40); area += a * b * slice / 2; edge += Mathf.Sqrt(Mathf.Max(0, a * a + b * b - 2 * a * b * Mathf.Cos(Mathf.PI * 2 / Around))); near = Mathf.Min(near, d[i]); if (d[i] > far) { far = d[i]; longest = i; } }

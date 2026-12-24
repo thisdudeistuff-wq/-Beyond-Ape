@@ -100,7 +100,7 @@ Shader "Beyond Ape/World"
                 float3 w = max(float3(dot(tn, B0), dot(tn, B1), dot(tn, B2)), 0.0); w *= w; w /= max(w.x + w.y + w.z, 1e-3); irr = lm * clamp(dot(r, w) / mean, 0.0, 2.4);
                 float3 dt = B0 * r.x + B1 * r.y + B2 * r.z; directional = saturate((max(r.x, max(r.y, r.z)) - min(r.x, min(r.y, r.z))) / (mean * 1.6)); dt = normalize(dt + float3(0, 0, 0.02)); D = normalize(T * dt.x + B * dt.y + N * dt.z);
             #endif
-                return Finish(Shade(s, irr * i.power * Gloom(W), D, directional, W), 1, W, i.positionCS);
+                return Finish(Shade(s, irr * i.power * Gloom(W) + _Night.rgb * (0.75 + 0.25 * s.n.y), D, directional, W), 1, W, i.positionCS);
             }
             ENDHLSL
         }

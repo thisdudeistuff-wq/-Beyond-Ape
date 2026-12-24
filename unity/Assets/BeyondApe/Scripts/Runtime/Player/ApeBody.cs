@@ -5,7 +5,12 @@ using UnityEngine;
 
 namespace BeyondApe
 {
-    [Flags] public enum PoseFlags : byte { None = 0, TouchL = 1, TouchR = 2, LatchL = 4, LatchR = 8, Torch = 16, Water = 32, Speaking = 64, Desk = 128 }
+    [Flags] public enum PoseFlags : ushort
+    {
+        None = 0, TouchL = 1, TouchR = 2, LatchL = 4, LatchR = 8, Torch = 16, Water = 32, Speaking = 64, Desk = 128,
+        /// <summary>A monster's weapon is in this hand: the blade, or the hook before it is thrown.</summary>
+        ArmL = 256, ArmR = 512
+    }
 
     /// <summary>A dressed, animated ape driven only by a head and two hands. Everything else is worked out here.</summary>
     [DefaultExecutionOrder(20)]
@@ -19,7 +24,7 @@ namespace BeyondApe
         [Tooltip("How much bigger than an ape this one was modelled.")] public float size = 1;
         [Tooltip("The monster a player turns into. It wears no hats, and its fur is a dark memory of the player's own.")] public bool beast;
         public Renderer[] fur = new Renderer[0]; public Renderer[] headParts = new Renderer[0];
-        [Tooltip("Eyes, and whatever else burns by itself.")] public Renderer[] burning = new Renderer[0]; [Tooltip("What a monster is made of while it cannot be seen.")] public Material vanished;
+        [Tooltip("Eyes, and whatever else burns by itself.")] public Renderer[] burning = new Renderer[0];
         public ProbeLit lighting; public Renderer lens; public Transform lamp, watch; public Light beam; public LODGroup lods; public Transform[] contactShadows = new Transform[0];
 
         // ---- inputs, set before LateUpdate
@@ -30,8 +35,8 @@ namespace BeyondApe
         [NonSerialized] public bool own, watchOn, beamAllowed = true;
         /// <summary>How far the mouth hangs open by itself, how much it shakes, and how limp it is.</summary>
         [NonSerialized] public float snarl, tremble, limp;
-        /// <summary>How hard this one is to see, and how hot it burns inside. Both from 0 to 1.</summary>
-        [NonSerialized] public float faint, heat;
+        /// <summary>How hot this one burns inside, from 0 to 1.</summary>
+        [NonSerialized] public float heat;
         // ---- what a monster's hands do to it. Set again every frame by whoever has hold of it; it all lets go by itself.
         /// <summary>How much the body hangs from somebody's hands instead of from its own head, and which way round.</summary>
         [NonSerialized] public float hang; [NonSerialized] public Quaternion hung = Quaternion.identity;
@@ -42,9 +47,10 @@ namespace BeyondApe
         /// <summary>How much of it is still wet on each hand. It comes off a little with every print.</summary>
         [NonSerialized] public readonly float[] ink = new float[2];
         public Look Look { get; private set; }
+        public bool InWater => (flags & PoseFlags.Water) != 0 || WaterVolume.Any && WaterVolume.HeightAt(chest.position) > chest.position.y;
         public Vector3 Mouth => headPos + headRot * new Vector3(0, -0.05f, 0.12f);
 
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor"), GoreAt = Shader.PropertyToID("_GoreAt"), Faint = Shader.PropertyToID("_Faint");
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor"), Emission = Shader.PropertyToID("_EmissionColor"), GoreAt = Shader.PropertyToID("_GoreAt");
         private Vector4 shownGore; private float coat; private Dictionary<string, Transform> named; private Vector3 bellyAt;
         private struct Grip { public Vector3 f, t, p, curl, thumb; }
         private readonly Grip[] bind = new Grip[2]; private readonly Limb[] limb = new Limb[2];
@@ -94,34 +100,31 @@ namespace BeyondApe
 
         private void LateUpdate()
         {
-            float dt = Time.deltaTime; clock += dt; Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
-            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); Fade(); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
+            float dt = Time.deltaTime; clock += dt; Recoil(Mathf.Min(dt, 0.04f)); Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
+            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); Burn(); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
         }
 
-        // ---- not being seen, and burning
-        private Renderer[] all; private Material[][] solid; private Material thin; private float shownFaint, shownHeat; private readonly List<Color> embers = new List<Color>();
-        /// <summary>Swaps everything it wears for something close to nothing, and back. To its own eyes it stays a little clearer.</summary>
-        private void Fade()
+        // ---- burning
+        private float shownHeat; private readonly List<Color> embers = new List<Color>();
+        private void Burn() { if (Mathf.Abs(heat - shownHeat) < 0.004f) return; shownHeat = heat; int n = 0; foreach (Renderer r in burning) foreach (Material m in r.sharedMaterials) { if (embers.Count <= n) embers.Add(m.GetColor(Emission)); m.SetColor(Emission, embers[n++] * (1 + heat * 2.2f)); } }
+        private void OnDisable() { heat = 0; Burn(); hitHead = hitChest = hitHip = hitArm[0] = hitArm[1] = Vector3.zero; }
+
+        // ---- being hit: each part gives way by itself, swings back a little too far, and settles
+        private Vector3 hitHead, hitChest, hitHip, goHead, goChest, goHip; private readonly Vector3[] hitArm = new Vector3[2], goArm = new Vector3[2];
+        /// <summary>Something hit this part of the body, going that way. A length of 1 is a hard blow.</summary>
+        public void Flinch(Region r, Vector3 way)
         {
-            if (vanished && !Mathf.Approximately(faint, shownFaint))
-            {
-                bool was = shownFaint > 0, now = faint > 0; shownFaint = faint; if (now != was)
-                {
-                    if (now) { all = Array.FindAll(GetComponentsInChildren<Renderer>(true), r => r is SkinnedMeshRenderer); solid = Array.ConvertAll(all, r => r.sharedMaterials); if (!thin) thin = new Material(vanished) { name = "Vanished" }; foreach (Renderer r in all) r.sharedMaterial = thin; }
-                    else for (int i = 0; i < all.Length; i++) all[i].sharedMaterials = solid[i];
-                    if (!now) shownGore = -Vector4.one; // blood may have fallen on it in the meantime
-                }
-                if (now) thin.SetFloat(Faint, own ? faint * 0.72f : faint);
-            }
-            if (Mathf.Approximately(heat, shownHeat) || shownFaint > 0) return; shownHeat = heat; int n = 0; foreach (Renderer r in burning) foreach (Material m in r.sharedMaterials) { if (embers.Count <= n) embers.Add(m.GetColor(Emission)); m.SetColor(Emission, embers[n++] * (1 + heat * 2.2f)); }
+            way *= 11; switch (r) { case Region.Head: goHead += way; goChest += way * 0.35f; break; case Region.LeftArm: goArm[0] += way; goChest += way * 0.3f; break; case Region.RightArm: goArm[1] += way; goChest += way * 0.3f; break; case Region.LeftLeg: case Region.RightLeg: goHip += way; goChest -= way * 0.25f; break; default: goChest += way; goHead -= way * 0.4f; goHip += way * 0.3f; break; }
         }
-        private void OnDisable() { faint = heat = 0; Fade(); }
-        private void OnDestroy() { if (thin) Destroy(thin); }
+        private static void Spring(ref Vector3 x, ref Vector3 v, float dt) { v += (x * -190 - v * 15) * dt; x = Vector3.ClampMagnitude(x + v * dt, 1.2f); }
+        private void Recoil(float dt) { Spring(ref hitHead, ref goHead, dt); Spring(ref hitChest, ref goChest, dt); Spring(ref hitHip, ref goHip, dt); for (int i = 0; i < 2; i++) Spring(ref hitArm[i], ref goArm[i], dt); }
+        /// <summary>Tipped over in the direction it was pushed.</summary>
+        private static Quaternion Tip(Vector3 way, float much) { way.y = 0; float m = way.magnitude; return m < 1e-3f ? Quaternion.identity : Quaternion.AngleAxis(m * much * Mathf.Rad2Deg, new Vector3(way.z, 0, -way.x) / m); }
 
         /// <summary>Blood dries slowly, and washes off quickly.</summary>
         private void Stained(float dt)
         {
-            if (gore != Vector4.zero) { bool wet = WaterVolume.Any && WaterVolume.HeightAt(chest.position) > chest.position.y; gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (wet ? 0.6f : 0.009f)); } if (Mathf.Approximately(coat, Gore.Coat) && (gore - shownGore).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shownGore != Vector4.zero)) return;
+            if (gore != Vector4.zero) gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (InWater ? 0.6f : 0.009f)); if (Mathf.Approximately(coat, Gore.Coat) && (gore - shownGore).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shownGore != Vector4.zero)) return;
             shownGore = gore; coat = Gore.Coat; Vector4 g = gore * coat; foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetVector(GoreAt, g);
         }
 
@@ -141,19 +144,19 @@ namespace BeyondApe
             // Seen through your own eyes the body may trail behind but never swing up in front of the view.
             if (own) { Vector3 fw = Angle.Forward(bodyYaw); float ahead = Vector3.Dot(lean, fw); if (ahead > 0.06f) lean += fw * (0.06f - ahead); }
             Quaternion tilt = lean.sqrMagnitude > 1e-9f ? Quaternion.AngleAxis(-lean.magnitude * Mathf.Rad2Deg, new Vector3(lean.z, 0, -lean.x)) : Quaternion.identity;
-            Quaternion chestQ = tilt * Quaternion.Euler(0, bodyYaw * Mathf.Rad2Deg, 0) * Turn.X(-0.16f + Mathf.Min(0, Mathf.Asin(Mathf.Clamp(f.y, -1, 1))) * 0.22f + Mathf.Sin(clock * 1.7f) * 0.012f); if (hang > 0) chestQ = Quaternion.Slerp(chestQ, hung, hang); float breath = 1 + Mathf.Sin(clock * 1.7f) * 0.012f; chest.localScale = new Vector3(breath * (1 + wide), 1, breath);
+            Quaternion chestQ = tilt * Quaternion.Euler(0, bodyYaw * Mathf.Rad2Deg, 0) * Turn.X(-0.16f + Mathf.Min(0, Mathf.Asin(Mathf.Clamp(f.y, -1, 1))) * 0.22f + Mathf.Sin(clock * 1.7f) * 0.012f); chestQ = Tip(hitChest, 0.55f) * chestQ; if (hang > 0) chestQ = Quaternion.Slerp(chestQ, hung, hang); if (!own) headRot = Tip(hitHead, 0.9f) * headRot; float breath = 1 + Mathf.Sin(clock * 1.7f) * 0.012f; chest.localScale = new Vector3(breath * (1 + wide), 1, breath);
             // Hang the chest from the base of the skull.
             if (tremble > 0) headRot *= Quaternion.Euler(Mathf.Sin(clock * 47) * 5 * tremble, Mathf.Sin(clock * 39) * 6 * tremble, Mathf.Sin(clock * 53) * 8 * tremble);
             Vector3 neckPos = headPos + Quaternion.Slerp(headRot, chestQ, 0.55f) * neckAt; chest.SetPositionAndRotation(neckPos + chestQ * (chestAt - neckAt), chestQ);
             neck.rotation = Quaternion.Slerp(chestQ, headRot, 0.5f); head.SetPositionAndRotation(headPos + headRot * headAt + headPull, headRot);
             // No legs: the round end of the body trails behind and swings back.
-            float trail = Mathf.Clamp((Quaternion.Inverse(chestQ) * velocity).z * 0.16f + Mathf.Max(0, -velocity.y) * 0.08f, -0.9f, 1.1f); swayV = (swayV + (trail - sway) * 60 * dt) * Mathf.Exp(-7 * dt); sway += swayV * dt; belly.localRotation = Turn.X(sway * 0.26f); belly.localPosition = bellyAt + Quaternion.Inverse(chestQ) * waistPull;
+            float trail = Mathf.Clamp((Quaternion.Inverse(chestQ) * velocity).z * 0.16f + Mathf.Max(0, -velocity.y) * 0.08f, -0.9f, 1.1f); swayV = (swayV + (trail - sway) * 60 * dt) * Mathf.Exp(-7 * dt); sway += swayV * dt; belly.localRotation = Quaternion.Inverse(chestQ) * Tip(hitHip * -1, 0.9f) * chestQ * Turn.X(sway * 0.26f); belly.localPosition = bellyAt + Quaternion.Inverse(chestQ) * waistPull;
         }
 
         private void Arm(int i)
         {
             float s = i == 1 ? 1 : -1; Grip b = bind[i]; Vector3 f = handRots[i] * Vector3.forward, th = handRots[i] * Vector3.up;
-            Vector3 pole = chest.rotation * new Vector3(s * 0.75f, -0.25f, -0.65f) - th * 0.25f - f * 0.15f; limb[i].Reach(hands[i] - f * (0.05f * size), pole); arms[i * 3 + 2].rotation = Limb.Between(b.f, b.t, f, th);
+            Vector3 pole = chest.rotation * new Vector3(s * 0.75f, -0.25f, -0.65f) - th * 0.25f - f * 0.15f; limb[i].Reach(hands[i] + hitArm[i] * 0.22f - f * (0.05f * size), pole); arms[i * 3 + 2].rotation = Limb.Between(b.f, b.t, f, th);
             bool touch = (flags & (i == 1 ? PoseFlags.TouchR : PoseFlags.TouchL)) != 0, latch = (flags & (i == 1 ? PoseFlags.LatchR : PoseFlags.LatchL)) != 0;
             float ci = latch ? 0.75f : touch ? Mathf.Min(0.06f, curl[i * 2]) : curl[i * 2], cr = latch ? 0.85f : touch ? Mathf.Min(0.06f, curl[i * 2 + 1]) : curl[i * 2 + 1];
             for (int j = 0; j < 4; j++)
@@ -191,7 +194,7 @@ namespace BeyondApe
             for (int i = 0; i < contactShadows.Length; i++)
             {
                 Vector3 p = i == 0 ? headPos : hands[i - 1]; float max = (i == 0 ? 1.7f : 0.5f) * size, r = (i == 0 ? 0.24f : 0.075f) * size; Transform t = contactShadows[i];
-                SweepHit h = default; bool on = shown && faint < 0.5f && PhysicsWorld.Instance.Sweep(p, 0, Vector3.down * max, 0, out h) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
+                SweepHit h = default; bool on = shown && PhysicsWorld.Instance.Sweep(p, 0, Vector3.down * max, 0, out h) && h.normal.y > 0.7f; if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on); if (!on) continue;
                 float k = Mathf.Max(0, 1 - h.distance / max); t.SetPositionAndRotation(h.point + h.normal * 0.006f, Quaternion.FromToRotation(Vector3.up, h.normal)); t.localScale = Vector3.one * (r * 2 * (1 + h.distance * 0.5f) * (0.35f + 0.65f * k));
             }
         }

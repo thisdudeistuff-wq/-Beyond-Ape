@@ -44,8 +44,76 @@ def materials():
     paint = tex3(T + '/Surfaces/PaintMetal'); hz = dict(paint, _BaseMap=tex(PC.put(hazard(), f'{T}/Characters/Hazard', wrap=0, aniso=8, android=48)))
     m = dict(red=c('RedPaint', paint, (1.02, .13, .08), -.10, .05), dark=c('DarkSteel', paint, (.42, .44, .48), -.02, .35), grey=c('GreyPaint', paint, (.36, .38, .39), 0, .25), steel=c('BrightSteel', paint, (1.2, 1.24, 1.28), -.22, .55), hazard=c('Hazard', hz, (1, 1, 1), 0, 0), bore=c('Bore', paint, (.012, .012, .013), .3, 0),
         button=c('RedButton', paint, (1.7, .05, .03), -.34, 0, (.16, .004, .003)), amber=c('AmberGlow', {}, (.9, .6, .2), 0, 0, (2.6, 1.15, .18)), aqua=c('AquaGlow', {}, (.1, .6, .7), 0, 0, (.18, 1.5, 1.9)))
+    wood = tex3(T + '/Surfaces/Woodslat'); m.update(wood=c('OldWood', wood, (.74, .60, .46), .10, -1), board=c('OldBoards', wood, (.92, .80, .64), .14, -1), iron=c('BlackIron', tex3(T + '/Surfaces/Rust'), (.42, .40, .40), 0, 0), drum=c('OilDrum', tex3(T + '/Surfaces/RustPaint'), (.52, .74, .62), 0, 0), green=c('GreenGlow', {}, (.1, .6, .2), 0, 0, (.12, 1.9, .35)))
     m['stain'] = material(f'{BASE}/Art/Materials/Machines/PressStain.mat', shader('Character'), dict(_BaseMap=tex(X.find(T + '/Effects/Stains'))), dict(_RoughnessOffset=-.75, _MetallicOffset=-1, _AlphaBlend=1, _SrcBlend=5, _DstBlend=10, _ZWrite=0), dict(_BaseColor=(.36, .012, .010, 1), _EmissionColor=(0, 0, 0, 1)), keywords=['_ALPHABLEND'], queue=2960)
     m['sign'] = material(f'{BASE}/Art/Materials/Signs/Sandbox.mat', shader('Glow'), dict(_BaseMap=tex(f'{BASE}/Art/Textures/Signs/Sandbox.png')), dict(_Kind=0), {}, keywords=['_KIND_PLAIN']); return m
+def rz(a): c, s = np.cos(a), np.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+DOORS = dict(narrow=(1.30, 2.25, 1), wide=(1.72, 2.50, 2))
+def sanctuary(r):
+    """What a monster can break, tear out or throw in the Sanctuary: doors in three states, boards, fuse boxes, barrels and crates."""
+    rng = np.random.default_rng(41); jag = lambda: rng.uniform(-.09, .09)
+    def split(f, x, w, y0, y1, d, z=0., gap=None, tilt=0., R=None, c=None):
+        """A plank from y0 to y1, or what is left of it on both sides of a hole. The torn ends run out in two splinters."""
+        def bit(a, b, up):
+            m = (a + b) / 2; place = lambda q: q if R is None else np.asarray(c) + R @ (np.asarray(q, 'f8') - c); f.box(place((x, m, z)), (w, b - a, d), .006, R)
+            for k, s in ((-.25, .16), (.22, .09)): e = b if up else a; l = s * rng.uniform(.6, 1.2); f.box(place((x + k * w, e + (l / 2 if up else -l / 2), z)), (w * .34, l + .02, d * .7), .004, (rz(jag()) if R is None else R @ rz(jag())))
+        if gap is None: f.box((x, (y0 + y1) / 2, z) if R is None else np.asarray(c) + R @ (np.array((x, (y0 + y1) / 2, z)) - c), (w, y1 - y0, d), .006, R); return
+        if gap[0] - y0 > .12: bit(y0, gap[0], True)
+        if y1 - gap[1] > .12: bit(gap[1], y1, False)
+    for size, (w, h, n) in DOORS.items():
+        lw = w / n; k = 5 if n == 1 else 4; pw = (lw - .03) / k
+        for side in ((1,) if n == 1 else (1, -1)):
+            tag = size + ('' if side > 0 else ' right')
+            for stage in range(3):
+                f = Form(1.15); holes = {} if stage == 0 else {k // 2: (1.02, 1.36)} if stage == 1 else {k // 2: (.62, 1.72), k // 2 - 1: (.92, 1.50), k - 1: (1.30, 1.62)}
+                for i in range(k): split(f, side * (.015 + pw * (i + .5)), pw - .007, .025 + (i % 2) * .006, h - .035, .036, gap=holes.get(i))
+                for y in (.30, 1.18, h - .30):
+                    if stage == 2 and y == 1.18: f.box((side * lw * .20, y - .02, -.031), (lw * .34, .125, .026), .006, rz(side * -.10)); f.box((side * lw * .86, y, -.031), (lw * .20, .125, .026), .006); continue
+                    for z in (-.031, .031): f.box((side * lw / 2, y, z), (lw - .05, .125, .026), .006)
+                r['door', tag, stage] = f.ref(f'Door {tag} {stage}')
+            g = Form(.5)
+            for y in (.30, h - .30): g.box((side * .17, y, -.047), (.34, .045, .010), .003); g.turn((side * .005, y - .06, -.04), (0, 1, 0), [(.016, 0), (.016, .12)], 10); [g.turn((side * x, y, -.050), (0, 0, -1), [(.011, 0), (.008, .008), (0, .010)], 8) for x in (.07, .17, .29)]
+            for z in (-1, 1): g.box((side * (lw - .075), 1.02, z * .049), (.05, .26, .010), .003); g.turn((side * (lw - .075), 1.05, z * .053), (0, 0, z), [(.012, 0), (.012, .045)], 10); g.box((side * (lw - .075), .98, z * .098), (.020, .17, .018), .006)
+            r['iron', tag] = g.ref(f'Door iron {tag}')
+        f = Form(1.15); a = Form(.5)
+        for s in ((-1, 1) if n == 2 else (-1,)):
+            x0 = s * w / 2; split(f, x0 - s * (.015 + pw / 2), pw - .01, .025, h - .035, .036, gap=(.62 + .2 * rng.random(), 1.75)); f.box((x0 - s * .10, .30, -.031), (.20, .125, .026), .006); f.box((x0 - s * .13, h - .30, -.031), (.26, .125, .026), .006, rz(.05))
+            for y in (.30, h - .30): a.box((x0 - s * .15, y, -.047), (.30, .045, .010), .003, rz(s * .04))
+        r['stump', size] = f.ref(f'Door remains {size}'); r['stumpiron', size] = a.ref(f'Door remains iron {size}')
+        # boards somebody nailed across. Built standing, then laid flat, so that the grain runs along them.
+        ys = np.arange(.845, h + .05, .262); nails = Form(.4); tilt = rng.uniform(-.055, .055, len(ys)); half = w / 2 + .15
+        for stage in range(3):
+            f = Form(1.15); broken = {1: {1: (-.10, .16)}, 2: {1: (-.62, .60), 3: (-.30, .42), 4: (-.12, .10)}}.get(stage, {})
+            for i, y in enumerate(ys): R = rz(np.pi / 2 + tilt[i]); c = np.array((0, y, -.172 - .030 * (i % 2))); split(f, 0, .19 - .012 * (i % 3), y - half, y + half, .028, c[2], None if i not in broken else (y + broken[i][0], y + broken[i][1]), R=R, c=c)
+            r['boards', size, stage] = f.ref(f'Boards {size} {stage}')
+        f = Form(1.15)
+        for i, y in enumerate(ys):
+            R = rz(np.pi / 2 + tilt[i]); c = np.array((0, y, -.172 - .030 * (i % 2))); split(f, 0, .19 - .012 * (i % 3), y - half, y + half, .028, c[2], (y - half + .22 + .1 * rng.random(), y + half - .22 - .1 * rng.random()), R=R, c=c)
+            for s in (-1, 1): e = c + R @ np.array((0, s * (half - .07), 0)); [nails.turn(e + np.array((0, dy, -.013)), (0, 0, -1), [(.010, 0), (.008, .005), (0, .006)], 7) for dy in (-.045, .045)]
+        r['boardends', size] = f.ref(f'Boards remains {size}'); r['nails', size] = nails.ref(f'Boards nails {size}')
+    r['plank'] = Form(1.15).box((0, 0, 0), (.13, .024, .62), .006).ref('Plank')
+    # ---- a fuse box. The wall is at z = 0.03, whoever works it stands at negative z.
+    f = Form(.8).box((0, 0, .005), (.52, .70, .05), .008)
+    for x in (-.25, .25): f.box((x, 0, -.065), (.022, .70, .13), .005)
+    for y in (-.34, .34): f.box((0, y, -.065), (.50, .022, .13), .005)
+    for x, y0, y1 in ((-.14, .35, 1.6), (.02, .35, 1.6), (.16, -.35, -1.3)): f.turn((x, y0, -.03), (0, 1 if y1 > 0 else -1, 0), [(.028, 0), (.028, .03), (.019, .035), (.019, abs(y1 - y0))], 12)
+    r['fbox'] = f.ref('Fuse box'); r['fdoor'] = Form(.8).box((.245, 0, 0), (.48, .67, .016), .005).box((.44, .02, -.014), (.03, .10, .018), .004).ref('Fuse box door'); r['fstripe'] = Form(.34).box((.245, -.20, -.0095), (.40, .12, .004), .001).ref('Fuse box stripes')
+    f = Form(.4); [f.turn((x, y, -.045), (0, 1, 0), [(.0, -.075), (.024, -.075), (.024, .075), (0, .075)], 14) for x in (-.14, 0, .14) for y in (-.16, .12)]; r['fuses'] = f.ref('Fuses'); f = Form(.4); [f.box((x, y + d, -.030), (.075, .030, .035), .004) for x in (-.14, 0, .14) for y in (-.16, .12) for d in (-.082, .082)]; r['clips'] = f.ref('Fuse clips')
+    f = Form(.4)
+    for x, y, dx, l in ((-.15, .16, -.10, .34), (-.05, .20, .06, .46), (.08, .12, .13, .30), (.15, .18, -.03, .52)):      # what hangs out of it when it has been torn open
+        p = [np.array((x + dx * u ** 1.6 + .015 * np.sin(u * 9 + x * 40), y + .10 * np.sin(u * 3.1) - l * u * u, -.035 - .20 * np.sin(min(1, u * 1.3) * 1.57) * (.5 + abs(dx) * 3))) for u in np.linspace(0, 1, 9)]
+        for a, b in zip(p, p[1:]): f.turn(a, b - a, [(.0085, 0), (.0085, float(np.linalg.norm(b - a)) + .004)], 7)
+    f.box((-.12, -.12, -.045), (.10, .19, .03), .005, rz(.5)).box((.10, -.20, -.06), (.08, .16, .03), .005, rz(-.7) @ rx(.4)); r['cables'] = f.ref('Fuse box torn')
+    r['fpivot'] = Form(.3).turn((.262, 0, -.075), (1, 0, 0), [(.055, 0), (.055, .02), (.034, .026), (.034, .046), (0, .046)], 20).ref('Fuse box pivot'); r['fhandle'] = Form(.3).box((.016, 0, -.10), (.022, .030, .20), .006).turn((.016, 0, -.20), (1, 0, 0), [(0, -.055), (.022, -.055), (.026, -.04), (.026, .04), (.022, .055), (0, .055)], 14).ref('Fuse box handle'); r['fbulb'] = Form(.3).turn((-.17, .352, -.065), (0, 1, 0), [(.026, 0), (.026, .02), (.018, .036), (0, .042)], 14).ref('Fuse box lamp')
+    # ---- too heavy for an ape
+    r['drum'] = Form(.9).turn((0, -.37, 0), (0, 1, 0), [(0, .012), (.245, .012), (.250, 0), (.270, 0), (.272, .018), (.262, .030), (.262, .225), (.274, .238), (.274, .254), (.262, .267), (.262, .473), (.274, .486), (.274, .502), (.262, .515), (.262, .710), (.272, .722), (.270, .740), (.250, .740), (.245, .728), (0, .728)], 30).turn((.13, .356, .05), (0, 1, 0), [(.034, 0), (.034, .014), (.026, .018), (0, .018)], 12).ref('Oil drum')
+    r['drumband'] = Form(.45).turn((0, -.37, 0), (0, 1, 0), [(.2628, .31), (.2645, .315), (.2645, .425), (.2628, .43)], 30, wide=5).ref('Oil drum stripes'); f = Form(1.15); s = .29
+    for a, (u, v) in ((0, (1, 2)), (1, (0, 2)), (2, (0, 1))):
+        for sg in (-1, 1):
+            for i in range(4): c, q = np.zeros(3), np.zeros(3); c[a] = sg * (s - .022); c[u] = (i - 1.5) * (s * 2 - .06) / 4; q[a] = .018; q[u] = (s * 2 - .06) / 4 - .008; q[v] = s * 2 - .05; f.box(c, q, .004)
+            for e in (-1, 1):
+                for w_, o in ((u, v), (v, u)): c, q = np.zeros(3), np.zeros(3); c[a] = sg * (s - .008); c[w_] = e * (s - .036); q[a] = .018; q[w_] = .072; q[o] = s * 2 - (.004 if w_ == u else .146); f.box(c, q, .004)
+    r['crate'] = f.ref('Crate')
 Q = None
 def build():
     """Meshes and materials. Returns {name: mesh}."""
@@ -83,4 +151,4 @@ def build():
     r['gateedge'] = s.box((0, .055, -1.136), (2.6, .07, .012), .003).ref('Gate Stripes'); r['desk'] = Form(.9).box((0, .19, -1.10), (.74, .22, .46), .03).box((0, .31, -1.10), (.84, .07, .56), .02).ref('Gate Desk'); r['collar'] = Form(.4).turn((0, .345, -1.10), (0, 1, 0), [(.225, 0), (.225, .022), (.205, .034), (.175, .034), (.170, .010)], 36).ref('Gate Collar')
     r['cap'] = Form(.4).turn((0, 0, 0), (0, 1, 0), [(.155, -.07), (.155, .045), (.148, .062), (.120, .078), (.07, .088), (0, .091)], 36).ref('Red Button')
     for x in (-1.20, 1.20): pass
-    F.save(); return r
+    sanctuary(r); F.save(); return r

@@ -4,12 +4,12 @@ using UnityEngine;
 namespace BeyondApe.Core
 {
     /// <summary>Things worth telling a player they did.</summary>
-    public enum Feat : byte { Throw, Splat, Bowling, Double, Parts, Rescue }
+    public enum Feat : byte { Throw, Splat, Bowling, Double, Parts, Rescue, Punch, Cut, Hooked }
 
     public sealed partial class GamePlayer
     {
         /// <summary>The flight this player is on, after a monster threw them. Null on the ground.</summary>
-        public Toss toss; internal float tossAt, bruisedAt = -99, killedAt = -99; internal Beast thrower; internal int bowled, sender;
+        public Toss toss; internal float tossAt, killedAt = -99; internal Beast thrower; internal int bowled, sender; internal bool dragged;
         /// <summary>Nobody is playing this one.</summary>
         public bool stray;
         /// <summary>Points for doing it well.</summary>
@@ -20,14 +20,12 @@ namespace BeyondApe.Core
     /// <summary>What happens to people who are thrown, and to what is left of people. Only the host runs it.</summary>
     public sealed partial class Game
     {
-        /// <summary>How long a player who is the monster can hold somebody before it ends by itself, and the soonest they may finish it with their hands.</summary>
-        public const float Keeps = 3.2f, Early = 1.1f;
-        /// <summary>How long somebody who landed badly is easy to break.</summary>
-        public const float Bruised = 12;
+        /// <summary>How long a player who is the monster can hold somebody before they slip out, sooner if they wriggle, and the soonest they can be pulled apart.</summary>
+        public const float Keeps = 8, Early = 1.1f;
         /// <summary>The most pieces of people that lie about at once.</summary>
         public const int MostBodies = 20;
 
-        private float Holds(GamePlayer p) => !Hunt ? HoldFor : p.heldBy is Beast b && !b.me.stray ? Keeps : 1.7f;
+        private float Holds(GamePlayer p) => !Hunt ? HoldFor : p.heldBy is Beast b && !b.me.stray ? float.MaxValue : 1.7f;
         /// <summary>From coming apart until the round goes on. Somebody who does it with their own hands does not have to stand there and watch.</summary>
         private float Aftermath(GamePlayer p) => p.thrower != null ? 0.6f : p.heldBy is Beast b && !b.me.stray ? 0.3f : Takedowns.After;
 
@@ -52,10 +50,10 @@ namespace BeyondApe.Core
             {
                 foreach (GamePlayer q in players.Values)
                 {
-                    if (q == p || q == by || q.beast || q.status != PlayerState.Alive || p.hits.Contains(q.pid) || (q.prey.head + Vector3.down * 0.2f - at).sqrMagnitude > 0.8f * 0.8f) continue; p.hits.Add(q.pid); p.bowled++; q.shakenUntil = Time + 1.5f; q.bruisedAt = Time;
+                    if (q == p || q == by || q.beast || q.status != PlayerState.Alive || p.hits.Contains(q.pid) || (q.prey.head + Vector3.down * 0.2f - at).sqrMagnitude > 0.8f * 0.8f) continue; p.hits.Add(q.pid); p.bowled++; q.shakenUntil = Time + 1.5f; q.health = Mathf.Max(1, q.health - 20); q.hurtAt = Time;
                     host.Cue(Fx.Shaken, at - v.normalized, 80, 0, q.pid, q.pid); host.Cue(Fx.Bowl, q.prey.head, p.bowled, 0, q.pid); Praise(by, Feat.Bowling, p.bowled, q.prey.head, 15);
                 }
-                foreach (Monster m in monsters) { if (m == p.thrower || m.gone || m is Beast b && (b.gone || b.me.status != PlayerState.Alive) || p.hits.Contains(-1 - m.id) || (m.pos + Vector3.up * (m.Height * 0.55f) - at).sqrMagnitude > 1) continue; p.hits.Add(-1 - m.id); host.Cue(Fx.Smack, at); if (m.state == MonsterState.Grab) Interrupt(m, 0); else if (m.state != MonsterState.Maul) m.Stun(); }
+                foreach (Monster m in monsters) { if (m == p.thrower || m.gone || m is Beast || p.hits.Contains(-1 - m.id) || (m.pos + Vector3.up * (m.Height * 0.55f) - at).sqrMagnitude > 1) continue; p.hits.Add(-1 - m.id); host.Cue(Fx.Smack, at); if (m.state == MonsterState.Grab) Interrupt(m, 0); else if (m.state != MonsterState.Maul) m.Stun(); }
             }
             if (t >= f.time) Landed(p);
         }
@@ -64,14 +62,14 @@ namespace BeyondApe.Core
         /// <summary>The end of a flight. Hard enough, and it is the end of them as well.</summary>
         private void Landed(GamePlayer p)
         {
-            Toss f = p.toss; GamePlayer by = Thrower(p); bool kills = p.status == PlayerState.Dying || f.speed >= Toss.Deadly || f.speed >= Toss.Hurts && Time - p.bruisedAt < Bruised; int far = Mathf.RoundToInt(f.Far); if (far >= 8) Praise(by, Feat.Throw, far, f.at, far * 2); MakeNoise(f.at, Mathf.Clamp(f.speed * 0.14f, 0.3f, 1.4f), 0, NoiseKind.Machine);
-            if (!kills) { p.toss = null; p.thrower = null; p.sender = 0; p.status = PlayerState.Alive; p.bruisedAt = Time; p.shakenUntil = Time + 0.6f + Mathf.Clamp01(f.speed / Toss.Deadly); host.Landed(p.pid, f.speed); return; }
+            Toss f = p.toss; GamePlayer by = Thrower(p); if (f.speed > 6) Rams(f.at, 0.5f, by); float harm = f.speed < Toss.Hurts ? 0 : Mathf.Lerp(50, Whole, Mathf.InverseLerp(Toss.Hurts, Toss.Deadly, f.speed)); if (p.dragged) harm = Mathf.Min(harm, 12); p.dragged = false; if (harm > 0) { p.health = Mathf.Max(0, p.health - harm); p.hurtAt = Time; } bool kills = p.status == PlayerState.Dying || p.health <= 0; int far = Mathf.RoundToInt(f.Far); if (far >= 8) Praise(by, Feat.Throw, far, f.at, far * 2); MakeNoise(f.at, Mathf.Clamp(f.speed * 0.14f, 0.3f, 1.4f), 0, NoiseKind.Machine);
+            if (!kills) { p.toss = null; p.thrower = null; p.sender = 0; p.status = PlayerState.Alive; p.safeUntil = Time + 0.25f; p.shakenUntil = Time + 0.6f + Mathf.Clamp01(f.speed / Toss.Deadly); host.Landed(p.pid, f.speed, Mathf.CeilToInt(p.health)); return; }
             p.status = PlayerState.Dying; p.gripL = p.gripR = Grip.None; p.end = f.speed < Toss.Bursts ? Takedown.Slam : (Takedown)(1 + Rand.Range(Takedowns.Count - 2)); Praise(by, Feat.Splat, Mathf.RoundToInt(f.speed), f.at, 10 + Mathf.RoundToInt(f.speed)); Tear(p);
         }
         /// <summary>The end of somebody, by nobody in particular: a machine, or whoever runs a test.</summary>
         public void Finish(int pid, Takedown? how = null, Vector3? where = null)
         {
-            if (!players.TryGetValue(pid, out GamePlayer p) || p.status > PlayerState.Dying || p.status == PlayerState.Dying && p.tornAt > 0) return; if (p.beast) { host.Cue(Fx.Smack, p.prey.head); p.body.Stun(); return; } if (p.heldBy != null) { if (p.heldBy is Beast b) b.Loose(); else p.heldBy.Stun(); p.heldBy = null; }
+            if (!players.TryGetValue(pid, out GamePlayer p) || p.status > PlayerState.Dying || p.status == PlayerState.Dying && p.tornAt > 0) return; if (p.beast) { host.Cue(Fx.Smack, p.prey.head); LetVictimGo(p.body); Reel(p, HookMiss); p.body.Stun(); return; } if (p.heldBy != null) { if (p.heldBy is Beast b) b.Loose(); else p.heldBy.Stun(); p.heldBy = null; }
             LetGo(pid); p.gripL = p.gripR = Grip.None; p.end = how ?? (Takedown)Rand.Range(Takedowns.Count); p.status = PlayerState.Dying; p.toss = null; p.tornAt = 0; p.sender = 0; if (where.HasValue) p.prey.head = where.Value; Tear(p); Die(p);
         }
         /// <summary>Tell somebody they did something well, and remember it for the end of the round.</summary>
@@ -111,18 +109,18 @@ namespace BeyondApe.Core
         private void Warm(int id) { if (id >= 0 && id < entities.Count && entities[id].kind == EntityKind.Remains) Warm(entities[id]); }
         /// <summary>All of somebody is needed again.</summary>
         private void Gather(int remains) { foreach (Item q in items) if (q.kind == ItemKind.Body && q.remains == remains && q.state != ItemState.Used) { q.state = ItemState.Used; q.by = 0; host.ItemChanged(q); } }
-        /// <summary>Pieces in the air hit whatever they meet. A monster that is hit lets go of what it has.</summary>
+        /// <summary>Pieces in the air hit whatever they meet. A monster of the maps that is hit lets go of what it has.</summary>
         private void Pelt(Item i)
         {
             float t = Time - (i.lands - i.flight); if (i.way == null || t < 0.06f || i.vel.sqrMagnitude < 16) return; int k = Mathf.Min(Mathf.RoundToInt(t * 60), i.way.Count - 1); if (k < 1 || (i.way[k] - i.way[k - 1]).sqrMagnitude < 0.0045f) return; Vector3 at = i.way[k]; players.TryGetValue(i.last, out GamePlayer by);
             foreach (Monster m in monsters)
             {
-                Beast b = m as Beast; if (m.gone) continue; if (b != null && (b.gone || b.me.status != PlayerState.Alive || b.me == by)) continue; Vector3 c = m.pos + Vector3.up * (m.Height * 0.6f); if (i.struck == -1 - m.id || (at - c).sqrMagnitude > Mathf.Pow(m.Height * 0.4f + 0.2f, 2)) continue;
-                i.struck = -1 - m.id; host.Cue(Fx.Pelt, at, (int)i.piece); if (by != null && !by.beast) Praise(by, Feat.Parts, 0, at, 10); if (b != null && b.me.masked) return; if (m.state == MonsterState.Grab) Interrupt(m, i.last); return;
+                Beast b = m as Beast; if (m.gone || b != null && (b.me.status != PlayerState.Alive || b.me == by)) continue; Vector3 c = m.pos + Vector3.up * (m.Height * 0.6f); if (i.struck == -1 - m.id || (at - c).sqrMagnitude > Mathf.Pow(m.Height * 0.4f + 0.2f, 2)) continue;
+                i.struck = -1 - m.id; host.Cue(Fx.Pelt, at, (int)i.piece); if (by != null && !by.beast) Praise(by, Feat.Parts, 0, at, 10); if (b == null && m.state == MonsterState.Grab) Interrupt(m, i.last); return; // it makes a mess of a player who is the monster, and nothing more
             }
             foreach (GamePlayer q in players.Values) { if (q.pid == i.last || q.status != PlayerState.Alive || q.beast && !q.masked || i.struck == q.pid || (at - q.prey.head - Vector3.down * 0.15f).sqrMagnitude > 0.36f) continue; i.struck = q.pid; host.Cue(Fx.Pelt, at, (int)i.piece, 0, q.pid); if (by != null && by.beast) Praise(by, Feat.Parts, 0, at, 5); return; }
         }
         /// <summary>How fast somebody can throw a piece of this kind. A head goes far; a whole ape does not, unless a monster throws it.</summary>
-        public static float Reach(ItemKind k, Piece p, bool beast) => k != ItemKind.Body ? 14 : beast ? Toss.Fastest : p == Piece.Head || p == Piece.ArmL || p == Piece.ArmR ? 12 : 7.5f;
+        public static float Reach(ItemKind k, Piece p, bool beast) => Gates.Heavy(k) ? beast ? 12.5f : 0 : k != ItemKind.Body ? 14 : beast ? Toss.Fastest : p == Piece.Head || p == Piece.ArmL || p == Piece.ArmR ? 12 : 7.5f;
     }
 }

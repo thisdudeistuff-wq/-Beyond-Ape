@@ -7,7 +7,7 @@ import fonts as FT
 import pieces as PC
 
 GROUND, CARD, LINE, TEXT, DIM, ACCENT, INK, GOOD, BAD, INFO, CHOSEN, EMPTY, FAINT, OFF, AMBER = '12130f 1d1e18 3a3a2d f3efdf a9a58f f0c430 17160d 7fd08a f0674a 7fc4d8 2a2817 15160f 45443a 2b2c23 ff9d1e'.split()
-MAPS = ['f0c430', 'ff7a33', '63d8ea']
+MAPS = ['f0c430', 'ff7a33', '63d8ea', '8fd06a']      # and the Sanctuary
 ALL_TEXT = set()                     # every character the screens use, for the font check
 def rgba(h, a=1.0):
     if not isinstance(h, str): return C(tuple(h) + ((a,) if len(h) == 3 else ()))
