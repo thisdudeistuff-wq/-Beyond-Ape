@@ -31,6 +31,13 @@ namespace BeyondApe
             return float.NegativeInfinity;
         }
         public static bool Any => All.Count > 0;
+        /// <summary>Is this point under water? Then everything is seen through it: the colour it has, and how thick it is.</summary>
+        public static bool Under(Vector3 p, out Color tint, out float murk)
+        {
+            foreach (WaterVolume w in All) if (p.x > w.area.min.x && p.x < w.area.max.x && p.z > w.area.min.z && p.z < w.area.max.z && p.y > w.area.min.y - 0.5f && p.y < w.area.max.y) { if (!w.read) { w.read = true; Material m = w.surface.sharedMaterial; Color room = m.GetColor(Room), a = Color.Lerp(m.GetColor(Deep), m.GetColor(Shallow), 0.45f).linear; w.tint = new Color(a.r * room.r, a.g * room.g, a.b * room.b); w.murk = 0.10f + 0.22f * m.GetFloat(Murk); } tint = w.tint; murk = w.murk; return true; }
+            tint = default; murk = 0; return false;
+        }
+        private static readonly int Room = Shader.PropertyToID("_RoomLight"), Deep = Shader.PropertyToID("_Deep"), Shallow = Shader.PropertyToID("_Shallow"), Murk = Shader.PropertyToID("_Murk"); private bool read; private Color tint; private float murk;
 
         public static void Splash(Vector3 at, float strength) { next = (next + 1) % 8; ring[next] = new Vector4(at.x, at.z, 0, Mathf.Min(1.4f, strength * 0.6f)); born[next] = Time.time; }
 

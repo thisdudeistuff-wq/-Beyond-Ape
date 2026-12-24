@@ -88,6 +88,18 @@ MonoBehaviour:
     prefab: {fileID: 4150008467820397473, guid: c3f3b925b19b6c7e989f8a2d9627f88a, type: 3}
   - id: crate
     prefab: {fileID: 2190377751146172267, guid: 909c4741116b586e8271cb4e0c91802e, type: 3}
+  - id: ball
+    prefab: {fileID: 1659051507509205530, guid: c7ce71992232f4ccfef1cd6e86ddb501, type: 3}
+  - id: duck
+    prefab: {fileID: 1427201504329441035, guid: 20fc59197b38ff372c758c5bccfc4b12, type: 3}
+  - id: tyre
+    prefab: {fileID: 1656607765703986010, guid: e61c780e1322be2f994b543ee89d7c61, type: 3}
+  - id: keg
+    prefab: {fileID: 1195222187512524580, guid: b65dfec4654d808f619643638b1720a0, type: 3}
+  - id: melon
+    prefab: {fileID: 1776030307298851267, guid: 4a796ef4afbeb63653bac16965489219, type: 3}
+  - id: block
+    prefab: {fileID: 4260667796579588624, guid: 79ce84e1cc207294342e73e1b087eeb4, type: 3}
   - id: torn_whole
     prefab: {fileID: 1246703017773797847, guid: fd3ac9ae4a0d54bba5b66ba586b77684, type: 3}
   - id: torn_head

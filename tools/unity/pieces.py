@@ -74,14 +74,22 @@ def flat(F, name, P, N, U, I, **k): return F.add(name, {POS: (F32, np.asarray(P,
 def from_web(F, name, d, **k):
     """A mesh exported by pictures.mjs: mirror z, reverse the triangles, flip v."""
     P, N, U = (np.array(d[q], 'f8').reshape(-1, c) for q, c in (('p', 3), ('n', 3), ('u', 2))); I = np.array(d['i']).reshape(-1, 3)[:, ::-1]; return flat(F, name, P * [1, 1, -1], N * [1, 1, -1], U, I, **k)
-def grid(F, name, w, d, n, m, basin=False):
-    """A flat sheet of water. In a round basin the square is drawn in to a disc."""
+def bed(L, w, x, z):
+    """How much water stands over each of these places: the highest ground under the surface, read from what players stand on."""
+    P, I, _, _ = L.col(); T = P[I]; y = w['y']; N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); lo, hi = T.min(1), T.max(1); ok = (np.abs(N[:, 1]) > .25 * np.linalg.norm(N, axis=1)) & (hi[:, 0] > x.min() - 1) & (lo[:, 0] < x.max() + 1) & (hi[:, 2] > z.min() - 1) & (lo[:, 2] < z.max() + 1) & (lo[:, 1] < y + .5); g = np.full(x.shape, y - 4.)
+    for a, b, c in T[ok]:
+        d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+        if abs(d) < 1e-9: continue
+        u = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d; v = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / d; q = (u > -1e-4) & (v > -1e-4) & (u + v < 1.0001); h = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]); q &= h < y + .5; g[q] = np.maximum(g[q], h[q])
+    return np.clip(y - g, 0, 4)
+def grid(F, name, w, d, n, m, basin=False, deep=None):
+    """A flat sheet of water that knows how deep it is under every corner (red, 1 is four metres). In a round basin the square is drawn in to a disc."""
     x, z = np.meshgrid(np.linspace(-w / 2, w / 2, n + 1), np.linspace(-d / 2, d / 2, m + 1))
     if basin: a, c = x / w * 2, z / d * 2; x, z = 1.015 * x * np.sqrt(1 - c * c / 2), 1.015 * z * np.sqrt(1 - a * a / 2)
-    P = np.stack([x, x * 0, z], -1).reshape(-1, 3); U = np.stack([x / w + .5, z / d + .5], -1).reshape(-1, 2); I = []
+    P = np.stack([x, x * 0, z], -1).reshape(-1, 3); I = []; k = deep(x, z) if deep else np.full(x.shape, .02); C = np.zeros((len(P), 4), 'u1'); C[:, 0] = np.clip(np.round(k.reshape(-1) / 4 * 255), 0, 255); C[:, 3] = 255
     for j in range(m):
         for i in range(n): a = j * (n + 1) + i; b = a + n + 1; I += [a, b, a + 1, a + 1, b, b + 1]
-    return flat(F, name, P, np.tile([0, 1, 0], (len(P), 1)), U, I)
+    return F.add(name, {POS: (F32, P, 0), NRM: (F32, np.tile([0, 1., 0], (len(P), 1)), 0), COL: (UN8, C, 0)}, I)
 def dome(F, n=40, m=14):
     """The night sky: a dome of radius 60, seen from inside. The shader puts it as far away as can be."""
     P, I = [], []
@@ -108,7 +116,10 @@ def shapes():
     r['ball'] = flat(F, 'Veil Ball', P, -np.array(P) / .6, np.zeros((len(P), 2)), I); r['caps'] = from_web(F, 'Keycaps', d['caps'], readable=1); r['leaf'] = {k: from_web(F, f'Lift Door {LEVELS[k]}', v) for k, v in d['leaf'].items()}; w = {**d['leaf']['baths']}; w['p'] = [q * (1.93 / 1.97 if i % 3 == 0 else 1) for i, q in enumerate(w['p'])]; r['leaf']['sanctuary'] = from_web(F, 'Lift Door Sanctuary', w); r['sky'] = dome(F)
     r['water'] = {}
     for k in LEVELS:
-        for i, w in enumerate(Lvl(k).h['water']): s = 1 if w['kind'] == 'puddle' else 24; r['water'][k, i] = grid(F, f'Water {LEVELS[k]} {i + 1}', w['x1'] - w['x0'], w['z1'] - w['z0'], s, s, w['kind'] == 'pond')
+        L = Lvl(k)
+        for i, w in enumerate(L.h['water']):
+            sx, sz = w['x1'] - w['x0'], w['z1'] - w['z0']; one = w['kind'] == 'puddle'; n, m = (1, 1) if one else [int(np.clip(round(v / .42), 12, 48)) for v in (sx, sz)]; cx, cz = (w['x0'] + w['x1']) / 2, L.D - (w['z0'] + w['z1']) / 2
+            r['water'][k, i] = grid(F, f'Water {LEVELS[k]} {i + 1}', sx, sz, n, m, w['kind'] == 'pond', None if one else lambda x, z, w=w, cx=cx, cz=cz: bed(L, w, x + cx, z + cz))
     F.save(); return r, d
 
 SIDES = [((0, 0, -1), (1, 0, 0), (0, 1, 0)), ((1, 0, 0), (0, 0, 1), (0, 1, 0)), ((0, 0, 1), (-1, 0, 0), (0, 1, 0)), ((-1, 0, 0), (0, 0, -1), (0, 1, 0)), ((0, 1, 0), (1, 0, 0), (0, 0, 1)), ((0, -1, 0), (1, 0, 0), (0, 0, -1))]
@@ -202,11 +213,14 @@ def materials():
     s = tex(put(Image.open(PICS + '/scrawls.png'), f'{T}/Characters/Scrawls', wrap=1, aniso=6, android=48)); r['scrawl'] = material(f'{M}/Props/Scrawl.mat', shader('Character'), dict(_BaseMap=s), dict(_MetallicOffset=-1, _AlphaBlend=1, _SrcBlend=5, _DstBlend=10, _ZWrite=0), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)), keywords=['_ALPHABLEND'], queue=2960)
     r['sky'] = material(E + 'NightSky.mat', shader('Sky'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Strength=1, _Trees=.10), dict(_Moon=(.42, .62, .66, .030), _MoonColor=(.95, .98, 1, 1), _High=(.05, .08, .14, 1), _Low=(.12, .16, .22, 1)))
     r['door'] = material(f'{M}/Props/LiftDoor.mat', shader('Character'), tex3(T + '/Surfaces/PaintMetal'), dict(_RoughnessOffset=-.1, _MetallicOffset=.35), dict(_BaseColor=screen((.78, .8, .79)), _EmissionColor=(0, 0, 0, 1)))
-    look = dict(puddle=('1d1a0c', '070603', .22, .58), dark=('05161a', '010607', .7, .8), lake=('0c1f22', '020709', .85, .86), pond=('16261c', '040a07', .3, .72)); r['water'] = {}
+    # what it looks like where it is thin and where it is deep, how high it waves, how much a metre hides, how much light dances on the floor, foam
+    look = dict(puddle=('1d1a0c', '070603', .22, 5, 0, 0), dark=('0a2a30', '010a0c', .7, 1.5, .35, .25), lake=('123034', '020b0e', .85, 1.1, .45, .35), pond=('1c3a28', '040d08', .3, 1.5, .3, .35)); look = {('sandbox', 'pool'): ('35a8ac', '0a5562', .8, .20, .9, .2), ('sandbox', 'pond'): ('2c7a62', '08301f', .55, .75, .9, .8), **{(k, n): v for n, v in look.items() for k in LEVELS if (k, n) != ('sandbox', 'pond')}}; r['water'] = {}
     for k, U in LEVELS.items():
         L = Lvl(k); h = L.h; g = h['probes']; B = L.a(g['o'], 'u1', g['nx'] * g['nz'] * len(g['ys']) * 18).reshape(-1, 18)[::7, 6:9] / 255.0; B = B[B.sum(1) >= .02]; light = (B ** 2).mean(0) * h['lmScale'] if len(B) else np.zeros(3)
-        for w in h['water']:
-            s, d, a, b = look.get(w['kind'], ('1c4a40', '020d0b', .7, .80)); r['water'][k, w['kind']] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}.mat', shader('Water'), floats=dict(_Waves=a, _Body=b), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light)))
+        air = L.a(g['o'], 'u1', g['nx'] * g['nz'] * len(g['ys']) * 18).reshape(len(g['ys']), g['nz'], g['nx'], 18)[..., 6:9] / 255.0; st = g['step']
+        for i, w in enumerate(h['water']):
+            box = air[:3, int(w['z0'] / st):max(int(w['z0'] / st) + 1, int(w['z1'] / st)), int(w['x0'] / st):max(int(w['x0'] / st) + 1, int(w['x1'] / st))].reshape(3, -1, 3); own = max(((q ** 2).mean(0) for q in box), key=sum) * h['lmScale']; light = own if own.sum() > .02 else light      # each water has the light of its own room
+            s, d, a, b, c, f = look.get((k, w['kind']), ('2c746a', '0a3f3b', .7, .62, .75, .35)); r['water'][k, i] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}{i + 1}.mat', shader('Water'), floats=dict(_Waves=a, _Murk=b, _Dance=c, _Foam=f), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light)))
     return r
 def physics():
     """PhysicsMaterials for the few things that move by themselves."""

@@ -106,7 +106,7 @@ namespace BeyondApe.Core
         /// <summary>Some of them keep their nerve and throw what is lying about.</summary>
         private bool Throw(Vector3 at)
         {
-            foreach (Item i in game.items) if (i.kind == ItemKind.Bottle && i.state == ItemState.Rest && (i.pos - head).sqrMagnitude < 2.2f) { hands[0] = i.pos; Tell(0); if (!game.Take(pid, i.id, 0)) return false; Vector3 h = head + Vector3.up * 0.2f, d = at - h; float t = d.magnitude / 9; game.Drop(pid, i.id, h, d / Mathf.Max(0.1f, t) + Vector3.up * (Weight.Pull / 2 * t)); return true; }
+            foreach (Item i in game.items) if ((i.kind == ItemKind.Bottle || Toys.Is(i.kind) && i.kind != ItemKind.Block) && i.state == ItemState.Rest && (i.pos - head).sqrMagnitude < 2.2f) { hands[0] = i.pos; Tell(0); if (!game.Take(pid, i.id, 0)) return false; Vector3 h = head + Vector3.up * 0.2f, d = at - h; float t = d.magnitude / 9; game.Drop(pid, i.id, h, d / Mathf.Max(0.1f, t) + Vector3.up * (Weight.Pull / 2 * t)); return true; }
             return false;
         }
         /// <summary>On somebody's hook: it can hardly get away from there.</summary>

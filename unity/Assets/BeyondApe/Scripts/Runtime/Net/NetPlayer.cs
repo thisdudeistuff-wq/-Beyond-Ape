@@ -139,7 +139,7 @@ namespace BeyondApe
 
         private void Apply(in BodyPose p, float dt)
         {
-            Shown = p; body.headPos = p.head; body.headRot = p.headRot; body.hands[0] = p.left; body.hands[1] = p.right; body.handRots[0] = p.leftRot; body.handRots[1] = p.rightRot; body.velocity = p.velocity; body.flags = p.flags; body.voice = p.voice; body.curl[0] = p.c0; body.curl[1] = p.c1; body.curl[2] = p.c2; body.curl[3] = p.c3;
+            Shown = p; body.headPos = p.head; body.headRot = p.headRot; body.hands[0] = p.left; body.hands[1] = p.right; body.handRots[0] = p.leftRot; body.handRots[1] = p.rightRot; body.velocity = p.velocity; body.flags = p.flags; body.voice = p.voice; body.lips = Local ? MicCapture.Instance ? MicCapture.Instance.Lips : null : mouth.Lips; body.curl[0] = p.c0; body.curl[1] = p.c1; body.curl[2] = p.c2; body.curl[3] = p.c3;
         }
 
         // ---- voice travels through the player it belongs to; the host passes it on to those close enough to hear

@@ -3,20 +3,21 @@ from build import *
 from dress import *
 from level_pipes import railing, catwalk, gauge
 from place import tidy, stock
-import lobby_extra as LX
+import props as PRP, dread, cavern
+import lobby_extra as LX, playground as PG
 WHT = (.90, .96, 1.0); AMB = (1.0, .62, .24); RED = (1.0, .12, .06); AQU = (.35, .92, 1.0); YEL = (1.0, .84, .46); ICE = (.66, .86, 1.0)
 
 BRUSHED = dict(tex='paint_metal', tint=[1.22, 1.25, 1.30], rough=-.22, metal=.55, uv=1.0)      # plain steel: a tread plate looks woven on anything round
 def make():
-    L = Level('sandbox', UVS); P = Plan(28, 22); rng = np.random.default_rng(12); pr = L.prop
+    L = Level('sandbox', UVS); P = Plan(44, 22); rng = np.random.default_rng(12); pr = L.prop
     HUB, CTL, RNG, PRS, DCK, TNK, MAZ, CLD = range(1, 9)
     t = dict(wall='concrete', wsurf='concrete', floor='concrete_floor', fsurf='concrete', ceil='concrete_dark', trim='metal_grey', fog=.007, fogColor=(.10, .11, .12), ambience='machine', reverb='hall', casing=False)
     Z = {HUB: dict(t, name='The Test Floor', h=9.0, dado=(2.4, 'metal_cream', 'paint_yellow'), wsurf='concrete'), CTL: dict(t, name='Control', h=4.0, wall='plaster_worn', dado=(1.1, 'metal_green', 'metal_grey'), floor='terrazzo_dark', fsurf='tile', ceil='ceiltile_d', reverb='room'),
          RNG: dict(t, name='The Range', h=6.0, wall='brick_cream', dado=(1.5, 'metal_blue', 'metal_grey'), floor='rubber', fsurf='fabric'), PRS: dict(t, name='The Press', h=6.0, wall='brick', dado=(1.6, 'metal_red', 'steel_dark'), fog=.016, fogColor=(.13, .045, .03), ambience='dark'),
          DCK: dict(t, name='The Tank', h=5.0, wall='pooltile', wsurf='tile', floor='poolfloor', fsurf='wet', ceil='plaster', base=None, ambience='drip', reverb='wet', fog=.014, fogColor=(.06, .13, .14)), TNK: dict(t, name='The Tank', h=5.0, floor_y=-1.9, wall='pooltile_aqua', wsurf='tile', floor='pooltile_aqua', fsurf='tile', ceil='plaster', base=None, ambience='drip', reverb='wet', fog=.014, fogColor=(.06, .13, .14)),
          MAZ: dict(t, name='The Copy', h=2.7, wall='wallpaper', wsurf='wallpaper', floor='carpet', fsurf='carpet', ceil='ceiltile', base=(.1, 'paint_brown'), trim='paint_brown', fog=.030, fogColor=(.34, .29, .13), ambience='hum', reverb='room'), CLD: dict(t, name='Cold Storage', h=3.2, wall='pooltile', wsurf='tile', floor='poolfloor', fsurf='tile', ceil='steel_dark', base=None, ambience='dark', reverb='metal', fog=.022, fogColor=(.10, .14, .17))}
-    L.zdefs = Z
-    P.room(9, 6, 21, 16, HUB); P.room(1, 7, 9, 14, CTL); P.room(3, 1, 27, 6, RNG); P.room(1, 14, 9, 21, PRS); P.room(21, 6, 27, 13, DCK); P.room(22, 8, 26, 12, TNK, False); P.room(9, 16, 27, 21, MAZ); P.room(21, 13, 27, 16, CLD)
+    Z.update(PG.zones(t)); L.zdefs = Z
+    P.room(9, 6, 21, 16, HUB); P.room(1, 7, 9, 14, CTL); P.room(3, 1, 27, 6, RNG); P.room(1, 14, 9, 21, PRS); P.room(21, 6, 27, 13, DCK); P.room(22, 8, 26, 12, TNK, False); P.room(9, 16, 27, 21, MAZ); P.room(21, 13, 27, 16, CLD); PG.plan(P)
     D = lambda x0, z0, x1, z1, k: P.wall(x0, z0, x1, z1, k)
     for z in (9, 10, 11): D(9, z, 9, z + 1, None)
     for x in (10, 11, 18, 19): D(x, 6, x + 1, 6, None)
@@ -64,7 +65,7 @@ def make():
     # blocks to fight over, and a soft pit
     for x, z, h, m in ((26.4, 29.2, 1.0, 'metal_blue'), (27.9, 29.9, 1.8, 'metal_red'), (32.2, 29.6, 1.2, 'metal_green'), (33.6, 28.8, .7, 'paint_yellow'), (21.6, 21.0, .9, 'metal_red'), (21.4, 22.8, 1.6, 'metal_blue')): L.box((x - .62, 0, z - .62), (x + .62, h, z + .62), m, 'default', bevel=.06)
     L.box((37.6, 0, 21.0), (41.6, .55, 25.2), 'velour', 'bouncy', bevel=.12); L.mark('bouncy', (39.6, .55, 23.1))
-    for n, p, a in (('industrial_storage_cart', (19.4, 0, 16.6), 1.5), ('wooden_crate_01', (19.0, 0, 26.0), .2), ('wooden_crate_02', (19.1, 0, 27.0), .5), ('Barrel_01', (41.0, 0, 26.4), 0), ('barrel_03', (41.2, 0, 27.2), 1), ('tool_cart', (40.9, 0, 30.8), -1.4), ('metal_tool_chest', (27.6, 0, 12.6), 0), ('portable_generator', (32.4, 0, 31.2), 3.0), ('old_tyre', (23.0, 0, 30.9), 0), ('old_tyre', (23.0, .22, 30.9), .7), ('old_tyre', (22.2, 0, 31.2), .3), ('steel_frame_shelves_03', (28.6, 0, 31.5), math.pi)): pr(n, p, a)
+    for n, p, a in (('industrial_storage_cart', (19.4, 0, 16.6), 1.5), ('wooden_crate_01', (19.0, 0, 26.0), .2), ('wooden_crate_02', (19.1, 0, 27.0), .5), ('tool_cart', (40.9, 0, 30.8), -1.4), ('metal_tool_chest', (27.6, 0, 12.6), 0), ('portable_generator', (32.4, 0, 31.2), 3.0), ('steel_frame_shelves_03', (28.6, 0, 31.5), math.pi)): pr(n, p, a)
     for x0, x1 in ((20.2, 23.8), (36.2, 39.8)): hazard(x0, 12.5, x1, 12.5)
     hazard(18.5, 18.2, 18.5, 23.8); hazard(41.5, 16.2, 41.5, 21.8); hazard(24.2, 31.5, 25.8, 31.5); hazard(36.2, 31.5, 37.8, 31.5)
     sign((30.0, 5.4, 12.155), (0, 0, 1), 7.2, 'sb_title', HUB, AMB, 60); sign((22.0, 3.3, 12.155), (0, 0, 1), 2.6, 'sb_range', HUB, AMB); sign((38.0, 7.7, 12.155), (0, 0, 1), 2.6, 'sb_range', HUB, AMB) if False else None
@@ -131,7 +132,7 @@ def make():
     for (x0, z0, x1, z1) in ((43.74, 15.74, 52.26, 16.0), (43.74, 24.0, 52.26, 24.26), (43.74, 16.0, 44.0, 24.0), (52.0, 16.0, 52.26, 24.0)): L.box((x0, -.01, z0), (x1, .09, z1), 'pooltile', 'tile', bevel=.02, density=.8)
     for z in (18.2, 21.8): shaft_ladder(L, (44.02, -1.9, z), 2.6, (1, 0, 0), mat='steel')
     L.box((48.0 - .5, 1.9, 24.4), (48.5, 2.05, 25.84), 'steel_dark', 'metal', bevel=.02); L.box((47.65, 2.05, 22.0), (48.35, 2.13, 25.6), 'paint_white', 'bouncy', bevel=.02); shaft_ladder(L, (47.3, 0, 25.82), 2.6, (0, 0, -1), mat='steel')
-    for n, p, a in (('lifebuoy', (53.83, 1.6, 15.0), 0), ('WetFloorSign_01', (43.0, 0, 14.6), .6), ('plastic_monobloc_chair_01', (53.0, 0, 13.2), -.8), ('plastic_monobloc_chair_01', (51.6, 0, 13.1), .3), ('rubber_duck_toy', (47.0, -.40, 19.0), 1), ('rubber_duck_toy', (50.2, -.40, 21.4), 4)): pr(n, p, a, R=roty(-math.pi / 2) if n == 'lifebuoy' else None)
+    for n, p, a in (('lifebuoy', (53.83, 1.6, 14.0), 0), ('WetFloorSign_01', (43.0, 0, 14.6), .6), ('plastic_monobloc_chair_01', (53.0, 0, 13.2), -.8), ('plastic_monobloc_chair_01', (51.6, 0, 13.1), .3), ('wooden_stool_01', (53.2, 0, 25.2), 0)): pr(n, p, a, R=roty(-math.pi / 2) if n == 'lifebuoy' else None)
 
     # ---------------------------------------------------------------- cold storage  x 42..54, z 26..32
     for x in (44.5, 48, 51.5): strip(x, 29, 2.75, ICE, 40, False, CLD, 1.25, x != 48)
@@ -139,14 +140,45 @@ def make():
         for j in range(3): x = 49.6 + k * 1.02 - 1.0; y = .22 + j * .82; L.box((x - .46, y, 31.80), (x + .46, y + .74, 31.87), 'steel', 'metal', bevel=.02); L.box((x - .16, y + .34, 31.74), (x + .16, y + .38, 31.80), 'steel_dark', 'climb', bevel=.008, density=.5)
     x = 45.4; L.box((x - .5, 0, 31.2), (x + .5, .74, 31.86), 'steel', 'metal', bevel=.02); L.box((x - .55, .74, 31.1), (x + .55, .78, 31.86), 'steel_dark', None, bevel=.01)
     for x, z in ((46.6, 28.6), (50.0, 28.6)): L.box((x - 1.05, .62, z - .42), (x + 1.05, .70, z + .42), 'steel', 'metal', bevel=.02); [L.tube([(x + a * .9, 0, z + b * .32), (x + a * .9, .62, z + b * .32)], .03, 'steel', 'climb', seg=8) for a in (-1, 1) for b in (-1, 1)]; L.disc((x, .004, z), (0, 1, 0), .16, 'steel_dark', 14)
-    for n, p, a in (('medical_box', (45.3, .78, 31.5), math.pi), ('worn_metal_rack', (53.3, 0, 27.6), -math.pi / 2), ('trashbag', (43.0, 0, 26.9), 0), ('metal_trash_can', (43.0, 0, 31.2), 0)): pr(n, p, a)
+    for n, p, a in (('medical_box', (45.3, .78, 31.5), math.pi), ('worn_metal_rack', (53.4, 0, 31.0), -math.pi / 2), ('trashbag', (43.0, 0, 26.9), 0), ('metal_trash_can', (43.0, 0, 31.2), 0)): pr(n, p, a)
     dragged(L, (46.6, 29.4), (43.0, 29.0), seed=6); floor_decal(L, 50, 28.6, 1.5, 'stain0', 1, .002, .8, tint=OLD)
 
     # ---------------------------------------------------------------- the copy  x 18..54, z 32..42
     for x, z, on in ((20, 34, 1), (20, 38, 1), (24, 35, 1), (27, 33, 1), (28, 38, 1), (24.8, 41, 0), (32, 34, 1), (33, 38.6, 1), (35, 41, 0), (38, 34.8, 1), (39, 41, 1), (41, 38, 0), (44, 34, 1), (45.6, 38, 1), (48, 41, 1), (49, 34, 0), (52, 35, 1), (52, 40, 1)): troffer(L, x, z, 2.7, False, 30, YEL, on=bool(on), zone=MAZ)
-    for n, p, a in (('SchoolChair_01', (19.0, 0, 41.0), .8), ('metal_office_desk', (31.5, 0, 41.2), math.pi), ('drawer_cabinet', (53.2, 0, 41.2), math.pi), ('cardboard_box_01', (45.0, 0, 41.2), .3), ('Sofa_01', (53.1, 0, 37.0), -math.pi / 2), ('cardboard_box_01', (28.8, 0, 32.9), 1.2), ('old_bed_frame', (40.6, 0, 33.4), math.pi / 2), ('wall_clock', (31.0, 2.1, 32.17), 0)): pr(n, p, a)
+    for n, p, a in (('SchoolChair_01', (19.0, 0, 41.0), .8), ('metal_office_desk', (31.5, 0, 41.2), math.pi), ('drawer_cabinet', (53.2, 0, 41.2), math.pi), ('cardboard_box_01', (45.0, 0, 41.2), .3), ('Sofa_01', (53.1, 0, 38.6), -math.pi / 2), ('cardboard_box_01', (28.8, 0, 32.9), 1.2), ('old_bed_frame', (40.6, 0, 33.4), math.pi / 2), ('wall_clock', (31.0, 2.1, 32.17), 0)): pr(n, p, a)
     LX.television(L, (31.4, .76, 41.3), math.pi, MAZ, (.7, .9, 1), .8, 3)
     panel(18.155, 1.5, 34.4, (1, 0, 0), 2.2, 1.32, 'board', MAZ)
+
+    # ---------------------------------------------------------------- the new wing, and what makes the old one worth a second look
+    PG.canopy(L, P, sign, panel); PG.shaft(L, sign); PG.tunnel(L, sign); PG.nest(L); PG.grotto(L)
+    sign((53.845, 4.1, 20.0), (-1, 0, 0), 3.4, 'sb_canopy', DCK, PG.GRN, 26); sign((53.845, 2.8, 29.0), (-1, 0, 0), 1.8, 'sb_tunnel', CLD, AMB, 10); sign((53.845, 2.45, 35.0), (-1, 0, 0), 1.4, 'sb_tunnel', MAZ, AMB, 8)
+    # lines on the floor lead out of Control, one colour for every place
+    for pts, m in (([(14, 22.6), (17.6, 22.6), (17.6, 30.0), (16.0, 30.0)], 'line_red'), ([(14, 18.4), (19.4, 18.4), (19.4, 13.6), (22, 13.6), (22, 12.3)], 'line_orange'), ([(14, 20.4), (25.0, 20.4)], 'line_aqua'), ([(35.0, 20.4), (41.6, 20.4)], 'line_aqua'), ([(35.0, 26.0), (37.0, 26.0), (37.0, 31.7)], 'line_yellow')): LX.line(L, pts, m, .12, .0045)
+    # a crane across the test floor, with a crate that nobody ever took down
+    for z in (19.0, 25.0): L.box((18.2, 7.98, z - .13), (41.8, 8.30, z + .13), 'metal_blue', 'metal', bevel=.02, density=.5)
+    L.box((29.2, 7.7, 18.8), (30.8, 7.98, 25.2), 'paint_yellow', 'metal', bevel=.03, density=.6); L.box((29.55, 7.35, 21.4), (30.45, 7.7, 22.6), 'steel_dark', 'metal', bevel=.03); LX.chain(L, 30, 22, 5.15, 7.35); L.box((29.25, 3.7, 21.25), (30.75, 5.0, 22.75), 'plank', 'wood', bevel=.04); [L.box(a, b, 'steel_dark', 'climb', bevel=.01, density=.5) for a, b in (((29.2, 3.66, 21.9), (30.8, 3.74, 22.1)), ((29.2, 4.97, 21.9), (30.8, 5.05, 22.1)), ((29.19, 3.7, 21.9), (29.27, 5.0, 22.1)), ((30.73, 3.7, 21.9), (30.81, 5.0, 22.1)))]
+    for x in (26.0, 34.0):                         # spotlights over the ring
+        for z in (18.9, 25.1): L.lathe((x, 7.55, z), [(.20, 0), (.24, .05), (.18, .34), (.05, .40)], 'steel_dark', seg=16); L.emit((x - .14, 7.56, z - .14), (.28, 0, 0), (0, 0, .28), 'plain', HUB, 7, AMB); L.light((x, 7.5, z), (.3, .3), 260, AMB, HUB, dir=(30 - x, -7, 22 - z))
+    for x in (20.2, 28.8, 39.7): L.box((x - .9, 6.0, 12.16), (x + .9, 6.06, 12.24), 'steel_dark', None); LX.curtain(L, (x - .85, 2.9, 12.22), (x + .85, 2.9, 12.22), 3.1, 0, 'velour' if x != 28.8 else 'awning_blue', .06) if x != 39.7 and x != 28.8 else None
+    # a hoop, for anything that fits through it
+    L.box((33.2, 3.0, 31.72), (35.0, 4.2, 31.80), 'paint_white', 'concrete', bevel=.02); [L.box(a, b, 'metal_red', None, density=.6) for a, b in (((33.75, 3.20, 31.70), (34.45, 3.24, 31.722)), ((33.75, 3.66, 31.70), (34.45, 3.70, 31.722)), ((33.75, 3.20, 31.70), (33.79, 3.70, 31.722)), ((34.41, 3.20, 31.70), (34.45, 3.70, 31.722)))]
+    L.tube([(34.1 + math.cos(a) * .42, 3.1, 31.22 + math.sin(a) * .42) for a in np.linspace(0, 2 * math.pi, 25)], .022, 'metal_red', 'climb', seg=7, cseg=5); [L.tube([(34.1 + s * .2, 3.08, 31.6), (34.1 + s * .2, 3.0, 31.76)], .02, 'metal_red', None, seg=6) for s in (-1, 1)]
+    for a in np.arange(14) * math.pi / 7: L.tube([(34.1 + math.cos(a) * .42, 3.09, 31.22 + math.sin(a) * .42), (34.1 + math.cos(a + .22) * .30, 2.82, 31.22 + math.sin(a + .22) * .30), (34.1 + math.cos(a) * .24, 2.58, 31.22 + math.sin(a) * .24)], .007, 'rope', None, seg=4, density=.3)
+    L.mark('hoop', (34.1, 3.1, 31.22), 0, w=.40); L.mark('bull', (53.76, 2.7, 4.6), 0, w=2.0)
+    # Control: a corner to sit in, and machines that hum
+    for n, p, a in (('Sofa_01', (2.95, 0, 25.6), math.pi / 2), ('coffee_table_round_01', (4.4, 0, 25.8), .3), ('ClassicConsole_01', (11.0, 0, 27.4), math.pi), ('ClassicConsole_01', (12.0, 0, 27.4), math.pi), ('old_military_compressor', (16.9, 0, 17.4), -math.pi / 2), ('standing_chalkboard_01', (11.6, 0, 15.0), .3), ('potted_plant_04', (2.9, 0, 27.2), 0), ('potted_plant_04', (17.2, 0, 27.2), 2), ('utility_box_02', (2.5, 0, 18.4), math.pi / 2)): pr(n, p, a)
+    pipe_run(L, [(2.5, 3.72, 14.4), (17.6, 3.72, 14.4)], .09, 'metal_red', seg=10, climb=True); pipe_run(L, [(2.5, 3.50, 14.3), (17.6, 3.50, 14.3)], .05, 'metal_blue', seg=8)
+    # Range: somewhere to stand behind, and something to aim at
+    for x, z, a in ((26.0, 8.4, .1), (31.0, 10.8, -.2), (37.0, 8.3, .3)): pr('concrete_road_barrier_02', (x, 0, z), a)
+    for x, z in ((23.4, 3.0), (33.6, 6.2), (43.4, 3.1)): pr('Barrel_01', (x, 0, z), x)
+    # Cold storage: what the drawers are for
+    L.light((50.0, 2.2, 28.6), (.5, .5), 60, (.86, .96, 1), CLD); L.lathe((50.0, 2.25, 28.6), [(.42, 0), (.40, .05), (.12, .18), (.05, .26)], 'steel', seg=22, surf='metal'); L.tube([(50, 2.5, 28.6), (50, 3.2, 28.6)], .02, 'steel', None, seg=6); L.emit((49.8, 2.24, 28.4), (.4, 0, 0), (0, 0, .4), 'plain', CLD, 6, (.86, .96, 1))
+    for n, p, a in (('propane_tank', (44.0, 0, 31.3), 0), ('propane_tank', (43.6, 0, 31.4), 1), ('wheelchair_01', (52.6, 0, 27.0), -2.0), ('metal_toolbox', (46.6, .71, 28.6), .3)): pr(n, p, a)
+    # ---- things to throw, and five that are hidden
+    for x, z, k in ((26.0, 17.4, 'ball'), (34.0, 26.6, 'ball'), (33.2, 25.4, 'ball'), (23.0, 30.9, 'tyre'), (22.0, 30.2, 'tyre'), (40.6, 26.8, 'keg'), (41.2, 27.8, 'keg'), (20.0, 23.6, 'block'), (20.0, 24.4, 'block'), (20.8, 24.0, 'block'), (24.6, 22.4, 'block'), (47.0, 14.6, 'duck'), (52.8, 22.0, 'duck'), (13.6, 11.0, 'melon'), (13.0, 10.6, 'melon'), (29.6, 3.4, 'keg'), (46.4, 6.0, 'keg'), (60.4, 15.0, 'melon'), (65.0, 17.6, 'ball'), (59.6, 38.0, 'ball'), (68.6, 38.0, 'duck')): L.mark('toy', (x, 0, z), x * 1.7, id=k)
+    for k, p in enumerate(((74.9, 11.2 + .02, 34.4), (83.7, .02, 12.7), (34.4, 6.5, 12.9), (51.6, -1.88, 23.4), (24.2, .02, 41.3))): L.mark('goldduck', p, k * 1.3, slot=k)
+    for x, z in ((58.6, 18.6), (66.0, 18.0), (64.6, 8.6), (70.0, 24.2), (60.6, 36.6), (56.0, 40.0)): L.mark('npc', (x, 0, z), x)
+    for x, z, a in ((74.0, 24.4, 0), (66.2, 31.0, math.pi)): L.mark('monster', (x, 0, z), a)
 
     # ---------------------------------------------------------------- marks, stains and where things appear
     W = Walls(L, ('concrete', 'brick', 'brick_cream'), 6); Y = Walls(L, ('wallpaper',), 9)
@@ -159,7 +191,8 @@ def make():
     for x, z in ((21, 34.6), (29, 35), (38, 37), (45.5, 35), (50.4, 38.8), (35, 34.0)): L.mark('npc', (x, 0, z), rng.uniform(0, 6))
     for x, z in ((14.6, 33.0), (6.0, 38.6), (24.0, 9.6), (47.6, 13.4), (44.2, 28.0)): L.mark('npc', (x, 0, z), rng.uniform(0, 6))
     for x, z, a in ((30, 29.0, 0), (40.6, 18.8, math.pi / 2), (20.0, 26.0, -math.pi / 2), (52.0, 41.0, 0), (41.0, 35.4, math.pi)): L.mark('monster', (x, 0, z), a)
-    tidy(L)
-    return L, P, Z, dict(title='The Proving Ground', materials={**mats_for(L), 'steel': BRUSHED}, sky=(0, 0, 0), ground_markers=('spawn', 'monster', 'npc', 'pin'), probe_y=[.5, 2.2, 4.8, 7.6], spp=32)
+    tidy(L); LITE = dict(shrub_03=420, weed_plant_02=330, fern_far=380, calathea_solo=800, calathea_orbifolia_01=1200, potted_plant_04=1000, garden_gnome=1300, tree_stump_01=620, old_tyre=480, wheelchair_01=1900, namaqualand_boulder_04=420, moss_rock1=300, moss_rock2=300, moss_rock3=300, potted_plant_02=1800, portable_generator=1400, old_military_compressor=2200, drawer_cabinet=1100, SchoolChair_01=650)
+    for p in L.props: p['name'] = PRP.lite(p['name'], LITE[p['name']]) if p['name'] in LITE else p['name']      # the jungle is in view from three rooms
+    return L, P, Z, dict(title='The Proving Ground', materials={**mats_for(L), 'steel': BRUSHED}, sky=(0, 0, 0), ground_markers=('spawn', 'monster', 'npc', 'pin', 'toy'), probe_y=[-.6, .6, 2.4, 5.0, 8.4, 12.6], spp=28)
 if __name__ == '__main__':
     L, P, Z, meta = make(); Builder(L, P, Z, None, meta).run()

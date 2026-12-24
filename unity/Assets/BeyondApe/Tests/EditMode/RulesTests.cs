@@ -65,7 +65,7 @@ namespace BeyondApe.Tests
             public void MonsterGone(Monster m) => gone.Add(m);
             public int Newcomer(Vector3 at, float yaw, BeastKind? k) { for (int i = 1; i <= Catalog.MaxPlayers; i++) if (!seats.Contains(i)) { seats.Add(i); came?.Invoke(i, at, yaw); return i; } return 0; }
             public void Sent(int pid) { seats.Remove(pid); sent.Add(pid); }
-            public void SandChanged(SandFlag f, int g) { flags = f; ghosts = g; Weight.Pull = (f & SandFlag.Light) != 0 ? Weight.Little : Weight.Normal; }
+            public int found; public void SandChanged(SandFlag f, int g, int d) { found = d; flags = f; ghosts = g; Weight.Pull = (f & SandFlag.Light) != 0 ? Weight.Little : Weight.Normal; }
             public void Finished(bool w, List<ResultRow> r, Dictionary<int, List<string>> t) { finished = true; win = w; rows = r; tapes = t; }
         }
 
@@ -302,6 +302,99 @@ namespace BeyondApe.Tests
             g.Do(1, SandAct.Empty, 0); Assert.IsTrue(g.Do(1, SandAct.Pins, 0)); Assert.AreEqual(6, r.Apes); r.Play(1); Assert.IsTrue(g.Do(1, SandAct.Pins, 0), "they are all still there"); Assert.AreEqual(6, r.Apes); g.Do(1, SandAct.Take, 0); r.Play(2); Assert.AreEqual(5, r.Apes); g.Do(1, SandAct.Pins, 0); Assert.AreEqual(6, r.Apes);
             Marker pad = r.Spot("pad"); Stray s = r.strays[0]; s.Put(pad.pos, 0); r.host.cues.Clear(); r.Play(0.2f); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Pad)); float high = 0; r.Play(1.6f, () => high = Mathf.Max(high, s.head.y)); Assert.Greater(high, 2.2f, "up it goes"); r.Play(2);
             g.Do(1, SandAct.Clean, 0); Assert.IsTrue(g.Do(1, SandAct.Take, (int)Takedown.Head)); r.Play(1); body = g.items.First(i => i.kind == ItemKind.Body && i.state == ItemState.Rest && i.piece == Piece.Head); r.me = body.pos + Vector3.up * 0.5f; r.hand = Vector3.down * 0.4f; r.Play(0.1f); Assert.IsTrue(g.Take(1, body.id, 0)); r.me = pad.pos + new Vector3(0, 1.1f, 0.4f); r.Play(0.1f); r.host.cues.Clear(); g.Drop(1, body.id, pad.pos + Vector3.up * 0.5f, Vector3.zero); r.Play(8); Console.WriteLine($"   a head bounced {r.host.cues.Count(c => c.k == Fx.Pad)} times"); Assert.Greater(r.host.cues.Count(c => c.k == Fx.Pad), 0); Assert.AreEqual(ItemState.Rest, body.state);
+        }
+
+        [Test]
+        public void NothingFallsOutOfAnyMap()
+        {
+            var bad = new List<string>(); foreach (MapId map in (MapId[])Enum.GetValues(typeof(MapId)))
+            {
+                TestLevel l = TestLevels.Open(map); var rand = new Rng(17); Marker[] from = l.markers.Where(m => m.kind == "spawn" || m.kind == "patrol" || m.kind == "toy" || m.kind == "shard" || m.kind == "ring").ToArray(); int n = 0, lost = 0; Weight.Column = null; float[] girths = { 0.05f, 0.12f, 0.17f, 0.28f };
+                for (int k = 0; k < 2400; k++)
+                {
+                    Vector3 at = from[k % from.Length].pos + Vector3.up * 0.35f; if (!l.nav.world.Sweep(at, 0.1f, Vector3.up * 0.6f, 0.2f, out _)) at += Vector3.up * 0.55f; for (int j = 0; j < 3; j++) { Vector3 way = new Vector3(rand.Next() - 0.5f, 0, rand.Next() - 0.5f).normalized * (1 + rand.Next() * 5); if (!l.nav.world.Sweep(at, 0.3f, way, 0.05f, out _)) at += way; }
+                    if (l.nav.world.Overlap(at, 0.29f, out _, out _)) continue; n++; Vector3 v = new Vector3(rand.Next() - 0.5f, rand.Next() * 0.9f - 0.2f, rand.Next() - 0.5f).normalized * (3 + rand.Next() * 11); Vector3 end = Game.ThrowPath(l.nav.world, at, v, out _, out _, null, girths[k % 4], 0.5f, 0.75f); if (end.y > -29) continue; lost++; if (lost < 6) bad.Add($"{map} from {at} at {v} size {girths[k % 4]}");
+                }
+                Console.WriteLine($"   {map}: {lost} of {n} throws left the map");
+            }
+            Assert.IsEmpty(bad, string.Join("\n", bad));
+        }
+
+        /// <summary>A second of a voice: a buzz with two resonances, or a hiss.</summary>
+        private static float[] Say(float f1, float f2, float hiss, float loud)
+        {
+            var o = new float[MouthShape.Rate]; var r = new Rng(5); float a1 = 0, a2 = 0, b1 = 0, b2 = 0, was = 0; for (int i = 0; i < o.Length; i++)
+            {
+                float t = (float)i / MouthShape.Rate, x = i % 133 == 0 ? 1 : 0, y = 0; float R(float f, float w, ref float p, ref float q, float input) { float k = Mathf.Exp(-Mathf.PI * w / MouthShape.Rate), n = input + 2 * k * Mathf.Cos(2 * Mathf.PI * f / MouthShape.Rate) * p - k * k * q; q = p; p = n; return n; }
+                if (f1 > 0) y = R(f1, 90, ref a1, ref a2, x) * 0.6f * f1 / 500 + R(f2, 120, ref b1, ref b2, x) * 0.35f * f2 / 1500; float n0 = r.Next() * 2 - 1; y += (n0 - was) * hiss; was = n0; o[i] = y * loud * (0.8f + 0.2f * Mathf.Sin(t * 9));
+            }
+            float s = 0; foreach (float v in o) s += v * v; s = Mathf.Sqrt(s / o.Length); for (int i = 0; i < o.Length; i++) o[i] *= 0.09f * loud / s; return o;
+        }
+        private static (float open, float wide, float moves) Watch(MouthShape m, float[] sound)
+        {
+            float open = 0, wide = 0, lo = 9, hi = 0; int n = 0; var part = new float[640]; float owed = 0; int at = 0; for (int f = 0; f < 72; f++) { owed += 1 / 72f; while (owed > 0.04f && at + 640 <= sound.Length) { Array.Copy(sound, at, part, 0, 640); at += 640; owed -= 0.04f; m.Hear(part, 640, 0.06f); } m.Step(1 / 72f, true); if (f < 20) continue; open += m.Open; wide += m.Wide; lo = Mathf.Min(lo, m.Open); hi = Mathf.Max(hi, m.Open); n++; }
+            return (open / n, wide / n, hi - lo);
+        }
+
+        [Test]
+        public void MouthsFollowWhatIsSaid()
+        {
+            var m = new MouthShape(); var ah = Watch(m, Say(730, 1100, 0, 1)); var ee = Watch(m, Say(290, 2300, 0, 1)); var oo = Watch(m, Say(310, 780, 0, 1)); var ss = Watch(m, Say(0, 0, 1, 0.8f)); Console.WriteLine($"   ah {ah}, ee {ee}, oo {oo}, s {ss}");
+            Assert.Greater(ah.open, 0.45f, "a loud vowel opens it"); Assert.Less(ss.open, ah.open * 0.6f, "an s nearly shuts it"); Assert.Greater(ee.wide, oo.wide + 0.5f, "ee is wide and oo is round"); Assert.Greater(ah.moves, 0.02f, "it is never quite still");
+            for (int f = 0; f < 30; f++) m.Step(1 / 72f, false); Assert.Less(m.Open, 0.03f, "and shut when nobody speaks"); var hush = Watch(m, new float[MouthShape.Rate]); Assert.Less(hush.open, 0.02f, "silence is not talking"); var low = Watch(new MouthShape(), Say(730, 1100, 0, 0.3f)); Assert.Greater(low.open, 0.15f, "a quiet voice moves it too"); Assert.Less(low.open, ah.open);
+        }
+
+        private static Item Hand(SandRun r, ItemKind k) { Game g = r.g; Assert.IsTrue(g.Do(1, SandAct.Toy, k - ItemKind.Ball)); for (int n = 0; n < 20 && !g.items.Any(q => q.kind == k && !q.fixture && q.state == ItemState.Rest); n++) r.Play(0.5f); Item i = g.items.Where(q => q.kind == k && !q.fixture && q.state == ItemState.Rest).OrderByDescending(q => q.lands).First(); Vector3 back = r.Spot("spawn").pos - i.pos; back.y = 0; r.me = i.pos + back.normalized * 0.2f + Vector3.up * 0.7f; r.Play(0.2f); Assert.IsTrue(g.Take(1, i.id, 0), $"{k} at {i.pos} can be picked up from {r.me}, it is {i.state}"); r.Play(0.7f); return i; }
+
+        [Test]
+        public void ToysCanBeCarriedThrownAndKickedAbout()
+        {
+            var r = new SandRun(); Game g = r.g; Assert.Greater(g.items.Count(i => i.fixture), 12, "toys are already lying about"); r.Play(1);
+            for (ItemKind k = ItemKind.Ball; k <= ItemKind.Melon; k++)
+            {
+                Item i = Hand(r, k); Assert.AreEqual(1, i.by); Vector3 from = r.me; g.Drop(1, i.id, from, new Vector3(0, 2.5f, 4)); Assert.AreEqual(ItemState.Air, i.state); r.Play(9); Assert.IsTrue(i.state == ItemState.Rest || k >= ItemKind.Keg && i.state == ItemState.Used, $"{k} comes to rest"); Assert.Less(i.pos.y, from.y + 0.5f); Assert.Greater(i.pos.y, -6, $"{k} does not fall through the floor");
+            }
+            for (int n = 0; n < Game.MostToys + 20; n++) { g.Do(1, SandAct.Toy, n % 4); r.Play(0.35f); } int live = g.items.Count(i => Toys.Is(i.kind) && i.state != ItemState.Used); Console.WriteLine($"   {live} toys at once"); Assert.LessOrEqual(live, Game.MostToys + 6); Assert.IsFalse(g.Do(1, SandAct.Toy, 99)); Assert.IsFalse(g.Do(1, SandAct.Toy, -1));
+            g.Do(1, SandAct.Reset, 0); r.Play(0.2f); Assert.IsTrue(g.items.Where(i => Toys.Is(i.kind)).All(i => i.fixture ? i.state == ItemState.Rest && i.pos == i.home : i.state == ItemState.Used), "everything goes back to where it was");
+        }
+
+        [Test]
+        public void WhatAHandLetsGoOfInsideAWallStaysInTheRoom()
+        {
+            var r = new SandRun(); Game g = r.g; var world = r.level.nav.world; int tried = 0; for (int k = 0; k < 8; k++) foreach (ItemKind kind in new[] { ItemKind.Ball, ItemKind.Block, ItemKind.Tyre })
+            {
+                Vector3 way = new Vector3(Mathf.Sin(k * 0.785f), 0, Mathf.Cos(k * 0.785f)), eye = r.Spot("spawn").pos + Vector3.up; if (!world.Sweep(eye, 0, way * 30, 0, out SweepHit h)) continue; g.Do(1, SandAct.Reset, 0); r.me = eye; r.Play(0.1f); Item i = Hand(r, kind); r.me = eye + way * (h.distance - 0.25f); r.Play(0.1f); tried++;
+                g.Drop(1, i.id, r.me + way * 0.8f, way * 3); Assert.Less(Vector3.Dot(i.from - eye, way), h.distance, $"{kind} starts on this side of the wall"); r.Play(7); Assert.Greater(i.pos.y, -5, $"{kind} stays in the room");
+            }
+            Assert.Greater(tried, 12);
+        }
+
+        [Test]
+        public void AKegGoesUpAndTakesTheOthersAlong()
+        {
+            var r = new SandRun(); Game g = r.g; Item keg = Hand(r, ItemKind.Keg); g.Do(1, SandAct.Empty, 0); int seen = r.host.cues.Count, up; g.Drop(1, keg.id, r.me, new Vector3(0, 1, 9)); r.Play(5); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.Boom), "thrown hard it goes up"); Assert.AreEqual(ItemState.Used, keg.state); Assert.AreEqual(PlayerState.Alive, r.P(1).status, "players are thrown, never killed"); up = r.host.cues.Count(c => c.k == Fx.Boom); Console.WriteLine($"   {up} went up"); Assert.Greater(r.host.cues.Count, seen);
+            keg = Hand(r, ItemKind.Keg); g.Drop(1, keg.id, r.me + Vector3.down * 0.3f, Vector3.zero); r.Play(2); Assert.AreEqual(ItemState.Rest, keg.state, "putting it down is safe"); Assert.AreEqual(up, r.host.cues.Count(c => c.k == Fx.Boom));
+        }
+
+        [Test]
+        public void TheWindCarriesThingsUpTheShaft()
+        {
+            var r = new SandRun(); Marker w = r.Spot("wind"); Assert.IsNotNull(Weight.Column); try
+            {
+                Vector3 at = w.pos + Vector3.up * 2; Game.ThrowPath(r.level.nav.world, at, Vector3.zero, out float up, out _); Weight.Column = null; Game.ThrowPath(r.level.nav.world, at, Vector3.zero, out float down, out _); Assert.Greater(up, down * 1.5f, "it is held up"); Weight.Column = new Wind { foot = w.pos, wide = w.size.x, high = w.size.y };
+                Vector3 p = w.pos + Vector3.up * 1.2f, v = Vector3.zero; float top = 0; for (int i = 0; i < 12 * 90; i++) { v += (Vector3.down * 9.81f + Weight.Lift(p, v, 1)) / 90f; p += v / 90f; top = Mathf.Max(top, p.y - w.pos.y); } Console.WriteLine($"   the wind lifts a player to {top:0.0} of {w.size.y:0.0} m"); Assert.Greater(top, w.size.y * 0.6f); Assert.Less(top, w.size.y + 3);
+            }
+            finally { Weight.Column = null; }
+        }
+
+        [Test]
+        public void TheClimbIsTimedAndTheHiddenDucksCount()
+        {
+            var r = new SandRun(); Game g = r.g; List<Marker> rings = r.level.markers.Where(m => m.kind == "ring").ToList(); Assert.AreEqual(9, rings.Count); r.me = rings[8].pos; r.Play(0.5f); Assert.AreEqual(0, g.best[1], "the last ring alone is not a climb");
+            foreach (Marker m in rings) { r.me = m.pos; r.Play(1); } Assert.Greater(g.best[1], 700); Assert.Less(g.best[1], 1100); int first = g.best[1]; foreach (Marker m in rings) { r.me = m.pos; r.Play(2); } Assert.AreEqual(first, g.best[1], "a slower one does not count"); foreach (Marker m in rings) { r.me = m.pos; r.Play(0.5f); } Assert.Less(g.best[1], first);
+            for (int i = 0; i < Game.Ducks; i++) { r.me = r.level.markers.First(m => m.kind == "spawn").pos + Vector3.up; r.Play(0.1f); Assert.IsFalse(g.Do(1, SandAct.Duck, i), "too far away"); r.me = r.level.markers.Where(m => m.kind == "goldduck").ElementAt(i).pos + Vector3.up * 0.5f; r.Play(0.1f); Assert.IsTrue(g.Do(1, SandAct.Duck, i), $"duck {i}"); Assert.IsFalse(g.Do(1, SandAct.Duck, i), "only once"); }
+            Assert.AreEqual((1 << Game.Ducks) - 1, g.Found); r.Play(5); Assert.IsTrue(r.host.cues.Any(c => c.k == Fx.DuckRain)); Assert.Greater(g.items.Count(i => i.kind == ItemKind.Duck && !i.fixture && i.state != ItemState.Used), 8, "it rains ducks"); r.Play(95); Assert.AreEqual(0, g.Found, "and then they hide again");
+            g.Leave(1); Assert.AreEqual(0, g.best[1], "a time leaves with its player");
         }
 
         [Test]

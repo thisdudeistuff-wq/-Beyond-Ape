@@ -69,10 +69,14 @@ def make():
     G.mesh(L, lambda x, z: 0 if paved(x, z) and P.zone(x, z) == PLAZA else inside(x, z), skip=lambda x, z: 30.6 < x < 45.4 and 42.0 < z < 46.0)
     for q in OUT: Z[q]['ground'] = G.y; Z[q]['deep'] = -.75
     dry = lambda x, z, w=.25: inside(x, z) and G.W[int(round(z)), int(round(x))][0] < w and not paved(x, z) and G.y(x, z) > -.30
-    for x0, z0, x1, z1 in ((35, 58, 61, 74), (62, 75, 76, 84)):      # setts in front of the visitor centre and on the café terrace
+    for x0, z0, x1, z1 in ((35, 58, 62, 74), (62, 75, 76, 84)):      # setts in front of the visitor centre and on the café terrace
         for x in range(x0, x1, 8):
             for z in range(z0, z1, 8): L.quad((x, 0, min(z + 8, z1)), (min(8, x1 - x), 0, 0), (0, 0, -min(8, z1 - z)), 'cobble', 'concrete', PLAZA, density=.9)
         for a, b in (((x0, z0), (x1, z0)), ((x0, z0), (x0, z1)), ((x1, z0), (x1, z1))): L.box((min(a[0], b[0]) - .12, -.2, min(a[1], b[1]) - .12), (max(a[0], b[0]) + .12, .05, max(a[1], b[1]) + .12), 'concrete', 'concrete', bevel=.03, zone=PLAZA, density=.5)
+
+    # nothing and nobody goes over the outer wall, however hard it is thrown: from the coping up there is a wall that cannot be seen
+    e0, e1 = 2.26, 93.74
+    for a, b in (((e0, e0), (e1, e0)), ((e1, e0), (e1, e1)), ((e1, e1), (e0, e1)), ((e0, e1), (e0, e0))): L.collide([(a[0], 4.3, a[1]), (b[0], 4.3, b[1]), (b[0], 60, b[1]), (a[0], 60, a[1])], [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2], 'default', False)
 
     # ---------------------------------------------------------------- roofs, walls, wire
     roof(L, P, Z, (APE,), 7.55, LAWN, 'asphalt', .4, 'oldstone'); roof(L, P, Z, (NIGHT,), 3.75, LAWN, 'asphalt', .28, 'concrete'); roof(L, P, Z, (LAB, ROOMS), 3.85, LAWN, 'asphalt', .28, 'metal_grey'); roof(L, P, Z, (LFT, CAFE), 4.2, PLAZA, 'asphalt', .30, 'concrete'); roof(L, P, Z, (LFT,), 4.95, PLAZA, 'asphalt', .2, 'concrete')

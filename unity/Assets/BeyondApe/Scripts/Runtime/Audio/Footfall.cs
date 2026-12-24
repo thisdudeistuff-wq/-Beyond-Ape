@@ -11,7 +11,9 @@ namespace BeyondApe
     {
         // One per kind of surface, in the order of the Surface list.
         private static readonly string[] On = { "wall", "carpet", "wall", "concrete", "metal", "tile", "wood", "wet", "wet", "metal", "bounce", "carpet", "glass", "leaf" };
-        public static string Name(Surface s) => On[Mathf.Min((int)s, On.Length - 1)];
+        public static string Name(Surface s) => s == Surface.Concrete && Rough ? "rock" : On[Mathf.Min((int)s, On.Length - 1)];
+        /// <summary>Down in the caves what is as hard as concrete is loose stone.</summary>
+        private static bool Rough => Level.Current && (Level.Current.Here.ambience == "mine" || Level.Current.Here.ambience == "drip");
         /// <summary>Faster than this the body is running, in metres a second.</summary>
         public const float Run = 3.1f;
 
@@ -25,7 +27,7 @@ namespace BeyondApe
             Sound.Play((run ? "run_" : "step_") + on, at, gain, rate, 1.6f, run ? 34 : 24, 0.65f); if (speed > 4.2f) Sound.Play(Slap(s), at, (speed - 3.6f) * 0.12f, 1, 1.4f, 26);
         }
         private static readonly string[] SlapNames = { "slap_wall", "slap_carpet", "slap_wall", "slap_concrete", "slap_metal", "slap_tile", "slap_wood", "slap_wet", "slap_wet", "slap_climb", "bounce", "slap_carpet", "slap_glass", "slap_leaf" };
-        public static string Slap(Surface s) => SlapNames[Mathf.Min((int)s, SlapNames.Length - 1)];
+        public static string Slap(Surface s) => s == Surface.Concrete && Rough ? "slap_rock" : SlapNames[Mathf.Min((int)s, SlapNames.Length - 1)];
         /// <summary>Pushing off with enough strength to leave the ground.</summary>
         public static void Jump(Surface s, Vector3 at, float up, BeastInfo who) { float k = Mathf.Clamp01((up - 2) / 4); Sound.Play("jump", at, (0.45f + k * 0.45f) * Quiet(who), who != null ? 0.7f * who.voice : 1.02f, 1.6f, 26, 0.6f); Sound.Play("run_" + (Name(s) == "bounce" ? "wood" : Name(s)), at, (0.5f + k * 0.3f) * Quiet(who), 0.9f, 1.6f, 28, 0.6f); }
         private static float Quiet(BeastInfo who) => who == null ? 1 : Mathf.Clamp(who.loud, 0.4f, 1.2f);

@@ -82,7 +82,7 @@ There is no thumbstick walking anywhere.
 
 - **The lobby.** A concrete atrium around a climbing tree, with a gym of things to swing on, a lounge, a shop, a mirror hall, settings, a leaderboard with a Report button beside every player, a party board, three portals and, in Unity, the Den behind a red mouth. It also has secrets.
 - **Lobbies and parties.** Public and private lobbies of up to 12, codes you choose yourself, quick play, parties that travel together, ready-up, a leader who picks the map and difficulty (in Unity the whole lobby votes on both), and removing or muting players. Latecomers can follow a running expedition, and a dropped connection keeps your seat for a minute.
-- **Voice.** Proximity chat that fades with distance, echoes in the room you are in and is muffled by walls.
+- **Voice.** Proximity chat that fades with distance, echoes in the room you are in and is muffled by walls. In Unity the apes' mouths move with what is said.
 - **Three expeditions**, each with its own puzzles, tapes, amber to collect and hidden rooms:
   - *The Yellow Halls*: restore the power, read the walls, punch in the code. The **Lank** watches from around corners, creeps in from outside your view, cuts off your escape and, in a group, goes for whoever strayed.
   - *The Pipeworks*: bleed the valves in order, fuel the generators, pull two levers together. The **Hark** is blind. Every slap of your hands tells it where you are, and it stops falling for the same decoy twice.
@@ -90,7 +90,7 @@ There is no thumbstick walking anywhere.
 - **The building itself** (Unity). Rolling darkness, plaster apes that turn their heads, breath behind you, handprints, faces on the televisions, a friend's voice from an empty room. It gets worse the longer you stay and the more you get done.
 - **Being caught.** In Unity the monster drags you to its face and kills you in front of everyone, and a friend can call you back by touching what is left. In the browser version it puts you in a cage that friends can open. The third time you stay.
 - **Be the Monster** (Unity): a hunt in a lobby of its own, in which players are the monsters. Four modes: One Player, Two Players, Infection and Shapeshifter. It has a map of its own, the Sanctuary, an abandoned ape park at night, indoors and out. Three monsters unlock as you level up: one with bare hands, one with a blade, one with a hook on a chain. Everything is done by hand: grab, drag, slam, throw, punch. What is left can be picked up, carried and thrown by anyone.
-- **The sandbox** (Unity): behind the red button in the lobby. Bring in apes and monsters, turn into any of them, and try the press, the cannon and every takedown.
+- **The sandbox** (Unity): behind the red button in the lobby. Bring in apes and monsters, turn into any of them, and try the press, the cannon and every takedown. Behind it: a jungle hall with a waterfall and a timed climb, a wind tower that lifts you, toys to throw and stack, and five hidden golden ducks.
 - **Loading rooms.** While the game or a map loads you stand inside one of the horror maps, and the lights do not stay on.
 - **Amber and cosmetics.** Hats, glasses, scarves and backpacks to buy, wear and admire in the mirror. Fur can be any color, free.
 - **Tuned per headset.** Quest 2 runs at 72 frames a second and Quest 3 and 3S at 90, with detail that steps down by itself if a headset falls behind.

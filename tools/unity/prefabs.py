@@ -3,7 +3,7 @@ import json, sys
 from ub import *
 from levels import LEVELS, Lvl, screen, shader, tex3
 from uikit import Ui
-import arms as AR, audio as AU, characters as CH, machines as MC, mining as MN, pieces as PC, ui as UI
+import arms as AR, audio as AU, characters as CH, machines as MC, mining as MN, pieces as PC, toys as TY, ui as UI
 import textures as X
 P = BASE + '/Prefabs'; M = BASE + '/Art/Materials'
 WORLD, CLEAR, BODY, LOADING, FRONT = 6, 7, 8, 10, 5
@@ -24,7 +24,7 @@ class Art:
             lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
-        s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build(); s.mn, s.mm = MN.build()
+        s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build(); s.mn, s.mm = MN.build(); s.ty, s.tm = TY.build()
 A = None
 def solid(parent, name, mesh, mat, pos=(0, 0, 0), rot=None, scale=1, shadow=1, layer=None, order=0):
     """An ordinary mesh object."""
@@ -307,6 +307,31 @@ def fusebox():
 def heavy(name, kind, mesh, mat, half, band=None):
     m, q = A.mc, MC.Q; r = Node(name); a = [solid(r, 'Body', m[mesh], q[mat])] + ([solid(r, 'Stripes', m[band], q['hazard'], shadow=0)] if band else []); k = r.node('Solid', layer=WORLD); c = box(k, (0, 0, 0), (.52, half * 2, .52), 4 if band else 7, moves=1); c.set(m_Enabled=0)
     r.comp('HeavyItem').set(kind=kind, palmGap=.30, drop=-.05, liesDown=0, restHeight=half, prompt='Grip to lift', lighting=lit(r, (0, .1, 0), every=.15, renderers=[p.r for p in a]), parts=[p.r for p in a], solid=c, plank=m['plank'], wood=q['board'], half=half, round=.27); lods(r, [(60, [p.r for p in a])], .8); return r
+def toy(name, kind, looks, mat, girth, gap, words, knock, knocks=3, held='', soft=.3, hard=None, surface=10):
+    """Something to play with (see ToyItem). looks: its mesh. hard: half the size of what can be stood on."""
+    r = Node(name); g = r.node('Shape'); a = [solid(g, 'Model', A.ty[looks], A.tm[mat])]; k = None
+    if hard: k = box(r.node('Solid', layer=WORLD), (0, 0, 0), hard, surface, moves=1); k.set(m_Enabled=0)
+    r.comp('ToyItem').set(kind=kind, palmGap=gap, drop=-.03, liesDown=0, restHeight=girth, prompt=words, lighting=lit(r, (0, .1, 0), every=.15, renderers=[p.r for p in a]), parts=[p.r for p in a], solid=k, shape=g, soft=soft, knock=knock, knocks=knocks, held=held); lods(r, [(48, [p.r for p in a])], girth * 2.4); return r
+def block():
+    """One of four letters. Which one follows from its number, so it is the same for everybody."""
+    r = toy('Toy Block', 10, 'block0', 'dull', .28, .29, 'Grip it. Stack it.', 'toy_block', 3, '', .04, (.56, .56, .56), 7); r.get('BeyondApe.ToyItem').set(looks=[A.ty[f'block{i}'] for i in range(4)], face=r.children[0].children[0].f); return r
+def climb(marks):
+    """The nine rings of the climb, in one object that knows their order."""
+    r = Node('Climb Course'); T, G = [], []
+    for i, m in enumerate(marks): n = r.node(f'Ring {i + 1}', pos=m); g = solid(n, 'Hoop', A.ty['hoop'], A.tm['hoop'], shadow=0); T.append(n); G.append(g.r)
+    r.comp('ClimbCourse', rings=T, glows=G); return r
+def goldduck():
+    r = Node('Golden Duck'); g = r.node('Shape', pos=(0, .115, 0)); a = solid(g, 'Model', A.ty['duck'], A.tm['gold']); r.comp('GoldDuck', spot=spot(r, (0, .13, 0), .26, 'Squeeze it'), shape=g); lit(r, (0, .3, 0), renderers=[a.r]); lods(r, [(30, [a.r])], .3); return r
+def bell():
+    r = Node('Great Bell'); y = solid(r, 'Yoke', A.ty['yoke'], A.tm['dark']); s = r.node('Swings', pos=(0, .36, 0)); a = [solid(s, 'Bell', A.ty['bell'], A.tm['brass'], (0, -.36, 0)), solid(s, 'Clapper', A.ty['clapper'], A.tm['dark'], (0, -.36, 0))]
+    r.comp('ShaftBell', swings=s, spot=spot(r, (0, -.05, 0), .42, 'Hit it')); lit(r, (0, -.6, 0), renderers=[p.r for p in a + [y]]); return r
+def windshaft(fans):
+    """The column of air, and the fans that move it. fans: how high each is, and how big."""
+    r = Node('Wind Shaft'); T, a = [], []
+    for i, (y, k) in enumerate(fans): n = r.node(f'Fan {i + 1}', pos=(0, y, 0)); g = solid(n, 'Blades', A.ty['fan'], A.tm['steel'], scale=k); T.append(n); a.append(g.r)
+    r.comp('WindShaft', wide=3.3, high=15.4, fans=T); lit(r, (0, 1.4, 0), renderers=a); return r
+def waterfall(w, h): r = Node('Waterfall'); solid(r, 'Sheet', A.ty['falls'], A.tm['falls'], scale=(w, h, 1), shadow=0); r.comp('Waterfall', high=h, wide=w); return r
+def keglight(): r = Node('Explosion Light'); r.comp('KegLight', lamp=lamp(r, 'Lamp', (0, 0, 0), (1, .62, .28), 16, 26)); return r
 def gate():
     """In Departures: the way to the sandbox, with a red button that asks to be pressed. It is low: the eyes of an ape are half a metre up."""
     m, q = A.mc, MC.Q; r = Node('Sandbox Gate'); b = r.node('Body', layer=WORLD); parts = [solid(b, 'Housing', m['gate'], q['dark']), solid(b, 'Frame', m['gateframe'], q['steel']), solid(b, 'Stripes', m['gateedge'], q['hazard']), solid(b, 'Desk', m['desk'], q['red']), solid(b, 'Collar', m['collar'], q['hazard'])]; box(b, (0, 1.9, -.48), (2.68, 3.8, .96), 4); box(b.node('Desk Collider', layer=WORLD), (0, .175, -1.10), (.84, .35, .56), 4); solid(r, 'Sign', A.sh['wall'], q['sign'], (0, 3.30, -.925), scale=(1.98, .33, 1), shadow=0)
@@ -387,6 +412,7 @@ def build():
     for k, f in dict(breaker=breaker, keypad=keypad, digit=digit, valve=valve, board=board, lever=lever, socket_canister=lambda: socket(1), socket_idol=lambda: socket(0), pad=pad, remains=remains, tape=tape, shard=shard,
         fuse=lambda: carry('Fuse', 'Fuse', .035, 0, 1, -.018, 'Fuse: grip to carry', size=.14), canister=lambda: carry('Canister', 'Canister', .075, -.31, 0, -.05, 'Fuel: grip to carry', size=.35), idol=lambda: carry('Idol', 'Idol', .045, -.12, 0, -.05, 'Idol: grip to carry', 'idol', 'body', .25), bottle=lambda: carry('Bottle', 'Bottle', .035, -.10, 1, -.012, 'Bottle: grip, then throw it as a decoy', size=.25),
         door=lambda: door('narrow', 0), door_wide=lambda: door('wide', 0), boards=lambda: door('narrow', 1), boards_wide=lambda: door('wide', 1), fusebox=fusebox, barrel=lambda: heavy('Barrel', 5, 'drum', 'drum', .37, 'drumband'), crate=lambda: heavy('Crate', 6, 'crate', 'board', .29),
+        ball=lambda: toy('Beach Ball', 7, 'ball', 'shiny', .17, .175, 'Grip it, or just hit it', 'toy_ball'), duck=lambda: toy('Rubber Duck', 8, 'duck', 'shiny', .12, .10, 'Grip it. Squeeze it.', 'squeak', 3, 'squeak', .45), tyre=lambda: toy('Tyre', 9, 'tyre', 'dull', .17, .20, 'Grip the tyre', 'toy_tyre', 2, '', .12), keg=lambda: toy('Boom Keg', 11, 'keg', 'dull', .27, .27, 'Grip it. Throw it hard. Stand back.', 'toy_keg', 2, 'fuse_fizz', .05, (.44, .54, .44), 4), melon=lambda: toy('Melon', 12, 'melon', 'shiny', .16, .165, 'Grip the melon', 'toy_melon', 2, '', .10), block=block,
         **{f'torn_{n.lower()}': lambda n=n: torn(n) for n in WEIGHT},
         phantom_lank=lambda: monster('lank', 0), phantom_hark=lambda: monster('hark', 0), phantom_bather=lambda: monster('bather', 0)).items(): r = f(); o[k] = save('Props/' + r.name, r)
     W = {i: save('Wear/' + i.title(), wear(i)) for i in WEAR}
@@ -395,7 +421,7 @@ def build():
     mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for k, r in dummies().items(): o[f'dummy_{k}'] = save('Props/' + r.name, r)
     for m in ('yellow', 'pipes', 'baths', 'sanctuary'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
-    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', orenode), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
+    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', orenode), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home), ('goldduck', goldduck), ('bell', bell), ('keglight', keglight))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', i] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))
     return o
 if __name__ == '__main__': r = build(); print(len(r), 'prefabs;', len(written), 'files')

@@ -11,6 +11,7 @@ Shader "Beyond Ape/Ground"
         [Normal][NoScaleOffset] _Layer2Normal("Mud normal", 2D) = "bump" {}
         [NoScaleOffset] _Layer3Map("Rock (blue)", 2D) = "white" {}
         [Normal][NoScaleOffset] _Layer3Normal("Rock normal", 2D) = "bump" {}
+        _Tint("Colour of the grass", Color) = (1, 1, 1, 1)
         _UVScale("Texture tiles across the UV range", Float) = 1
         _RockScale("Rock tiles per metre", Float) = 0.29
         [NoScaleOffset] _MacroMap("Large-scale patches", 2D) = "black" {}
@@ -25,7 +26,7 @@ Shader "Beyond Ape/Ground"
         HLSLINCLUDE
         #include "Beyond.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST; float _UVScale, _LightScale, _RockScale; half _Wet;
+            float4 _BaseMap_ST; half4 _Tint; float _UVScale, _LightScale, _RockScale; half _Wet;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); TEXTURE2D(_Layer1Map); TEXTURE2D(_Layer1Normal); TEXTURE2D(_Layer2Map); TEXTURE2D(_Layer2Normal); TEXTURE2D(_Layer3Map); TEXTURE2D(_Layer3Normal);
         TEXTURE2D(_MacroMap); SAMPLER(sampler_MacroMap); TEXTURE2D(_BakedMap); SAMPLER(sampler_BakedMap); TEXTURE2D(_BakedDirection);
@@ -56,7 +57,7 @@ Shader "Beyond Ape/Ground"
                 half3 mc = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.xz * 0.061).rgb, md = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.zx * 0.23 + 0.31).rgb;
                 half3 w = saturate(i.layers + (md.b - 0.5) * 0.35 * saturate(i.layers * 6.0)); half g = saturate(1.0 - w.r - w.g - w.b);
                 // Grass, looked at twice at different sizes so that the pattern never shows. Dry and lush patches come from the slow map.
-                half3 c0 = 0, c1 = 0, c2 = 0, c3 = 0; half3 grass = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb, far = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.yx * 0.37 + 0.21).rgb; c0 = lerp(grass, far, 0.40) * lerp(half3(0.72, 0.86, 0.70), half3(1.42, 1.16, 0.82), saturate(mc.r * 0.9 + md.b * 0.45)); float3 n0 = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, i.uv), 1.0);
+                half3 c0 = 0, c1 = 0, c2 = 0, c3 = 0; half3 grass = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb, far = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.yx * 0.37 + 0.21).rgb; c0 = lerp(grass, far, 0.40) * _Tint.rgb * lerp(half3(0.72, 0.86, 0.70), half3(1.42, 1.16, 0.82), saturate(mc.r * 0.9 + md.b * 0.45)); float3 n0 = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, i.uv), 1.0);
                 float3 n1 = float3(0, 0, 1), n2 = n1, n3 = n1; bool side = abs(N.x) > abs(N.z); bool steep = abs(N.y) < 0.72; float2 ur = (steep ? (side ? W.zy : W.xy) : W.xz) * _RockScale, rx = (steep ? (side ? ddx(W).zy : ddx(W).xy) : ddx(W).xz) * _RockScale, ry = (steep ? (side ? ddy(W).zy : ddy(W).xy) : ddy(W).xz) * _RockScale;
                 [branch] if (w.r > 0.01) { c1 = SAMPLE_TEXTURE2D_GRAD(_Layer1Map, sampler_BaseMap, i.uv, gx, gy).rgb; n1 = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_Layer1Normal, sampler_BaseMap, i.uv, gx, gy), 1.0); }
                 [branch] if (w.g > 0.01) { c2 = SAMPLE_TEXTURE2D_GRAD(_Layer2Map, sampler_BaseMap, i.uv, gx, gy).rgb; n2 = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_Layer2Normal, sampler_BaseMap, i.uv, gx, gy), 1.0); }

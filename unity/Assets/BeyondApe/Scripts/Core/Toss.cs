@@ -25,7 +25,7 @@ namespace BeyondApe.Core
         public readonly Vector3 after;
         /// <summary>How far they flew, as seen from above.</summary>
         public float Far => Angle.Flat(from, at);
-        private readonly List<Vector3> way = new List<Vector3>();
+        private readonly List<Vector3> way = new List<Vector3>(); internal List<Vector3> Way => way;
 
         public Toss(IWorldQuery w, Vector3 head, Vector3 v)
         {
@@ -34,7 +34,7 @@ namespace BeyondApe.Core
             for (int k = 0; k < 3 && w.Overlap(p, Girth, out Vector3 off, out float deep); k++) p += off * (deep + 0.004f);
             for (; i < Most; i++)
             {
-                v.y -= Weight.Pull * Step; Vector3 m = v * Step; bool hit = w.Sweep(p, Girth, m, 0.003f, out SweepHit h); if (!hit) { p += m; way.Add(p); if (p.y < -30) break; continue; }
+                v.y -= Weight.Pull * Step; if (Weight.Column != null) v += Weight.Lift(p, v) * Step; Vector3 m = v * Step; bool hit = w.Sweep(p, Girth, m, 0.003f, out SweepHit h); if (!hit) { p += m; way.Add(p); if (p.y < -30) break; continue; }
                 p += m.normalized * Mathf.Max(0, h.distance - 0.003f); way.Add(p); float into = -Vector3.Dot(v, h.normal); normal = h.normal; surface = h.surface;
                 if (into > 2.6f || h.normal.y > 0.55f) { speed = into; v += h.normal * (into * 1.28f); v *= 0.62f; i++; break; }
                 v += h.normal * Mathf.Max(0, into); // brushing along something is not the end of it

@@ -31,7 +31,8 @@ namespace BeyondApe
         [NonSerialized] public Vector3 headPos, velocity; [NonSerialized] public Quaternion headRot = Quaternion.identity;
         [NonSerialized] public readonly Vector3[] hands = new Vector3[2]; [NonSerialized] public readonly Quaternion[] handRots = { Quaternion.identity, Quaternion.identity };
         [NonSerialized] public readonly float[] curl = new float[4];
-        [NonSerialized] public PoseFlags flags; [NonSerialized] public float voice; [NonSerialized] public Vector3 aim = Vector3.forward; [NonSerialized] public Vector3? lookAt;
+        [NonSerialized] public PoseFlags flags; [NonSerialized] public float voice; /// <summary>What the mouth is doing while they speak, if anybody has worked that out.</summary>
+        [NonSerialized] public MouthShape lips; [NonSerialized] public Vector3 aim = Vector3.forward; [NonSerialized] public Vector3? lookAt;
         [NonSerialized] public bool own, watchOn, beamAllowed = true;
         /// <summary>How far the mouth hangs open by itself, how much it shakes, and how limp it is.</summary>
         [NonSerialized] public float snarl, tremble, limp;
@@ -55,13 +56,13 @@ namespace BeyondApe
         private struct Grip { public Vector3 f, t, p, curl, thumb; }
         private readonly Grip[] bind = new Grip[2]; private readonly Limb[] limb = new Limb[2];
         private readonly Dictionary<string, GameObject> worn = new Dictionary<string, GameObject>();
-        private Vector3 neckAt, chestAt, headAt, lean, leanV, lastVel, gaze; private float bodyYaw, sway, swayV, blinkAt, blink, jawOpen, gazeAt, clock; private bool fresh = true, shown = true;
+        private Vector3 neckAt, chestAt, headAt, jawAt, lean, leanV, lastVel, gaze; private float bodyYaw, sway, swayV, blinkAt, blink, jawOpen, gazeAt, clock; private bool fresh = true, shown = true;
 
         private void Awake()
         {
             clock = UnityEngine.Random.value * 10; blinkAt = 1 + UnityEngine.Random.value * 3;
             Vector3 At(Transform t) => transform.InverseTransformPoint(t.position);
-            neckAt = At(neck); chestAt = At(chest); headAt = At(head); bellyAt = belly.localPosition;
+            neckAt = At(neck); chestAt = At(chest); headAt = At(head); bellyAt = belly.localPosition; jawAt = jaw.localPosition;
             for (int i = 0; i < 2; i++)
             {
                 float s = i == 1 ? 1 : -1; var g = new Grip { f = new Vector3(s * 0.7071f, -0.7071f, 0), t = Vector3.forward, p = new Vector3(-s * 0.7071f, -0.7071f, 0) };
@@ -175,7 +176,8 @@ namespace BeyondApe
 
         private void Face(float dt)
         {
-            jawOpen += (Mathf.Max(snarl, Mathf.Min(1, voice * 2.4f)) - jawOpen) * Turn.Ease(dt, 24); jaw.localRotation = Turn.X(-jawOpen * (beast ? 0.62f : 0.34f));
+            float say = lips != null ? lips.Open : Mathf.Min(1, voice * 2.4f), round = lips != null ? lips.Wide * Mathf.Clamp01(say * 3) : 0; jawOpen += (Mathf.Max(snarl, say) - jawOpen) * Turn.Ease(dt, lips != null ? 40 : 24); jaw.localRotation = Turn.X(-jawOpen * (beast ? 0.62f : 0.40f)) * Turn.Z(say * 0.035f * Mathf.Sin(clock * 5.3f));
+            jaw.localScale = new Vector3(1 + 0.10f * round, 1, 1 - 0.05f * round); jaw.localPosition = jawAt + Vector3.forward * (0.006f * size * Mathf.Max(0, -round)); if (lips != null && lips.Beat > 0.02f) head.localRotation *= Turn.X(lips.Beat * 0.05f) * Turn.Z(lips.Beat * 0.03f * Mathf.Sin(clock * 1.7f)); // it nods a little with what it says
             if ((blinkAt -= dt) < 0) { blink = 1; blinkAt = 1.6f + UnityEngine.Random.value * 4.5f; }
             blink = Mathf.Max(0, blink - dt * 6.5f); lidL.localRotation = lidR.localRotation = Turn.X(-(Mathf.Sin(Mathf.Min(1, blink) * Mathf.PI) * 1.35f + 0.04f));
             if ((gazeAt -= dt) < 0)

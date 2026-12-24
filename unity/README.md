@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 2.5". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -228,11 +228,25 @@ The screens on the walls do everything, for everybody in there:
 | Take one apart | every takedown, on the ape nearest to you |
 | Clean up, send everyone away, reset | start over |
 
-Around the hall: **the press** (put an ape under it, or stand there yourself), **the range** with a cannon that fires apes at pins, **launch pads**, a mirror, and **the copy**, a dark piece of the Yellow Halls to meet a monster in. The gore level can be changed on the control board. The door with the amber light leads home: whoever leads takes everyone along, anybody else goes alone.
+Around the hall: **the press** (put an ape under it, or stand there yourself), **the range** with a cannon that fires apes at pins, **launch pads**, a mirror, and **the copy**, a dark piece of the Yellow Halls to meet a monster in. The gore level can be changed on the control board.
+
+**Toys.** Balls, rubber ducks, tyres, foam blocks, kegs and melons can be picked up, thrown, and batted about with an open hand. Everybody sees the same bounce. Blocks and kegs can be stacked and stood on. A keg that hits something hard goes up, and takes the kegs beside it along. At most 32 are out at once; after that the one that has been lying there longest is used again.
+
+Past the hall:
+
+- **The Canopy:** an old ape house gone wild, with trees and lianas to climb, a mound, a pond and a waterfall. Nine rings make a timed course; the board there keeps the best times of everyone in the room, and your own best is remembered.
+- **The Shaft:** a round tower where the air holds you up. Spread your arms wide to rise, pull them in to drop. Whatever you throw in goes up too.
+- **Secrets:** five golden ducks to find and squeeze, and two rooms nobody mentions.
+
+The door with the amber light leads home: whoever leads takes everyone along, anybody else goes alone.
 
 ### Sound
 
-Hands and bodies sound different on carpet, tile, wood, metal, concrete, glass and in water, and running, jumping and landing have sounds of their own. The room around every sound, and around every voice, is measured from the map while you play: a small room answers a little, a hall answers late, a corridor answers from its far end, and the big pool of the Drowned Baths answers longest of all. If footsteps are too quiet, raise **Effects** in the settings.
+Hands and bodies sound different on carpet, tile, wood, metal, concrete, glass and in water, and running, jumping and landing have sounds of their own. The room around every sound, and around every voice, is measured from the map while you play: a small room answers a little, a hall answers late, a corridor answers from its far end, and the big pool of the Drowned Baths answers longest of all. Under open sky almost nothing answers. With your head under water everything goes dull, friends' voices included, and a wall or the water's surface between you and a sound muffles it. If footsteps are too quiet, raise **Effects** in the settings.
+
+### Faces
+
+When somebody talks, their ape talks: the mouth opens with the loudness, widens on an "ee", rounds on an "oo" and closes when they stop. Every headset works that out from the voice it receives, so nothing extra is sent. Somebody you have muted keeps their mouth shut.
 
 ## 3. Build it
 
@@ -297,7 +311,7 @@ You should not need to change any of this. **Check Project** tells you if someth
 
 | Folder in `Assets/BeyondApe` | |
 |---|---|
-| `Scenes` | Boot, Lobby, YellowHalls, Pipeworks, DrownedBaths, Sandbox |
+| `Scenes` | Boot, Lobby, YellowHalls, Pipeworks, DrownedBaths, Sandbox, Sanctuary |
 | `Scripts/Core` | arm movement, monster thinking, puzzles and prices, with no scene code |
 | `Scripts/Runtime` | everything that lives in a scene: player, networking, voice, monsters, UI, sound |
 | `Scripts/Editor` | the Beyond Ape menu |

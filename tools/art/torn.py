@@ -4,7 +4,7 @@ Groups: head arml armr torso | upper lower | left right (three ways to divide th
 import sys
 from characters import *
 from characters import _compact2
-SRC = f'{ROOT}/client/public/assets/chars/ape.msh'
+SRC = next(p for p in (f'{ROOT}/tools/unity/chars/ape.msh', f'{ROOT}/client/public/assets/chars/ape.msh') if os.path.exists(p))      # the one that can talk, if it has been made
 U = .7071
 # ---- the cuts: f(p) > 0 is the piece that comes away. Wavy, so that the edge looks torn.
 def ragged(q, seed, a): return a * (fbm(q, 24, 2, seed, .6) * 1.5 + fbm(q, 70, 2, seed + 5, .5) * .6)
@@ -124,7 +124,8 @@ def shells():
         G['torso'] = rest; m, G['lower'], G['upper'] = cut(m, rest, CUTS['waist']); m, G['left'], G['right'] = cut(m, rest, CUTS['split']); out.append((m, G)); print('shell', lod, {k: len(v) for k, v in G.items()}, flush=True)
     return h, out
 if __name__ == '__main__':
-    dst = sys.argv[1]; parts = [cap(n, t) for n, t in CAPS.items()]; print({p.group: len(p.I) for p in parts}, flush=True); build('innards', parts, BN, {}, 1024, (1, .40, .14), ao=.02, out=dst if dst[0] != '/' else os.path.relpath(dst, OUT))
+    dst = sys.argv[1]; made = os.path.exists(os.path.join(OUT, dst, 'innards.msh'))      # what is inside does not depend on the outside; delete innards.msh to sculpt it again
+    if not made: parts = [cap(n, t) for n, t in CAPS.items()]; print({p.group: len(p.I) for p in parts}, flush=True); build('innards', parts, BN, {}, 1024, (1, .40, .14), ao=.02, out=dst if dst[0] != '/' else os.path.relpath(dst, OUT))
     h, L = shells(); d = dst if dst[0] == '/' else f'{OUT}/{dst}'; Z = {}
     for l, (m, G) in enumerate(L):
         W_ = m['W']; top = np.argsort(-W_, 1)[:, :4]; w4 = np.take_along_axis(W_, top, 1); w4 /= w4.sum(1, keepdims=True); q8 = np.round(w4 * 255).astype(int); q8[:, 0] += 255 - q8.sum(1); near = lambda f: np.clip(1 - np.abs(f) / .060, 0, 1); P = m['P']

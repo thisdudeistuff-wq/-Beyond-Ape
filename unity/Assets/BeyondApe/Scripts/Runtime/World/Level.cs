@@ -40,7 +40,7 @@ namespace BeyondApe
         private static readonly List<LevelMarker> None = new List<LevelMarker>();
         private readonly HashSet<int> seen = new HashSet<int>();
         private int cell = -2;
-        private Color air; private float thick;
+        private Color air; private float thick, dripping;
 
         private void Awake()
         {
@@ -109,7 +109,7 @@ namespace BeyondApe
                 shown[i] += (v - shown[i]) * Mathf.Min(1, dt * (f ? 40 : 9));
             }
             spirit = Mathf.MoveTowards(spirit, spirits, dt * 0.08f); siren = Mathf.MoveTowards(siren, sirens, dt * 0.7f); Lamps(head, t, dt); Tint(t);
-            float r = 1 - Mathf.Exp(-dt * 2.4f); air = Color.Lerp(air, Air(head), r); thick += (Here.fog - thick) * r;
+            bool wet = WaterVolume.Under(head, out Color sea, out float murk); if (wet) dripping = 0.4f; else dripping -= dt; float r = 1 - Mathf.Exp(-dt * (wet || dripping > 0 ? 14 : 2.4f)); air = Color.Lerp(air, wet ? sea : Air(head), r); thick += ((wet ? murk : Here.fog) - thick) * r; // under water the air is water
             Push(); Cull(head);
         }
         /// <summary>Arrive somewhere at once, without the air drifting over from the last place.</summary>
@@ -125,13 +125,13 @@ namespace BeyondApe
         }
         /// <summary>Extra brightness for eyes that are used to the dark.</summary>
         public static float Sight;
-        private static readonly float[] Speck = { 0.022f, 0.014f, 0 }; private Bounds[] boxes; private float[] big; private int tier = -1;
-        /// <summary>Draw what can be seen from this square. On standalone headsets, leave out what would only be a speck; anything that glows always stays.</summary>
+        private static readonly float[] Speck = { 0.022f, 0.014f, 0 }; private const float Across = 44; private Bounds[] boxes; private float[] big; private bool[] small; private int tier = -1;
+        /// <summary>Draw what can be seen from this square. On standalone headsets, leave out what would only be a speck; anything that glows always stays. At the lowest detail, loose furniture on the far side of a park is left to the fog.</summary>
         private void Cull(Vector3 head)
         {
-            int c = File.Cell(head); if (c == cell && tier == Quality.Level) return; cell = c; tier = Quality.Level; float k = Speck[Mathf.Clamp(tier, 0, 2)]; k *= k;
-            if (boxes == null) { boxes = new Bounds[pieces.Length]; big = new float[pieces.Length]; for (int i = 0; i < pieces.Length; i++) { boxes[i] = pieces[i].bounds; Material m = pieces[i].sharedMaterial; big[i] = m && m.shader && m.shader.name.EndsWith("World") ? boxes[i].extents.sqrMagnitude : float.PositiveInfinity; } }
-            for (int i = 0; i < pieces.Length; i++) { bool on = (squares[i] < 0 || File.Visible(c, squares[i])) && big[i] >= k * Off(boxes[i], head); if (pieces[i].forceRenderingOff == on) pieces[i].forceRenderingOff = !on; }
+            int c = File.Cell(head); if (c == cell && tier == Quality.Level) return; cell = c; tier = Quality.Level; float k = Speck[Mathf.Clamp(tier, 0, 2)]; k *= k; float far = tier == 0 ? Across * Across : float.PositiveInfinity;
+            if (boxes == null) { boxes = new Bounds[pieces.Length]; big = new float[pieces.Length]; small = new bool[pieces.Length]; for (int i = 0; i < pieces.Length; i++) { boxes[i] = pieces[i].bounds; Material m = pieces[i].sharedMaterial; small[i] = m && squares[i] >= 0 && squares[i] < 65536 && m.name.StartsWith("Props", System.StringComparison.Ordinal); big[i] = m && m.shader && m.shader.name.EndsWith("World") ? boxes[i].extents.sqrMagnitude : float.PositiveInfinity; } }
+            for (int i = 0; i < pieces.Length; i++) { bool on = squares[i] < 0 || File.Visible(c, squares[i]); if (on) { float d = Off(boxes[i], head); on = big[i] >= k * d && (!small[i] || d < far); } if (pieces[i].forceRenderingOff == on) pieces[i].forceRenderingOff = !on; }
         }
 
         /// <summary>How far a point is outside a box, squared.</summary>

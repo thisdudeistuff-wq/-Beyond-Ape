@@ -51,7 +51,7 @@ Material:
     m_Floats:
     - _Decay: 0
     - _Grime: 0.8
-    - _LightScale: 0.9667428
+    - _LightScale: 0.9713606
     - _MetallicOffset: -0.2
     - _RoughnessOffset: 0
     - _UVScale: 63.99902

@@ -32,7 +32,7 @@ namespace BeyondApe
         {
             ItemNet was = Net; Net = n; Dropped = false; int me = RoomState.Instance.MySeat;
             if (n.state == ItemState.Held) { flying = false; if (first || was.state != ItemState.Held || was.by != n.by) { holdK = 0; from = transform.position; } if (n.by == me) Mine = n.hand; else Mine = -1; }
-            else if (n.state == ItemState.Air) { bool keep = flying && Time.time - t0 < 0.5f; Mine = -1; Fly(n.from, n.vel, !keep); }
+            else if (n.state == ItemState.Air) { bool keep = flying && Time.time - t0 < 0.5f && path.Count > 0 && (path[0] - n.from).sqrMagnitude < 0.06f; Mine = -1; Fly(n.from, n.vel, !keep); }
             else { Mine = -1; if (n.state == ItemState.Used) flying = false; else if (!flying || first) Settle(n.pos); }
             Show();
         }
@@ -47,7 +47,9 @@ namespace BeyondApe
         /// <summary>How fast it can be thrown.</summary>
         public float Fastest(bool beast) => Game.Reach(kind, Net.piece, beast);
 
-        private void Fly(Vector3 at, Vector3 vel, bool restart) { path.Clear(); path.Add(at); Game.ThrowPath(PhysicsWorld.Instance, at, vel, out _, out _, path); flying = true; if (restart) t0 = Time.time; }
+        protected void Fly(Vector3 at, Vector3 vel, bool restart) { path.Clear(); path.Add(at); Route(at, vel); flying = true; if (restart) t0 = Time.time; }
+        /// <summary>Where a throw takes it, one point for every sixtieth of a second.</summary>
+        protected virtual void Route(Vector3 at, Vector3 vel) => Game.ThrowPath(PhysicsWorld.Instance, at, vel, out _, out _, path);
         /// <summary>Come to rest on the floor there.</summary>
         protected virtual void Settle(Vector3 at) { transform.SetPositionAndRotation(at + Vector3.up * restHeight, Quaternion.Euler(0, Net.yaw * Mathf.Rad2Deg, 0) * (liesDown ? Turn.Z(Mathf.PI / 2) : Quaternion.identity)); }
         private void Hold(Vector3 palm, Quaternion q, int hand, float dt)

@@ -146,7 +146,7 @@ namespace BeyondApe
                 case Fx.Press: PressRam.Instance?.Go(); break; case Fx.Cannon: CannonPart.Instance?.Fire(p, n); break; case Fx.Pad: if (n >= 0 && n < LaunchPad.All.Count) foreach (LaunchPad pad in LaunchPad.All) if (pad.index == n) pad.Kick(); break;
                 case Fx.Blast: P.Throw(CannonPart.Instance ? CannonPart.Instance.Way * (n / 10f) : Vector3.up * 6); P.dazed = 0.35f; P.hurt = 0.4f; P.Buzz(1, 0.5f); App.Say("You are the cannonball", Tone.Good); break;
                 case Fx.PopIn: At("popin", p, n > 0 ? 1 : 0.7f, 26, 2); fx.Smoke(p + Vector3.up * (n > 0 ? 0.9f : 0.5f), n > 0 ? 26 : 12, 1.3f); break; case Fx.PopOut: At("vanish", p, 0.6f, 20, 1.6f); fx.Smoke(p, n > 0 ? 24 : 12, 1.2f); break;
-                case Fx.Full: App.Say(n == 0 ? $"{Game.MostMonsters} monsters at once is all this place can take" : "All twelve places are taken. Send somebody away first", Tone.Bad); break;
+                case Fx.Full: App.Say(n == 0 ? $"{Game.MostMonsters} monsters at once is all this place can take" : n == 2 ? "There are toys everywhere already. Throw a few away first" : "All twelve places are taken. Send somebody away first", Tone.Bad); break;
                 case Fx.Switch: Sound.Play("lever", p, 0.5f, 1.2f, 3, 30); App.Say(Switches[Mathf.Clamp(n, 0, Switches.Length - 1)], n % 2 == 1 ? Tone.Good : Tone.Dim); break;
                 case Fx.Tidy: fx.ClearAll(); tidy = 0.8f; foreach (NetPlayer q in NetPlayer.All) { q.body.gore = Vector4.zero; q.body.ink[0] = q.body.ink[1] = 0; } P.spatter = 0; PressRam.Instance?.Wipe(); Sound.Ui("ui_good", 0.8f); break;
                 case Fx.Latch: At(n == 2 ? "door_stuck" : n == Gates.Shut ? "door_shut" + UnityEngine.Random.Range(0, 2) : "door_open" + UnityEngine.Random.Range(0, 2), p + Vector3.up, 1, n == Gates.Shut ? 34 : 20, 2); if (mine && n == 2) App.Say("Somebody is standing in it"); break;
@@ -155,6 +155,16 @@ namespace BeyondApe
                 case Fx.Rip: At("box_rip", p, 1, 60, 3); fx.Sparks(p, 26, false); fx.Smoke(p, 6, 0.6f); if (mine) App.Cheer("LIGHTS OUT", p, Tone.Good); break;
                 case Fx.Mended: At("powerup", p, 0.9f, 50, 3); fx.Sparks(p, 8); if (mine) App.Say("The lights are back on", Tone.Good); break;
                 case Fx.Crash: { bool breaks = n >= 1000; float force = Mathf.Clamp01((n % 1000) / 90f); At(breaks ? "door_break" : "heavy_land" + UnityEngine.Random.Range(0, 2), p, 0.35f + 0.65f * force, 26 + 34 * force, 2.5f); fx.Dust(p, Vector3.up, 2 + 4 * force, Effects.DustOf(Surface.Concrete)); Shake(p, 0.7f * force); if (breaks && about < props.Items.Count && props.Items[about] is HeavyItem box) box.Smash(p); break; }
+                case Fx.Bonk: { ItemKind toy = (ItemKind)n; string hit = toy switch { ItemKind.Duck => "squeak" + UnityEngine.Random.Range(0, 3), ItemKind.Ball => "toy_ball" + UnityEngine.Random.Range(0, 3), ItemKind.Tyre => "toy_tyre" + UnityEngine.Random.Range(0, 2), ItemKind.Melon => "toy_melon" + UnityEngine.Random.Range(0, 2), _ => "toy_block" + UnityEngine.Random.Range(0, 3) }; At(hit, p, 1, 28, 1.8f); fx.Dust(p, Vector3.up, 1, Effects.DustOf(Surface.Fabric)); if (mine) { P.Buzz(1, 0.1f); P.hurt = Mathf.Max(P.hurt, 0.12f); App.Cheer("BONK", p, Tone.Bad); } break; }
+                case Fx.Boom: At("boom", p, 1, 90, 5); fx.Boom(p); Shake(p, 1); KegLight.Flash(p); if (Vector3.Distance(p, P.Head) < 3) P.ringing = Mathf.Max(P.ringing, 0.5f); break;
+                case Fx.Thrown: { Vector3 away = P.Head - p; P.Throw((away.normalized + Vector3.up * 0.8f).normalized * (n / 10f)); P.dazed = Mathf.Max(P.dazed, 0.25f); P.hurt = Mathf.Max(P.hurt, 0.35f); P.Buzz(1, 0.4f); break; }
+                case Fx.Juice: At("melon", p, 1, 30, 2); fx.Bits(p, Vector3.up * 1.6f, 26, new Color(0.62f, 0.05f, 0.05f), 0.035f, 0.5f, 2.6f); fx.Bits(p, Vector3.up * 1.2f, 12, new Color(0.10f, 0.26f, 0.05f), 0.04f, 0.5f, 2.2f); fx.Splash(p, 1.5f); break;
+                case Fx.Ring: if (ClimbCourse.Instance) ClimbCourse.Instance.Through(n, p, mine); break;
+                case Fx.Lap: if (ClimbCourse.Instance) ClimbCourse.Instance.Finish(n, p, mine, zone == 1, Name(about)); break;
+                case Fx.Bell: if (ShaftBell.Instance) ShaftBell.Instance.Ring(Name(about), mine); break;
+                case Fx.Quack: At("quack", p, 1, 40, 3); fx.Sparkle(p, new Color(1, 0.8f, 0.25f), 34); App.Say(mine ? n < zone ? $"You found a golden duck. {n} of {zone}" : "You found the last golden duck. Look up!" : $"{Name(about)} found a golden duck. {n} of {zone}", Tone.Good); break;
+                case Fx.DuckRain: Sound.Ui("secret", 1); App.Title("Duck rain", "All five golden ducks are found.", 3); break;
+                case Fx.Score: At(zone == 0 ? "score" : "clang", p, 1, 40, 3); fx.Sparkle(p, zone == 0 ? new Color(0.3f, 1, 0.5f) : new Color(1, 0.7f, 0.2f), 24); App.Cheer(zone == 0 ? $"{n} POINTS" : n == 100 ? "BULLSEYE" : $"{n}", p + Vector3.up * 0.3f, Tone.Good); if (zone == 1 && n == 100) At("cheer1", p, 0.8f, 60, 6); break;
                 case Fx.Rise: At("rise", p, soft ? 0.5f : 1, 45, 3); fx.Smoke(p + Vector3.up * 0.4f, 20, 1.6f); break;
             }
         }

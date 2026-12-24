@@ -89,6 +89,13 @@ namespace BeyondApe
         public readonly Senses senses = new Senses(); private float armsBy = 1, pushBy = 1, topBy = 1, fallBy = 1;
         /// <summary>Kept in the air on purpose, so nothing is wrong.</summary>
         [NonSerialized] public bool floating;
+        /// <summary>In a shaft of rising air.</summary>
+        public bool Aloft => Weight.Column != null && Placed && Weight.Column.Holds(Solver.head);
+        /// <summary>Arms wide, and the air carries them up. Arms tucked in, and they sink. They drift to whichever side the hands are held.</summary>
+        private void Glide(float dt)
+        {
+            float span = 1; Vector3 lean; if (InHeadset) { span = Mathf.InverseLerp(0.40f, 1.15f, Vector3.Distance(hands[0], hands[1]) / Size); lean = (hands[0] + hands[1]) / 2 - Head; } else lean = Forward * 0.4f; lean.y = 0; Solver.velocity += (Weight.Lift(Solver.head, Solver.velocity, span) + Vector3.ClampMagnitude(lean / Size, 0.5f) * 7) * dt; Vector3 side = Solver.velocity; side.y = 0; Solver.velocity -= side * Mathf.Min(1, dt * 0.7f);
+        }
         private float ghostly, beastly; private readonly ArmTuning small = new ArmTuning(); private bool measured; private float cramped;
 
         // ================================================================================================ placing
@@ -173,7 +180,7 @@ namespace BeyondApe
             }
             bool tumbling = thrown && dazed > 0 && Placed && !held && !Dark; Solver.enabled = tumbling || Blocked.Length == 0; if (!Solver.enabled) Solver.velocity = Vector3.zero; Solver.rig = transform.position;
             Vector3 look = eyes.transform.forward; look.y = 0; Solver.facing = InHeadset && look.sqrMagnitude > 0.04f ? look.normalized : Vector3.zero;
-            Solver.Fall(dt, Solver.grounded && !Solver.springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head));
+            Solver.Fall(dt, Solver.grounded && !Solver.springy); if (WaterVolume.Any || Solver.submerged > 0) Solver.Swim(dt, WaterVolume.HeightAt(Solver.head)); if (Aloft) Glide(dt);
             HandInput lh = controls[0].ToSolver(carrying[0], Size), rh = controls[1].ToSolver(carrying[1], Size); if (armsBy != 1) { lh.pos = local + (lh.pos - local) * armsBy; rh.pos = local + (rh.pos - local) * armsBy; } if (tumbling || numb[0] > 0) lh.tracked = false; if (tumbling || numb[1] > 0) rh.tracked = false; if (Hunter.Instance) { lh.swinging = Hunter.Instance.Punching(0); rh.swinging = Hunter.Instance.Punching(1); } // knocked off their hands: they fly and land, but cannot push or catch themselves
             Solver.Step(dt, local, lh, rh);
             Solver.Carry(dt); if (Solver.enabled) { Vector3 went = Solver.rig - transform.position; went.y = 0; Travelled += Mathf.Min(went.magnitude, 0.5f); } transform.SetPositionAndRotation(Solver.rig, Quaternion.Euler(0, Solver.yaw * Mathf.Rad2Deg, 0));
@@ -222,7 +229,7 @@ namespace BeyondApe
             {
                 Vector3 at = controls[i].pos; if (Solver.hands[i].touching && Solver.enabled) { touch = true; float d = Mathf.Min(0.2f, (at - lastHand[i]).magnitude); if (d > 0.002f) { rub += d; Worked += d; } } lastHand[i] = at;
             }
-            if (!Solver.enabled || floating || (Solver.rig - mark).sqrMagnitude > 0.0016f) { mark = Solver.rig; hang = rub = 0; return; }
+            if (!Solver.enabled || floating || Aloft || (Solver.rig - mark).sqrMagnitude > 0.0016f) { mark = Solver.rig; hang = rub = 0; return; }
             hang = Solver.grounded || touch || Solver.submerged > 0 ? 0 : hang + Mathf.Min(0.05f, dt);
             if (hang < 1 && rub < 4) return; bool air = hang >= 1; string why = air ? "you were hanging in the air" : "your hands were pushing but you did not move";
             if (PhysicsWorld.TakeOver(why)) { hang = rub = 0; return; } if (!air) { rub = 0; return; } // leaning on a wall in a corner looks the same, and that is fine

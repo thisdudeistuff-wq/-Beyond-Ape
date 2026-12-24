@@ -7,7 +7,7 @@ namespace BeyondApe.Core
     /// <summary>What an ape nobody is playing does with itself in the sandbox.</summary>
     public enum Mood : byte { Stand, Wander, Flee, Fight }
     /// <summary>Everything a button in the sandbox can ask for. Most of them take a number: a mood, a kind of monster, a switch, a way to come apart.</summary>
-    public enum SandAct : byte { Ape, Crowd, Monster, Beast, Become, Switch, Ghost, Pins, Press, Under, Cannon, Load, Take, Clean, Empty, Reset }
+    public enum SandAct : byte { Ape, Crowd, Monster, Beast, Become, Switch, Ghost, Pins, Press, Under, Cannon, Load, Take, Clean, Empty, Reset, Toy, Duck, Bell }
     /// <summary>The switches. They change the place for everybody in it.</summary>
     [Flags] public enum SandFlag : byte { None = 0, Still = 1, Slow = 2, Light = 4, Dark = 8, Quick = 16, Refill = 32 }
 
@@ -37,7 +37,7 @@ namespace BeyondApe.Core
         private readonly List<int> rooms = new List<int>(); private bool pressing, fused;
         private float Usual => Has(SandFlag.Dark) ? 0.03f : 1;
 
-        private void StartSandbox(IEnumerable<Zone> zones) { loose = true; foreach (Zone z in zones) if (z.id > 0 && z.id < power.Length && !rooms.Contains(z.id)) rooms.Add(z.id); for (int k = 0; k < 2; k++) Bottles(); Goal(); }
+        private void StartSandbox(IEnumerable<Zone> zones) { loose = true; foreach (Zone z in zones) if (z.id > 0 && z.id < power.Length && !rooms.Contains(z.id)) rooms.Add(z.id); for (int k = 0; k < 2; k++) Bottles(); StartToys(); Goal(); }
         /// <summary>A place in the list for one more monster. The ones that have gone leave theirs.</summary>
         private int Slot() { for (int i = 0; i < monsters.Count; i++) if (monsters[i].gone && Sandbox) return i; return monsters.Count; }
         private void Fill(Monster m) { if (m.id == monsters.Count) monsters.Add(m); else monsters[m.id] = m; }
@@ -64,12 +64,15 @@ namespace BeyondApe.Core
                 case SandAct.Take: { GamePlayer q = Nearest(h); if (q == null || n < 0 || n >= Takedowns.Count) return false; Finish(q.pid, (Takedown)n); return true; }
                 case SandAct.Clean: Clean(); return true;
                 case SandAct.Empty: Empty(); return true;
-                case SandAct.Reset: Empty(); Clean(); Set(SandFlag.None); foreach (GamePlayer q in players.Values) q.ghost = false; Tell(); return true;
+                case SandAct.Toy: return Toy(p, n) || Full(pid, 2, h);
+                case SandAct.Duck: return Quack(p, n);
+                case SandAct.Bell: foreach (Marker m in Some("bell")) if (Near(p.hands[0], m.pos, 1.6f) || Near(p.hands[1], m.pos, 1.6f)) { host.Cue(Fx.Bell, m.pos, 0, 0, pid); MakeNoise(m.pos, 1.2f, pid, NoiseKind.Machine); return true; } return false;
+                case SandAct.Reset: Empty(); Clean(); PutBack(); Set(SandFlag.None); foreach (GamePlayer q in players.Values) q.ghost = false; Tell(); return true;
             }
             return false;
         }
         private bool Full(int pid, int what, Vector3 at) { host.Cue(Fx.Full, at, what, 0, pid, pid); return false; }
-        private void Tell() { int g = 0; foreach (GamePlayer q in players.Values) if (q.ghost && q.pid < 31) g |= 1 << q.pid; host.SandChanged(Flags, g); }
+        private void Tell() { int g = 0; foreach (GamePlayer q in players.Values) if (q.ghost && q.pid < 13) g |= 1 << q.pid; host.SandChanged(Flags, g, Found); }
         private void Set(SandFlag f) { bool dark = Has(SandFlag.Dark); Flags = f; if (dark != Has(SandFlag.Dark)) foreach (int z in rooms) SetPower(z, Usual); Tell(); }
 
         // ---- who is here ----------------------------------------------------------------------------------------------------
@@ -131,7 +134,7 @@ namespace BeyondApe.Core
         {
             if (pressing) return false; pressing = true; Marker m = All("press")[0]; host.Cue(Fx.Press, m.pos); MakeNoise(m.pos, 0.8f, 0, NoiseKind.Machine); After(PressFalls, () =>
             {
-                MakeNoise(m.pos, 1.4f, 0, NoiseKind.Machine); foreach (Item i in items) if (i.kind == ItemKind.Body && i.state == ItemState.Rest && Below(i.pos, m)) host.Cue(Fx.Pelt, i.pos + Vector3.up * 0.1f, (int)i.piece);
+                MakeNoise(m.pos, 1.4f, 0, NoiseKind.Machine); foreach (Item i in new List<Item>(items)) if (i.state == ItemState.Rest && Below(i.pos, m)) { if (i.kind == ItemKind.Body) host.Cue(Fx.Pelt, i.pos + Vector3.up * 0.1f, (int)i.piece); else if (i.kind == ItemKind.Keg) Boom(i, null); else if (i.kind == ItemKind.Melon) { host.Cue(Fx.Juice, i.pos + Vector3.up * 0.1f); Gone(i, 6); } else if (i.kind == ItemKind.Duck) host.Cue(Fx.Bonk, i.pos, (int)i.kind); }
                 foreach (Monster o in monsters) if (!o.gone && !(o is Beast) && Below(o.pos, m)) { if (o.state == MonsterState.Grab) Interrupt(o, 0); else if (o.state != MonsterState.Maul) o.Stun(); }
                 foreach (GamePlayer q in new List<GamePlayer>(players.Values)) if (!q.ghost && Below(q.prey.head, m)) Finish(q.pid, Takedown.Slam, q.prey.head);
             }); After(4.2f, () => pressing = false); return true;
@@ -150,13 +153,14 @@ namespace BeyondApe.Core
                 if (q.status != PlayerState.Alive || q.toss != null || q.heldBy != null || Angle.Flat(q.prey.head, m.pos) > 1.5f || Mathf.Abs(q.prey.head.y - m.pos.y - 1) > 1.4f) continue; if (!q.stray || q.beast) { host.Cue(Fx.Blast, mouth, Mathf.RoundToInt(CannonSpeed * 0.62f * 10), 0, q.pid, q.pid); continue; }
                 Launch(q, mouth + Vector3.up * (Toss.Below + n * 0.12f), way * (CannonSpeed - n * 0.8f) + Angle.Forward(m.yaw + Mathf.PI / 2) * ((n % 2 == 0 ? 1 : -1) * n * 0.5f), by); n++;
             }
-            foreach (Item i in items) if (i.kind == ItemKind.Body && i.state == ItemState.Rest && Angle.Flat(i.pos, m.pos) < 1.5f && Mathf.Abs(i.pos.y - m.pos.y - 0.7f) < 1.3f) { i.hops = 0; Send(i, mouth, way * (CannonSpeed * 0.9f) + new Vector3(Rand.Next() - 0.5f, Rand.Next() - 0.3f, Rand.Next() - 0.5f) * 1.6f, by); }
+            foreach (Item i in new List<Item>(items)) if ((i.kind == ItemKind.Body || Toys.Is(i.kind)) && i.state == ItemState.Rest && Angle.Flat(i.pos, m.pos) < 1.5f && Mathf.Abs(i.pos.y - m.pos.y - 0.7f) < 1.3f) { i.hops = 0; host.Loosen(i); Send(i, mouth, way * (CannonSpeed * 0.9f) + new Vector3(Rand.Next() - 0.5f, Rand.Next() - 0.3f, Rand.Next() - 0.5f) * 1.6f, by); }
         }
         /// <summary>Somebody is in the air without having asked for it, and no monster threw them.</summary>
-        private void Launch(GamePlayer q, Vector3 from, Vector3 vel, int by) { q.thrower = null; q.sender = by; q.toss = new Toss(Nav.world, from, vel); q.tossAt = Time; q.hits.Clear(); q.bowled = 0; LetGo(q.pid); host.Flung(q.pid, 0, from, vel); }
+        private void Launch(GamePlayer q, Vector3 from, Vector3 vel, int by) { q.thrower = null; q.sender = by; q.toss = new Toss(Nav.world, from, vel); Toss flown = q.toss; Judge(flown.Way, from, by, 0, () => q.toss == flown); q.tossAt = Time; q.hits.Clear(); q.bowled = 0; LetGo(q.pid); host.Flung(q.pid, 0, from, vel); }
 
         private void TickSandbox()
         {
+            Climbing(); if (Weight.Column != null) foreach (GamePlayer q in new List<GamePlayer>(players.Values)) if (q.stray && !q.beast && q.status == PlayerState.Alive && q.toss == null && q.heldBy == null && Time - q.hopAt > 3 && Weight.Column.Holds(q.prey.head)) { q.hopAt = Time; Launch(q, q.prey.head + Vector3.up * 0.1f, Vector3.up * 2, 0); }
             foreach (GamePlayer q in players.Values)
             {
                 if (!q.stray || q.beast || q.status != PlayerState.Alive || q.toss != null || Time - q.hopAt < 2.2f) continue; foreach (Marker m in All("pad")) if (Angle.Flat(q.prey.head, m.pos) < 0.62f && q.prey.head.y - m.pos.y < 1.1f && q.prey.head.y > m.pos.y - 0.2f) { q.hopAt = Time; Vector3 v = q.prey.vel; v.y = 0; host.Cue(Fx.Pad, m.pos, m.index); Launch(q, q.prey.head + Vector3.up * 0.05f, Vector3.ClampMagnitude(v, 3) + Vector3.up * PadSpeed, 0); break; }
@@ -165,7 +169,7 @@ namespace BeyondApe.Core
         /// <summary>A piece that comes down on a launch pad goes straight up again, a few times.</summary>
         private bool Hops(Item i, Vector3 land)
         {
-            if (!Sandbox || i.kind != ItemKind.Body || i.hops >= 5) return false; foreach (Marker m in All("pad")) if (Angle.Flat(land, m.pos) < 0.78f && Mathf.Abs(land.y - m.pos.y) < 0.5f) { i.hops++; host.Cue(Fx.Pad, m.pos, m.index); Send(i, land + Vector3.up * 0.3f, new Vector3((Rand.Next() - 0.5f) * 1.5f, PadSpeed * 0.95f, (Rand.Next() - 0.5f) * 1.5f), i.last); return true; } return false;
+            if (!Sandbox || i.kind != ItemKind.Body && !Toys.Is(i.kind) || i.hops >= 5) return false; if (Weight.Column != null && Weight.Column.Holds(land)) { i.hops++; Send(i, land + Vector3.up * 0.3f, new Vector3(Rand.Next() - 0.5f, 1, Rand.Next() - 0.5f) * 2, i.last); return true; } foreach (Marker m in All("pad")) if (Angle.Flat(land, m.pos) < 0.78f && Mathf.Abs(land.y - m.pos.y) < 0.5f) { i.hops++; host.Cue(Fx.Pad, m.pos, m.index); Send(i, land + Vector3.up * 0.3f, new Vector3((Rand.Next() - 0.5f) * 1.5f, PadSpeed * 0.95f, (Rand.Next() - 0.5f) * 1.5f), i.last); return true; } return false;
         }
     }
 }

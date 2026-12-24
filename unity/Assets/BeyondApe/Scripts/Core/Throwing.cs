@@ -91,8 +91,10 @@ namespace BeyondApe.Core
         public bool Shove(int pid, int id, Vector3 at, Vector3 vel)
         {
             if (id < 0 || id >= items.Count || !players.TryGetValue(pid, out GamePlayer p) || p.status != PlayerState.Alive) return false; Item i = items[id];
-            if (i.kind != ItemKind.Body || i.state != ItemState.Rest || !Near(at, i.pos, 1.7f) || !Near(p.hands[0], i.pos, 2.4f) && !Near(p.hands[1], i.pos, 2.4f)) return false; i.hops = 0; Send(i, at, Vector3.ClampMagnitude(vel, p.beast && !p.masked ? 9 : 5.5f), pid); return true;
+            bool toy = Toys.Is(i.kind); Vector3 now = toy && i.state == ItemState.Air ? OnItsWay(i) : i.pos; if (i.kind != ItemKind.Body && !toy || i.state != ItemState.Rest && !(toy && i.state == ItemState.Air) || !Near(at, now, 1.7f) || !Near(p.hands[0], now, 2.4f) && !Near(p.hands[1], now, 2.4f)) return false; i.hops = 0; if (toy) { if (i.state == ItemState.Rest) Unstack(i.pos); host.Loosen(i); } Send(i, at, Vector3.ClampMagnitude(vel, p.beast && !p.masked ? 9 : toy ? 8 : 5.5f), pid, !toy); return true;
         }
+        /// <summary>Where something that is in the air is right now.</summary>
+        private Vector3 OnItsWay(Item i) => i.way == null || i.way.Count == 0 ? i.pos : i.way[Mathf.Clamp(Mathf.RoundToInt((Time - (i.lands - i.flight)) * 60), 0, i.way.Count - 1)];
         /// <summary>A free place for a piece. When there are too many, the one that has been lying there longest goes.</summary>
         private Item Body(Piece piece, int whose, int remains)
         {
@@ -121,6 +123,6 @@ namespace BeyondApe.Core
             foreach (GamePlayer q in players.Values) { if (q.pid == i.last || q.status != PlayerState.Alive || q.beast && !q.masked || i.struck == q.pid || (at - q.prey.head - Vector3.down * 0.15f).sqrMagnitude > 0.36f) continue; i.struck = q.pid; host.Cue(Fx.Pelt, at, (int)i.piece, 0, q.pid); if (by != null && by.beast) Praise(by, Feat.Parts, 0, at, 5); return; }
         }
         /// <summary>How fast somebody can throw a piece of this kind. A head goes far; a whole ape does not, unless a monster throws it.</summary>
-        public static float Reach(ItemKind k, Piece p, bool beast) => Gates.Heavy(k) ? beast ? 12.5f : 0 : k != ItemKind.Body ? 14 : beast ? Toss.Fastest : p == Piece.Head || p == Piece.ArmL || p == Piece.ArmR ? 12 : 7.5f;
+        public static float Reach(ItemKind k, Piece p, bool beast) => Toys.Is(k) ? Toys.Of(k).reach * (beast ? 1.2f : 1) : Gates.Heavy(k) ? beast ? 12.5f : 0 : k != ItemKind.Body ? 14 : beast ? Toss.Fastest : p == Piece.Head || p == Piece.ArmL || p == Piece.ArmR ? 12 : 7.5f;
     }
 }

@@ -21,7 +21,18 @@ namespace BeyondApe.Core
         public static float Pull = Normal;
         /// <summary>1 is normal.</summary>
         public static float Share => Pull / Normal;
+        /// <summary>A shaft of rising air, where the map has one.</summary>
+        public static Wind Column;
+        /// <summary>What the air does to something at this point that moves this fast, in metres per second squared. span is how wide a body makes itself: 1 is wide open, 0 is tucked in.</summary>
+        public static Vector3 Lift(Vector3 p, Vector3 v, float span = 1)
+        {
+            Wind w = Column; if (w == null) return Vector3.zero; Vector3 d = p - w.foot; float r = Mathf.Sqrt(d.x * d.x + d.z * d.z); if (r > w.wide || d.y < -0.6f || d.y > w.high) return Vector3.zero; float edge = Mathf.Clamp01((w.wide - r) / 0.5f), top = Mathf.Clamp01((w.high - d.y) / 3), up = Mathf.Lerp(-3.2f, 6.5f, span) * (span > 0.5f ? Mathf.Lerp(0.02f, 1, top) : 1); Vector3 a = new Vector3(0, Pull + Mathf.Clamp((up - v.y) * 3.4f, -Pull, 24), 0) * edge;
+            if (top < 0.6f && r > 0.05f) { a.x += d.x / r * 0.9f; a.z += d.z / r * 0.9f; } return a; // whatever has reached the top slides off to one side
+        }
     }
+
+    /// <summary>Air that rises in a round shaft: where it starts, half as wide as it is, and how high it goes.</summary>
+    public sealed class Wind { public Vector3 foot; public float wide, high; public bool Holds(Vector3 p) => Angle.Flat(p, foot) < wide && p.y > foot.y - 0.6f && p.y < foot.y + high; }
 
     public struct SweepHit
     {

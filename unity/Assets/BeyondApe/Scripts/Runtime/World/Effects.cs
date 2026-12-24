@@ -49,13 +49,21 @@ namespace BeyondApe
         }
         private static readonly Color[] cube = new Color[6]; private static float lit = 1, litAt = -1; private static Vector3 litFor;
         /// <summary>One slow spark rising from something that is not quite gone.</summary>
+        /// <summary>A streak of air on its way up.</summary>
+        public void Gust(Vector3 p, float up) => Put(motes, p, new Vector3(R(0.3f), up, R(0.3f)), 0.010f + Random.value * 0.014f, 0.9f, new Color(0.75f, 0.85f, 0.9f, 0.35f));
+        /// <summary>A keg going up.</summary>
+        public void Boom(Vector3 p)
+        {
+            for (int i = 0; i < 26; i++) { Vector3 d = Random.onUnitSphere; d.y = Mathf.Abs(d.y) * 0.8f; Put(embers, p, d * (4 + Random.value * 7), 0.03f + Random.value * 0.05f, 0.5f + Random.value * 0.7f, new Color(1, 0.5f + Random.value * 0.3f, 0.15f, 0.95f)); }
+            for (int i = 0; i < 9; i++) Put(sparkle, p + Random.insideUnitSphere * 0.4f, Random.insideUnitSphere * 1.5f, 0.9f + Random.value * 0.7f, 0.16f + Random.value * 0.14f, new Color(1, 0.72f, 0.32f, 0.8f)); Sparks(p, 30); Smoke(p + Vector3.up * 0.4f, 22, 3.2f); Dust(p, Vector3.up, 7, DustOf(Surface.Concrete));
+        }
         public void Ember(Vector3 p) => Put(embers, p, new Vector3(R(0.12f), 0.28f + Random.value * 0.3f, R(0.12f)), 0.010f + Random.value * 0.012f, 1.4f + Random.value * 1.2f, new Color(1, 0.5f, 0.16f, 0.8f));
         /// <summary>Red mist: what is too fine to fall.</summary>
         public void RedMist(Vector3 p, Vector3 way, int n, float size, float life = 0.7f) { float k = Lit(p); for (int i = 0; i < n; i++) Put(mist, p, way + new Vector3(R(0.5f), R(0.4f), R(0.5f)), size * (0.8f + Random.value * 0.6f), life * (0.7f + Random.value * 0.5f), new Color(0.13f * k, 0.007f * k, 0.006f * k, 0.30f)); }
 
         // ---- what breaks off, or jumps up, when something hits a surface hard
         private static readonly Color Grey = new Color(0.34f, 0.32f, 0.29f), Plank = new Color(0.36f, 0.21f, 0.10f), Glaze = new Color(0.55f, 0.72f, 0.72f), Leaf = new Color(0.10f, 0.20f, 0.05f), Rust = new Color(0.22f, 0.10f, 0.05f);
-        private void Bits(Vector3 p, Vector3 n, int count, Color c, float size, float thin, float speed)
+        public void Bits(Vector3 p, Vector3 n, int count, Color c, float size, float thin, float speed)
         {
             float k = Lit(p); c = new Color(c.r * k, c.g * k, c.b * k, 1); for (int i = 0; i < count; i++) { float s = size * (0.5f + Random.value), t = 0.75f + Random.value * 0.5f; var e = new ParticleSystem.EmitParams { position = p + n * 0.02f, velocity = n * (speed * (0.4f + Random.value * 0.8f)) + new Vector3(R(speed * 1.3f), R(speed * 0.6f), R(speed * 1.3f)), startSize3D = new Vector3(s * thin, s, s), startLifetime = 0.45f + Random.value * 0.5f, startColor = new Color(c.r * t, c.g * t, c.b * t, 1), rotation = Random.value * 360 }; bits.Emit(e, 1); }
         }

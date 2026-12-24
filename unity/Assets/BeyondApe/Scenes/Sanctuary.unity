@@ -134,7 +134,7 @@ MonoBehaviour:
   map: 4
   grids: {fileID: 4900000, guid: 3604765c962e8948b7a526fec6398dfc, type: 3}
   night: {r: 0.05, g: 0.07, b: 0.105, a: 1}
-  lightScale: 0.9667428
+  lightScale: 0.9713606
   mist: 1.1
   zones:
   - id: 1
@@ -59030,7 +59030,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1300414518266230448}
-  m_Mesh: {fileID: 4300040, guid: 6570f0258b4004ddb04f75f4eee7cb13, type: 2}
+  m_Mesh: {fileID: 4300042, guid: 6570f0258b4004ddb04f75f4eee7cb13, type: 2}
 --- !u!23 &1352284607333711614
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -59056,7 +59056,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 5a0a866d76b9463a4e5c003f340e09b7, type: 2}
+  - {fileID: 2100000, guid: c4822b529135f7bf5e796f70a7c93823, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -59155,7 +59155,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4438988138051064909}
-  m_Mesh: {fileID: 4300042, guid: 6570f0258b4004ddb04f75f4eee7cb13, type: 2}
+  m_Mesh: {fileID: 4300044, guid: 6570f0258b4004ddb04f75f4eee7cb13, type: 2}
 --- !u!23 &4172533256268692138
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -59181,7 +59181,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a71729cf28dfa1dfafb093aba01562da, type: 2}
+  - {fileID: 2100000, guid: 7f5aa416a3d3f48c67e2b69a1a5bf049, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

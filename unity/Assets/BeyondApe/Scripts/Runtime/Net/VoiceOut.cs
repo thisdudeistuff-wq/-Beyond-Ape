@@ -16,6 +16,8 @@ namespace BeyondApe
         private readonly float[] ring = new float[Size], pcm = new float[MicCapture.Frame]; private readonly object gate = new object();
         private long write; private double readAt; private bool running; private float target = 0.06f, gain, level, heard = -9, check, walled; private int outRate = 48000, lastSeq = -1; private AudioSource source; private static AudioClip ones;
         private readonly Acoustics feel = new Acoustics(); private RoomFilter room; private float felt; private bool ringing;
+        /// <summary>What their mouth is doing while they speak.</summary>
+        public readonly MouthShape Lips = new MouthShape();
         /// <summary>The room this voice is speaking in.</summary>
         public RoomShape Around => feel.Now;
 
@@ -31,7 +33,7 @@ namespace BeyondApe
 
         public void Receive(byte seq, byte[] data)
         {
-            if (Off || lastSeq >= 0 && (byte)(seq - lastSeq) > 200) return; lastSeq = seq; int n = Adpcm.Decode(data, pcm); if (n == 0) return; float s = 0; for (int i = 0; i < n; i++) s += pcm[i] * pcm[i]; level = Mathf.Min(1, Mathf.Sqrt(s / n) * 7); heard = Time.unscaledTime;
+            if (Off || lastSeq >= 0 && (byte)(seq - lastSeq) > 200) return; lastSeq = seq; int n = Adpcm.Decode(data, pcm); if (n == 0) return; float s = 0; for (int i = 0; i < n; i++) s += pcm[i] * pcm[i]; level = Mathf.Min(1, Mathf.Sqrt(s / n) * 7); heard = Time.unscaledTime; Lips.Hear(pcm, n, target);
             Remember(n);
             lock (gate) { if (write - readAt > Size * 0.6) readAt = write - MicCapture.Rate * target; for (int i = 0; i < n; i++) ring[(write + i) % Size] = pcm[i]; write += n; }
         }
@@ -58,9 +60,9 @@ namespace BeyondApe
         /// <returns>Loudness, for moving their jaw.</returns>
         public float Place(Vector3 at, bool muted, float dt)
         {
-            hushed = muted || Off; if (hushed) { said = 0; kept = null; } transform.position = at; Vector3 ear = Sound.Ear; float d = Vector3.Distance(at, ear); if ((check -= dt) < 0) { check = 0.2f; walled = PhysicsWorld.Instance.Sees(ear, at) ? 0 : 1; }
+            hushed = muted || Off; if (hushed) { said = 0; kept = null; } transform.position = at; Vector3 ear = Sound.Ear; float d = Vector3.Distance(at, ear); if ((check -= dt) < 0) { check = 0.2f; walled = Sound.Dulled(at); }
             float near = 1.5f / (1.5f + 1.25f * Mathf.Max(0, d - 1.5f)), edge = d > 24 ? 0 : 1 - Mathf.Pow(Mathf.Max(0, (d - 14) / 10), 2), want = muted || Off ? 0 : near * edge * (walled > 0 ? 0.7f : 1) * Mathf.Pow(Settings.Data.voice, 1.5f) * Mathf.Pow(Settings.Data.master, 1.5f) * 1.35f;
-            source.volume = Mathf.MoveTowards(source.volume, want, dt * 6); source.reverbZoneMix = 0; Room(at, d, dt); muffle.cutoffFrequency = Mathf.Lerp(muffle.cutoffFrequency, walled > 0 ? 750 : 12000 - Mathf.Min(8000, d * 320), Mathf.Min(1, dt * 12)); if (!Live) level = 0; return muted ? 0 : level;
+            source.volume = Mathf.MoveTowards(source.volume, want, dt * 6); source.reverbZoneMix = 0; Room(at, d, dt); muffle.cutoffFrequency = Mathf.Lerp(muffle.cutoffFrequency, Mathf.Min(Sound.Pitch, walled > 0 ? 750 : 12000 - Mathf.Min(8000, d * 320)), Mathf.Min(1, dt * 12)); if (!Live) level = 0; if (muted || Off) Lips.Shut(); Lips.Step(dt, Live && !hushed); return muted ? 0 : level;
         }
 
         /// <summary>

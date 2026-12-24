@@ -33,8 +33,8 @@ def lid_part(c, r, bone, group, colr, sgn=1):
 def _compact2(P, I): u, inv = np.unique(I, return_inverse=True); return P[u], inv.reshape(-1, 3)
 
 # ================================================================================================ the player
-def ape(shape=False):
-    """shape: hand back the sculpt and its bones instead of building the model (torn.py cuts along them)."""
+def ape(shape=False, mouth=None):
+    """shape: hand back the sculpt and its bones instead of building the model (torn.py cuts along them). mouth: a Mouth (talker.py) that sculpts the lower face with the jaw down, so that there is an inside."""
     B = [['chest', -1, (0, -.24, .06)], ['belly', 0, (0, -.38, .06)], ['neck', 0, (0, -.13, .075)], ['head', 2, (0, -.05, .07)], ['jaw', 3, (0, -.045, .045)], ['eyeL', 3, (-.040, .010, -.0325)], ['eyeR', 3, (.040, .010, -.0325)], ['lidL', 3, (-.040, .010, -.0325)], ['lidR', 3, (.040, .010, -.0325)]]
     ID = {b[0]: i for i, b in enumerate(B)}
     def bone(n, p, at): ID[n] = len(B); B.append([n, ID[p], tuple(float(x) for x in at)]); return ID[n]
@@ -46,11 +46,12 @@ def ape(shape=False):
     S.ell((0, -.040, -.050), (.060, .036, .050), .030, H).ell((0, -.030, -.082), (.046, .028, .030), .022, H)
     S.ell((0, -.010, -.066), (.022, .026, .022), .02, H)
     for s in (-1, 1): S.ell((s * .019, -.017, -.093), (.018, .014, .015), .012, H)
-    S.ell((0, -.077, -.044), (.052, .021, .050), .012, J).cone((-.060, -.062, .030), (-.020, -.086, -.060), .028, .020, .03, J).cone((.060, -.062, .030), (.020, -.086, -.060), .028, .020, .03, J).ell((0, -.082, -.074), (.030, .017, .020), .016, J)
+    if mouth: mouth.carve(S, H, J)
+    else: S.ell((0, -.077, -.044), (.052, .021, .050), .012, J).cone((-.060, -.062, .030), (-.020, -.086, -.060), .028, .020, .03, J).cone((.060, -.062, .030), (.020, -.086, -.060), .028, .020, .03, J).ell((0, -.082, -.074), (.030, .017, .020), .016, J)
     for s in (-1, 1):
         S.ell((s * .040, .010, -.048), (.0275, .0235, .024), .010, H, cut=True); S.ell((s * .017, -.018, -.107), (.0072, .0062, .009), .005, H, cut=True)
         S.path([(s * .112, .058, .058), (s * .136, .050, .068), (s * .141, .020, .072), (s * .126, -.010, .066), (s * .108, -.014, .055)], [.013, .012, .012, .012, .011], .012, bone=H); S.ell((s * .117, .022, .064), (.012, .030, .022), .014, H)
-    for a, b in (((-.054, -.050, -.030), (-.024, -.0625, -.088)), ((-.024, -.0625, -.088), (.024, -.0625, -.088)), ((.024, -.0625, -.088), (.054, -.050, -.030))): S.cone(a, b, .0034, .0034, .004, H, cut=True)
+    for a, b in () if mouth else (((-.054, -.050, -.030), (-.024, -.0625, -.088)), ((-.024, -.0625, -.088), (.024, -.0625, -.088)), ((.024, -.0625, -.088), (.054, -.050, -.030))): S.cone(a, b, .0034, .0034, .004, H, cut=True)
     # body
     S.cone((0, -.055, .085), (0, -.170, .080), .088, .110, .05, N_)
     S.ell((0, -.245, .070), (.168, .120, .120), .06, C).ell((0, -.185, .130), (.135, .080, .070), .06, C)
@@ -80,23 +81,25 @@ def ape(shape=False):
         f = (q - np.c_[s * (.19 + .60 * .7071), np.full(len(q), -.19 - .60 * .7071), np.full(len(q), .07)]); fa = f[:, 0] * s * .7071 - f[:, 1] * .7071; pn = -(n[:, 0] * s + n[:, 1]) * .7071; arm = ax > .48
         palm = arm * np.maximum(ss(.012, .03, fa) * ss(-.15, .35, pn), ss(.070, .098, fa)); return np.clip(np.maximum(sk, palm), 0, 1), chest, palm
     def shade(q, n, x):
-        sk, chest, palm = masks(q, n); D = segdir(q, segs); D = D - n * (D * n).sum(1, keepdims=True); D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-6); D = D + .28 * np.stack([vnoise(q * 28 + i * 9, 40 + i) for i in range(3)], 1); D /= np.linalg.norm(D, axis=1, keepdims=True)
+        if mouth: q0, q = q, mouth.shut(q); wet = mouth.inside(q0, q)
+        sk, chest, palm = masks(q, n); sk = np.maximum(sk, wet) if mouth else sk; D = segdir(q, segs); D = D - n * (D * n).sum(1, keepdims=True); D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-6); D = D + .28 * np.stack([vnoise(q * 28 + i * 9, 40 + i) for i in range(3)], 1); D /= np.linalg.norm(D, axis=1, keepdims=True)
         lock = hairs(q, n, D, .024, .0062, 5, 11); hair = hairs(q, n, D, .015, .0017, 26, 77); fur_h = strands(q, D * 0 + V(0, 1, 0), 30, 3, 21, 2) * .003 + lock[:, 0] * .0032 + hair[:, 0] * .0011; w = worley(q * 260, 5); wr = np.minimum((w[:, 1] - w[:, 0]) * 2.2, 1); lines = np.abs(fbm(q * V(1, 2.2, 1), 85, 3, 8)); skin_h = wr * .0003 - ss(.10, 0, lines) * .0007 + fbm(q, 40, 3, 6) * .0008
         h = lerp(fur_h, skin_h, sk)
         if x.get('height'): return h
         tone = (.34 + .44 * lock[:, 0] + .42 * hair[:, 0]) * (.82 + .36 * (lock[:, 1] * .5 + hair[:, 1] * .5)) * (1 + .14 * fbm(q, 7, 3, 17)); back = ss(-.05, .12, q[:, 2]) * ss(-.10, -.30, q[:, 1]) * ss(-.45, -.33, q[:, 1]); tone = tone * (1 + .55 * back) * lerp(.72, 1.0, ss(-.62, -.10, q[:, 1])); fur = np.repeat(tone[:, None], 3, 1) * V(1.03, 1.0, .95)
         base = lerp(col('66504a'), col('96776a'), ss(-.5, .6, fbm(q, 22, 3, 12))[:, None]); base = lerp(base, col('a87a6c'), (ellm(q, (0, -.055, -.10), (.05, .02, .03), .6) * .6)[:, None]); base = lerp(base, col('a08478'), (palm * .6)[:, None]); base = base * (.62 + .42 * wr * .6 + .38 * ss(0, .15, lines))[:, None]
-        nose = ellm(q, (0, -.018, -.098), (.034, .018, .018), .3); base = lerp(base, col('1f1815'), (nose * .6)[:, None]); m = ellm(q, (0, -.062, -.07), (.06, .006, .05), .5); base = lerp(base, col('2a1512'), (m * .8)[:, None]); hol = np.maximum(ellm(np.c_[np.abs(q[:, 0]), q[:, 1:]], (.017, -.018, -.104), (.0088, .0078, .012), .25), ss(.50, .28, x['ao'])); base = lerp(base, V(.004, .002, .002), (hol * .95)[:, None])
+        nose = ellm(q, (0, -.018, -.098), (.034, .018, .018), .3); base = lerp(base, col('1f1815'), (nose * .6)[:, None]); m = ellm(q, (0, -.062, -.07), (.06, .006, .05), .5); base = lerp(base, col('2a1512'), (m * .8)[:, None]); hol = np.maximum(ellm(np.c_[np.abs(q[:, 0]), q[:, 1:]], (.017, -.018, -.104), (.0088, .0078, .012), .25), ss(.50, .28, x['ao']) * (1 - wet if mouth else 1)); base = mouth.paint(base, q, wet) if mouth else base; base = lerp(base, V(.004, .002, .002), (hol * .95)[:, None])
         nail = np.zeros(len(q))
         for a, e, r, p in hands: nail = np.maximum(nail, ss(r * .80, r * .62, np.linalg.norm((q - (e + (e - a) / np.linalg.norm(e - a) * .003 - p * r * .75)), axis=1)))
-        base = lerp(base, col('2b2320'), nail[:, None]); a = lerp(fur, base, sk[:, None]); ro = lerp(.88 - .20 * hair[:, 0], .56 + .18 * (1 - wr) - .10 * nose, sk); ro = lerp(ro, .28, nail); ro = lerp(ro, 1.0, hol * sk); a *= (.45 + .55 * x['ao'])[:, None]; return a, ro, np.zeros(len(q)), 1 - sk, h * (1 - .9 * hol)
+        base = lerp(base, col('2b2320'), nail[:, None]); a = lerp(fur, base, sk[:, None]); ro = lerp(.88 - .20 * hair[:, 0], .56 + .18 * (1 - wr) - .10 * nose, sk); ro = lerp(ro, .28, nail); ro = lerp(ro, 1.0, hol * sk); ro = lerp(ro, .26, wet) if mouth else ro; a *= (.45 + .55 * x['ao'])[:, None]; return a, ro, np.zeros(len(q)), 1 - sk, h * (1 - .9 * hol)
     def disp(P):
-        n = S.grad(P); sk, _, _ = masks(P, n); D = segdir(P, segs); return (1 - sk) * (.004 + .006 * fbm(P * V(1, .5, 1), 30, 2, 21))
+        n = S.grad(P); sk, _, _ = masks(mouth.shut(P) if mouth else P, n); D = segdir(P, segs); return (1 - sk) * ((1 - mouth.inside(P, mouth.shut(P))) if mouth else 1) * (.004 + .006 * fbm(P * V(1, .5, 1), 30, 2, 21))
     if shape: return S, B, ID, disp
-    P, I = S.mesh(.0042, disp); P, I = simplify(P, I, 12800); tri = P[I].mean(1); w = skin_from(S, tri, .01); hd = np.isin(w.argmax(1), [ID[k] for k in ('head', 'jaw')]) & (tri[:, 1] > -.12)
-    T = S; wf = lambda q: skin_from(S, q, .011); parts = [Part(P, I[~hd], shade, sculpt=T, weights=wf), Part(P, I[hd], shade, sculpt=T, weights=wf, group='head', uvscale=1.7)]
+    P, I = S.mesh(.0042, disp); P, I = simplify(P, I, 14600 if mouth else 12800); tri = P[I].mean(1); w = skin_from(S, tri, .01); hd = np.isin(w.argmax(1), [ID[k] for k in ('head', 'jaw')]) & ((mouth.shut(tri) if mouth else tri)[:, 1] > -.12)
+    T = S; wf = lambda q: mouth.weigh(q, skin_from(S, q, .011)) if mouth else skin_from(S, q, .011); parts = [Part(P, I[~hd], shade, sculpt=T, weights=wf), Part(P, I[hd], shade, sculpt=T, weights=wf, group='head', uvscale=1.7)]
     for i, p in enumerate(parts): p.P, p.I = _compact2(p.P, p.I)
     for s, n in ((-1, 'L'), (1, 'R')): c = (s * .040, .010, -.0325); parts += [eye_part(c, .0235, 'c07a22', .27, [ID['eye' + n]], 'head', isz=.60, white='efe6d2'), lid_part(c, .0262, [ID['lid' + n]], 'head', '7a5f55')]
+    if mouth: parts += mouth.teeth()
     build('ape', parts, B, dict(hands=hb, eye=.0235), 2048, (1, .36, .12), ao=.05)
 
 # ================================================================================================ what a player turns into

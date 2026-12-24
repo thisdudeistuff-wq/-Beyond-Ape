@@ -39,7 +39,7 @@ def world(name):
     if h['water']:
         q = r.node('Water'); low = float(L.col()[0][:, 1].min())
         for i, w in enumerate(h['water']):
-            sx, sz = w['x1'] - w['x0'], w['z1'] - w['z0']; n = solid(q, f'{w["kind"].title()} {i + 1}', PF.A.sh['water'][name, i], PF.A.mt['water'][name, w['kind']], pos=((w['x0'] + w['x1']) / 2, w['y'], L.D - (w['z0'] + w['z1']) / 2), shadow=0, layer=4); d = max(.3, w['y'] - low)
+            sx, sz = w['x1'] - w['x0'], w['z1'] - w['z0']; n = solid(q, f'{w["kind"].title()} {i + 1}', PF.A.sh['water'][name, i], PF.A.mt['water'][name, i], pos=((w['x0'] + w['x1']) / 2, w['y'], L.D - (w['z0'] + w['z1']) / 2), shadow=0, layer=4); d = max(.3, w['y'] - low)
             n.comp('BoxCollider', m_IsTrigger=1, m_Center=V((0, -d / 2, 0)), m_Size=V((sx, d, sz))); n.comp('WaterVolume', surface=n.r); pieces.append(n.r); squares.append(-1)
     if h.get('outside'): s = solid(r, 'Night Sky', PF.A.sh['sky'], PF.A.mt['sky'], pos=(L.W / 2, 0, L.D / 2), shadow=0, layer=WORLD); s.r.set(m_DynamicOccludee=0); pieces.append(s.r); squares.append(-1)
     k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
@@ -77,9 +77,13 @@ def lobby(o):
 def sandbox(o):
     """The Proving Ground: the map, its control boards, and the machines in it."""
     L, r = world('sandbox'); M = L.h['markers']; g = r.node('Boards')
-    for m, f in zip(M['board'], ('Floor', 'Floor', 'Control', 'Range', 'Press', 'Copy')): q = euler(*eul(0, np.degrees(m['yaw']))); g.put(Instance(File.all[f'{UI.FOLDER}/Sand {f} Board.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
+    for m, f in zip(M['board'], ('Floor', 'Toys', 'Control', 'Range', 'Press', 'Copy')): q = euler(*eul(0, np.degrees(m['yaw']))); g.put(Instance(File.all[f'{UI.FOLDER}/Sand {f} Board.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
     g = r.node('Machines'); g.put(Instance(o['press'], **at(L, M['press'][0]))); g.put(Instance(o['cannon'], **at(L, M['cannon'][0]))); g.put(Instance(o['home'], **at(L, M['home'][0]))); c = o['launchpad'].root.get('BeyondApe.LaunchPad')
     for i, m in enumerate(M['pad']): g.put(Instance(o['launchpad'], f'Launch Pad {i + 1}', change={c: dict(index=i)}, **at(L, m)))
+    q = euler(*eul(0, np.degrees(M['climb'][0]['yaw']))); r.children[[c.name for c in r.children].index('Boards')].put(Instance(File.all[f'{UI.FOLDER}/Climb Board.prefab'], pos=tuple(np.array(L.pos(M['climb'][0]['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
+    g = r.node('Playground'); g.put(PF.climb([tuple(L.pos(m['pos'])) for m in sorted(M['ring'], key=lambda m: m['slot'])])); g.put(Instance(o['bell'], **at(L, M['bell'][0]))); g.put(Instance(o['keglight']))
+    w, f = M['wind'][0], M['falls'][0]; n = PF.windshaft([(m['pos'][1] - w['pos'][1], k) for m, k in zip(M['fan'], (1, .98))]); n.pos = tuple(L.pos(w['pos'])); g.put(n); n = PF.waterfall(f['w'], f['h'] + .05); a = at(L, f); n.pos, n.rot = a['pos'], a['rot']; g.put(n); d = o['goldduck'].root.get('BeyondApe.GoldDuck')
+    for m in M['goldduck']: g.put(Instance(o['goldduck'], f"Golden Duck {m['slot'] + 1}", change={d: dict(index=m['slot'])}, **at(L, m)))
     r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); return scene('Sandbox', [r])
 def boot(o):
     a, n = Instance(o['app']), Instance(o['net']); a.set(o['app'].root.get('BeyondApe.App'), session=n.of(o['net'].root.get('BeyondApe.Session'))); return scene('Boot', [n, a])

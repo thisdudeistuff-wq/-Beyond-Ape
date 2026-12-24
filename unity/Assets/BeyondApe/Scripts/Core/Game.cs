@@ -15,10 +15,11 @@ namespace BeyondApe.Core
         Press, Cannon, Blast, Pad, PopIn, PopOut, Tidy, Full, Switch,
         Gloom, Approach, Cross, Prints, Mimic, Faces, Breath, Stare, Pound,
         Latch, Batter, Splinter, Rip, Mended, Crash,
+        Bonk, Boom, Thrown, Juice, Ring, Lap, Quack, DuckRain, Score, Bell,
     }
     public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad, Gate, Fusebox }
     /// <summary>Body: a piece of somebody, or all of them. Barrels and crates are too heavy for anybody but a monster.</summary>
-    public enum ItemKind : byte { Fuse, Canister, Idol, Bottle, Body, Barrel, Crate }
+    public enum ItemKind : byte { Fuse, Canister, Idol, Bottle, Body, Barrel, Crate, Ball, Duck, Tyre, Block, Keg, Melon }
     public enum ItemState : byte { Rest, Held, Air, Used }
     /// <summary>Held: in something's hands, and a friend can still knock it off. Dying: too late. Dead: a spirit that may come back. Lost: a spirit for good.</summary>
     public enum PlayerState : byte { Alive, Held, Dying, Dead, Escaped, Lost }
@@ -58,7 +59,8 @@ namespace BeyondApe.Core
         /// <summary>For bodies: the part of it that is in the hand.</summary>
         public int part = Anywhere; public const int Anywhere = 255;
         /// <summary>The largest piece: where it lies is where its owner can be called back.</summary>
-        public bool main; internal Vector3 home; internal List<Vector3> way; internal int last, struck, hops;
+        public bool main; public Vector3 home; internal List<Vector3> way; internal int last, struck, hops; /// <summary>It belongs to the map, and comes back to its place.</summary>
+        public bool fixture;
     }
 
     [Serializable]
@@ -71,6 +73,10 @@ namespace BeyondApe.Core
     {
         void EntityChanged(Entity e);
         void ItemChanged(Item i);
+        /// <summary>Something solid is about to move: it must not be in its own way.</summary>
+        void Loosen(Item i) { }
+        /// <summary>Sandbox only. Somebody's best time on the climb, in hundredths of a second. 0 when they have left.</summary>
+        void Climbed(int pid, int time) { }
         void ObjectiveChanged(Objective o);
         void PowerChanged(int zone, float power);
         void Cue(Fx k, Vector3 pos, int n = 0, int zone = 0, int about = 0, int onlyTo = 0);
@@ -115,7 +121,7 @@ namespace BeyondApe.Core
         /// <summary>Sandbox only. That somebody has left again.</summary>
         void Sent(int pid);
         /// <summary>Sandbox only. Somebody worked a switch.</summary>
-        void SandChanged(SandFlag on, int ghosts);
+        void SandChanged(SandFlag on, int ghosts, int found);
         void Finished(bool win, List<ResultRow> rows, Dictionary<int, List<string>> tapes);
     }
 
@@ -178,7 +184,7 @@ namespace BeyondApe.Core
 
         public Game(MapId map, int difficulty, LevelNav nav, IEnumerable<Marker> level, IEnumerable<Zone> zones, IGameHost host, int seed, IEnumerable<(int pid, string name)> roster, GameMode mode = GameMode.Expedition, IEnumerable<int> beasts = null)
         {
-            this.map = map; this.mode = mode; Difficulty = Mathf.Clamp(difficulty, 0, 2); Nav = nav; this.host = host; Rand = new Rng(seed); limit = LimitOf(map, mode);
+            Weight.Column = null; this.map = map; this.mode = mode; Difficulty = Mathf.Clamp(difficulty, 0, 2); Nav = nav; this.host = host; Rand = new Rng(seed); limit = LimitOf(map, mode);
             foreach (var p in roster) { Join(p.pid, p.name); startCount++; }
             foreach (Marker m in level) { if (!markers.TryGetValue(m.kind, out var l)) markers[m.kind] = l = new List<Marker>(); l.Add(m); }
             for (int i = 0; i < power.Length; i++) power[i] = 1;
@@ -254,6 +260,7 @@ namespace BeyondApe.Core
         {
             LetGo(pid); foreach (Monster m in monsters) if (m.victim == pid) m.victim = 0;
             if (players.TryGetValue(pid, out GamePlayer gone) && gone.body != null) { gone.body.gone = true; LetVictimGo(gone.body); }
+            laps.Remove(pid); if (pid >= 0 && pid < best.Length && best[pid] > 0) { best[pid] = 0; host.Climbed(pid, 0); }      // the next one in this seat starts with no time of their own
             players.Remove(pid); Roll(); if (Hunt && !Over) Goal(); Verdict();
         }
         private void Roll() { prey.Clear(); foreach (GamePlayer p in players.Values) if (!p.beast) prey.Add(p.prey); }
@@ -295,11 +302,11 @@ namespace BeyondApe.Core
         public bool Take(int pid, int id, int hand, int part = Item.Anywhere)
         {
             if (id < 0 || id >= items.Count || hand < 0 || hand > 1 || !players.TryGetValue(pid, out GamePlayer p) || p.status != PlayerState.Alive) return false;
-            Item i = items[id]; bool heavy = Gates.Heavy(i.kind); if (i.state == ItemState.Held || i.state == ItemState.Used || heavy && !Swinging(pid, out _) || !heavy && i.kind != ItemKind.Body && !Acting(pid, out _)) return false;
+            Item i = items[id]; bool heavy = Gates.Heavy(i.kind), toy = Toys.Is(i.kind); if (i.state == ItemState.Held || i.state == ItemState.Used || heavy && !Swinging(pid, out _) || !heavy && !toy && i.kind != ItemKind.Body && !Acting(pid, out _)) return false;
             Vector3 at = i.state == ItemState.Air && Time < i.lands ? p.hands[hand] : i.pos;
-            if (!Near(p.hands[hand], at, heavy ? 1.3f : i.kind != ItemKind.Body ? 0.8f : i.state == ItemState.Air ? 9 : 1.9f)) return false; // a body is long, and nobody's lies in quite the same way
+            if (!Near(p.hands[hand], at, heavy || toy ? 1.3f : i.kind != ItemKind.Body ? 0.8f : i.state == ItemState.Air ? 9 : 1.9f)) return false; // a body is long, and nobody's lies in quite the same way
             if (Full(pid, hand)) return false;
-            if (heavy) Nav.Bar(i.pos, 0, 0.7f, 0.7f, 0); i.state = ItemState.Held; i.by = pid; i.hand = hand; i.part = part; i.way = null; host.ItemChanged(i); if (i.kind == ItemKind.Body && i.main) Warm(i.remains);
+            if (toy && i.state == ItemState.Rest) Unstack(i.pos); if (heavy) Nav.Bar(i.pos, 0, 0.7f, 0.7f, 0); i.state = ItemState.Held; i.by = pid; i.hand = hand; i.part = part; i.way = null; host.ItemChanged(i); if (i.kind == ItemKind.Body && i.main) Warm(i.remains);
             return true;
         }
 
@@ -312,19 +319,26 @@ namespace BeyondApe.Core
             vel = Vector3.ClampMagnitude(vel, Reach(i.kind, i.piece, p != null && p.beast && !p.masked));
             foreach (Entity e in entities) if ((e.kind == EntityKind.Socket || e.kind == EntityKind.Breaker) && i.kind == Needed && Near(at, e.pos, 0.55f) && Insert(e, i)) return;
 
-            i.hops = 0; Send(i, at, vel, pid);
+            if (p != null) at = Clear(p.prey.head, at, Toys.Is(i.kind) ? Toys.Of(i.kind).girth : 0.05f);
+            if (Toys.Is(i.kind)) { if (p != null) i.yaw = Mathf.Atan2(p.prey.fwd.x, p.prey.fwd.z); Square(i, ref at, vel); } i.hops = 0; Send(i, at, vel, pid, !Toys.Is(i.kind));
+        }
+        /// <summary>A real hand can reach through a wall that is only there in the game. What it lets go of stays on this side.</summary>
+        private Vector3 Clear(Vector3 eye, Vector3 at, float girth)
+        {
+            IWorldQuery w = Nav.world; Vector3 d = at - eye; float far = d.magnitude; if (far > 0.05f && w.Sweep(eye, 0, d, 0.02f, out SweepHit h)) at = eye + d / far * Mathf.Max(0, h.distance - girth - 0.01f);
+            for (int k = 0; k < 3 && w.Overlap(at, girth, out Vector3 off, out float deep); k++) at += off * (deep + 0.004f); return at;
         }
         /// <summary>Through the air it goes, and this is what happens where it comes down.</summary>
-        private void Send(Item i, Vector3 at, Vector3 vel, int pid)
+        private void Send(Item i, Vector3 at, Vector3 vel, int pid, bool turn = true)
         {
-            bool body = i.kind == ItemKind.Body, heavy = Gates.Heavy(i.kind); float girth = heavy ? Gates.Girth : body ? Takedowns.Girth(i.piece) : 0.05f;
-            List<Vector3> way = body || heavy ? new List<Vector3>() : null; Vector3 land = ThrowPath(Nav.world, at, vel, out float t, out float speed, way, girth); if (body || heavy) land += Vector3.down * girth; i.way = way; i.last = pid; i.struck = 0;
-            i.state = ItemState.Air; i.by = 0; i.from = at; i.vel = vel; i.pos = land; i.lands = Time + t; i.flight = t; i.yaw = Rand.Next() * 6; host.ItemChanged(i);
-            float due = i.lands;
+            bool body = i.kind == ItemKind.Body, heavy = Gates.Heavy(i.kind), toy = Toys.Is(i.kind); float girth = heavy ? Gates.Girth : body ? Takedowns.Girth(i.piece) : toy ? Toys.Of(i.kind).girth : 0.05f; float t, speed;
+            List<Vector3> way = body || heavy || toy ? new List<Vector3>() : null; Vector3 land = toy ? Toys.Path(i.kind, Nav.world, at, vel, out t, out speed, way) : ThrowPath(Nav.world, at, vel, out t, out speed, way, girth); if (way != null) land += Vector3.down * girth; i.way = way; i.last = pid; i.struck = 0;
+            i.state = ItemState.Air; i.by = 0; i.from = at; i.vel = vel; i.pos = land; i.lands = Time + t; i.flight = t; if (turn) i.yaw = Rand.Next() * 6; host.ItemChanged(i);
+            float due = i.lands; if (Sandbox && way != null) Judge(way, at, pid, due, () => i.state == ItemState.Air && i.lands == due); if (toy && (i.kind == ItemKind.Keg && speed > Toys.KegGoes || i.kind == ItemKind.Melon && speed > Toys.MelonGoes)) { int hit = FirstHit(way, vel); if (hit > 0) { Vector3 where = way[hit]; After(hit / 60f, () => { if (i.state == ItemState.Air && i.lands == due) { i.pos = where + Vector3.down * girth; Lands(i, i.pos, speed); } }); return; } }
             After(t, () =>
             {
                 if (i.state != ItemState.Air || i.lands != due) return;
-                if (Hops(i, land)) return; if (heavy) { i.way = null; Crashed(i, land, speed); return; }
+                if (Hops(i, land)) return; if (toy) { if (!Lands(i, land, speed)) return; i.state = ItemState.Rest; i.way = null; host.ItemChanged(i); return; } if (heavy) { i.way = null; Crashed(i, land, speed); return; }
                 i.state = ItemState.Rest; i.way = null; if (body) { MakeNoise(land, Mathf.Clamp(speed * 0.09f, 0.1f, 0.8f), 0, NoiseKind.Item); host.ItemChanged(i); if (i.main) Warm(i.remains); return; }
                 float loud = Mathf.Min(1.1f, speed * 0.11f * (i.kind == ItemKind.Bottle ? 1.7f : 1));
                 if (loud > 0.12f) MakeNoise(land, loud, 0, NoiseKind.Item);
@@ -568,7 +582,7 @@ namespace BeyondApe.Core
             for (int n = 0; n < noises.Count; n++) { Noise q = noises[n]; foreach (Monster m in monsters) if (!m.gone) m.Hear(q); }
             noises.Clear();
             foreach (GamePlayer p in players.Values) p.prey.free = p.status == PlayerState.Alive && !p.ghost && p.prey.head.y > -40;
-            foreach (Monster m in monsters) if (!m.gone && (m is Beast || m.Busy || !Has(SandFlag.Still))) m.Tick(dt); else m.speed = 0; foreach (Item i in items) if (i.state == ItemState.Air && Time < i.lands) { if (i.kind == ItemKind.Body) Pelt(i); else if (Gates.Heavy(i.kind)) Crush(i); }
+            foreach (Monster m in monsters) if (!m.gone && (m is Beast || m.Busy || !Has(SandFlag.Still))) m.Tick(dt); else m.speed = 0; foreach (Item i in items) if (i.state == ItemState.Air && Time < i.lands) { if (i.kind == ItemKind.Body) Pelt(i); else if (Toys.Is(i.kind)) Bonk(i); else if (Gates.Heavy(i.kind)) Crush(i); }
             foreach (GamePlayer p in new List<GamePlayer>(players.Values)) { if (Hunt && !p.beast) Recover(p, dt); TickPlayer(p); if (Over) return; }
 
             if (liftAt > 0 && !doorOpen && Time >= liftAt) { doorOpen = true; Entity x = First(EntityKind.Exit); Changed(x, 1); host.Cue(Fx.Doors, x.pos); Goal(); }
@@ -713,19 +727,21 @@ namespace BeyondApe.Core
             host.Finished(win, rows, tapes);
         }
 
+        /// <summary>The step of a flight on which it first hits something, or 0.</summary>
+        private static int FirstHit(List<Vector3> way, Vector3 vel) { Vector3 v = vel; for (int k = 1; k < way.Count; k++) { Vector3 w = (way[k] - way[k - 1]) * 60; if ((w - v).magnitude > 1.6f && k > 1) return k; v = w; } return 0; }
         /// <summary>A toss with a few dull bounces. Everyone runs the same steps, so what you see is where it lands.</summary>
-        public static Vector3 ThrowPath(IWorldQuery world, Vector3 from, Vector3 vel, out float time, out float speed, List<Vector3> each = null, float girth = 0.05f)
+        public static Vector3 ThrowPath(IWorldQuery world, Vector3 from, Vector3 vel, out float time, out float speed, List<Vector3> each = null, float girth = 0.05f, float bounce = 0.32f, float keep = 0.62f)
         {
             Vector3 p = from, v = vel; const float dt = 1f / 60f; time = 0; speed = 0; int still = 0;
             for (int i = 0; i < 480; i++)
             {
-                v.y -= Weight.Pull * dt; Vector3 m = v * dt; time += dt;
+                v.y -= Weight.Pull * dt; if (Weight.Column != null) v += Weight.Lift(p, v) * dt; Vector3 m = v * dt; time += dt;
                 if (world.Sweep(p, girth, m, 0.002f, out SweepHit hit))
                 {
                     p += m.normalized * Mathf.Max(0, hit.distance - 0.002f);
                     float into = Vector3.Dot(v, hit.normal); if (speed == 0) speed = v.magnitude;
-                    if (into < 0) v -= hit.normal * (into * 1.32f);
-                    v *= 0.62f;
+                    if (into < 0) v -= hit.normal * (into * (1 + bounce));
+                    v *= keep;
                     if (hit.normal.y > 0.6f && v.magnitude < 0.55f && ++still > 2) { each?.Add(p); break; }
                 }
                 else p += m;

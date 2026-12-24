@@ -26,7 +26,7 @@ namespace BeyondApe
         private readonly NetworkVariable<byte> difficulty = new NetworkVariable<byte>();
         private readonly NetworkVariable<GameMode> mode = new NetworkVariable<GameMode>();
         /// <summary>The switches of the sandbox, and above them one bit for every seat nothing may touch.</summary>
-        private readonly NetworkVariable<int> sand = new NetworkVariable<int>();
+        private readonly NetworkVariable<int> sand = new NetworkVariable<int>(); private readonly NetworkList<int> climbs = new NetworkList<int>();
 
         // ---- what everyone's copy tells the scene
         public event Action<EntityNet> EntityUpdated, EntityAdded; public event Action<ItemNet> ItemUpdated, ItemAdded; public event Action<GoalNet, GoalNet> GoalUpdated;
@@ -35,6 +35,10 @@ namespace BeyondApe
         public GameMode Mode => mode.Value; public MapId Map => map.Value; public int Difficulty => difficulty.Value; public GoalNet Goal => goal.Value;
         public float Limit => Game.LimitOf(map.Value, mode.Value); public float Elapsed => IsSpawned ? Mathf.Max(0, (float)(NetworkManager.ServerTime.Time - began.Value)) : 0;
         public bool Sandbox => mode.Value == GameMode.Sandbox; public SandFlag Switches => (SandFlag)(sand.Value & 255); public bool Ghost(int seat) => seat > 0 && (sand.Value >> 8 >> seat & 1) != 0;
+        /// <summary>Has this hidden duck been found?</summary>
+        public bool Duck(int n) => (sand.Value >> 21 >> n & 1) != 0;
+        /// <summary>The best climbs: who, and how many hundredths of a second they took.</summary>
+        public int Climbs => climbs.Count; public (int seat, int time) ClimbAt(int i) => (climbs[i] >> 16, climbs[i] & 65535);
         public int EntityCount => entities.Count; public EntityNet EntityAt(int i) => entities[i]; public int ItemCount => items.Count; public ItemNet ItemAt(int i) => items[i];
         public bool FindEntity(EntityKind k, out EntityNet e) { for (int i = 0; i < entities.Count; i++) if (entities[i].kind == k) { e = entities[i]; return true; } e = default; return false; }
 
@@ -157,7 +161,9 @@ namespace BeyondApe
         void IGameHost.MonsterGone(Monster m) { if (actors.TryGetValue(m.id, out MonsterActor a) && a && a.IsSpawned) a.NetworkObject.Despawn(); actors.Remove(m.id); }
         int IGameHost.Newcomer(Vector3 at, float yaw, BeastKind? kind) { int seat = RoomState.Instance.Newcomer(kind); if (seat > 0) strays.Add(new Stray(seat, Level.Current.Nav, at, yaw, Environment.TickCount + seat * 77) { game = game }); return seat; }
         void IGameHost.Sent(int pid) { strays.RemoveAll(s => s.pid == pid); RoomState.Instance.Send(pid); }
-        void IGameHost.SandChanged(SandFlag on, int ghosts) => sand.Value = (int)on | ghosts << 8;
+        void IGameHost.SandChanged(SandFlag on, int ghosts, int found) => sand.Value = (int)on | ghosts << 8 | found << 21;
+        void IGameHost.Loosen(Item i) { if (Expedition.Props && i.id < Expedition.Props.Items.Count && Expedition.Props.Items[i.id] is ToyItem t) t.Loosen(); }
+        void IGameHost.Climbed(int pid, int time) { int v = pid << 16 | time; for (int i = 0; i < climbs.Count; i++) if (climbs[i] >> 16 == pid) { if (time > 0) climbs[i] = v; else climbs.RemoveAt(i); return; } if (time > 0) climbs.Add(v); }
         void IGameHost.Finished(bool win, List<ResultRow> rows, Dictionary<int, List<string>> tapes) => RoomState.Instance.Finish(win, rows, tapes, game.Time);
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void CueRpc(Fx k, Vector3 pos, short n, byte zone, byte about, RpcParams to = default) => Cued?.Invoke(k, pos, n, zone, about);

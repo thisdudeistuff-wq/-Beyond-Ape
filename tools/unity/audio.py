@@ -4,9 +4,9 @@ from multiprocessing import Pool
 import numpy as np
 from uy import *
 spec = importlib.util.spec_from_file_location('make', os.path.join(ROOT, 'tools', 'audio', 'make.py')); M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
-for n in ('horror.py', 'mine.py'):
+for n in ('horror.py', 'mine.py', 'play.py'):
     with open(os.path.join(ROOT, 'tools', 'audio', n)) as fh: exec(compile(fh.read(), n, 'exec'), M.__dict__)      # sounds only this version has
-M.NEW = [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename == 'mine.py']; A = BASE + '/Art/Audio'
+M.NEW = [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename == 'play.py']; A = BASE + '/Art/Audio'
 def job(q):
     kind, name = q; M.R = np.random.default_rng(zlib.crc32(name.encode()))
     if kind == 's': f, i, _ = M.SFX[name]; x = f(i); p = f'{A}/Effects/{name}.wav'; codec = ['-c:a', 'pcm_s16le', '-f', 'wav']
@@ -34,6 +34,6 @@ def clips():
     return out
 if __name__ == '__main__':
     import sys
-    if len(sys.argv) > 1: r = [job(('s' if n in M.SFX else 'l', n)) for n in M.__dict__['NEW'] if sys.argv[1] == 'new']      # only those from mine.py
+    if len(sys.argv) > 1: r = [job(('s' if n in M.SFX else 'l', n)) for n in M.__dict__['NEW'] if sys.argv[1] == 'new']      # only those from play.py
     else: r = run()
     print(len(r), 'sounds')

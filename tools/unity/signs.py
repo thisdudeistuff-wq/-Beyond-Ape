@@ -30,7 +30,7 @@ def poster(i):
     t, u = POSTERS[i]; n = 104; m = ImageDraw.Draw(im)
     while sum(m.textlength(c, font(n)) + 6 for c in t) > 566: n -= 2
     f = font(n); q = Image.new('L', (w, h), 0); letters(ImageDraw.Draw(q), t, w / 2, 836, f, 255, 6, 'm'); im.paste((236, 70, 44), (0, 0), q); d = ImageDraw.Draw(im); letters(d, u, w / 2, 921, font(37, 'barlow-condensed-latin-600-normal'), (226, 198, 178), 1, 'm'); return im.convert('RGBA')
-BOARDS = dict(title=('THE PROVING GROUND', (1.0, .62, .20)), home=('BACK TO THE LOBBY', (1.0, .80, .48)), board=('CONTROL PANEL', (1.0, .62, .20)), range=('THE RANGE', (1.0, .62, .20)), tank=('THE TANK', (.30, .90, 1.0)), cold=('COLD STORAGE', (.60, .84, 1.0)), copy=('THE COPY', (1.0, .84, .40)), press=('THE PRESS', (1.0, .12, .05)), control=('CONTROL', (1.0, .62, .20)), cannon=('THE CANNON', (1.0, .12, .05)))
+BOARDS = dict(title=('THE PROVING GROUND', (1.0, .62, .20)), home=('BACK TO THE LOBBY', (1.0, .80, .48)), board=('CONTROL PANEL', (1.0, .62, .20)), range=('THE RANGE', (1.0, .62, .20)), tank=('THE TANK', (.30, .90, 1.0)), cold=('COLD STORAGE', (.60, .84, 1.0)), copy=('THE COPY', (1.0, .84, .40)), press=('THE PRESS', (1.0, .12, .05)), control=('CONTROL', (1.0, .62, .20)), cannon=('THE CANNON', (1.0, .12, .05)), canopy=('THE CANOPY', (.46, 1.0, .40)), shaft=('THE SHAFT', (.30, .90, 1.0)), tunnel=('THE TUNNEL', (1.0, .62, .20)), climb=('THE CLIMB', (.46, 1.0, .40)))
 def board(text, c):
     """A lit name over a door of the Proving Ground: stencilled letters on a smoked pane, between two warning stripes."""
     w, h = 1536, 256; n = 150
