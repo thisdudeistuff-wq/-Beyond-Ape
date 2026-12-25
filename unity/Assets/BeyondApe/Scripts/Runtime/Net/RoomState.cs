@@ -384,7 +384,7 @@ namespace BeyondApe
         /// <summary>Give the leader a moment to open the new lobby, then join it.</summary>
         public static async void Follow(string code, string why = null)
         {
-            if (Time.realtimeSinceStartup < followAt) return; followAt = Time.realtimeSinceStartup + 6; App.Say(why ?? "Following your party", Tone.Dim); Session.WantsBeast = false; await System.Threading.Tasks.Task.Delay(4500); if (Session.Instance && Session.Instance.Code != code) Session.Instance.Join(code);
+            if (Time.realtimeSinceStartup < followAt) return; followAt = Time.realtimeSinceStartup + 6; App.Say(why ?? "Following your party", Tone.Dim); Session.WantsBeast = false; await System.Threading.Tasks.Task.Delay(4500); if (Session.Instance && Session.Instance.Code != code) Session.Instance.Join(code, true);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { Code = ""; Leading = false; Changed = null; followAt = 0; }
     }

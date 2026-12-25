@@ -22,7 +22,8 @@ Every package installs by itself when the project opens. `Packages/manifest.json
 | XR Interaction Toolkit / XR Core Utilities | 3.5.1 / 2.6.0 | pointing at menus, the player's rig |
 | Input System | 1.20.0 | controllers |
 | Netcode for GameObjects / Unity Transport | 2.13.1 / 2.7.3 | multiplayer |
-| Multiplayer Services / Authentication | 2.3.0 / 3.7.3 | lobby codes over the internet |
+| Services Core / Authentication | 1.18.0 / 3.7.3 | the optional account server |
+| Epic Online Services | 6.3.2 | internet play. Not in the download: see [Turn on internet play](#4-turn-on-internet-play) |
 | Unity UI (with TextMesh Pro) | 2.0.0 | menus |
 | Multiplayer Play Mode / Test Framework | 2.0.2 / 1.6.0 | testing |
 
@@ -49,7 +50,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.6". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.7". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -266,26 +267,40 @@ The **Beyond Ape** menu at the top of the Editor:
 
 ## 4. Turn on internet play
 
-Without this step, lobby codes only work between headsets on the same Wi-Fi. Two friends in different homes who type the same code each end up alone in a lobby with that name. The player board and the lobby computer say "Wi-Fi only" while this is the case.
+Without this step, lobby codes only work between headsets on the same Wi-Fi. The player board and the lobby computer say "Wi-Fi only" while this is the case.
 
-1. Sign in at [cloud.unity.com](https://cloud.unity.com), open **Projects** and choose **Create project**.
-2. With that project open, go to **Multiplayer** and switch on **Lobby** and **Relay**.
-3. In the Unity Editor: **Edit > Project Settings > Services > Use an existing cloud project**, pick it, and link it.
-4. Press Play and look at the player board in the lobby. When "Wi-Fi only" is gone, friends can join from anywhere.
+The game plays over the internet with **Epic Online Services**. It is free, there is no server to rent, and players don't need an Epic account. You set it up once, on a Windows PC.
 
-Everybody needs a copy that is linked to the same project, and the same version of the game. The link is one line in `ProjectSettings/ProjectSettings.asset` (`cloudProjectId`), so a fresh download has it only if it was saved there first. The ID is not a password; every finished build of a game contains it.
+**First, on Epic's site.** Names on the site may differ a little from the ones here.
 
-There is no server to rent. Unity's free allowance has limits; its pricing page has the current ones.
+1. Sign in at [dev.epicgames.com/portal](https://dev.epicgames.com/portal) with an Epic Games account. Epic asks for two-factor sign-in, for the name of an organization (any name you like), and for you to accept the terms of Epic Online Services.
+2. **Create Product**, and call it Beyond Ape.
+3. Open the product, then **Product Settings**, then the **Clients** tab. Under Client Policies press **Add New Client Policy**, give it a name, and choose the type **Peer2Peer**. Save it.
+4. On the same tab press **Add New Client**, give it a name, choose the policy you just made, and save. The site now shows a **Client ID** and a **Client Secret**.
+5. **Product Settings** also shows the **Product ID**, **Sandbox ID** and **Deployment ID**. If there are several sandboxes, take one, and the deployment that belongs to it.
 
-One player's headset runs each lobby. If that player leaves, the lobby closes and everyone else gets a new one of their own.
+**Then, in Unity.** Open **Beyond Ape > Online Play**.
 
-**Accounts.** Every player has a permanent Player ID, and level, amber, clothes and monsters belong to it, not to the name. Out of the box the account is kept on the player's own device. To keep accounts on a server that players cannot edit, follow [`Cloud/README.md`](Cloud/README.md); the project must be linked to Unity Cloud first.
+1. Press **Get Epic's Files**. Unity downloads Epic's official add-on (127 MB), checks that it is the real one, and unpacks what the game needs.
+2. Paste the five values and press **Save Keys**.
+3. Press **Test**. It signs in, opens a lobby and finds it again, or says what is wrong.
+4. Press **Play**. When "Wi-Fi only" is gone from the player board, your code works from anywhere.
+
+**Your friends** need the same version of the game and the same five values. Press **Copy For A Friend** and send them the line in a private message. If they open the project in Unity, they press Get Epic's Files and **Paste From A Friend**. If you give them a finished build (`BeyondApe.apk` or the PC folder), everything is already inside, and they do nothing.
+
+Unity remembers the files and the keys on this computer, so the next version of the game has them right away. Both are left out of the project's Git history on purpose: Epic's terms don't allow passing its files on by themselves, and the keys are yours. Don't post them in public.
+
+**Two copies on one computer** are the same player to Epic, so they can't meet over the internet. A Quest and the PC next to it can.
+
+One player's headset runs each lobby. If that player leaves, the others meet in a new lobby by themselves.
+
+**Accounts.** Every player has a permanent Player ID, and level, amber, clothes and monsters belong to it, not to the name. Out of the box the account is kept on the player's own device. To keep accounts on a server that players cannot edit, follow [`Cloud/README.md`](Cloud/README.md). For that the project has to be linked to Unity Cloud: make one at [cloud.unity.com](https://cloud.unity.com), then **Edit > Project Settings > Services > Use an existing cloud project**. Internet play doesn't need this.
 
 **Cheating.** The player who runs the lobby checks what everybody else's headset claims: speed, reach, hits, and, with the account server on, level and unlocked monsters. Somebody who keeps moving faster than anybody can is taken out of the lobby with a message saying why.
 
 **Player reports** are saved on the reporter's and the host's devices. To collect them yourself, put the address of a web service that accepts JSON into **Moderation Url** on the `App` prefab.
 
-**Two players on one computer:** Window > Multiplayer > Multiplayer Play Mode, tick a second player, press Play, and type one player's code on the other's lobby computer.
+**Two players on one computer:** tick **Beyond Ape > Play On This Wi-Fi Only**, then Window > Multiplayer > Multiplayer Play Mode, tick a second player, press Play, and type one player's code on the other's lobby computer.
 
 ### If a connection breaks
 

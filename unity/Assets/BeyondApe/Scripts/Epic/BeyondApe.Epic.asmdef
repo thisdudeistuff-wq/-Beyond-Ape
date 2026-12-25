@@ -1,0 +1,30 @@
+{
+    "name": "BeyondApe.Epic",
+    "rootNamespace": "BeyondApe.Epic",
+    "references": [
+        "BeyondApe.Core",
+        "BeyondApe",
+        "com.Epic.OnlineServices"
+    ],
+    "includePlatforms": [
+        "Android",
+        "Editor",
+        "WindowsStandalone64"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "BEYOND_EPIC"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.beyondape.epic",
+            "expression": "1.0.0",
+            "define": "BEYOND_EPIC"
+        }
+    ],
+    "noEngineReferences": false
+}

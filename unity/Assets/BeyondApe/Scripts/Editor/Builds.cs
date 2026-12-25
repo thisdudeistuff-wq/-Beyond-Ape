@@ -19,6 +19,7 @@ namespace BeyondApe.EditorTools
         private static void FromMenu(BuildTarget target, string path, BuildOptions options)
         {
             string wrong = Missing(target); if (wrong != null) { EditorUtility.DisplayDialog("Beyond Ape", wrong, "OK"); return; }
+            if (!OnlinePlay.HasFiles || !OnlinePlay.HasKeys) { int go = EditorUtility.DisplayDialogComplex("Beyond Ape", "Online play isn't set up yet, so in this build codes only work on one Wi-Fi.", "Set It Up", "Cancel", "Build Anyway"); if (go == 0) OnlinePlay.Open(); if (go != 2) return; }
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             if (EditorUserBuildSettings.development) options |= BuildOptions.Development;
             BuildReport r = Make(target, path, options);

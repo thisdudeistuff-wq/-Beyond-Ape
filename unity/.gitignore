@@ -27,3 +27,7 @@ sysinfo.txt
 .vs/
 .idea/
 .vscode/
+# Epic's files and the online keys stay on your computer (Beyond Ape > Online Play)
+/Packages/com.beyondape.epic*/
+/Assets/BeyondApe/Resources/
+/Assets/BeyondApe/Resources.meta

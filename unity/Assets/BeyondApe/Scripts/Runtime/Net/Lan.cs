@@ -10,7 +10,7 @@ using UnityEngine;
 namespace BeyondApe
 {
     /// <summary>
-    /// Finds lobbies on the same Wi-Fi by their code, for playing without Unity's online services.
+    /// Finds lobbies on the same Wi-Fi by their code, for playing without an online service.
     /// Every host answers "who has this code?" questions sent to the whole network.
     /// </summary>
     public sealed class Lan : IDisposable

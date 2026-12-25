@@ -8,7 +8,6 @@ using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
-using Unity.Services.Multiplayer;
 using UnityEngine;
 
 namespace BeyondApe
@@ -18,8 +17,8 @@ namespace BeyondApe
 
     /// <summary>
     /// Getting into a lobby together. Every player is always in one: alone in their own private lobby until somebody types the same code.
-    /// With the project linked to Unity Cloud, lobbies work over the internet through Unity's Lobby and Relay services.
-    /// Without it, the same codes work between devices on one Wi-Fi network.
+    /// With an online service (see OnlineService), a code works from anywhere: the host puts the lobby on the service's list, and the others look it up there and connect to the host.
+    /// Without one, or when it can't be reached, the same codes work between devices on one Wi-Fi network.
     /// </summary>
     [RequireComponent(typeof(NetworkManager), typeof(UnityTransport))]
     public sealed class Session : MonoBehaviour
@@ -32,9 +31,9 @@ namespace BeyondApe
         public static bool WantsBeast { get; set; }
 
         /// <summary>Reaches the internet, not just this Wi-Fi.</summary>
-        public bool Online { get; private set; }
+        public bool Online => service != null && service.SignedIn;
         /// <summary>This lobby can be joined from anywhere, not only from this Wi-Fi.</summary>
-        public bool Everywhere => session != null;
+        public bool Everywhere => distant;
         /// <summary>Why there is no internet play, in words a player can use.</summary>
         public string OfflineReason { get; private set; } = "";
         public string Code { get; private set; } = "";
@@ -46,63 +45,86 @@ namespace BeyondApe
         public event Action<string> Refused;
         public event Action Changed;
 
-        private NetworkManager net; private UnityTransport wire; private ISession session; private readonly Lan lan = new Lan(); private readonly Rng rng = new Rng(Environment.TickCount); private ushort port = 7777; private bool open, quitting; private string denied, arrived; private int place; private float backAt = -99; private Task last = Task.CompletedTask;
+        private NetworkManager net; private UnityTransport wire; private FarWire far; private OnlineService service; private bool distant; private readonly Lan lan = new Lan(); private readonly Rng rng = new Rng(Environment.TickCount); private ushort port = 7777; private bool open, quitting; private string denied; private int place; private float backAt = -99; private Task last = Task.CompletedTask;
         private readonly HashSet<string> banned = new HashSet<string>();
 
         private void Awake()
         {
             if (Instance && Instance != this) { Destroy(gameObject); return; }
-            Instance = this; net = GetComponent<NetworkManager>(); wire = GetComponent<UnityTransport>(); lan.Describe = Describe;
+            Instance = this; net = GetComponent<NetworkManager>(); wire = GetComponent<UnityTransport>(); far = gameObject.AddComponent<FarWire>(); service = OnlineService.Off ? null : OnlineService.Available; lan.Describe = Describe;
         }
         private void OnEnable() => RoomState.Changed += Count;
         private void OnDisable() => RoomState.Changed -= Count;
-        private void OnDestroy() { if (Instance != this) return; Instance = null; lan.Dispose(); }
-        private void OnApplicationQuit() { quitting = true; if (session != null) _ = session.LeaveAsync(); }
+        private void OnDestroy() { if (Instance != this) return; Instance = null; lan.Dispose(); if (service != null) service.Close(); }
+        private void OnApplicationQuit() { quitting = true; if (far) far.Shutdown(); if (service != null) service.Close(); }
+        private void OnApplicationPause(bool asleep) { if (service != null) service.Asleep(asleep); }
         private void Update()
         {
-            lan.Poll(); if (wanted == null || Busy || !App.Instance || !App.Instance.There) return; string code = wanted; wanted = null; if (code != Code) Join(code);
+            lan.Poll(); Advertise(); Return(); if (wanted == null || Busy || !App.Instance || !App.Instance.There) return; string code = wanted; wanted = null; if (code != Code) Join(code);
         }
         private string wanted;
 
         // ================================================================================================ signing in
-        /// <summary>Sign in to Unity's services if this project has them, then open a private lobby.</summary>
+        /// <summary>Sign in to whatever services this copy of the game has, then open a private lobby.</summary>
         public async Task Begin()
         {
-            net.ConnectionApprovalCallback = Approve; net.OnClientDisconnectCallback += Gone; net.OnTransportFailure += Broken;
-            if (string.IsNullOrEmpty(Application.cloudProjectId)) OfflineReason = "Internet play is off. Codes only work on this Wi-Fi.";
-            else
+            net.ConnectionApprovalCallback = Approve; net.OnClientDisconnectCallback += Gone; net.OnTransportFailure += Broken; Task accounts = Accounts();
+            await Reach(9); await accounts; lan.Listen(); await Go(Words.NewCode(rng), false, false);
+        }
+        /// <summary>The account server is there when the project is linked to Unity Cloud.</summary>
+        private static async Task Accounts()
+        {
+            if (string.IsNullOrEmpty(Application.cloudProjectId)) return;
+            try
             {
-                try
-                {
-                    var o = new InitializationOptions(); o.SetProfile("ape" + ((uint)Application.dataPath.GetHashCode()).ToString("x8")); Task t = SignIn(o); if (await Task.WhenAny(t, Task.Delay(9000)) != t) throw new TimeoutException("Signing in took too long.");
-                    await t; Online = true; await Task.WhenAny(Bank.SignedIn(), Task.Delay(4000));
-                }
-                catch (Exception e) when (e is ServicesInitializationException || e is RequestFailedException || e is TimeoutException) { Debug.LogWarning("Playing on the local network only: " + e.Message); OfflineReason = "Can't reach the internet. Codes only work on this Wi-Fi."; }
+                var o = new InitializationOptions(); o.SetProfile("ape" + ((uint)Application.dataPath.GetHashCode()).ToString("x8")); Task t = SignIn(o); if (await Task.WhenAny(t, Task.Delay(9000)) != t) throw new TimeoutException("Signing in took too long.");
+                await t; await Task.WhenAny(Bank.SignedIn(), Task.Delay(4000));
             }
-            lan.Listen(); await Go(Words.NewCode(rng), false, false);
+            catch (Exception e) when (e is ServicesInitializationException || e is RequestFailedException || e is TimeoutException) { Debug.LogWarning("Playing without the account server: " + e.Message); }
         }
         private static async Task SignIn(InitializationOptions o) { await UnityServices.InitializeAsync(o); if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync(); }
 
+        private float reachAt; private const string Near = " Codes only work on this Wi-Fi.";
+        /// <summary>Sign in to the online service, unless that is done already or was tried a moment ago. Without it there is still this Wi-Fi.</summary>
+        private async Task<bool> Reach(float patience)
+        {
+            if (service == null) { OfflineReason = (OnlineService.Off ? "Internet play is switched off." : "Internet play isn\u2019t set up.") + Near; return false; } if (service.SignedIn) return true; if (Time.realtimeSinceStartup < reachAt) return false;
+            Task<string> t = service.SignIn(Profile.Data.name); string why = await Task.WhenAny(t, Task.Delay((int)(patience * 1000))) == t ? await t : "The internet is slow to answer."; reachAt = Time.realtimeSinceStartup + 20; OfflineReason = why == null ? "" : why + Near; Changed?.Invoke(); return why == null;
+        }
+
         // ================================================================================================ going places
         /// <summary>Join the lobby with this code, or open it if nobody has.</summary>
-        public void Join(string code) { code = Words.Code(code); if (!Words.CodeAllowed(code)) { Refused?.Invoke("That code can't be used. Try another."); return; } if (InRoom && code == Code) { Refused?.Invoke("You're already in that lobby."); return; } if (Busy) { wanted = code; return; } /* on the way somewhere: there first, then here */ Queue(async () => { await Go(code, false, true); if (Code == code && net.IsServer) Empty(code); }); }
+        public void Join(string code, bool expected = false) { code = Words.Code(code); if (!Words.CodeAllowed(code)) { Refused?.Invoke("That code can't be used. Try another."); return; } if (InRoom && code == Code) { Refused?.Invoke("You're already in that lobby."); return; } if (Busy) { wanted = code; return; } /* on the way somewhere: there first, then here */ silent.Clear(); Queue(async () => { await Go(code, false, true, null, null, expected); if (Code == code && net.IsServer) Empty(code); }); }
         /// <summary>Somebody asked for this lobby and is the first one in it. They have to know that, and who can come: a friend who is alone in a lobby of the same name sees the same code.</summary>
         private async void Empty(string code)
         {
             await Wait(() => !this || App.Instance && App.Instance.There, 30); if (!this || quitting || Code != code || net.ConnectedClientsIds.Count > 1) return; App.Say(Words.Nobody(code, Everywhere ? null : OfflineReason), Everywhere ? Tone.Dim : Tone.Bad);
         }
         /// <summary>
-        /// Two friends on one Wi-Fi who type the same code at the same moment each find nobody and each open it. Whoever is alone in a plain lobby keeps looking for the other one for a while.
+        /// Two friends who type the same code at the same moment each find nobody and each open it, and the online service takes a few seconds to show a new lobby to others.
+        /// Whoever is alone in a plain lobby they asked for keeps looking for the other one for a while.
+        /// The same goes for two who look for any public lobby in the same moment.
         /// The fuller lobby stays. Of two empty ones the lower number stays, so that they never swap places.
         /// </summary>
-        private async void Meet(string code)
+        private async void Meet(string code, bool anyone = false)
         {
-            bool Alone() => this && !quitting && !Busy && Code == code && session == null && net.IsServer && net.ConnectedClientsIds.Count == 1 && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Lobby && RoomState.Instance.Info.mode == GameMode.Expedition;
-            for (int i = 0; i < 40; i++)
+            bool far = distant, Alone = false; void See() => Alone = this && !quitting && !Busy && Code == code && net.IsServer && net.ConnectedClientsIds.Count == 1 && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Lobby && RoomState.Instance.Info.mode == GameMode.Expedition;
+            for (int i = 0; i < (anyone ? 12 : far ? 60 : 40); i++)
             {
-                await Wait(() => !this || Code != code, i < 4 ? 0.6f : 4); if (!this || quitting || Code != code || !net.IsServer || net.ConnectedClientsIds.Count > 1) return; if (!Alone()) continue;
-                List<Lan.Found> l = await lan.Seek(code); if (l.Count == 0 || !Alone()) continue; Lan.Found f = l[0]; if (f.mode != GameMode.Expedition || f.count > 1 || f.token < lan.token) { Queue(() => Go(code, false, true, null, f)); return; }
+                await Wait(() => !this || Code != code, far ? i < 4 ? 2.5f : i < 14 ? 6 : 15 : i < 4 ? 0.6f : 4); if (!this || quitting || Code != code || !net.IsServer || net.ConnectedClientsIds.Count > 1) return; See(); if (!Alone) continue;
+                if (far)
+                {
+                    Listing there = Listing.Best(await (anyone ? Seek(null, GameMode.Expedition, false) : Seek(Words.Key(code), null, false)) ?? new List<Listing>(), x => x.Draws(service.Me) && x.count < Catalog.MaxPlayers); See(); if (there == null || !Alone) continue; Queue(() => Go(code, anyone, true, there, null, false, true)); return;
+                }
+                List<Lan.Found> l = await lan.Seek(code); See(); if (l.Count == 0 || !Alone) continue; Lan.Found f = l[0]; if (f.mode != GameMode.Expedition || f.count > 1 || f.token < lan.token) { Queue(() => Go(code, false, true, null, f, false, true)); return; }
             }
+        }
+        private readonly HashSet<string> silent = new HashSet<string>();
+        /// <summary>Lobbies on the online service, without this player's own and those that didn't answer. Null when the service can't be asked.</summary>
+        private async Task<List<Listing>> Seek(string key, GameMode? mode, bool tell = true)
+        {
+            try { List<Listing> l = await service.Find(key, mode); l.RemoveAll(x => x.owner == service.Me || silent.Contains(x.id)); return l; }
+            catch (OnlineException e) { Debug.LogWarning("Lobbies could not be looked up: " + e.Message); if (tell) OfflineReason = e.Message + Near; return null; }
         }
         /// <summary>Join the busiest public lobby with room, or open one.</summary>
         public void Quick() => Queue(QuickNow);
@@ -115,17 +137,22 @@ namespace BeyondApe
         private void Again(string why)
         {
             if (Party.Following || net.IsServer || Code.Length == 0 || Time.realtimeSinceStartup < backAt + 15) { Alone(why); return; }
-            string old = Code; bool was = open; int wait = Mathf.Min(place, 5); WantsBeast = false; App.Say(why + " Getting everyone back together.", Tone.Bad);
+            string old = Code; bool was = open, far = distant, over = this.far.Farewell; int wait = Mathf.Min(place, 5); WantsBeast = false; App.Say(why + " Getting everyone back together.", Tone.Bad);
             Queue(async () =>
             {
                 Busy = true; Changed?.Invoke(); Leaving?.Invoke(); await Stop();
-                if (Online) await Go(Words.After(old), was, true, Id(old)); else { await Task.Delay(400 + wait * 2500); await Go(old, was, true); }
+                if (!far) { await Task.Delay(400 + wait * 2500); await Go(old, was, true); }
+                else
+                {
+                    // it may only have been this player's own connection: then the lobby is still there. If not, everybody works out the same new code
+                    Listing there = null; if (!over) for (int i = 0; i < 9 && !quitting; i++) { List<Listing> l = await Reach(6) ? await Seek(Words.Key(old), null) : null; if (l != null) { there = Listing.Best(l); break; } await Task.Delay(2500); }
+                    if (there != null && await Dial(there, 8)) Arrive(old); else { if (wait > 0) await Task.Delay(2000 + wait * 1500); await Go(Words.After(old), was, true, null, null, wait > 0); }
+                }
                 backAt = Time.realtimeSinceStartup;
             });
         }
         /// <summary>How many others would open the lobby again before this player does.</summary>
-        private void Count() { RoomState r = RoomState.Instance; if (!r || !r.IsSpawned || !net || net.ShutdownInProgress) return; int n = 0; for (int i = 0; i < r.Count; i++) { PlayerRow p = r.Row(i); if (p.client == net.LocalClientId) { place = n; return; } if (p.client != NetworkManager.ServerClientId) n++; } }
-        private static string Id(string code) => "beyond-ape-" + Version + "-" + code;
+        private void Count() { news = true; RoomState r = RoomState.Instance; if (!r || !r.IsSpawned || !net || net.ShutdownInProgress) return; int n = 0; for (int i = 0; i < r.Count; i++) { PlayerRow p = r.Row(i); if (p.client == net.LocalClientId) { place = n; return; } if (p.client != NetworkManager.ServerClientId) n++; } }
 
         /// <summary>Open a new lobby and go there.</summary>
         public void Fresh(bool open) => Queue(() => Go(Words.NewCode(rng), open, true));
@@ -138,24 +165,21 @@ namespace BeyondApe
         {
             WantsBeast = beast; Queue(async () =>
             {
-                Busy = true; Changed?.Invoke(); string code = null, id = null; Lan.Found? near = null;
-                if (!beast) try
+                Busy = true; Changed?.Invoke(); string code = null; Listing there = null; Lan.Found? near = null;
+                if (!beast)
                 {
-                    if (Online) { foreach (ISessionInfo s in await Listing(plan.mode)) if (Mode(s) == plan.mode && s.Properties["code"].Value != Code) { id = s.Id; code = s.Properties["code"].Value; break; } }
+                    if (Online) { there = Listing.Best(await Seek(null, plan.mode) ?? new List<Listing>(), x => x.code != Code && x.count < Catalog.MaxPlayers); if (there != null) code = there.code; }
                     else foreach (Lan.Found f in await lan.Seek("*")) if (f.mode == plan.mode && f.code != Code) { near = f; code = f.code; break; }
                 }
-                catch (Exception e) when (e is SessionException || e is RequestFailedException) { Debug.LogWarning("Hunts could not be listed: " + e.Message); }
-                if (code != null) { await Go(code, true, true, id, near); return; }
+                if (code != null) { await Go(code, true, true, there, near); return; }
                 code = Words.NewCode(rng); RoomState r = RoomState.Instance; bool along = net.IsServer && net.ConnectedClientsIds.Count > 1, friends = along && !open; if (r && r.IsSpawned) r.HuntRpc(new FixedString32Bytes(code), plan.mode, plan.map, new FixedString64Bytes(Profile.Data.name), along); going = plan; bool show = plan.mode == GameMode.Sandbox ? open : !friends; try { await Go(code, show, true); /* a private lobby that moves together stays private, and so does a sandbox */ } finally { going = null; }
             });
         }
         /// <summary>Join a hunt somebody from this lobby just left for.</summary>
-        public void Hunt(string code, bool beast) { WantsBeast = beast; Queue(() => Go(code, false, true)); }
+        public void Hunt(string code, bool beast) { WantsBeast = beast; Queue(() => Go(code, false, true, null, null, true)); }
         private HuntPlan? going;
         /// <summary>The hunt this player is on the way to open.</summary>
         public HuntPlan? Going => going;
-        private static GameMode Mode(ISessionInfo s) => s.Properties.TryGetValue("mode", out SessionProperty p) && Enum.TryParse(p.Value, out GameMode m) ? m : GameMode.Expedition;
-        private static MapId MapOf(ISessionInfo s) => s.Properties.TryGetValue("map", out SessionProperty p) && Enum.TryParse(p.Value, out MapId m) ? m : MapId.Yellow;
 
         private readonly List<OpenLobby> found = new List<OpenLobby>(); private bool looking;
         /// <summary>Public lobbies as of the last look, fullest first.</summary>
@@ -164,30 +188,34 @@ namespace BeyondApe
         public async void Look()
         {
             if (looking || Busy) return; looking = true; var l = new List<OpenLobby>();
-            try { if (Online) { foreach (ISessionInfo i in await Listing()) l.Add(new OpenLobby { code = i.Properties["code"].Value, count = i.MaxPlayers - i.AvailableSlots, mode = Mode(i), map = MapOf(i) }); } else foreach (Lan.Found f in await lan.Seek("*")) l.Add(new OpenLobby { code = f.code, count = f.count, busy = f.busy, mode = f.mode, map = f.map }); }
-            catch (Exception e) when (e is SessionException || e is RequestFailedException) { Debug.LogWarning("Public lobbies could not be listed: " + e.Message); }
-            finally { looking = false; }
+            if (Online) { foreach (Listing i in await Seek(null, null) ?? new List<Listing>()) l.Add(new OpenLobby { code = i.code, count = i.count, mode = i.mode, map = i.map }); }
+            else { _ = Reach(9); foreach (Lan.Found f in await lan.Seek("*")) l.Add(new OpenLobby { code = f.code, count = f.count, busy = f.busy, mode = f.mode, map = f.map }); }
+            looking = false; if (!this) return;
             l.RemoveAll(x => x.code == Code); l.Sort((a, b) => b.count - a.count); found.Clear(); found.AddRange(l); Changed?.Invoke();
         }
-        /// <summary>Public lobbies of this version with room in them, from Unity's service.</summary>
-        private static async Task<List<ISessionInfo>> Listing(GameMode? only = null)
-        {
-            var q = new QuerySessionsOptions { Count = 20 }; q.FilterOptions.Add(new FilterOption(FilterField.StringIndex1, "yes", FilterOperation.Equal)); if (only.HasValue) q.FilterOptions.Add(new FilterOption(FilterField.StringIndex2, only.Value.ToString(), FilterOperation.Equal)); q.FilterOptions.Add(new FilterOption(FilterField.AvailableSlots, "0", FilterOperation.Greater)); q.SortOptions.Add(new SortOption(SortOrder.Ascending, SortField.AvailableSlots));
-            var l = new List<ISessionInfo>(); foreach (ISessionInfo s in (await MultiplayerService.Instance.QuerySessionsAsync(q)).Sessions) if (s.Properties != null && s.Properties.TryGetValue("version", out SessionProperty v) && v.Value == Version && s.Properties.ContainsKey("code")) l.Add(s); return l;
-        }
         /// <summary>Move everyone's shared code to a public listing, or take it off.</summary>
-        public void SetOpen(bool on)
-        {
-            open = on; Changed?.Invoke(); if (session is { IsHost: true }) _ = Publish();
-        }
-        private async Task Publish()
-        {
-            try { IHostSession h = session.AsHost(); h.IsPrivate = !open; h.SetProperty("open", new SessionProperty(Listed ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1)); h.SetProperty("mode", new SessionProperty((RoomState.Instance ? RoomState.Instance.Info.mode : GameMode.Expedition).ToString(), VisibilityPropertyOptions.Public, PropertyIndex.String2)); await h.SavePropertiesAsync(); }
-            catch (SessionException e) { Debug.LogWarning("The public listing could not be updated: " + e.Message); }
-        }
+        public void SetOpen(bool on) { open = on; if (distant) far.Hide(on); news = true; Changed?.Invoke(); }
         private bool Listed => open && RoomState.Instance && (RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather || RoomState.Instance.Info.mode == GameMode.Sandbox);
         /// <summary>The match started or ended, so the public listing should stop or start showing this lobby.</summary>
-        public void PhaseChanged() { if (open && session is { IsHost: true }) _ = Publish(); }
+        public void PhaseChanged() => news = true;
+
+        private float returnAt = 30;
+        /// <summary>The game started without the internet, and it is there by now: whoever is still alone in their lobby gets one that friends can find from anywhere, with the same code.</summary>
+        private async void Return()
+        {
+            if (service == null || distant || Time.realtimeSinceStartup < returnAt) return; returnAt = Time.realtimeSinceStartup + 25; bool Waiting() => this && !quitting && !Busy && !distant && net.IsServer && net.IsListening && net.ConnectedClientsIds.Count == 1 && App.Instance && App.Instance.There && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Lobby && RoomState.Instance.Info.mode == GameMode.Expedition;
+            string at = Code; if (!Waiting() || !await Reach(20) || !Waiting() || Code != at) return; App.Say("Internet play is back. Your code now works from anywhere."); bool was = open; Queue(() => Go(at, was, true, null, null, false, true));
+        }
+
+        private bool news, telling; private float tellAt, toldAt; private int unheard; private string told;
+        /// <summary>The host keeps the lobby's entry at the online service up to date: at once when something changes, and once a minute so that it comes back by itself after the internet was gone.</summary>
+        private async void Advertise()
+        {
+            if (!distant || !net.IsServer || !net.IsListening || Busy || telling || Time.realtimeSinceStartup < tellAt || !news && Time.realtimeSinceStartup < tellAt + 55) return; RoomState r = RoomState.Instance; if (!r || !r.IsSpawned) return; string at = Code; var l = new Listing { door = far.Door, key = Words.Key(Code), code = Code, open = open, shown = Listed, count = Mathf.Max(1, r.Count), mode = r.Info.mode, map = r.Info.map };
+            string now = $"{l.door} {l.open} {l.shown} {l.count} {l.mode} {l.map}"; news = false; if (now == told && Time.realtimeSinceStartup < toldAt + 55) return; telling = true;
+            string why = service.SignedIn || await Reach(9) ? await service.Show(l) : OfflineReason; telling = false; tellAt = Time.realtimeSinceStartup + 3; if (!this || quitting) return;
+            if (!distant || !net.IsServer) { _ = service.Hide(); return; } if (why == null) { unheard = 0; told = now; toldAt = Time.realtimeSinceStartup; return; } news = true; tellAt += 5; if (++unheard == 2 && Code == at) App.Say("Friends can\u2019t find this lobby right now. " + why, Tone.Bad);
+        }
         public void Ban(string id) => banned.Add(id);
 
         private void Queue(Func<Task> what)
@@ -197,96 +225,84 @@ namespace BeyondApe
         private async Task Run(Func<Task> what)
         {
             try { await what(); }
-            catch (Exception e) { Debug.LogException(e); Busy = false; if (!quitting && !InRoom) { try { await Host(Words.NewCode(rng), false, false); } catch (Exception x) { Debug.LogException(x); } } }
+            catch (Exception e) { Debug.LogException(e); Busy = false; if (!quitting && !InRoom) { try { await Host(Words.NewCode(rng), false); } catch (Exception x) { Debug.LogException(x); } } }
         }
 
         private async Task QuickNow()
         {
-            Busy = true; Changed?.Invoke(); string code = null, id = null; Lan.Found near = default; bool local = false;
-            if (Online)
-            {
-                try
-                {
-                    foreach (ISessionInfo s in await Listing(GameMode.Expedition)) if (s.Properties["code"].Value != Code) { id = s.Id; code = s.Properties["code"].Value; break; }
-                }
-                catch (SessionException e) { Debug.LogWarning("Public lobbies could not be listed: " + e.Message); }
-            }
+            Busy = true; Changed?.Invoke(); string code = null; Listing there = null; Lan.Found near = default; bool local = false;
+            if (Online || await Reach(6)) { there = Listing.Best(await Seek(null, GameMode.Expedition) ?? new List<Listing>(), x => x.code != Code && x.count < Catalog.MaxPlayers); if (there != null) code = there.code; }
             else { List<Lan.Found> l = await lan.Seek("*"); l.RemoveAll(f => f.code == Code || f.mode != GameMode.Expedition); l.Sort((a, b) => b.count - a.count); if (l.Count > 0) { near = l[0]; code = near.code; local = true; } }
-            if (code == null && InRoom && net.IsServer) { Busy = false; if (open) Refused?.Invoke("No other public lobby yet. Yours is open to everyone."); else { SetOpen(true); if (RoomState.Instance) RoomState.Instance.ShowOpen(true); } Changed?.Invoke(); return; } // nobody else is waiting: be the one they find
-            await Go(code ?? Words.NewCode(rng), true, true, id, local ? near : (Lan.Found?)null);
+            if (code == null && InRoom && net.IsServer) { Busy = false; if (open) Refused?.Invoke("No other public lobby yet. Yours is open to everyone."); else { SetOpen(true); if (RoomState.Instance) RoomState.Instance.ShowOpen(true); if (distant) Meet(Code, true); } Changed?.Invoke(); return; } // nobody else is waiting: be the one they find
+            string to = code ?? Words.NewCode(rng); await Go(to, true, true, there, local ? near : (Lan.Found?)null); if (distant && net.IsServer && Code == to) Meet(to, true);
         }
 
-        private async Task Go(string code, bool openNew, bool announce, string id = null, Lan.Found? known = null)
+        /// <summary>Leave this lobby for another one, or for a new one if there is no such lobby.</summary>
+        /// <param name="there">Where it is, if that is known already.</param>
+        /// <param name="expected">Somebody is opening it right now, so it is worth looking twice.</param>
+        /// <param name="keep">Open a lobby with this code even if the other one doesn't answer.</param>
+        private async Task Go(string code, bool openNew, bool announce, Listing there = null, Lan.Found? known = null, bool expected = false, bool keep = false)
         {
-            Busy = true; Changed?.Invoke(); denied = arrived = null; if (announce) { Party.Lead(code); Leaving?.Invoke(); await Task.Delay(650); }
-            await Stop(); bool ok = false;
-            if (Online) ok = await GoOnline(code, openNew, id); bool sought = false;
-            if (!ok)
+            Busy = true; Changed?.Invoke(); denied = null; if (announce) { Party.Lead(code); Leaving?.Invoke(); await Task.Delay(650); }
+            await Stop(); bool sought = false, ok = false, silence = false, again = true;
+            for (int go = 0; go < 3 && again; go++)
             {
-                if (denied != null) { denied = null; code = Words.NewCode(rng); known = null; }
-                Lan.Found? f = known; if (f == null && announce) { List<Lan.Found> l = await lan.Seek(code); if (l.Count > 0) f = l[0]; else sought = true; }
-                if (f != null) { ok = await Connect(f.Value); if (!ok) { Refused?.Invoke(denied ?? "That lobby didn't answer."); code = Words.NewCode(rng); } }
+                if (go > 0) { there = null; known = null; await Task.Delay(1200); } again = false; // whoever was there may just have moved to somebody else with the same code
+                if (known == null && (Online || announce && await Reach(6)))
+                {
+                    for (int i = 0; there == null && announce && i < (expected ? 4 : 1); i++) { if (i > 0) await Task.Delay(1700); List<Listing> l = await Seek(Words.Key(code), null); if (l == null) break; there = Listing.Best(l); sought = true; }
+                    if (there != null) { ok = await Dial(there, 16); again = silence = !ok && denied == null; }
+                }
+                if (ok || there != null || !announce) continue; if (known == null) { List<Lan.Found> l = await lan.Seek(code); if (l.Count > 0) known = l[0]; else sought = true; }
+                if (known != null) { ok = await Connect(known.Value); again = !ok && denied == null; if (go == 2) silence |= again; }
             }
-            if (!ok) { await Host(code, openNew, false); if (sought) Meet(code); return; } Code = arrived ?? code; Busy = false; Changed?.Invoke(); if (!net.IsServer) App.Instance.Joined();
+            if (ok) { Arrive(there != null && there.code.Length > 0 ? there.code : code); return; }
+            if (denied != null || silence && !keep) { Refused?.Invoke(denied ?? "That lobby didn\u2019t answer."); code = Words.NewCode(rng); sought = false; } else if (silence) sought = true; denied = null;
+            await Host(code, openNew); if (sought) Meet(code);
         }
+        private void Arrive(string code) { Code = code; Busy = false; Changed?.Invoke(); App.Instance.Joined(); }
 
-        private async Task<bool> GoOnline(string code, bool openNew, string id)
+        /// <summary>Connect to a lobby somewhere on the internet.</summary>
+        private async Task<bool> Dial(Listing there, float patience)
         {
-            string why = null; for (int attempt = 0; attempt < 2; attempt++)
-            {
-                if (attempt > 0) await Task.Delay(1500);
-                try
-                {
-                    open = openNew; net.NetworkConfig.ConnectionData = Payload(); var o = new SessionOptions { Name = "Beyond Ape " + code, MaxPlayers = Catalog.MaxPlayers, IsPrivate = !openNew }.WithRelayNetwork();
-                    o.SessionProperties["code"] = new SessionProperty(code); o.SessionProperties["version"] = new SessionProperty(Version); o.SessionProperties["mode"] = new SessionProperty((going?.mode ?? GameMode.Expedition).ToString(), VisibilityPropertyOptions.Public, PropertyIndex.String2); o.SessionProperties["map"] = new SessionProperty((going?.map ?? MapId.Yellow).ToString());
-                    o.SessionProperties["open"] = new SessionProperty(openNew ? "yes" : "no", VisibilityPropertyOptions.Public, PropertyIndex.String1);
-                    session = id != null && attempt == 0 ? await MultiplayerService.Instance.JoinSessionByIdAsync(id) : await MultiplayerService.Instance.CreateOrJoinSessionAsync(Id(code), o);
-                    session.RemovedFromSession += Dropped; session.Deleted += Dropped;
-                    string there = session.Properties != null && session.Properties.TryGetValue("code", out SessionProperty at) ? at.Value : code;
-                    if (!net.IsListening) await Wait(() => net.IsListening, 15); /* whoever opened it a moment ago is still setting up the connection, and it starts by itself */ if (net.IsServer) Ready(there); else if (!await Admitted()) throw new TimeoutException(denied ?? "That lobby didn't answer."); arrived = there;
-                    return true;
-                }
-                catch (Exception e) when (e is SessionException || e is RequestFailedException || e is TimeoutException || e is InvalidOperationException)
-                {
-                    Debug.LogWarning("Could not join " + code + ": " + e.Message); if (e is SessionException { Error: SessionError.Forbidden } || e.Message.IndexOf("forbidden", StringComparison.OrdinalIgnoreCase) >= 0) why = "Lobby and Relay are still off in the Unity dashboard."; await Stop(); bool full = e is SessionException { Error: SessionError.SessionNotFound } == false && e.Message.IndexOf("full", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (denied != null || full) { Refused?.Invoke(denied ?? "That lobby is full."); code = Words.NewCode(rng); id = null; }
-                }
-            }
-            OfflineReason = (why ?? "The online service didn't answer.") + " Codes only work on this Wi-Fi."; Refused?.Invoke(OfflineReason); return false;
+            open = there.open; net.NetworkConfig.ConnectionData = Payload(); far.Aim(service, there); net.NetworkConfig.NetworkTransport = far; distant = true;
+            if (net.StartClient() && await Admitted(patience)) return true; if (denied == null) silent.Add(there.id); await Stop(); return false;
         }
 
-        /// <summary>Open a lobby that others on this Wi-Fi can find.</summary>
-        private async Task Host(string code, bool openNew, bool _)
+        /// <summary>Open a lobby that others can find: from anywhere when the online service is there, or else on this Wi-Fi.</summary>
+        private async Task Host(string code, bool openNew)
         {
             open = openNew; net.NetworkConfig.ConnectionData = Payload(); bool up = false;
+            if (Online) { far.Open(service, openNew); net.NetworkConfig.NetworkTransport = far; distant = true; up = net.StartHost(); if (!up) { net.Shutdown(true); await Wait(() => !net.ShutdownInProgress && !net.IsListening, 2); } }
+            if (!up) { distant = false; net.NetworkConfig.NetworkTransport = wire; }
             for (int i = 0; i < 12 && !up; i++) { port = (ushort)(7777 + i); wire.SetConnectionData("127.0.0.1", port, "0.0.0.0"); up = net.StartHost(); if (!up) { net.Shutdown(true); await Wait(() => !net.ShutdownInProgress && !net.IsListening, 2); } }
             if (!up) { Busy = false; App.Say("No network port was free. Restart the game.", Tone.Bad); return; }
             Ready(code);
         }
         private void Ready(string code)
         {
-            Code = code; banned.Clear(); NetworkObject r = Instantiate(roomPrefab); r.Spawn(false); r.GetComponent<RoomState>().Open(code, open, going); Busy = false; Changed?.Invoke();
+            Code = code; banned.Clear(); news = true; tellAt = 0; unheard = 0; NetworkObject r = Instantiate(roomPrefab); r.Spawn(false); r.GetComponent<RoomState>().Open(code, open, going); Busy = false; Changed?.Invoke();
             net.SceneManager.LoadScene(going.HasValue ? Catalog.Place(going.Value.map).scene : Catalog.LobbyScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
 
         private async Task<bool> Connect(Lan.Found f)
         {
-            open = f.open; net.NetworkConfig.ConnectionData = Payload(); wire.SetConnectionData(f.address, f.port); if (!net.StartClient()) return false;
-            if (await Admitted()) return true; await Stop(); return false;
+            open = f.open; net.NetworkConfig.ConnectionData = Payload(); distant = false; net.NetworkConfig.NetworkTransport = wire; wire.SetConnectionData(f.address, f.port); if (!net.StartClient()) return false;
+            if (await Admitted(9)) return true; await Stop(); return false;
         }
 
         /// <summary>
         /// Let in, and standing in the same scene as everybody else. The host answers within seconds, but it can be a whole map that has to be read from disk before Netcode calls this device connected.
         /// </summary>
-        private async Task<bool> Admitted()
+        private async Task<bool> Admitted(float patience)
         {
-            if (!await Wait(() => net.LocalClientId != 0 || net.IsConnectedClient || !net.IsListening, 9)) return false; await Wait(() => net.IsConnectedClient || !net.IsListening, 75); return net.IsConnectedClient;
+            if (!await Wait(() => net.LocalClientId != 0 || net.IsConnectedClient || !net.IsListening, patience)) return false; await Wait(() => net.IsConnectedClient || !net.IsListening, 75); return net.IsConnectedClient;
         }
 
         private async Task Stop()
         {
-            if (session != null) { ISession s = session; session = null; s.RemovedFromSession -= Dropped; s.Deleted -= Dropped; try { Task t = s.LeaveAsync(); await Task.WhenAny(t, Task.Delay(4000)); } catch (SessionException e) { Debug.LogWarning("Leaving the online lobby: " + e.Message); } }
             if (net.IsListening && !net.ShutdownInProgress) net.Shutdown(); await Wait(() => !net.ShutdownInProgress && !net.IsListening, 4);
+            if (distant) { distant = false; _ = service.Hide(); }
         }
         private static async Task<bool> Wait(Func<bool> until, float seconds) { float end = Time.realtimeSinceStartup + seconds; while (!until()) { if (Time.realtimeSinceStartup > end) return false; await Task.Yield(); } return true; }
 
@@ -305,11 +321,10 @@ namespace BeyondApe
             if (string.IsNullOrEmpty(why) || why[0] == '[') why = null; // Netcode's own notes start with a bracket and are not meant for players
             if (Busy) { denied = why; return; } if (quitting) return; if (why != null) Alone(why); else Again("The connection to that lobby was lost.");
         }
-        private void Dropped() { if (!Busy && !quitting && session != null && !net.IsServer) Again("That lobby closed."); }
         private void Broken() { if (!Busy && !quitting) Again("The connection broke."); }
         private Lan.Found? Describe()
         {
-            if (!net || !net.IsServer || !net.IsListening || Online && session != null || !RoomState.Instance) return null;
+            if (!net || !net.IsServer || !net.IsListening || distant || !RoomState.Instance) return null;
             return new Lan.Found { code = Code, port = port, count = net.ConnectedClientsIds.Count, open = open, busy = !(RoomState.Instance.Info.phase is Phase.Lobby or Phase.Vote or Phase.Gather) && RoomState.Instance.Info.mode != GameMode.Sandbox, mode = RoomState.Instance.Info.mode, map = RoomState.Instance.Info.map };
         }
     }

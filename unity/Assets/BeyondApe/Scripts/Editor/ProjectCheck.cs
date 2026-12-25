@@ -32,7 +32,7 @@ namespace BeyondApe.EditorTools
         /// <summary>Things that are not wrong, but that you may want to know.</summary>
         public static IEnumerable<string> Notes()
         {
-            if (string.IsNullOrEmpty(CloudProjectSettings.projectId)) yield return "Internet play needs this project linked to Unity Cloud: Edit > Project Settings > Services. Until then lobby codes work between headsets on the same Wi-Fi.";
+            if (!OnlinePlay.HasFiles || !OnlinePlay.HasKeys) yield return "Internet play isn't set up yet: Beyond Ape > Online Play. Until then lobby codes work between headsets on the same Wi-Fi.";
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android)) yield return $"To build for Quest, add Android Build Support to Unity {Application.unityVersion} in Unity Hub.";
         }
 

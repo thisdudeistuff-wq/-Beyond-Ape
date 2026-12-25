@@ -28,6 +28,10 @@ namespace BeyondApe.EditorTools
         [MenuItem(Flat, priority = 1)] private static void ToggleFlat() => EditorPrefs.SetBool(Headset.SkipKey, !Headset.Skip);
         [MenuItem(Flat, true)] private static bool TickFlat() { Menu.SetChecked(Flat, Headset.Skip); return true; }
 
+        private const string Wifi = "Beyond Ape/Play On This Wi-Fi Only";
+        [MenuItem(Wifi, priority = 3)] private static void ToggleWifi() => EditorPrefs.SetBool(OnlineService.OffKey, !OnlineService.Off);
+        [MenuItem(Wifi, true)] private static bool TickWifi() { Menu.SetChecked(Wifi, OnlineService.Off); return !EditorApplication.isPlaying; }
+
         private const string Help = "Beyond Ape/Copy Report For Help";
         /// <summary>For asking for help: what the game thinks is going on, ready to paste into a message.</summary>
         [MenuItem(Help, priority = 20)] private static void Copy() { string s = App.Instance.Report(); EditorGUIUtility.systemCopyBuffer = s; UnityEngine.Debug.Log("Beyond Ape: copied. Paste it wherever you are asking for help.\n" + s); }

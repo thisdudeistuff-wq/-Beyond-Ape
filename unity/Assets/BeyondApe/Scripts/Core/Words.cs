@@ -59,6 +59,11 @@ namespace BeyondApe.Core
         public static string Nobody(string code, string offline) => offline == null ? $"Nobody is in {code} yet, so you opened it. Friends need the same version of the game." : $"Nobody else is in {code}. {offline}";
         /// <summary>The code a group meets at when the lobby with this one is gone. Everybody works out the same.</summary>
         public static string After(string code) { int seed = 17; foreach (char c in code) seed = unchecked(seed * 31 + c); return NewCode(new Rng(seed)); }
+        /// <summary>What a lobby is listed under. Somebody who knows the code can work it out, but nobody can read the code of a private lobby from it.</summary>
+        public static string Key(string code)
+        {
+            using System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create(); byte[] d = h.ComputeHash(Encoding.UTF8.GetBytes("beyond ape lobby " + code)); var b = new StringBuilder(); for (int i = 0; i < 10; i++) b.Append(d[i].ToString("x2")); return b.ToString();
+        }
         public static string NewName(Rng r) => "Ape" + (100 + r.Range(900));
     }
 }
