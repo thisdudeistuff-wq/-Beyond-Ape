@@ -125,7 +125,7 @@ namespace BeyondApe
         /// <summary>It has been lying there for a while.</summary>
         public void Lay(Vector3 spot, float yaw)
         {
-            Quaternion q = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0); for (int i = 1; i < bones.Length; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = place[i]; live[i] = rest[i]; livePlace[i] = place[i]; } Off(); swing[0] = swing[1] = Gapes; beats = 99; Move(spot + q * restAt, q * restTurn); stage = Stage.Lying; hand = null; pin = -1; way.Clear(); limp = 1; at = torn = -999; wet = 0; home = Rests(spot); Weigh(Vector3.zero, !Afloat(spot)); lastAt = main.position; moving = Vector3.zero;
+            Quaternion q = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0); for (int i = 1; i < bones.Length; i++) { bones[i].localRotation = rest[i]; bones[i].localPosition = place[i]; live[i] = rest[i]; livePlace[i] = place[i]; } Off(); swing[0] = swing[1] = Gapes; beats = 99; Move(spot + q * restAt, q * restTurn); stage = Stage.Lying; hand = null; pin = -1; way.Clear(); limp = 1; at = torn = -999; wet = 0; home = Rests(spot); Weigh(Vector3.zero, true); Vector3 off = spot - rag.Middle; off.y = 0; Move(main.position + off, main.rotation); Weigh(Vector3.zero, !Afloat(spot)); /* its middle on the spot, like everywhere else, or it would slide over */ lastAt = main.position; moving = Vector3.zero;
         }
         /// <summary>Everything flows back together.</summary>
         public void Mend(Vector3 to) { if (!gameObject.activeSelf) return; stage = Stage.Mending; at = Time.time; p0 = main.position; q0 = main.rotation; p1 = to; hand = null; pin = -1; }
@@ -147,14 +147,9 @@ namespace BeyondApe
         private void Aim(Transform b, Vector3 rests, Vector3 now, Quaternion with, float k) { if (now.sqrMagnitude > 1e-6f) Turn_(b, Quaternion.FromToRotation(rests, now) * with, k); }
         private void Turn_(Transform b, Quaternion q, float k) { b.rotation = q; if (k < 1) b.localRotation = Quaternion.Slerp(live[names[b.name]], b.localRotation, k); }
 
-        private bool astray; private Vector3? ends;
+        private Vector3? ends;
         /// <summary>The host says it lies here now. It may still be in the air on this device.</summary>
         public void Land(Vector3 spot) { if (stage == Stage.Flying) ends = Rests(spot); else Settle(spot); }
-        /// <summary>It came to rest somewhere other than where the host says it lies, behind a corner perhaps. Then it slides over, or nobody could pick it up there.</summary>
-        private bool Astray(float lain)
-        {
-            if (!home.HasValue || lain < 0.9f || Time.time < swat + 0.9f) return astray = false; Vector3 d = home.Value - rag.Middle; d.y = 0; if (d.sqrMagnitude > 6) { Lay(home.Value - Vector3.up * rag.size[rag.core], 0); return astray = false; } bool now = d.sqrMagnitude > (astray ? 0.0036f : 0.05f); if (now && !astray) { pinned = rag.Middle; rag.Wake(); } return astray = now;
-        }
         private void LateUpdate()
         {
             if (Time.time < stopped && stage != Stage.Mending) { root.position = stoodAt + Random.insideUnitSphere * 0.014f; lighting.At(main.position + Vector3.up * 0.15f); return; }
@@ -165,7 +160,8 @@ namespace BeyondApe
                     if (rigid) { Vector3 near = heldAt * Mathf.Min(1, 0.13f / Mathf.Max(0.01f, heldAt.magnitude)); Quaternion q = hand.rotation * heldTurn; Vector3 o = g + hand.rotation * Vector3.Lerp(heldAt, near, k); rag.Carry(i => o + q * (rag.bind[i] - mainBind), dt); } else { pinned = Vector3.Lerp(pinned, g, k); rag.Tick(w, dt, pin, pinned, null, water); } break;
                 case Stage.Flying:
                     float e = (Time.time - wayAt) * 60; int n = Mathf.FloorToInt(e); if (n >= way.Count - 1) { home = ends ?? way[way.Count - 1]; ends = null; stage = Stage.Lying; at = Time.time; way.Clear(); rag.Tick(w, dt, -1, default, home, water); break; } Vector3 to = Vector3.Lerp(way[Mathf.Max(0, n)], way[Mathf.Max(0, n) + 1], e - n); pinned = Vector3.Lerp(pinned, to, 1 - Mathf.Exp(-t * 30)); if (e > 8) Bounce(n); rag.Tick(w, dt, rag.core, pinned, null, water); break;
-                case Stage.Lying: if (Astray(t)) { pinned = Vector3.MoveTowards(pinned, home.Value, dt * Mathf.Clamp((home.Value - pinned).magnitude * 4, 0.7f, 5)); rag.Tick(w, dt, rag.core, pinned, null, water); } else rag.Tick(w, dt, -1, default, home, water); break;
+                case Stage.Lying:
+                    if (!home.HasValue) { rag.Tick(w, dt, -1, default, null, water); break; } bool late = t >= 0.9f && Time.time >= swat + 0.9f; Vector3 h = home.Value, off = h - rag.Middle; off.y = 0; if (late && off.sqrMagnitude > 6 || !rag.Lie(w, dt, h, water, late)) Lay(h - Vector3.up * rag.size[rag.core], 0); break;
                 case Stage.Mending:
                     float m = Mathf.Clamp01(t / 0.6f), f = m * m * (3 - 2 * m); Move(Vector3.Lerp(p0, p1, f) + Quaternion.Euler(0, m * 300 + (int)piece * 90, 0) * Vector3.forward * (0.22f * Mathf.Sin(m * Mathf.PI)) + Vector3.up * (0.25f * Mathf.Sin(m * Mathf.PI)), Quaternion.Euler(0, m * 240, 0) * q0); root.localScale = Vector3.one * Mathf.Max(0.02f, 1 - Mathf.Max(0, m - 0.55f) * 2.2f); if (m >= 1) { Give(); return; } break;
             }

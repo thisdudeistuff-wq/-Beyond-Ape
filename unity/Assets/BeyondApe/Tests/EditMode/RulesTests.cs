@@ -836,6 +836,51 @@ namespace BeyondApe.Tests
             public bool Sees(Vector3 a, Vector3 b) => true;
             public bool Overlap(Vector3 at, float radius, out Vector3 dir, out float depth) { dir = Vector3.up; depth = 0; return false; }
         }
+        /// <summary>A ball can balance on a rail and a body can not. If the rules think it stays up there, every player sees it slump off to a side of their own.</summary>
+        [Test]
+        public void ABodyDoesNotStayOnARail()
+        {
+            var w = new MeshWorld(new[] { MeshWorld.Box(new Vector3(0, -0.5f, 0), new Vector3(30, 1, 30), Surface.Tile, true), MeshWorld.Box(new Vector3(0, 0.5f, 0), new Vector3(0.12f, 1, 6), Surface.Metal, true), MeshWorld.Box(new Vector3(5, 0.5f, 0), new Vector3(2, 1, 6), Surface.Tile, true) });
+            var dice = new Rng(5); float girth = Takedowns.Girth(Piece.Right), wide = Takedowns.Width(Piece.Right); for (int i = 0; i < 60; i++)
+            {
+                Vector3 v = new Vector3(dice.Next() - 0.5f, 0, dice.Next() - 0.5f) * 0.3f; Vector3 on = Game.ThrowPath(w, new Vector3((dice.Next() - 0.5f) * 0.1f, 1.4f, 0), v, out _, out _, null, girth, lies: wide); Assert.Less(on.y, 0.3f, "on the rail"); Assert.Greater(Mathf.Abs(on.x), 0.2f);
+                on = Game.ThrowPath(w, new Vector3(5, 1.4f, 0), v, out _, out _, null, girth, lies: wide); Assert.Greater(on.y, 1, "a wide ledge holds it");
+            }
+        }
+        /// <summary>Pools are deeper than anybody can reach, so a body has to be where it floats.</summary>
+        [Test]
+        public void ABodyFloatsInAPool()
+        {
+            var w = new MeshWorld(new[] { MeshWorld.Box(new Vector3(0, -5, 0), new Vector3(30, 1, 30), Surface.Tile, true) }); var before = Weight.Water; try
+            {
+                Weight.Water = p => -0.2f; Vector3 on = Game.ThrowPath(w, new Vector3(0, 1.4f, 0), new Vector3(3, 1, 0), out float t, out _, null, 0.15f, lies: 0.26f); Assert.AreEqual(-0.2f, on.y, 0.1f); Assert.Less(t, 6);
+                on = Game.ThrowPath(w, new Vector3(0, -3, 0), Vector3.zero, out _, out _, null, 0.15f, lies: 0.26f); Assert.AreEqual(-0.2f, on.y, 0.1f, "let go under water"); on = Game.ThrowPath(w, new Vector3(0, 1.4f, 0), Vector3.zero, out _, out _, null); Assert.Less(on.y, -4, "a bottle sinks");
+            }
+            finally { Weight.Water = before; }
+        }
+        /// <summary>Wherever a piece comes off, it ends up where the host says it lies: also below a ledge, and with an arm hooked around a corner.</summary>
+        [Test]
+        public void EveryPieceEndsUpWhereItBelongs([Values] MapId map)
+        {
+            TestLevel l = TestLevels.Open(map); var dice = new Rng(77 + (int)map); int n = 0; for (int i = 0; i < 6000 && n < 240; i++)
+            {
+                Vector3? q = l.nav.Spot(dice, null, 0, 0); if (!q.HasValue) continue; Vector3 way = Angle.Forward(dice.Next() * 6.28f), o = q.Value; o.y = l.nav.Height(o.x, o.z) + 0.5f + dice.Next() * 0.9f; if (!l.world.Sweep(o, 0.15f, way * 1.2f, 0.02f, out SweepHit wall)) continue; o += way * Mathf.Max(0, wall.distance - 0.25f * dice.Next()); if (!l.world.Sweep(o, 0, Vector3.down * 2.4f, 0, out SweepHit floor)) continue;
+                n++; var p = (Piece)(i % ((int)Piece.Pierced + 1)); var r = new Ragdoll(p); float half = dice.Next() * 3; var turn = new Quaternion(0, Mathf.Sin(half), 0, Mathf.Cos(half)); r.Set(l.world, k => o + turn * (r.bind[k] - r.bind[r.core]), way * (dice.Next() * 7) + Vector3.up * 1.5f);
+                Vector3 home = Takedowns.Rest(l.world, p, floor.point, dice.Next() * 6) + Vector3.up * r.size[r.core]; bool there = true; for (float t = 0; t < 12 && there; t += 1 / 72f) there = r.Lie(l.world, 1 / 72f, home, float.NegativeInfinity, t > 0.9f); if (!there) continue; // it gave up in time, and is laid down there
+                Vector3 d = home - r.Middle; Assert.Less(Mathf.Abs(d.y), 0.4f, $"{p} at {home}"); d.y = 0; Assert.Less(d.magnitude, 0.25f, $"{p} at {home}");
+            }
+            Assert.Greater(n, 100);
+        }
+        /// <summary>Somebody with a body in their hand goes through a portal. All of it goes with them.</summary>
+        [Test]
+        public void AllOfABodyComesAlong()
+        {
+            var w = new MeshWorld(new[] { MeshWorld.Box(new Vector3(0, -0.5f, 0), new Vector3(60, 1, 10), Surface.Tile, true), MeshWorld.Box(new Vector3(0, 2, 0), new Vector3(0.5f, 4, 10), Surface.Tile, true) }); Vector3 a = new Vector3(-9, 1, 0), b = new Vector3(9, 1, 0);
+            foreach (Piece p in System.Enum.GetValues(typeof(Piece)))
+            {
+                var r = new Ragdoll(p); r.Set(w, k => a + r.bind[k] - r.bind[r.core], Vector3.zero); for (int i = 0; i < 40; i++) r.Tick(w, 1 / 72f, r.core, i < 20 ? a : b); for (int i = 0; i < 150; i++) r.Tick(w, 1 / 72f, -1, default); foreach (Vector3 x in r.at) Assert.Less((x - b).magnitude, 2.4f, p.ToString());
+            }
+        }
         /// <summary>Somebody who stands wedged between two things is standing, not falling: no speed builds up that would fire them off when they get loose.</summary>
         [Test]
         public void NobodyFallsWhileTheyStand()

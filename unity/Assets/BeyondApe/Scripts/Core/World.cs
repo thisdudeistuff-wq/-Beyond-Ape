@@ -21,6 +21,8 @@ namespace BeyondApe.Core
         public static float Pull = Normal;
         /// <summary>1 is normal.</summary>
         public static float Share => Pull / Normal;
+        /// <summary>Height of the water over a spot, or minus infinity on dry land. Nothing where there is no water at all.</summary>
+        public static System.Func<Vector3, float> Water;
         /// <summary>A shaft of rising air, where the map has one.</summary>
         public static Wind Column;
         /// <summary>What the air does to something at this point that moves this fast, in metres per second squared. span is how wide a body makes itself: 1 is wide open, 0 is tucked in.</summary>

@@ -34,7 +34,7 @@ namespace BeyondApe
         {
             if (Net.state != ItemState.Rest || Mine >= 0 || Dropped || v.sqrMagnitude < 9 || !GameDirector.Instance) return false; v = Vector3.ClampMagnitude(v, Hunter.Shows ? 9 : 5.5f); Vector3 from = torn.Middle + Vector3.up * 0.04f; Fly(from, v); GameDirector.Instance.ShoveRpc(Net.id, from, v); return true;
         }
-        private void Fly(Vector3 at, Vector3 vel) { path.Clear(); path.Add(at); Game.ThrowPath(PhysicsWorld.Instance, at, vel, out _, out _, path, Takedowns.Girth(Net.piece)); flying = true; t0 = Time.time; torn.Fly(path, t0); }
+        private void Fly(Vector3 at, Vector3 vel) { path.Clear(); path.Add(at); Game.ThrowPath(PhysicsWorld.Instance, at, vel, out _, out _, path, Takedowns.Girth(Net.piece), lies: Takedowns.Width(Net.piece)); flying = true; t0 = Time.time; torn.Fly(path, t0); }
 
         public override float Distance(Vector3 palm, Vector3 tip, out int part) { part = 0; if (!torn) return 99; float a = torn.Reach(palm, out int i), b = torn.Reach(tip, out int j); part = a < b ? i : j; return Mathf.Max(0, Mathf.Min(a, b)); }
         public override void Grab(int hand, int part) { Mine = hand; flying = Dropped = false; if (torn && NetPlayer.Mine) Hang(NetPlayer.Mine.Seat, hand, part); }

@@ -83,6 +83,21 @@ namespace BeyondApe.Core
         /// <summary>Move everything by hand, as one piece.</summary>
         public void Carry(System.Func<int, Vector3> where, float dt) { knocks.Clear(); Asleep = false; still = awake = 0; for (int i = 0; i < Count; i++) { Vector3 p = where(i); if (dt > 1e-5f) going[i] = Vector3.ClampMagnitude((p - at[i]) / dt, 16); at[i] = p; } }
         public void Wake() { Asleep = false; still = awake = 0; }
+        private bool pulled, lifted; private int pulls; private float kept; private Vector3 pull;
+        /// <summary>
+        /// It lies there, and this is where the host says it is. If it came to rest somewhere else, behind a corner or below a ledge, it slides over, or
+        /// nobody could pick it up there. Where it can not stay by itself it is kept until it hangs still, and then left alone.
+        /// </summary>
+        /// <param name="late">It has had the time to get there by itself.</param>
+        /// <returns>False when it can not get there, because an arm is caught around a corner and drags the rest back every time. Then somebody has to lay it down there.</returns>
+        public bool Lie(IWorldQuery w, float dt, Vector3 home, float water, bool late)
+        {
+            Vector3 d = home - Middle; float up = water > home.y ? 0 : Mathf.Abs(d.y); d.y = 0; float flat = d.sqrMagnitude; if (!late) { pulled = false; pulls = 0; }
+            else if (!pulled) { if (flat > 0.05f || up > 0.35f) { if (++pulls > 2) { pulls = 0; return false; } pulled = true; lifted = up > 0.35f; kept = 0; pull = Middle; Wake(); } }
+            else if (flat < 0.0036f && up < 0.06f && (!lifted || (kept += dt) > 0.8f)) { pulled = false; if (lifted) { Asleep = true; for (int i = 0; i < Count; i++) going[i] = Vector3.zero; } }
+            if (pulled) { pull = Vector3.MoveTowards(pull, home, dt * Mathf.Clamp((home - pull).magnitude * 4, 0.7f, 5)); Tick(w, dt, core, pull, null, water); } else Tick(w, dt, -1, default, home, water);
+            return true;
+        }
         public void Push(int i, Vector3 v) { Wake(); going[i] += v; }
         /// <summary>The weight nearest to a point, and how far its surface is from it.</summary>
         public int Nearest(Vector3 p, out float d) { d = 99; int n = 0; for (int i = 0; i < Count; i++) { float e = (at[i] - p).magnitude - size[i]; if (e < d) { d = e; n = i; } } return n; }
@@ -91,7 +106,9 @@ namespace BeyondApe.Core
         /// <param name="pin">A weight that something else decides about, or -1.</param><param name="pinAt">Where that one is now.</param><param name="home">Where the core belongs once it lies still, or nothing.</param><param name="water">Height of the water here.</param>
         public void Tick(IWorldQuery w, float dt, int pin, Vector3 pinAt, Vector3? home = null, float water = float.NegativeInfinity)
         {
-            knocks.Clear(); if (Asleep && pin < 0 || dt <= 1e-5f) return; Asleep = false; dt = Mathf.Min(dt, 0.05f); int n = Mathf.Clamp(Mathf.CeilToInt(dt * 60 - 0.05f), 1, 3); step = dt / n; Vector3 from = pin >= 0 ? at[pin] : default;
+            knocks.Clear(); if (Asleep && pin < 0 || dt <= 1e-5f) return; Asleep = false; dt = Mathf.Min(dt, 0.05f); int n = Mathf.Clamp(Mathf.CeilToInt(dt * 60 - 0.05f), 1, 3); step = dt / n;
+            if (pin >= 0) { Vector3 leap = pinAt - at[pin]; if (leap.sqrMagnitude > 1) for (int i = 0; i < Count; i++) at[i] += leap; } // whoever has it was put somewhere else, and all of it comes along, or the rest stays caught behind the walls in between
+            Vector3 from = pin >= 0 ? at[pin] : default;
             for (int k = 1; k <= n; k++) One(w, pin, pin >= 0 ? Vector3.Lerp(from, pinAt, k / (float)n) : default, home, water);
             if (pin >= 0) { still = awake = 0; return; } awake += n * step; float most = 0; for (int i = 0; i < Count; i++) most = Mathf.Max(most, going[i].sqrMagnitude); still = most < 0.012f ? still + n * step : 0; bool wet = at[core].y < water + 0.05f; if (still > 0.45f && !wet || awake > (wet ? 14 : 7)) { Asleep = true; for (int i = 0; i < Count; i++) going[i] = Vector3.zero; }
         }

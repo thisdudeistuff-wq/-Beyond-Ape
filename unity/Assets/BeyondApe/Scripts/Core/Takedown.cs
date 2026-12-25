@@ -88,6 +88,21 @@ namespace BeyondApe.Core
 
         /// <summary>The piece that stays where they fell, whichever way they came apart.</summary>
         public static bool Main(Piece p) => p == Piece.Whole || p == Piece.Upper || p == Piece.Right || p >= Piece.NoHead;
+        /// <summary>How much floor a piece needs on every side of its middle to stay where it is.</summary>
+        public static float Width(Piece p) => p == Piece.Head ? 0.1f : 0.26f;
+        /// <summary>
+        /// Would something this wide slide off here? A rim or a rail holds the middle of a body, but not the rest of it, and then every device sees it
+        /// slump off to a side of its own.
+        /// </summary>
+        /// <param name="p">The middle of it, just above what holds it.</param><param name="going">Which way it was going, for when it could go either way.</param><param name="over">The way it goes.</param>
+        public static bool Tips(IWorldQuery w, Vector3 p, float girth, float width, Vector3 going, out Vector3 over)
+        {
+            over = Vector3.zero; int none = 0; Vector3 best = Vector3.zero; float most = -99; going.y = 0; for (int k = 0; k < 8; k++)
+            {
+                Vector3 d = Angle.Forward(k * Mathf.PI / 4); if (w.Sweep(p, 0.03f, d * width, 0, out _) || w.Sweep(p + d * width, 0.03f, Vector3.down * (girth + 0.2f), 0, out _)) continue; none++; over += d; float like = Vector3.Dot(d, going); if (like > most) { most = like; best = d; }
+            }
+            if (none < 3) return false; if (over.sqrMagnitude < 0.5f) over = best; over = over.normalized; return true;
+        }
         /// <summary>How thick a piece is when it flies and rolls.</summary>
         public static float Girth(Piece p) => p == Piece.ArmL || p == Piece.ArmR ? 0.07f : p == Piece.Head ? 0.12f : 0.15f;
 
@@ -103,7 +118,7 @@ namespace BeyondApe.Core
             {
                 // Straight on first, then further and further round, until there is room.
                 float a = turn + side + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 1.05f; Vector3 way = Angle.Forward(a); float go = w.Sweep(from, 0.15f, way * far, 0.10f, out SweepHit wall) ? Mathf.Max(0, wall.distance - 0.10f) : far; if (go <= most + 0.12f) continue;
-                Vector3 over = from + way * go; if (!w.Sweep(over, 0, Vector3.down * 1.5f, 0, out SweepHit floor) || floor.normal.y < 0.6f) continue; most = go; best = floor.point; if (go > far * 0.7f) break;
+                Vector3 over = from + way * go; if (!w.Sweep(over, 0, Vector3.down * 1.5f, 0, out SweepHit floor) || floor.normal.y < 0.6f || Tips(w, floor.point + Vector3.up * 0.16f, 0.15f, Width(p), way, out _)) continue; most = go; best = floor.point; if (go > far * 0.7f) break;
             }
             return best;
         }

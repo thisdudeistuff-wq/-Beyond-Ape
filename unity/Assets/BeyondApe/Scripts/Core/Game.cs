@@ -326,7 +326,7 @@ namespace BeyondApe.Core
         private void Send(Item i, Vector3 at, Vector3 vel, int pid, bool turn = true)
         {
             bool body = i.kind == ItemKind.Body, heavy = Gates.Heavy(i.kind), toy = Toys.Is(i.kind); float girth = heavy ? Gates.Girth : body ? Takedowns.Girth(i.piece) : toy ? Toys.Of(i.kind).girth : 0.05f; float t, speed;
-            List<Vector3> way = body || heavy || toy ? new List<Vector3>() : null; Vector3 land = toy ? Toys.Path(i.kind, Nav.world, at, vel, out t, out speed, way) : ThrowPath(Nav.world, at, vel, out t, out speed, way, girth); if (way != null) land += Vector3.down * girth; i.way = way; i.last = pid; i.struck = 0;
+            List<Vector3> way = body || heavy || toy ? new List<Vector3>() : null; Vector3 land = toy ? Toys.Path(i.kind, Nav.world, at, vel, out t, out speed, way) : ThrowPath(Nav.world, at, vel, out t, out speed, way, girth, lies: body ? Takedowns.Width(i.piece) : 0); if (way != null) land += Vector3.down * girth; i.way = way; i.last = pid; i.struck = 0;
             i.state = ItemState.Air; i.by = 0; i.from = at; i.vel = vel; i.pos = land; i.lands = Time + t; i.flight = t; if (turn) i.yaw = Rand.Next() * 6; host.ItemChanged(i);
             float due = i.lands; if (Sandbox && way != null) Judge(way, at, pid, due, () => i.state == ItemState.Air && i.lands == due); if (toy && (i.kind == ItemKind.Keg && speed > Toys.KegGoes || i.kind == ItemKind.Melon && speed > Toys.MelonGoes)) { int hit = FirstHit(way, vel); if (hit > 0) { Vector3 where = way[hit]; After(hit / 60f, () => { if (i.state == ItemState.Air && i.lands == due) { i.pos = where + Vector3.down * girth; Lands(i, i.pos, speed); } }); return; } }
             After(t, () =>
@@ -724,19 +724,30 @@ namespace BeyondApe.Core
         /// <summary>The step of a flight on which it first hits something, or 0.</summary>
         private static int FirstHit(List<Vector3> way, Vector3 vel) { Vector3 v = vel; for (int k = 1; k < way.Count; k++) { Vector3 w = (way[k] - way[k - 1]) * 60; if ((w - v).magnitude > 1.6f && k > 1) return k; v = w; } return 0; }
         /// <summary>A toss with a few dull bounces. Everyone runs the same steps, so what you see is where it lands.</summary>
-        public static Vector3 ThrowPath(IWorldQuery world, Vector3 from, Vector3 vel, out float time, out float speed, List<Vector3> each = null, float girth = 0.05f, float bounce = 0.32f, float keep = 0.62f)
+        public static Vector3 ThrowPath(IWorldQuery world, Vector3 from, Vector3 vel, out float time, out float speed, List<Vector3> each = null, float girth = 0.05f, float bounce = 0.32f, float keep = 0.62f, float lies = 0)
         {
-            Vector3 p = from, v = vel; const float dt = 1f / 60f; time = 0; speed = 0; int still = 0;
+            Vector3 p = from, v = vel; const float dt = 1f / 60f; time = 0; speed = 0; int still = 0, tips = 0;
             for (int i = 0; i < 480; i++)
             {
-                v.y -= Weight.Pull * dt; if (Weight.Column != null) v += Weight.Lift(p, v) * dt; Vector3 m = v * dt; time += dt;
+                float top = lies > 0 && Weight.Water != null ? Weight.Water(p) : float.NegativeInfinity; bool wet = p.y - girth < top;
+                if (wet)
+                {
+                    // It goes under, comes up again and drifts to a stop, which is what everybody sees it do.
+                    if (speed == 0) speed = v.magnitude; v.y += ((top - p.y) * 25 - v.y * 10) * dt; v.x *= 0.96f; v.z *= 0.96f; if (v.magnitude < 0.25f && Mathf.Abs(top - p.y) < 0.06f) { each?.Add(p); break; }
+                }
+                else { v.y -= Weight.Pull * dt; if (Weight.Column != null) v += Weight.Lift(p, v) * dt; }
+                Vector3 m = v * dt; time += dt;
                 if (world.Sweep(p, girth, m, 0.002f, out SweepHit hit))
                 {
                     p += m.normalized * Mathf.Max(0, hit.distance - 0.002f);
                     float into = Vector3.Dot(v, hit.normal); if (speed == 0) speed = v.magnitude;
                     if (into < 0) v -= hit.normal * (into * (1 + bounce));
                     v *= keep;
-                    if (hit.normal.y > 0.6f && v.magnitude < 0.55f && ++still > 2) { each?.Add(p); break; }
+                    if (!wet && hit.normal.y > 0.6f && v.magnitude < 0.55f && ++still > 2)
+                    {
+                        if (lies <= 0 || tips++ > 12 || !Takedowns.Tips(world, p, girth, lies, v, out Vector3 over)) { each?.Add(p); break; }
+                        v = over * 1.3f + Vector3.up * 0.6f; still = 0; // a ball could stay up here, a body slumps over the edge
+                    }
                 }
                 else p += m;
                 each?.Add(p); if (p.y < -30) break;

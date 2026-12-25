@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BeyondApe.Core;
 using UnityEngine;
 
 namespace BeyondApe
@@ -20,9 +21,9 @@ namespace BeyondApe
         {
             // Worked out here rather than read from the collider, which only knows its own size while Unity's physics is running.
             BoxCollider b = GetComponent<BoxCollider>(); area = new Bounds(transform.TransformPoint(b.center), Vector3.zero);
-            for (int i = 0; i < 8; i++) area.Encapsulate(transform.TransformPoint(b.center + Vector3.Scale(b.size / 2, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)))); All.Add(this);
+            for (int i = 0; i < 8; i++) area.Encapsulate(transform.TransformPoint(b.center + Vector3.Scale(b.size / 2, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1)))); All.Add(this); Weight.Water = HeightAt;
         }
-        private void OnDisable() => All.Remove(this);
+        private void OnDisable() { All.Remove(this); if (All.Count == 0) Weight.Water = null; }
 
         /// <summary>Height of the water over a spot, or minus infinity on dry land.</summary>
         public static float HeightAt(Vector3 p)
