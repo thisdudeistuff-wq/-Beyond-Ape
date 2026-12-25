@@ -54,6 +54,9 @@ namespace BeyondApe.Core
         {
             for (;;) { var b = new StringBuilder(); for (int i = 0; i < n; i++) b.Append(CodeLetters[r.Range(CodeLetters.Length)]); string c = b.ToString(); if (CodeAllowed(c)) return c; }
         }
+        /// <summary>What to tell somebody who asked for a lobby and is the first one there.</summary>
+        /// <param name="offline">Why nobody can come over the internet, or nothing when they can.</param>
+        public static string Nobody(string code, string offline) => offline == null ? $"Nobody is in {code} yet, so you opened it. Friends need the same version of the game." : $"Nobody else is in {code}. {offline}";
         /// <summary>The code a group meets at when the lobby with this one is gone. Everybody works out the same.</summary>
         public static string After(string code) { int seed = 17; foreach (char c in code) seed = unchecked(seed * 31 + c); return NewCode(new Rng(seed)); }
         public static string NewName(Rng r) => "Ape" + (100 + r.Range(900));

@@ -10,7 +10,7 @@ namespace BeyondApe
         protected override void OnDisable() { base.OnDisable(); list.Turned -= Dirty; }
         protected override void Draw()
         {
-            RoomState r = Room; if (!r) return; top.SetActive(!list.Dialog); Put(count, $"{r.Count} of {Core.Catalog.MaxPlayers}"); Put(code, r.Info.code.ToString()); Session s = Session.Instance; Put(kind, (r.Info.open ? "Public lobby" : "Private lobby") + (s && s.Online ? "" : ", this Wi-Fi only")); list.Draw();
+            RoomState r = Room; if (!r) return; top.SetActive(!list.Dialog); Put(count, $"{r.Count} of {Core.Catalog.MaxPlayers}"); Put(code, r.Info.code.ToString()); Session s = Session.Instance; Put(kind, (r.Info.open ? "Public lobby" : "Private lobby") + (s && s.Everywhere ? "" : ", this Wi-Fi only")); kind.color = s && s.Everywhere ? Palette.Dim : Palette.Bad; list.Draw();
         }
     }
 }

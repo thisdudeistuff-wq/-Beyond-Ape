@@ -33,6 +33,8 @@ namespace BeyondApe
 
         /// <summary>Reaches the internet, not just this Wi-Fi.</summary>
         public bool Online { get; private set; }
+        /// <summary>This lobby can be joined from anywhere, not only from this Wi-Fi.</summary>
+        public bool Everywhere => session != null;
         /// <summary>Why there is no internet play, in words a player can use.</summary>
         public string OfflineReason { get; private set; } = "";
         public string Code { get; private set; } = "";
@@ -56,14 +58,18 @@ namespace BeyondApe
         private void OnDisable() => RoomState.Changed -= Count;
         private void OnDestroy() { if (Instance != this) return; Instance = null; lan.Dispose(); }
         private void OnApplicationQuit() { quitting = true; if (session != null) _ = session.LeaveAsync(); }
-        private void Update() => lan.Poll();
+        private void Update()
+        {
+            lan.Poll(); if (wanted == null || Busy || !App.Instance || !App.Instance.There) return; string code = wanted; wanted = null; if (code != Code) Join(code);
+        }
+        private string wanted;
 
         // ================================================================================================ signing in
         /// <summary>Sign in to Unity's services if this project has them, then open a private lobby.</summary>
         public async Task Begin()
         {
             net.ConnectionApprovalCallback = Approve; net.OnClientDisconnectCallback += Gone; net.OnTransportFailure += Broken;
-            if (string.IsNullOrEmpty(Application.cloudProjectId)) OfflineReason = "Internet play is off. Codes work on this Wi-Fi.";
+            if (string.IsNullOrEmpty(Application.cloudProjectId)) OfflineReason = "Internet play is off. Codes only work on this Wi-Fi.";
             else
             {
                 try
@@ -71,7 +77,7 @@ namespace BeyondApe
                     var o = new InitializationOptions(); o.SetProfile("ape" + ((uint)Application.dataPath.GetHashCode()).ToString("x8")); Task t = SignIn(o); if (await Task.WhenAny(t, Task.Delay(9000)) != t) throw new TimeoutException("Signing in took too long.");
                     await t; Online = true; await Task.WhenAny(Bank.SignedIn(), Task.Delay(4000));
                 }
-                catch (Exception e) when (e is ServicesInitializationException || e is RequestFailedException || e is TimeoutException) { Debug.LogWarning("Playing on the local network only: " + e.Message); OfflineReason = "Can't reach the internet. Codes work on this Wi-Fi."; }
+                catch (Exception e) when (e is ServicesInitializationException || e is RequestFailedException || e is TimeoutException) { Debug.LogWarning("Playing on the local network only: " + e.Message); OfflineReason = "Can't reach the internet. Codes only work on this Wi-Fi."; }
             }
             lan.Listen(); await Go(Words.NewCode(rng), false, false);
         }
@@ -79,7 +85,25 @@ namespace BeyondApe
 
         // ================================================================================================ going places
         /// <summary>Join the lobby with this code, or open it if nobody has.</summary>
-        public void Join(string code) { code = Words.Code(code); if (!Words.CodeAllowed(code)) { Refused?.Invoke("That code can't be used. Try another."); return; } if (InRoom && code == Code) { Refused?.Invoke("You're already in that lobby."); return; } Queue(() => Go(code, false, true)); }
+        public void Join(string code) { code = Words.Code(code); if (!Words.CodeAllowed(code)) { Refused?.Invoke("That code can't be used. Try another."); return; } if (InRoom && code == Code) { Refused?.Invoke("You're already in that lobby."); return; } if (Busy) { wanted = code; return; } /* on the way somewhere: there first, then here */ Queue(async () => { await Go(code, false, true); if (Code == code && net.IsServer) Empty(code); }); }
+        /// <summary>Somebody asked for this lobby and is the first one in it. They have to know that, and who can come: a friend who is alone in a lobby of the same name sees the same code.</summary>
+        private async void Empty(string code)
+        {
+            await Wait(() => !this || App.Instance && App.Instance.There, 30); if (!this || quitting || Code != code || net.ConnectedClientsIds.Count > 1) return; App.Say(Words.Nobody(code, Everywhere ? null : OfflineReason), Everywhere ? Tone.Dim : Tone.Bad);
+        }
+        /// <summary>
+        /// Two friends on one Wi-Fi who type the same code at the same moment each find nobody and each open it. Whoever is alone in a plain lobby keeps looking for the other one for a while.
+        /// The fuller lobby stays. Of two empty ones the lower number stays, so that they never swap places.
+        /// </summary>
+        private async void Meet(string code)
+        {
+            bool Alone() => this && !quitting && !Busy && Code == code && session == null && net.IsServer && net.ConnectedClientsIds.Count == 1 && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Lobby && RoomState.Instance.Info.mode == GameMode.Expedition;
+            for (int i = 0; i < 40; i++)
+            {
+                await Wait(() => !this || Code != code, i < 4 ? 0.6f : 4); if (!this || quitting || Code != code || !net.IsServer || net.ConnectedClientsIds.Count > 1) return; if (!Alone()) continue;
+                List<Lan.Found> l = await lan.Seek(code); if (l.Count == 0 || !Alone()) continue; Lan.Found f = l[0]; if (f.mode != GameMode.Expedition || f.count > 1 || f.token < lan.token) { Queue(() => Go(code, false, true, null, f)); return; }
+            }
+        }
         /// <summary>Join the busiest public lobby with room, or open one.</summary>
         public void Quick() => Queue(QuickNow);
         /// <summary>Back to a private lobby of your own.</summary>
@@ -196,19 +220,21 @@ namespace BeyondApe
         {
             Busy = true; Changed?.Invoke(); denied = arrived = null; if (announce) { Party.Lead(code); Leaving?.Invoke(); await Task.Delay(650); }
             await Stop(); bool ok = false;
-            if (Online) ok = await GoOnline(code, openNew, id);
-            else
+            if (Online) ok = await GoOnline(code, openNew, id); bool sought = false;
+            if (!ok)
             {
-                Lan.Found? f = known; if (f == null && announce) { List<Lan.Found> l = await lan.Seek(code); if (l.Count > 0) f = l[0]; }
+                if (denied != null) { denied = null; code = Words.NewCode(rng); known = null; }
+                Lan.Found? f = known; if (f == null && announce) { List<Lan.Found> l = await lan.Seek(code); if (l.Count > 0) f = l[0]; else sought = true; }
                 if (f != null) { ok = await Connect(f.Value); if (!ok) { Refused?.Invoke(denied ?? "That lobby didn't answer."); code = Words.NewCode(rng); } }
             }
-            if (!ok) { await Host(code, openNew, false); return; } Code = arrived ?? code; Busy = false; Changed?.Invoke(); if (!net.IsServer) App.Instance.Joined();
+            if (!ok) { await Host(code, openNew, false); if (sought) Meet(code); return; } Code = arrived ?? code; Busy = false; Changed?.Invoke(); if (!net.IsServer) App.Instance.Joined();
         }
 
         private async Task<bool> GoOnline(string code, bool openNew, string id)
         {
-            for (int attempt = 0; attempt < 2; attempt++)
+            string why = null; for (int attempt = 0; attempt < 2; attempt++)
             {
+                if (attempt > 0) await Task.Delay(1500);
                 try
                 {
                     open = openNew; net.NetworkConfig.ConnectionData = Payload(); var o = new SessionOptions { Name = "Beyond Ape " + code, MaxPlayers = Catalog.MaxPlayers, IsPrivate = !openNew }.WithRelayNetwork();
@@ -217,16 +243,16 @@ namespace BeyondApe
                     session = id != null && attempt == 0 ? await MultiplayerService.Instance.JoinSessionByIdAsync(id) : await MultiplayerService.Instance.CreateOrJoinSessionAsync(Id(code), o);
                     session.RemovedFromSession += Dropped; session.Deleted += Dropped;
                     string there = session.Properties != null && session.Properties.TryGetValue("code", out SessionProperty at) ? at.Value : code;
-                    if (net.IsServer) Ready(there); else if (!await Admitted()) throw new TimeoutException(denied ?? "That lobby didn't answer."); arrived = there;
+                    if (!net.IsListening) await Wait(() => net.IsListening, 15); /* whoever opened it a moment ago is still setting up the connection, and it starts by itself */ if (net.IsServer) Ready(there); else if (!await Admitted()) throw new TimeoutException(denied ?? "That lobby didn't answer."); arrived = there;
                     return true;
                 }
                 catch (Exception e) when (e is SessionException || e is RequestFailedException || e is TimeoutException || e is InvalidOperationException)
                 {
-                    Debug.LogWarning("Could not join " + code + ": " + e.Message); await Stop(); bool full = e is SessionException { Error: SessionError.SessionNotFound } == false && e.Message.IndexOf("full", StringComparison.OrdinalIgnoreCase) >= 0;
+                    Debug.LogWarning("Could not join " + code + ": " + e.Message); if (e is SessionException { Error: SessionError.Forbidden } || e.Message.IndexOf("forbidden", StringComparison.OrdinalIgnoreCase) >= 0) why = "Lobby and Relay are still off in the Unity dashboard."; await Stop(); bool full = e is SessionException { Error: SessionError.SessionNotFound } == false && e.Message.IndexOf("full", StringComparison.OrdinalIgnoreCase) >= 0;
                     if (denied != null || full) { Refused?.Invoke(denied ?? "That lobby is full."); code = Words.NewCode(rng); id = null; }
                 }
             }
-            Refused?.Invoke("The online service didn't answer. This lobby is only on your Wi-Fi."); return false;
+            OfflineReason = (why ?? "The online service didn't answer.") + " Codes only work on this Wi-Fi."; Refused?.Invoke(OfflineReason); return false;
         }
 
         /// <summary>Open a lobby that others on this Wi-Fi can find.</summary>

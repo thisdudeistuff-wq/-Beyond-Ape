@@ -15,13 +15,15 @@ namespace BeyondApe
     /// </summary>
     public sealed class Lan : IDisposable
     {
-        public struct Found { public string address, code; public ushort port; public int count; public bool open, busy; public Core.GameMode mode; public Core.MapId map; }
+        public struct Found { public string address, code; public uint token; public ushort port; public int count; public bool open, busy; public Core.GameMode mode; public Core.MapId map; }
         private const int Port = 47787; private const string Ask = "BEYONDAPE2?", Tell = "BEYONDAPE2!";
 
         private Socket ears; private readonly byte[] buffer = new byte[512];
 #if UNITY_ANDROID && !UNITY_EDITOR
         private AndroidJavaObject wifiLock;
 #endif
+        /// <summary>Tells this device's own answer from everybody else's.</summary>
+        public readonly uint token = (uint)Guid.NewGuid().GetHashCode() | 1;
         /// <summary>What to answer. Null while there is nothing to join.</summary>
         public Func<Found?> Describe;
 
@@ -51,7 +53,7 @@ namespace BeyondApe
                 if (!Read(ears, out string s, out IPEndPoint who)) return;
                 if (!s.StartsWith(Ask, StringComparison.Ordinal)) continue;
                 Found? f = Describe?.Invoke(); if (f == null) continue; string code = s.Substring(Ask.Length); Found v = f.Value;
-                if (code == "*" ? v.open && !v.busy && v.count < Core.Catalog.MaxPlayers : code == v.code) Send(ears, $"{Tell}{v.code}|{v.port}|{v.count}|{(v.open ? 1 : 0)}|{(v.busy ? 1 : 0)}|{(int)v.mode}|{(int)v.map}", who);
+                if (code == "*" ? v.open && !v.busy && v.count < Core.Catalog.MaxPlayers : code == v.code) Send(ears, $"{Tell}{v.code}|{v.port}|{v.count}|{(v.open ? 1 : 0)}|{(v.busy ? 1 : 0)}|{(int)v.mode}|{(int)v.map}|{token}", who);
             }
         }
         private bool Read(Socket s, out string text, out IPEndPoint from)
@@ -83,7 +85,8 @@ namespace BeyondApe
                     while (Read(mouth, out string s, out IPEndPoint who))
                     {
                         if (!s.StartsWith(Tell, StringComparison.Ordinal)) continue; string[] p = s.Substring(Tell.Length).Split('|'); if (p.Length < 7 || !ushort.TryParse(p[1], out ushort port) || !int.TryParse(p[2], out int n) || !byte.TryParse(p[5], out byte mode) || mode >= Core.Catalog.Modes.Length || !byte.TryParse(p[6], out byte map) || map > (byte)Core.MapId.Sanctuary) continue;
-                        if (code != "*" && p[0] != code || found.Exists(f => f.code == p[0])) continue; found.Add(new Found { address = who.Address.ToString(), code = Core.Words.Code(p[0]), port = port, count = n, open = p[3] == "1", busy = p[4] == "1", mode = (Core.GameMode)mode, map = (Core.MapId)map });
+                        uint from = 0; if (p.Length > 7) uint.TryParse(p[7], out from); if (from == token) continue;
+                        if (code != "*" && p[0] != code || found.Exists(f => f.code == p[0])) continue; found.Add(new Found { address = who.Address.ToString(), code = Core.Words.Code(p[0]), token = from, port = port, count = n, open = p[3] == "1", busy = p[4] == "1", mode = (Core.GameMode)mode, map = (Core.MapId)map });
                     }
                     await Task.Yield();
                 }

@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.4". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.5". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -265,12 +265,16 @@ The **Beyond Ape** menu at the top of the Editor:
 
 ## 4. Turn on internet play
 
-Without this step, lobby codes work between headsets on the same Wi-Fi, and nothing else is missing.
+Without this step, lobby codes only work between headsets on the same Wi-Fi. Two friends in different homes who type the same code each end up alone in a lobby with that name. The player board and the lobby computer say "Wi-Fi only" while this is the case.
 
-1. **Edit > Project Settings > Services**: sign in and link the project to a Unity Cloud project (create one if you have none).
-2. In the Unity Cloud dashboard, open that project and make sure **Lobby**, **Relay** and **Authentication** are on.
+1. Sign in at [cloud.unity.com](https://cloud.unity.com), open **Projects** and choose **Create project**.
+2. With that project open, go to **Multiplayer** and switch on **Lobby** and **Relay**.
+3. In the Unity Editor: **Edit > Project Settings > Services > Use an existing cloud project**, pick it, and link it.
+4. Press Play and look at the player board in the lobby. When "Wi-Fi only" is gone, friends can join from anywhere.
 
-Codes, public lobbies and joining from anywhere then work, with no server to rent. Unity's free allowance has limits; its pricing page has the current ones.
+Everybody needs a copy that is linked to the same project, and the same version of the game. The link is one line in `ProjectSettings/ProjectSettings.asset` (`cloudProjectId`), so a fresh download has it only if it was saved there first. The ID is not a password; every finished build of a game contains it.
+
+There is no server to rent. Unity's free allowance has limits; its pricing page has the current ones.
 
 One player's headset runs each lobby. If that player leaves, the lobby closes and everyone else gets a new one of their own.
 

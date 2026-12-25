@@ -70,7 +70,7 @@ namespace BeyondApe
                 for (int i = 0; i < 3; i++) { bool on = typing.row == i; rows[i].enabled = on; rows[i].color = new Color(1, 0.725f, 0.22f, blink ? 0.2f : 0.12f); labels[i].color = on ? Bright : Soft; Put(values[i], typing.rgb[i].ToString()); for (int k = 0; k < 9; k++) bars[i * 9 + k].color = k < typing.rgb[i] ? Hues[i] : new Color(1, 0.725f, 0.22f, 0.1f); }
                 int fur = Catalog.TypedFur(typing.rgb[0], typing.rgb[1], typing.rgb[2]); Color c = Catalog.FurColor(fur); you.color = Palette.Fur(fur); youText.color = c.r * 0.3f + c.g * 0.6f + c.b * 0.1f > 0.22f ? Palette.Hex(0x17110a) : Palette.Hex(0xfff3d8); return;
             }
-            Put(typedCode, typing.code + cur); RoomState r = Room; Put(room, r ? $"You\u2019re in {r.Info.code}, {(r.Info.open ? "public" : "private")}, {r.Count} of {Catalog.MaxPlayers}" : ""); _ = Low;
+            Put(typedCode, typing.code + cur); RoomState r = Room; Put(room, r ? $"You\u2019re in {r.Info.code}, {(r.Info.open ? "public" : "private")}, {r.Count} of {Catalog.MaxPlayers}{(Session.Instance.Everywhere ? "" : ", Wi-Fi only")}" : ""); _ = Low;
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => Focused = Hears = false;
     }
