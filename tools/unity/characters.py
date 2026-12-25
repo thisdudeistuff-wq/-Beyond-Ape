@@ -49,12 +49,16 @@ def torn():
     bones = (M, [s.path(i) for i in range(len(s.bones))], s.path(0))
     for l in range(3):
         z = lambda k: TN.Z[f'{k}{l}']; w = z('bw').astype('f8'); w /= w.sum(1, keepdims=True)
-        for g in ('head', 'arml', 'armr', 'torso', 'upper', 'lower', 'left', 'right'):
+        for g in ('head', 'arml', 'armr', 'torso', 'upper', 'lower', 'left', 'right', 'gaped'):
             I = TN.Z[f'i{l}_{g}'].reshape(-1, 3)[:, ::-1]; use, inv = np.unique(I, return_inverse=True); uv = z('u')[use]; o = np.argsort(-w[use], 1, 'stable')
             r[g, l] = F.add(f'{nice(g)} LOD{l}', {POS: (F32, z('p')[use] * [1, 1, -1], 0), NRM: (F32, z('n')[use] * [1, 1, -1], 0), COL: (UN8, z('c')[use], 1), UV0: (F32, np.c_[uv[:, 0], 1 - uv[:, 1]], 1), WGT: (F32, np.take_along_axis(w[use], o, 1), 2), BIX: (UI32, np.take_along_axis(z('bi')[use].astype('i8'), o, 1), 2)}, inv.reshape(-1), bones=bones)
+        for g in ('flapl', 'flapr'):                                        # the halves of an opened chest do not bend: they turn about a hinge
+            I = TN.Z[f'i{l}_{g}'].reshape(-1, 3)[:, ::-1]; use, inv = np.unique(I, return_inverse=True); uv = z('u')[use]; r[g, l] = F.add(f'{nice(g)} LOD{l}', {POS: (F32, z('p')[use] * [1, 1, -1] - TN.HINGE[g], 0), NRM: (F32, z('n')[use] * [1, 1, -1], 0), COL: (UN8, z('c')[use], 0), UV0: (F32, np.c_[uv[:, 0], 1 - uv[:, 1]], 0)}, inv.reshape(-1))
     s.mk = np.zeros((len(s.P), 4), 'u1')
     for l, d in enumerate(s.h['lods']):
-        for g, (o, c) in d.items(): r[g, l] = s.mesh(F, 'Cut ' + g[2:].replace('+', ' Loose').replace('-', ' Left') + f' LOD{l}', o, c)
+        for k, at in TN.HINGE.items():
+            o, c = d[f'c_{k}+']; I = s.I[o:o + c].reshape(-1, 3)[:, ::-1]; use, inv = np.unique(I, return_inverse=True); r[f'c_{k}+', l] = F.add('Cut ' + nice(k) + f' LOD{l}', {POS: (F32, s.P[use] - at, 0), NRM: (F32, s.N[use], 0), COL: (UN8, np.zeros((len(use), 4), 'u1'), 0), UV0: (F32, s.uv[use], 0)}, inv.reshape(-1))
+        for g, (o, c) in ((g, v) for g, v in d.items() if g[2:-1] not in TN.HINGE): r[g, l] = s.mesh(F, 'Cut ' + g[2:].replace('+', ' Loose').replace('-', ' Left') + f' LOD{l}', o, c)
     F.save(); return s, r
 ALL = ['ape', 'beast', 'skulk', 'goliath', 'bather', 'hark', 'lank', 'chunks', 'computer', 'gear', 'idol', 'shard', 'wear']
 if __name__ == '__main__':

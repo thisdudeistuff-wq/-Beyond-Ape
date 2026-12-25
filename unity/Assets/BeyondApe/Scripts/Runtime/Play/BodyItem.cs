@@ -28,7 +28,7 @@ namespace BeyondApe
             if (torn) torn.Give(); bool soft = Settings.Data.softScares, main = Takedowns.Main(n.piece); torn = soft && !main ? null : Killing.Claim(n.whose, soft ? Piece.Whole : n.piece); if (torn) return true; if (soft && !main) return false; // nobody who asked for that sees people in pieces
             torn = TornPiece.Take(soft ? Piece.Whole : n.piece); if (!torn) return false; Look look = RoomState.Instance.Seat(n.whose, out PlayerRow row) ? Look.Unpack(row.look.ToString()) : new Look { fur = n.fur }; torn.Dress(look, soft); torn.Lay(n.pos, n.yaw); return false;
         }
-        private void Hang(int seat, int hand, int part) { tried = Time.time; NetPlayer p = NetPlayer.BySeat(seat); if (!p || !p.Seen && !p.Local) return; Transform t = p.body.arms[hand * 3 + 2]; if (torn.Hand != t) torn.Hold(t, part, p.Palm(hand)); }
+        private void Hang(int seat, int hand, int part) { tried = Time.time; NetPlayer p = NetPlayer.BySeat(seat); if (!p || !p.Seen && !p.Local) return; Transform t = p.body.arms[hand * 3 + 2]; if (torn.Hand != t && !Killing.OnBlade(torn, p, hand, torn.behind)) torn.Hold(t, part, p.Palm(hand)); }
         /// <summary>This player hit it where it lies. A light touch only moves an arm; a real one sends it off, for everybody.</summary>
         private bool Shoved(Vector3 v)
         {

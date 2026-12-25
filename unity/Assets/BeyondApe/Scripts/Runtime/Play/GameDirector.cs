@@ -112,7 +112,7 @@ namespace BeyondApe
         [Rpc(SendTo.Server)] public void GripRpc(Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0) game.Regrip(s, left, right); }
         [Rpc(SendTo.Server)] public void PullRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Pull(s); }
         [Rpc(SendTo.Server)] public void ThrowRpc(Vector3 at, Vector3 vel, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(vel)) game.Fling(s, vel, at); }
-        [Rpc(SendTo.Server)] public void StrikeRpc(byte seat, Blow k, Grip g, Vector3 way, Vector3 at, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(way) && Sane(at)) game.Strike(s, seat, k, g, way, at); }
+        [Rpc(SendTo.Server)] public void StrikeRpc(byte seat, Blow k, Grip g, Vector3 way, Vector3 at, byte hand, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(way) && Sane(at)) game.Strike(s, seat, k, g, way, at, hand == 0 ? 0 : 1); }
         [Rpc(SendTo.Server)] public void SlamRpc(float speed, Vector3 at, Vector3 normal, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(normal) && !float.IsNaN(speed)) game.Slam(s, Mathf.Min(speed, 9), at, normal); }
         [Rpc(SendTo.Server)] public void CastRpc(byte hand, Vector3 from, Vector3 dir, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(from) && Sane(dir) && !game.Cast(s, hand, from, dir)) UnhookedRpc((byte)s, 0, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
         [Rpc(SendTo.Server)] public void YankRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Yank(s); }
@@ -143,7 +143,7 @@ namespace BeyondApe
         void IGameHost.Torn(int pid, Vector3 at, float yaw, Takedown how) => TornRpc((byte)pid, at, yaw, how);
         void IGameHost.Flung(int pid, int by, Vector3 from, Vector3 vel) { Pardon(pid); FlungRpc((byte)pid, (byte)by, from, vel); }
         void IGameHost.Landed(int pid, float speed, int health) => LandedRpc((byte)pid, speed, (byte)Mathf.Clamp(health, 0, 255));
-        void IGameHost.Struck(int by, int pid, Blow k, Grip where, Vector3 at, Vector3 way, int health) { foreach (Stray s in strays) if (s.pid == pid && k != Blow.Hook) s.Knock(way); StruckRpc((byte)by, (byte)pid, k, where, at, way, (byte)Mathf.Clamp(health, 0, 255)); }
+        void IGameHost.Struck(int by, int pid, Blow k, Grip where, Vector3 at, Vector3 way, int health) { foreach (Stray s in strays) if (s.pid == pid && k != Blow.Hook && k != Blow.Stab) s.Knock(way); StruckRpc((byte)by, (byte)pid, k, where, at, way, (byte)Mathf.Clamp(health, 0, 255)); }
         void IGameHost.Hooked(int pid, int hand, Vector3 from, Vector3 dir) { Pardon(pid); HookedRpc((byte)pid, (byte)hand, from, dir); }
         void IGameHost.Caught(int pid, int who) => CaughtRpc((byte)pid, (byte)who);
         void IGameHost.Unhooked(int pid, float wait) => UnhookedRpc((byte)pid, wait, RpcTarget.ClientsAndHost);

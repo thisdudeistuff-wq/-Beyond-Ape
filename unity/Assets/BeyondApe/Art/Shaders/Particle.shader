@@ -35,7 +35,9 @@ Shader "Beyond Ape/Particle"
             half4 Frag(Out i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * i.color.a; half3 c = Film(AddFog(i.color.rgb * _Gain + _Bead * i.color.r * (1.0 - smoothstep(0.03, 0.17, distance(i.uv, half2(0.36, 0.66)))), i.positionWS)); return half4(c * a, a * (1.0 - _Additive));
+                half a = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).a * i.color.a; half3 c = i.color.rgb * _Gain;
+                if (_Bead > 0.5) { half2 q = (i.uv - 0.5) * 2.2; half z = sqrt(saturate(1.0 - dot(q, q))); c *= 0.30 + 0.62 * z + 1.1 * saturate(0.35 * q.x - 0.80 * q.y) * (1.0 - z) * z * 2.0; c += i.color.r * 0.85 * (1.0 - smoothstep(0.035, 0.115, length((i.uv - half2(0.38, 0.65)) * half2(1.0, 0.72)))); } // round, clear and dark: the light comes in at the top left and gathers low on the other side
+                c = Film(AddFog(c, i.positionWS)); return half4(c * a, a * (1.0 - _Additive));
             }
             ENDHLSL
         }

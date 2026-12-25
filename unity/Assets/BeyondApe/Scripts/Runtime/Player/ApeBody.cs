@@ -34,6 +34,8 @@ namespace BeyondApe
         [NonSerialized] public PoseFlags flags; [NonSerialized] public float voice; /// <summary>What the mouth is doing while they speak, if anybody has worked that out.</summary>
         [NonSerialized] public MouthShape lips; [NonSerialized] public Vector3 aim = Vector3.forward; [NonSerialized] public Vector3? lookAt;
         [NonSerialized] public bool own, watchOn, beamAllowed = true;
+        /// <summary>The colour of the fur in plain light.</summary>
+        public Color Tone { get; private set; } = new Color(0.12f, 0.08f, 0.06f);
         /// <summary>How far the mouth hangs open by itself, how much it shakes, and how limp it is.</summary>
         [NonSerialized] public float snarl, tremble, limp;
         /// <summary>How hot this one burns inside, from 0 to 1.</summary>
@@ -84,6 +86,30 @@ namespace BeyondApe
         /// <summary>The player's own head is drawn in mirrors and shadows, but not around their eyes.</summary>
         public void MakeOwn() { own = true; foreach (Renderer r in headParts) r.gameObject.layer = Layers.OwnHead; }
 
+        // ---- open cuts, from a blade ---------------------------------------------------------------------------------
+        [Tooltip("Points spread over the skin: where, seen from a bone, and which bone.")] public Vector4[] skinAt = new Vector4[0]; [Tooltip("Which way the skin faces there.")] public Vector3[] skinOut = new Vector3[0]; public Transform[] skinBones = new Transform[0];
+        private const int Cuts = 4; private const float Closes = 45; private readonly GameObject[] gash = new GameObject[Cuts]; private readonly float[] gashAt = new float[Cuts], gashBig = new float[Cuts], gashDrip = new float[Cuts]; private int gashNext;
+        /// <summary>The blade went over this place: it stays open for a while, bleeds, and closes.</summary>
+        /// <param name="facing">Roughly which way the skin has to face there.</param><param name="along">Which way the blade was going.</param>
+        public void Gash(Vector3 at, Vector3 facing, Vector3 along, float big)
+        {
+            if (!shown || skinAt.Length == 0 || Gore.Blood < 0.05f) return; int best = -1; float bd = 0.12f; Vector3 p = at, n = facing; for (int i = 0; i < skinAt.Length; i++) { Transform b = skinBones[(int)skinAt[i].w]; Vector3 q = b.TransformPoint(skinAt[i]), o = b.rotation * skinOut[i]; float d = (q - at).sqrMagnitude + 0.012f * (1 - Vector3.Dot(o, facing.normalized)); if (d < bd) { bd = d; best = i; p = q; n = o; } } if (best < 0) return;
+            int k = gashNext; gashNext = (k + 1) % Cuts; if (!gash[k]) { GameObject g = Library.Active.Prop("gash"); if (!g) return; gash[k] = Instantiate(g); foreach (Renderer r in gash[k].GetComponentsInChildren<Renderer>()) lighting.Take(r); }
+            Vector3 up = along - n * Vector3.Dot(along, n); if (up.sqrMagnitude < 1e-3f) up = Vector3.Cross(n, chest.right); Transform t = gash[k].transform; t.SetParent(skinBones[(int)skinAt[best].w], true); t.SetPositionAndRotation(p, Quaternion.LookRotation(n, up)); gashBig[k] = big; t.localScale = Vector3.one * big; gashAt[k] = Time.time; gashDrip[k] = 0; gash[k].SetActive(true);
+        }
+        /// <summary>Straight through the chest: one hole where it went in, and one where it came out.</summary>
+        public void Run(Vector3 forward) { Vector3 P(float z) => Point(new Vector3(0, -0.24f, z), chest.position, chest.rotation); Vector3 up = chest.rotation * Vector3.up; Gash(P(0.06f), forward, up, 1); Gash(P(-0.20f), -forward, up, 0.9f); }
+        private void Bleeding(float dt)
+        {
+            for (int i = 0; i < Cuts; i++)
+            {
+                if (!gash[i] || !gash[i].activeSelf) continue; float t = Time.time - gashAt[i]; if (!shown || t > Closes) { gash[i].SetActive(false); continue; } if (t > Closes - 4) gash[i].transform.localScale = Vector3.one * (gashBig[i] * (Closes - t) / 4); if (t > 7 || Settings.Data.softScares || !Blood.Instance || (gashDrip[i] -= dt) > 0) continue;
+                gashDrip[i] = Mathf.Lerp(0.05f, 0.5f, t / 7); Transform g = gash[i].transform; Blood.Instance.Drop(g.position + g.forward * 0.01f - g.up * (0.02f * gashBig[i]), g.forward * (0.55f * (1 - t / 7)) + UnityEngine.Random.insideUnitSphere * 0.12f, 0.010f + 0.006f * (1 - t / 7));
+            }
+        }
+        /// <summary>Whatever is open on it now, for the body that takes its place.</summary>
+        public IEnumerable<Transform> Open { get { foreach (GameObject g in gash) if (g && g.activeSelf) yield return g.transform; } }
+
         private bool laden;
         /// <summary>The ore backpack is on: whatever else they wear on their back stays off until they leave the mine.</summary>
         public bool Laden { get => laden; set { if (laden == value) return; laden = value; Backs(); } }
@@ -91,7 +117,7 @@ namespace BeyondApe
 
         public void Dress(Look l)
         {
-            Look = l; Color raw = Catalog.FurColor(l.fur); if (beast) { float g = raw.r * 0.3f + raw.g * 0.6f + raw.b * 0.1f; raw = Color.Lerp(new Color(g, g, g), raw, 0.55f) * 0.42f + new Color(0.035f, 0.03f, 0.03f); } Color c = (raw * 1.35f).gamma; c.a = 1; // materials take colours the way a colour picker shows them
+            Look = l; Color raw = Catalog.FurColor(l.fur); if (beast) { float g = raw.r * 0.3f + raw.g * 0.6f + raw.b * 0.1f; raw = Color.Lerp(new Color(g, g, g), raw, 0.55f) * 0.42f + new Color(0.035f, 0.03f, 0.03f); } Tone = raw; Color c = (raw * 1.35f).gamma; c.a = 1; // materials take colours the way a colour picker shows them
             foreach (Renderer r in fur) foreach (Material m in r.sharedMaterials) m.SetColor(BaseColor, c);
             if (beast) return;
             var keep = new HashSet<string>(); for (int i = 0; i < 4; i++) keep.Add(l[(Slot)i]);
@@ -108,7 +134,7 @@ namespace BeyondApe
         private void LateUpdate()
         {
             float dt = Time.deltaTime; clock += dt; Recoil(Mathf.Min(dt, 0.04f)); Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
-            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); Burn(); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
+            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); Bleeding(dt); Burn(); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
         }
 
         // ---- burning

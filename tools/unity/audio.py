@@ -4,13 +4,13 @@ from multiprocessing import Pool
 import numpy as np
 from uy import *
 spec = importlib.util.spec_from_file_location('make', os.path.join(ROOT, 'tools', 'audio', 'make.py')); M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
-for n in ('horror.py', 'mine.py', 'play.py'):
+for n in ('horror.py', 'mine.py', 'play.py', 'real.py'):
     with open(os.path.join(ROOT, 'tools', 'audio', n)) as fh: exec(compile(fh.read(), n, 'exec'), M.__dict__)      # sounds only this version has
-M.NEW = [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename == 'play.py']; A = BASE + '/Art/Audio'
+M.NEW = [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename == 'real.py']; M.MINE = set(M.NEW); A = BASE + '/Art/Audio'
 def job(q):
     kind, name = q; M.R = np.random.default_rng(zlib.crc32(name.encode()))
-    if kind == 's': f, i, _ = M.SFX[name]; x = f(i); p = f'{A}/Effects/{name}.wav'; codec = ['-c:a', 'pcm_s16le', '-f', 'wav']
-    else: f, d, _ = M.LOOPS[name]; x = f(d)[:int(d * M.SR + 1e-6)]; p = f'{A}/Loops/{name}.ogg'; codec = ['-c:a', 'libvorbis', '-q:a', '8', '-f', 'ogg', '-serial_offset', str(zlib.crc32(name.encode()) & 0xffff)]
+    if kind == 's': f, i, _ = M.SFX[name]; x = M.master(name, f(i)); p = f'{A}/Effects/{name}.wav'; codec = ['-c:a', 'pcm_s16le', '-f', 'wav']
+    else: f, d, _ = M.LOOPS[name]; x = M.master_loop(name, f(d)[:int(d * M.SR + 1e-6)]); p = f'{A}/Loops/{name}.ogg'; codec = ['-c:a', 'libvorbis', '-q:a', '8', '-f', 'ogg', '-serial_offset', str(zlib.crc32(name.encode()) & 0xffff)]
     x = np.nan_to_num(np.asarray(x, 'f4')); ch = 1 if x.ndim == 1 else 2; pcm = (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
     b = subprocess.run(['ffmpeg', '-v', 'error', '-f', 's16le', '-ar', str(M.SR), '-ac', str(ch), '-i', '-', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', *codec, '-'], input=pcm, stdout=subprocess.PIPE, check=True).stdout
     if kind == 's': n = len(pcm); import struct; b = b'RIFF' + struct.pack('<I', 36 + n) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, ch, M.SR, M.SR * 2 * ch, 2 * ch, 16) + b'data' + struct.pack('<I', n) + pcm
@@ -34,6 +34,6 @@ def clips():
     return out
 if __name__ == '__main__':
     import sys
-    if len(sys.argv) > 1: r = [job(('s' if n in M.SFX else 'l', n)) for n in M.__dict__['NEW'] if sys.argv[1] == 'new']      # only those from play.py
+    if len(sys.argv) > 1: r = [job(('s' if n in M.SFX else 'l', n)) for n in M.__dict__['NEW'] if sys.argv[1] == 'new']      # only those from real.py
     else: r = run()
     print(len(r), 'sounds')

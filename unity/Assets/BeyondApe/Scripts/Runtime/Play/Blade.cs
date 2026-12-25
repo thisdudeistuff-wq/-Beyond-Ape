@@ -20,6 +20,8 @@ namespace BeyondApe
 
         /// <summary>Where the edge begins and ends when a hand like this has it.</summary>
         public static void Ends(Vector3 hand, Quaternion rot, float size, out Vector3 guard, out Vector3 point) { Vector3 d = rot * Lean; guard = hand + d * (Guard * size); point = hand + d * (Point * size); }
+        /// <summary>How a hand is turned when its blade points this way.</summary>
+        public static Quaternion Along(Vector3 way, Vector3 side) { Quaternion q = Quaternion.LookRotation(way, Vector3.Cross(way, side).sqrMagnitude > 1e-4f ? Vector3.Cross(side, way) : Vector3.up); return q * Quaternion.Inverse(Quaternion.FromToRotation(Vector3.forward, Lean)); }
         /// <summary>It went through somebody.</summary>
         public void Wet(float k) => wet = Mathf.Clamp01(wet + k);
 

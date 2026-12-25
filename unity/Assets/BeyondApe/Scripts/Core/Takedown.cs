@@ -3,12 +3,12 @@ using UnityEngine;
 
 namespace BeyondApe.Core
 {
-    /// <summary>Where a monster's hand has closed on somebody.</summary>
-    public enum Grip : byte { None, Head, ArmL, ArmR, Chest, Waist, Back, HipL, HipR }
+    /// <summary>Where a monster's hand has closed on somebody. The last two are not grips: the blade in that hand went through them, from the front or from behind.</summary>
+    public enum Grip : byte { None, Head, ArmL, ArmR, Chest, Waist, Back, HipL, HipR, Steel, SteelBack }
     /// <summary>How somebody is finished. It follows from where they were grabbed, and with how many hands.</summary>
-    public enum Takedown : byte { Slam, Head, ArmL, ArmR, Arms, Waist, Split }
+    public enum Takedown : byte { Slam, Head, ArmL, ArmR, Arms, Waist, Split, Open, Through }
     /// <summary>A part that comes away, or what stays behind without it.</summary>
-    public enum Piece : byte { Whole, Head, ArmL, ArmR, Upper, Lower, Left, Right, NoHead, NoArmL, NoArmR, NoArms }
+    public enum Piece : byte { Whole, Head, ArmL, ArmR, Upper, Lower, Left, Right, NoHead, NoArmL, NoArmR, NoArms, Opened, Pierced }
 
     /// <summary>What every device has to agree on about a takedown: which one it is, which pieces it leaves, whose hand has them, and where each comes to rest.</summary>
     public static class Takedowns
@@ -16,22 +16,26 @@ namespace BeyondApe.Core
         /// <summary>Seconds a monster can take to pull before it happens by itself, the soonest it can, and how long until the round goes on.</summary>
         public const float Strain = 1.15f, Soonest = 0.3f, After = 1.45f;
         /// <summary>How many different takedowns there are.</summary>
-        public const int Count = 7;
+        public const int Count = 9;
 
         private static readonly Piece[][] Made =
         {
             new[] { Piece.Whole }, new[] { Piece.NoHead, Piece.Head }, new[] { Piece.NoArmL, Piece.ArmL }, new[] { Piece.NoArmR, Piece.ArmR },
-            new[] { Piece.NoArms, Piece.ArmL, Piece.ArmR }, new[] { Piece.Upper, Piece.Lower }, new[] { Piece.Right, Piece.Left }
+            new[] { Piece.NoArms, Piece.ArmL, Piece.ArmR }, new[] { Piece.Upper, Piece.Lower }, new[] { Piece.Right, Piece.Left }, new[] { Piece.Opened }, new[] { Piece.Pierced }
         };
         /// <summary>The pieces a takedown leaves. The first one lies where they fell.</summary>
         public static IReadOnlyList<Piece> Pieces(Takedown t) => Made[(int)t < Count ? (int)t : 0];
 
         private static bool Arm(Grip g) => g == Grip.ArmL || g == Grip.ArmR;
+        /// <summary>Is this a blade that went through them, rather than a hand?</summary>
+        public static bool Steel(Grip g) => g == Grip.Steel || g == Grip.SteelBack;
         /// <summary>The part of the skeleton a grip pulls on: a back is the other side of a chest, and either hip is the waist.</summary>
-        public static Grip Part(Grip g) => g == Grip.Back ? Grip.Chest : g == Grip.HipL || g == Grip.HipR ? Grip.Waist : g;
+        public static Grip Part(Grip g) => g == Grip.Back || Steel(g) ? Grip.Chest : g == Grip.HipL || g == Grip.HipR ? Grip.Waist : g;
         /// <summary>What two hands, or one, are about to do.</summary>
         public static Takedown From(Grip left, Grip right)
         {
+            // Both hands in the front of the chest open it. From the back, or against a blade, it gives down the middle.
+            if (left == Grip.Chest && right == Grip.Chest) return Takedown.Open; if (left == Grip.None && Steel(right) || right == Grip.None && Steel(left)) return Takedown.Through;
             left = Part(left); right = Part(right); if (left == Grip.Head || right == Grip.Head) return Takedown.Head;
             if (Arm(left) && Arm(right) && left != right) return Takedown.Arms;
             if (Arm(left) || Arm(right)) return (Arm(right) ? right : left) == Grip.ArmL ? Takedown.ArmL : Takedown.ArmR;
@@ -44,17 +48,17 @@ namespace BeyondApe.Core
             left = right = Grip.None; switch (t)
             {
                 case Takedown.Head: left = Grip.Chest; right = Grip.Head; break; case Takedown.ArmL: left = Grip.Chest; right = Grip.ArmL; break; case Takedown.ArmR: left = Grip.ArmR; right = Grip.Chest; break;
-                case Takedown.Arms: left = Grip.ArmR; right = Grip.ArmL; break; case Takedown.Waist: left = Grip.Chest; right = Grip.Waist; break; case Takedown.Split: left = right = Grip.Chest; break; default: right = Grip.Chest; break;
+                case Takedown.Arms: left = Grip.ArmR; right = Grip.ArmL; break; case Takedown.Waist: left = Grip.Chest; right = Grip.Waist; break; case Takedown.Split: left = right = Grip.Back; break; case Takedown.Open: left = right = Grip.Chest; break; case Takedown.Through: right = Grip.Steel; break; default: right = Grip.Chest; break;
             }
         }
         /// <summary>The hand a piece stays in once it has come away: 0 left, 1 right, or -1 when it simply falls.</summary>
         public static int Hand(Takedown t, Piece p, Grip left, Grip right)
         {
-            left = Part(left); right = Part(right); switch (p)
+            if (p == Piece.Pierced) return Steel(right) ? 1 : Steel(left) ? 0 : -1; left = Part(left); right = Part(right); switch (p)
             {
                 case Piece.Whole: return right != Grip.None ? 1 : left != Grip.None ? 0 : -1; case Piece.Head: return right == Grip.Head ? 1 : 0; case Piece.ArmL: return right == Grip.ArmL ? 1 : 0; case Piece.ArmR: return left == Grip.ArmR && right != Grip.ArmR ? 0 : 1;
                 case Piece.Lower: return right == Grip.Waist ? 1 : 0; case Piece.Upper: return right == Grip.Waist ? left == Grip.None ? -1 : 0 : right == Grip.None ? -1 : 1;
-                case Piece.Left: return 1; case Piece.Right: return 0; default: return -1;
+                case Piece.Left: return 1; case Piece.Right: return 0; case Piece.Opened: return left == Grip.None ? right == Grip.None ? -1 : 1 : 0; default: return -1;
             }
         }
         /// <summary>Things that are not players make up their own mind. Each kind has its habits.</summary>
@@ -62,12 +66,15 @@ namespace BeyondApe.Core
         {
             float r = dice.Next(); switch (k)
             {
-                case MonsterKind.Lank: return r < 0.34f ? Takedown.Head : r < 0.50f ? Takedown.ArmL : r < 0.66f ? Takedown.ArmR : r < 0.84f ? Takedown.Split : Takedown.Arms;
-                case MonsterKind.Hark: return r < 0.40f ? Takedown.Slam : r < 0.72f ? Takedown.Waist : r < 0.86f ? Takedown.ArmL : Takedown.ArmR;
-                case MonsterKind.Bather: return r < 0.36f ? Takedown.Waist : r < 0.66f ? Takedown.Head : r < 0.84f ? Takedown.Arms : Takedown.Slam;
-                default: return (Takedown)dice.Range(Count);
+                case MonsterKind.Lank: return r < 0.24f ? Takedown.Head : r < 0.36f ? Takedown.ArmL : r < 0.48f ? Takedown.ArmR : r < 0.62f ? Takedown.Split : r < 0.74f ? Takedown.Arms : Takedown.Open;
+                case MonsterKind.Hark: return r < 0.30f ? Takedown.Slam : r < 0.54f ? Takedown.Waist : r < 0.65f ? Takedown.ArmL : r < 0.76f ? Takedown.ArmR : Takedown.Open;
+                case MonsterKind.Bather: return r < 0.28f ? Takedown.Waist : r < 0.50f ? Takedown.Head : r < 0.64f ? Takedown.Arms : r < 0.76f ? Takedown.Slam : Takedown.Open;
+                default: return Any(dice);
             }
         }
+
+        /// <summary>Any of them that needs no blade.</summary>
+        public static Takedown Any(Rng dice) => (Takedown)dice.Range(Count - 1);
 
         /// <summary>The piece that stays where they fell, whichever way they came apart.</summary>
         public static bool Main(Piece p) => p == Piece.Whole || p == Piece.Upper || p == Piece.Right || p >= Piece.NoHead;

@@ -151,47 +151,62 @@ def particles():
 
 def stains():
     """Sixteen shapes that blood can take, four by four, as one mask: how much is there (edge at a quarter), then how thick it lies.
-    Row by row from the top: splashes and a pool; streaks that go to the right; stains that run down a wall; specks, a left hand, a smear."""
-    n = 512; g = np.mgrid[0:n, 0:n].astype('f8'); y, x = g[0] / n * 2 - 1, g[1] / n * 2 - 1; r = np.random.default_rng(23); cells = []; z = np.full((n, n), -9.0)
+    Row by row from the top: splashes and a pool; streaks that go to the right; stains that run down a wall; specks, a left hand, a smear.
+    Everything liquid is built from distances to rounded drops that flow into each other, so it has the crisp raised edge and the level top of a real one."""
+    n = 512; g = np.mgrid[0:n, 0:n].astype('f8'); y, x = g[0] / n * 2 - 1, g[1] / n * 2 - 1; r = np.random.default_rng(23); z = np.full((n, n), -9.0); cells = []
     def noise(f, seed): q = np.random.default_rng(seed).random((f + 3, f + 3)); im = Image.fromarray((q * 255).astype('u1')).resize((n + 200, n + 200), Image.BICUBIC); return np.asarray(im)[60:60 + n, 60:60 + n] / 255.0 - .5
     wob = [(noise(5, 40 + k) * .5 + noise(11, 60 + k) * .3 + noise(31, 80 + k) * .13, noise(5, 140 + k) * .5 + noise(11, 160 + k) * .3 + noise(31, 180 + k) * .13) for k in range(16)]
     def blob(f, cx, cy, a, b=None, turn=0, k=0, w=.16): dx, dy = x - cx + wob[k][0] * w, y - cy + wob[k][1] * w; c, s_ = np.cos(turn), np.sin(turn); u, v = (dx * c + dy * s_) / a, (-dx * s_ + dy * c) / (b or a); return np.maximum(f, 1 - np.sqrt(u * u + v * v))
-    def drops(f, m, r0, r1, size, k, at=(0, 0)):       # flung outwards: longer the further they went
-        for _ in range(m): a = r.random() * 6.283; d = r0 + (r1 - r0) * r.random() ** .7; s_ = size * (.35 + r.random() ** 2) * (1.15 - d * .7); f = blob(f, at[0] + np.cos(a) * d, at[1] + np.sin(a) * d, s_ * (1 + d * 1.6), s_, a, k, .035)
+    def join(a, b, k): h = np.maximum(k - np.abs(a - b), 0) / k; return np.maximum(a, b) + h * h * k * .25
+    def tear(f, cx, cy, r0, r1, dx=1., dy=0., l=0., k=.004, w=.03, c=0):        # a drop, or a drawn-out one: round where it is, thinner the further it was carried
+        m = max(r0, r1) + .07 + k; x0, x1 = sorted((cx, cx + dx * l)); y0, y1 = sorted((cy, cy + dy * l)); a, b = (max(0, int((v - m + 1) / 2 * n)) for v in (y0, x0)); e, d = (min(n, int((v + m + 1) / 2 * n) + 1) for v in (y1, x1))
+        if e <= a or d <= b: return f
+        s_ = np.s_[a:e, b:d]; px, py = x[s_] - cx + wob[c][0][s_] * w, y[s_] - cy + wob[c][1][s_] * w; t = np.clip((px * dx + py * dy) / max(l, 1e-6), 0, 1) if l > 0 else 0.; f = f.copy(); f[s_] = join(f[s_], r0 + (r1 - r0) * t - np.hypot(px - dx * l * t, py - dy * l * t), k); return f
+    def few(lo, hi, p=4.): return lo + (hi - lo) * r.random() ** p              # many small ones, hardly any big ones
+    def body(f, R, m, k, sx=1., sy=1., at=(0, 0)):                              # what lies in the middle: lobes that have run together
+        f = tear(f, *at, R * .72 * min(sx, sy), 0, k=.10, w=.30, c=k)
+        for i in range(m): a = (i + r.random() * .7) / m * 6.283; d = R * r.uniform(.42, .74); f = tear(f, at[0] + np.cos(a) * d * sx, at[1] + np.sin(a) * d * sy, R * r.uniform(.20, .46) * min(sx, sy) ** .5, 0, k=.09, w=.30, c=k)
         return f
-    def fingers(f, m, r0, k):                          # a splash reaches out in arms before it breaks into drops
-        for _ in range(m): a = r.random() * 6.283; l = r0 * r.uniform(.7, 1.5); w = r.uniform(.03, .07); f = blob(f, np.cos(a) * l * .8, np.sin(a) * l * .8, l * .55, w, a, k, .06); f = blob(f, np.cos(a) * l * 1.35, np.sin(a) * l * 1.35, w * 1.1, w * .9, a, k, .03)
+    def rays(f, R, m, k, far=1.):                                               # it reaches out in arms, and each arm lets go of its last drops
+        for i in range(m):
+            a = (i + r.random() * .9) / m * 6.283; c, s_ = np.cos(a), np.sin(a); l = R * few(.25, .95, 1.6) * far; w = r.uniform(.012, .034); f = tear(f, c * R * .72, s_ * R * .72, w * 1.7, w * .55, c, s_, l + R * .2, k=.05, w=.03, c=k); d = R * .92 + l
+            for q in range(r.integers(1, 5)): d += r.uniform(.025, .09); w *= r.uniform(.60, .95); f = tear(f, c * d, s_ * d, w * 1.15, w * .4, c, s_, w * r.uniform(.4, 3.2), c=k); d += w * 2
         return f
-    f = blob(z, 0, 0, .40, k=0, w=.5); f = fingers(f, 11, .42, 0); cells.append(drops(f, 80, .4, .93, .07, 0))
-    f = blob(z, -.05, .04, .30, .36, .5, 1, .5); f = blob(f, .24, -.2, .2, k=1, w=.4); f = fingers(f, 8, .36, 1); cells.append(drops(f, 110, .3, .95, .055, 1))
-    f = blob(z, 0, 0, .52, .46, 1.1, 2, .4); f = fingers(f, 7, .5, 2); cells.append(drops(f, 40, .55, .92, .06, 2))
-    f = blob(z, 0, 0, .78, .70, .4, 3, .5); f = blob(f, .50, .34, .28, k=3, w=.3); f = blob(f, -.55, -.38, .26, k=3, w=.3); cells.append(drops(f, 14, .80, .93, .04, 3))
-    for q in range(4):                                 # thrown: thick where it hit first, then longer and thinner drops
-        k = 4 + q; wide, m, head = ((.17, 90, .26), (.09, 60, .20), (.30, 130, .16), (.05, 34, .30))[q]; f = blob(z, -.60, 0, head * 1.7, head * .75, 0, k, .28)
-        for _ in range(m): d = r.random() ** .8 * 1.5; a = r.normal() * wide; s_ = .058 * (.3 + r.random() ** 2) * (1.2 - d * .45); f = blob(f, -.68 + np.cos(a) * d, np.sin(a) * d, s_ * (1.6 + d * 2.4), s_, a, k, .03)
-        if q in (1, 3): f = blob(f, -.05, .02, .62, .055, .02, k, .10); f = blob(f, .66, .02, .09, .05, 0, k, .05)
+    def fine(f, m, r0, r1, big, k, at=(0, 0)):                                  # and all round it the fine ones, drawn out the way they flew
+        for _ in range(m):
+            a = r.random() * 6.283; d = r0 + (r1 - r0) * r.random() ** 1.25; s_ = few(.0045, big) * (1.1 - d * .45); c, q = np.cos(a), np.sin(a); f = tear(f, at[0] + c * d, at[1] + q * d, s_, s_ * .45, c, q, s_ * r.uniform(0, 1 + 3.5 * d), w=.012, c=k)
+        return f
+    cells.append(fine(rays(body(z, .30, 9, 0), .30, 15, 0), 170, .32, .95, .040, 0)); cells.append(fine(rays(body(z, .23, 8, 1, 1.25, .9), .25, 19, 1, 1.25), 210, .26, .95, .034, 1)); cells.append(fine(rays(body(z, .44, 11, 2), .44, 12, 2, .7), 120, .48, .94, .030, 2)); cells.append(fine(body(body(z, .60, 12, 3), .34, 6, 3, at=(.36, .26)), 60, .74, .93, .020, 3))
+    for q in range(4):                                                          # thrown: thick where it hit first, then longer and thinner drops
+        k = 4 + q; wide, m, head = ((.15, 120, .17), (.07, 80, .12), (.27, 170, .10), (.05, 54, .20))[q]; f = body(z, head, 7, k, 1.5, .8, (-.66, 0))
+        for _ in range(int(9 + 40 * wide)): a = r.normal() * wide * .7; c, s_ = np.cos(a), np.sin(a); w = r.uniform(.010, .030); f = tear(f, -.62, a * .2, w * 1.5, w * .35, c, s_, head + few(.15, 1.05, 1.5), k=.03, w=.03, c=k)
+        for _ in range(m): d = .25 + r.random() ** .9 * 1.28; a = r.normal() * wide; s_ = few(.0045, .034, 3) * (1.15 - d * .4); c, e = np.cos(a), np.sin(a); f = tear(f, -.68 + c * d, e * d, s_, s_ * .3, c, e, s_ * r.uniform(1.5, 3 + d * 5), w=.012, c=k)
         cells.append(f)
-    for q in range(4):                                 # it runs down a wall: the body of it high up, the runs below
-        k = 8 + q; a, b, m, lo, hi = ((.46, .25, 11, .3, 1.25), (.30, .30, 7, .4, 1.3), (.60, .18, 15, .15, .9), (.22, .20, 5, .6, 1.35))[q]; f = blob(z, 0, -.55, a, b, 0, k, .4)
-        for _ in range(m): cx = r.uniform(-.85, .85) * a; l = r.uniform(lo, hi) * (1 - abs(cx) * .7); w = r.uniform(.016, .040); f = np.maximum(f, np.where((y > -.6) & (y < -.55 + l), 1 - np.abs(x - cx + wob[k][0] * .06) / (w * 1.35), -9)); f = blob(f, cx, -.55 + l, w * 1.7, w * 2.6, 0, k, .02)
-        cells.append(drops(f, 34, .25, .8, .045, k, (0, -.45)) if q < 3 else drops(f, 12, .2, .5, .04, k, (0, -.5)))
-    cells.append(drops(z, 170, .0, .95, .05, 12)); f = blob(z, 0, 0, .16, k=13, w=.3); cells.append(drops(f, 46, .1, .8, .065, 13))
+    for q in range(4):                                                          # it runs down a wall: the body of it high up, the runs below, each with a bead at its foot
+        k = 8 + q; a, b, m, lo, hi = ((.42, .20, 15, .25, 1.28), (.26, .24, 9, .3, 1.32), (.56, .15, 20, .15, .95), (.20, .17, 7, .45, 1.38))[q]; f = body(z, max(a, b) * .9, 9, k, min(1, a / b) if a < b else 1, min(1, b / a) * 1.2, (0, -.55)); f = fine(f, 90, .15, .75, .022, k, (0, -.45))
+        for _ in range(m): cx = r.uniform(-.88, .88) * a; l = few(lo, hi, 1.7) * (1 - abs(cx) * .6); w = r.uniform(.007, .019); f = tear(f, cx, -.56, w * 1.5, w * .9, r.normal() * .012, 1., l, k=.05, w=.035, c=k); f = tear(f, cx, -.56 + l - w, w * 1.7, w * 1.25, 0, 1., w * 2, k=.02, w=.035, c=k)
+        cells.append(f)
+    cells.append(fine(z, 300, .0, .95, .036, 12)); f = body(z, .11, 5, 13); cells.append(fine(rays(f, .11, 9, 13, 2.2), 130, .1, .85, .034, 13)); wet = len(cells)
     f = blob(z, -.02, .36, .40, .36, .15, 14, .10); f = blob(f, .04, .10, .38, .20, 0, 14, .08)             # a left hand: thumb to the right, fingers up
     for bx, by, tx, ty, w in ((-.30, .02, -.50, -.50, .085), (-.12, -.06, -.20, -.76, .095), (.07, -.06, .10, -.80, .097), (.25, -.01, .39, -.62, .092), (.36, .36, .74, .08, .105)):
         for u in np.linspace(.12, 1, 9): f = blob(f, bx + (tx - bx) * u, by + (ty - by) * u, w * (1.05 if u > .9 else .92), None, 0, 14, .035)
-    f = np.where(noise(34, 700) + noise(80, 701) * .7 > .27, np.minimum(f, -.02), f); cells.append(f)
-    f = z                                              # dragged
-    for i in range(5): cx = -.42 + i * .2; e = np.clip((x + .85) / 1.7, 0, 1); c = cx + .16 * np.sin(e * 2.2 + i * .3); f = np.maximum(f, np.where(np.abs(x) < .88 - .07 * abs(i - 2), 1 - np.abs(y - c + wob[15][1] * .05) / (.088 * (1 - e * .72)) - (noise(47, 300 + i) + .12) * e * 1.5, -9))
-    cells.append(blob(f, -.76, 0, .2, .46, 0, 15, .2)); out = np.zeros((n * 4, n * 4))
+    f = np.where(noise(34, 700) + noise(80, 701) * .7 > .27, np.minimum(f, -.02), f); hands = [f]
+    f = z                                                                       # dragged: it lies in lines, ragged at both ends, some of which give out early
+    for i in range(74): cy = r.normal() * .21; e = 1 - min(1, abs(cy) / .62); a = -.86 + (1 - e) * .5 * r.random() + r.random() ** 2 * .45; l = r.uniform(.25, 1.55) * (.35 + .65 * e); w = r.uniform(.005, .028); f = tear(f, a, cy, w * 1.1, w * .2, np.cos(cy * .15), np.sin(cy * .15), min(l, .9 - a), k=.02, w=.06, c=15)
+    hands.append(np.where(noise(60, 900) * (x + 1) * .5 + noise(130, 901) * (x + .9) * .4 > .13, np.minimum(f, -.02), f))
+    cells += hands; out = np.zeros((n * 4, n * 4))
     for i, f in enumerate(cells):
-        edge = np.clip(.25 + f * 5.5, 0, .5); thick = np.clip(f * 1.5 + noise(23, 500 + i) * .45 + noise(9, 520 + i) * .35, 0, 1); a = edge + (edge >= .5) * thick * .5; rim = np.clip((1 - np.maximum(np.abs(x), np.abs(y))) * 14, 0, 1); out[i // 4 * n:(i // 4 + 1) * n, i % 4 * n:(i % 4 + 1) * n] = a * rim
+        level = noise(7, 520 + i) * .30 + noise(19, 500 + i) * .10
+        if i < wet or i == 15: edge = np.clip(.25 + f / .0135 * .25, 0, .5); thick = np.clip((1 - np.exp(-np.maximum(f, 0) / .030)) * (.80 + level), 0, 1)   # the edge stands up steeply, and then it lies level
+        else: edge = np.clip(.25 + f * 5.5, 0, .5); thick = np.clip(f * 1.5 + level * 1.5, 0, 1)
+        a = edge + (edge >= .5) * thick * .5; rim = np.clip((1 - np.maximum(np.abs(x), np.abs(y))) * 14, 0, 1); out[i // 4 * n:(i // 4 + 1) * n, i % 4 * n:(i % 4 + 1) * n] = a * rim
     return shape(out)
 def gore():
     """Where blood shows first on fur and skin, and where last. It repeats, and every brightness covers the same amount."""
     n = 512; r = np.random.default_rng(77); a = np.zeros((n, n))
     for f, w in ((4, 1.), (9, .8), (19, .5), (43, .32), (97, .20)): q = r.random((f, f)); im = Image.fromarray((np.tile(q, (3, 3)) * 255).astype('u1')).resize((n * 3, n * 3), Image.BICUBIC); a += (np.asarray(im)[n:2 * n, n:2 * n] / 255.0 - .5) * w
     y, x = np.mgrid[0:n, 0:n]
-    for _ in range(130): cx, cy = r.random(2) * n; s_ = 3 + r.random() ** 2 * 17; dx, dy = (x - cx + n / 2) % n - n / 2, (y - cy + n / 2) % n - n / 2; a = np.maximum(a, a + 1.3 * np.clip(1.15 - np.hypot(dx, dy) / s_, 0, .6))
+    for _ in range(420): cx, cy = r.random(2) * n; s_ = 1.6 + r.random() ** 5 * 13; t = r.normal() * .5; dx, dy = (x - cx + n / 2) % n - n / 2, (y - cy + n / 2) % n - n / 2; u, v = dx * np.cos(t) - dy * np.sin(t), dx * np.sin(t) + dy * np.cos(t); a = np.maximum(a, a + 1.5 * np.clip(1.15 - np.hypot(u, v / np.where(v > 0, 1 + r.random() * 2.4, 1)) / s_, 0, .6))   # specks, some of which have started to run
     o = np.argsort(np.argsort(a, axis=None)).reshape(n, n) / (n * n - 1.0); return Image.fromarray(np.dstack([np.round(o * 255).astype('u1')] * 3), 'RGB')
 def flow():
     """Blood running down, as seen from straight on. It repeats. Red: how thick it is, with every value covering the same area. Green, blue: which way its surface leans, to the side and down."""
@@ -220,7 +235,7 @@ def materials():
         air = L.a(g['o'], 'u1', g['nx'] * g['nz'] * len(g['ys']) * 18).reshape(len(g['ys']), g['nz'], g['nx'], 18)[..., 6:9] / 255.0; st = g['step']
         for i, w in enumerate(h['water']):
             box = air[:3, int(w['z0'] / st):max(int(w['z0'] / st) + 1, int(w['z1'] / st)), int(w['x0'] / st):max(int(w['x0'] / st) + 1, int(w['x1'] / st))].reshape(3, -1, 3); own = max(((q ** 2).mean(0) for q in box), key=sum) * h['lmScale']; light = own if own.sum() > .02 else light      # each water has the light of its own room
-            s, d, a, b, c, f = look.get((k, w['kind']), ('2c746a', '0a3f3b', .7, .62, .75, .35)); r['water'][k, i] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}{i + 1}.mat', shader('Water'), floats=dict(_Waves=a, _Murk=b, _Dance=c, _Foam=f), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light)))
+            s, d, a, b, c, f = look.get((k, w['kind']), ('2c746a', '0a3f3b', .7, .40, .85, .35)); r['water'][k, i] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}{i + 1}.mat', shader('Water'), floats=dict(_Waves=a, _Murk=b, _Dance=c, _Foam=f), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light)))
     return r
 def physics():
     """PhysicsMaterials for the few things that move by themselves."""

@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.1". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.2". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -149,7 +149,7 @@ There are no powers on buttons. Everything is done with your hands, and nothing 
 | Slam | drive whoever you hold into the floor or a wall | R while holding them |
 | Punch | shut the hand first (or hold the trigger), then hit | R |
 | Push | hit with an open hand | |
-| The Skulk's blade | reach over a shoulder and squeeze, then swing. Open the hand to put it away | T |
+| The Skulk's blade | reach over a shoulder and squeeze, then swing. Push it point first to stab. Open the hand to put it away | T, and Y to stab |
 | The Goliath's hook | hold the trigger, swing, let go. Then pull your arm back to drag them in. If it is stuck in a wall, you fly there | T |
 | Disguise (Shapeshifter only) | press the right stick | G |
 
@@ -171,7 +171,9 @@ Where your hands take hold decides how it ends, and the other hand can still cha
 | one arm | that arm comes off |
 | both arms | both come off |
 | the waist, or chest and waist | the body parts across the middle |
-| the chest with both hands | it splits from top to bottom |
+| the front of the chest with both hands | the chest tears open and shows the ribs, the lungs, the heart and the guts. The heart can come out |
+| the back with both hands | it splits from top to bottom |
+| the Skulk's sword | thrust it point first and it goes through. Pull it back out, or lift them off the ground with it |
 
 After about a second, **pull your hands apart** to tear. What you tore off stays in your hand.
 

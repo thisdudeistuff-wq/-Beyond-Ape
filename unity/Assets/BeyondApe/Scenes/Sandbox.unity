@@ -34232,6 +34232,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1565103876214808752}
+  - component: {fileID: 1566988562726510414}
   m_Layer: 0
   m_Name: Water
   m_TagString: Untagged
@@ -34256,6 +34257,22 @@ Transform:
   - {fileID: 3829463058785213755}
   m_Father: {fileID: 4001991452711612961}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1566988562726510414
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4260716214397974362}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4463a43af881ad1cd13d27ef81f9f5a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  rooms: {fileID: 4900000, guid: f3089dd72e12d6a4e60238461f259d7d, type: 3}
+  sheets:
+  - {fileID: 1953147845999220233}
+  - {fileID: 4311893534550597322}
 --- !u!1 &4388267621315266072
 GameObject:
   m_ObjectHideFlags: 0

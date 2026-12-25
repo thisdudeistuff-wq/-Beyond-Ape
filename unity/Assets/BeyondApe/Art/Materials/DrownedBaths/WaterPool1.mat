@@ -25,9 +25,9 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _Dance: 0.75
+    - _Dance: 0.85
     - _Foam: 0.35
-    - _Murk: 0.62
+    - _Murk: 0.4
     - _Waves: 0.7
     m_Colors:
     - _Deep: {r: 0.03921569, g: 0.2470588, b: 0.2313726, a: 1}

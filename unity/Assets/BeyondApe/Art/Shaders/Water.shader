@@ -30,6 +30,26 @@ Shader "Beyond Ape/Water"
                 half4 _Shallow, _Deep, _RoomLight; half _Waves, _Murk, _Dance, _Foam;
             CBUFFER_END
             float4 _Splash[8]; // x, z, age in seconds, strength
+            // ---- rays (see WaterMirror.cs): how far it is to the nearest wall, the apes and monsters nearby, and what the room looks like from over the middle of this pool
+            float4 _EchoBody[12], _EchoTone[12]; TEXTURECUBE(_PoolView); SAMPLER(sampler_PoolView); float4 _PoolView_HDR, _PoolAt;
+            /// Follow one ray from the water until it meets something, and bring back the light from there.
+            float3 Traced(float3 o, float3 d)
+            {
+                if (_PoolAt.w < 0.5 || _EchoCount.y < 0.5) return Reflection(d, 0.08); // no picture yet
+                float t = 0.10, gone = 0.0, last = 0.0; int jumps = (int)_EchoCount.y;
+                [loop] for (int k = 0; k < jumps; k++)
+                {
+                    float3 u = (o + d * t - _EchoLow.xyz) * _EchoSize.xyz; if (any(abs(u - 0.5) > 0.5)) { gone = 1.0; break; } // out over the edge: open sky
+                    float s = SAMPLE_TEXTURE3D_LOD(_EchoMap, sampler_EchoMap, u, 0).r * _EchoLow.w; last = s; if (s < 0.13) break; t += max(s * 0.96, 0.09 + t * _EchoCount.z);
+                }
+                t = lerp(t + last * step(0.13, last), 90.0, gone); float3 hit = o + d * t - _PoolAt.xyz; half4 e = SAMPLE_TEXTURECUBE_LOD(_PoolView, sampler_PoolView, hit, min(0.4 + t * 0.09, 1.8)); float3 c = DecodeHDREnvironment(e, _PoolView_HDR);
+                int bodies = (int)_EchoCount.x; [loop] for (int j = 0; j < bodies; j++)
+                {
+                    float3 q = _EchoBody[j].xyz - o; float r = _EchoBody[j].w, b = dot(q, d), h = r * r - dot(q, q) + b * b; if (h <= 0.0 || b < 0.0 || b > t + r) continue;
+                    float3 n = (d * (b - sqrt(h)) - q) / r; c = lerp(c, _EchoTone[j].rgb * (0.75 + 0.55 * n.y), smoothstep(0.0, 0.35, h / (r * r))); // fur has a soft edge
+                }
+                return c;
+            }
             struct In { float4 positionOS : POSITION; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Out { float4 positionCS : SV_POSITION; float4 positionWS : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
             Out Vert(In v)
@@ -51,8 +71,11 @@ Shader "Beyond Ape/Water"
                     float4 s = _Splash[k]; if (s.w <= 0.0) continue;
                     float2 r = p - s.xy; float d = length(r), x = (d - s.z * 1.6) * 2.4; g += r / max(d, 0.05) * cos(d * 16.0 - s.z * 26.0) * exp(-x * x) * exp(-s.z * 1.4) * s.w * 0.55;
                 }
-                float3 n = normalize(float3(-g.x, 1.0, -g.y)), V = normalize(GetCameraPositionWS() - W); bool under = V.y < 0.0; if (under) n = -n;
-                float nv = saturate(dot(n, V)), F = saturate((0.02 + 0.98 * pow(1.0 - nv, 5.0)) * 1.1); float3 env = Reflection(reflect(-V, n), 0.08); env /= 1.0 + 1.2 * dot(env, float3(0.3, 0.59, 0.11)); float3 room = _RoomLight.rgb; float3 c; float a;
+                float away = distance(GetCameraPositionWS(), W); float3 n = normalize(float3(-g.x, 1.0, -g.y)), V = (GetCameraPositionWS() - W) / max(away, 0.01); bool under = V.y < 0.0; if (under) n = -n;
+                float nv = saturate(dot(n, V)), F = saturate((0.03 + 0.97 * pow(1.0 - nv, 5.0)) * 1.15); float3 env;
+                if (under) env = Reflection(reflect(-V, n), 0.08);
+                else { float calm = 1.0 / (1.0 + away * 0.10); float3 m = reflect(-V, normalize(float3(-g.x * calm, 1.0, -g.y * calm))); m.y = max(m.y, 0.015); env = Traced(W, normalize(m)); } // far off, the small waves even out
+                float bright = dot(env, float3(0.3, 0.59, 0.11)); env *= lerp(0.80, 1.9, saturate(bright * 1.8)) / (1.0 + 0.9 * bright); float3 room = _RoomLight.rgb; float3 c; float a;
                 if (under)
                 {
                     float window = smoothstep(0.60, 0.74, nv); c = lerp(lerp(_Deep.rgb, _Shallow.rgb, 0.35) * room, env + _Shallow.rgb * room * 0.35, window); a = lerp(0.97, 0.62, window); // the world above, seen through a round window

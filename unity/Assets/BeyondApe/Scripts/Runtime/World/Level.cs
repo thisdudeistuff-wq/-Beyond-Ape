@@ -28,6 +28,7 @@ namespace BeyondApe
 
         public LevelFile File { get; private set; }
         public LevelNav Nav { get; private set; }
+        private ReflectionCapture shine;
         public Zone Here { get; private set; }
         public event System.Action<Zone> ZoneChanged;
 
@@ -100,7 +101,7 @@ namespace BeyondApe
         /// <summary>Follow the player's head: rooms, air, lights and what is worth drawing.</summary>
         public void Follow(Vector3 head, float dt)
         {
-            float t = Time.time; int id = Nav.ZoneAt(head);
+            float t = Time.time; int id = Nav.ZoneAt(head); if (!shine && probe) shine = probe.GetComponent<ReflectionCapture>(); if (shine && !lobby) shine.Follow(head);
             if (id != Here.id) foreach (Zone z in zones) if (z.id == id) { Here = z; ZoneChanged?.Invoke(z); break; }
             for (int i = 0; i < Zones; i++)
             {
@@ -126,12 +127,14 @@ namespace BeyondApe
         /// <summary>Extra brightness for eyes that are used to the dark.</summary>
         public static float Sight;
         private static readonly float[] Speck = { 0.022f, 0.014f, 0 }; private const float Across = 44; private Bounds[] boxes; private float[] big; private bool[] small; private int tier = -1;
+        /// <summary>While the pools have their picture taken, from places where nobody stands, the whole map is there.</summary>
+        public static bool ShowAll;
         /// <summary>Draw what can be seen from this square. On standalone headsets, leave out what would only be a speck; anything that glows always stays. At the lowest detail, loose furniture on the far side of a park is left to the fog.</summary>
         private void Cull(Vector3 head)
         {
-            int c = File.Cell(head); if (c == cell && tier == Quality.Level) return; cell = c; tier = Quality.Level; float k = Speck[Mathf.Clamp(tier, 0, 2)]; k *= k; float far = tier == 0 ? Across * Across : float.PositiveInfinity;
+            int c = ShowAll ? -9 : File.Cell(head); if (c == cell && tier == Quality.Level) return; cell = c; tier = Quality.Level; float k = Speck[Mathf.Clamp(tier, 0, 2)]; k *= k; float far = tier == 0 ? Across * Across : float.PositiveInfinity;
             if (boxes == null) { boxes = new Bounds[pieces.Length]; big = new float[pieces.Length]; small = new bool[pieces.Length]; for (int i = 0; i < pieces.Length; i++) { boxes[i] = pieces[i].bounds; Material m = pieces[i].sharedMaterial; small[i] = m && squares[i] >= 0 && squares[i] < 65536 && m.name.StartsWith("Props", System.StringComparison.Ordinal); big[i] = m && m.shader && m.shader.name.EndsWith("World") ? boxes[i].extents.sqrMagnitude : float.PositiveInfinity; } }
-            for (int i = 0; i < pieces.Length; i++) { bool on = squares[i] < 0 || File.Visible(c, squares[i]); if (on) { float d = Off(boxes[i], head); on = big[i] >= k * d && (!small[i] || d < far); } if (pieces[i].forceRenderingOff == on) pieces[i].forceRenderingOff = !on; }
+            for (int i = 0; i < pieces.Length; i++) { bool on = c == -9 || squares[i] < 0 || File.Visible(c, squares[i]); if (on && c != -9) { float d = Off(boxes[i], head); on = big[i] >= k * d && (!small[i] || d < far); } if (pieces[i].forceRenderingOff == on) pieces[i].forceRenderingOff = !on; }
         }
 
         /// <summary>How far a point is outside a box, squared.</summary>

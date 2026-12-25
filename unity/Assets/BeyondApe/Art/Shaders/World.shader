@@ -89,8 +89,9 @@ Shader "Beyond Ape/World"
                     half3 rot = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.xz * 0.29 + 0.37).rgb; float soak = mc.r * 0.55 + rot.r * 0.55, patch0 = smoothstep(0.36, 0.47, soak), rim0 = saturate(1.0 - abs(soak - 0.40) * 32.0), deep0 = smoothstep(0.62, 0.70, soak);
                     s.albedo *= lerp(1.0, float3(0.55, 0.46, 0.34), patch0 * _Decay) * (1.0 - (0.34 * rim0 + 0.45 * deep0) * _Decay); s.rough = clamp(s.rough - 0.12 * deep0 * _Decay, 0.05, 1.0);
                 }
-                // Standing water: dark round the edge, flat and shining in the middle.
-                if (_Wet > 0.0 && N.y > 0.6) { float damp = smoothstep(0.02, 0.30, mc.r) * _Wet, pool = smoothstep(0.26, 0.50, mc.r + (mask.r - 0.8) * 0.25) * _Wet; s.albedo *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pool); s.rough = lerp(s.rough * (1.0 - 0.25 * damp), 0.06, pool * 0.95); s.n = normalize(lerp(s.n, N, pool * 0.93)); s.ao = lerp(s.ao, 1.0, pool); }
+                // Standing water: damp round the edge, then a clean line, and flat and shining inside it. It follows its reflection to the walls of this room.
+                float still = 0.0; float3 look = reflect(-s.V, s.n);
+                if (_Wet > 0.0 && N.y > 0.6) { float edge = lerp(0.12, 0.02, saturate(_Wet * 1.6 - 0.5)), damp = smoothstep(0.02, 0.32, mc.r) * _Wet, pool = smoothstep(0.37 - edge, 0.37 + edge, mc.r + (mask.r - 0.8) * 0.22) * _Wet; s.albedo *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pool); s.rough = lerp(s.rough * (1.0 - 0.25 * damp), 0.06, pool * 0.95); s.n = normalize(lerp(s.n, N, pool * 0.93)); s.ao = lerp(s.ao, 1.0, pool); look = reflect(-s.V, s.n); still = saturate(pool * 1.7 - 0.5); if (still > 0.02) look = Bent(W, look); }
                 float3 irr, D; float directional;
             #if defined(_VERTEXLIT)
                 const float3 up = float3(0.18, 0.95, 0.22); irr = i.baked.rgb * i.baked.rgb * _LightScale * (0.78 + 0.22 * clamp(1.0 + 2.2 * (dot(s.n, up) - dot(N, up)), 0.0, 2.0)); D = up; directional = 0.25;
@@ -100,7 +101,7 @@ Shader "Beyond Ape/World"
                 float3 w = max(float3(dot(tn, B0), dot(tn, B1), dot(tn, B2)), 0.0); w *= w; w /= max(w.x + w.y + w.z, 1e-3); irr = lm * clamp(dot(r, w) / mean, 0.0, 2.4);
                 float3 dt = B0 * r.x + B1 * r.y + B2 * r.z; directional = saturate((max(r.x, max(r.y, r.z)) - min(r.x, min(r.y, r.z))) / (mean * 1.6)); dt = normalize(dt + float3(0, 0, 0.02)); D = normalize(T * dt.x + B * dt.y + N * dt.z);
             #endif
-                return Finish(Shade(s, irr * i.power * Gloom(W) + _Night.rgb * (0.75 + 0.25 * s.n.y), D, directional, W), 1, W, i.positionCS);
+                return Finish(ShadeWith(s, irr * i.power * Gloom(W) + _Night.rgb * (0.75 + 0.25 * s.n.y), D, directional, W, look, still), 1, W, i.positionCS);
             }
             ENDHLSL
         }

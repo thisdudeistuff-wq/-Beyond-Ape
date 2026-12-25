@@ -4,8 +4,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); Z = np.load(f'{HERE}/chars/torn.npz'); ARMS = ['arml', 'armr']
 # piece: (outside parts, cut faces, bone it is moved by, which soak channel)
 PIECES = dict(Whole=(['head', *ARMS, 'torso'], [], 'chest', ()), Head=(['head'], ['neck+'], 'head', (0,)), ArmL=(['arml'], ['arml+'], 'foreL', (1,)), ArmR=(['armr'], ['armr+'], 'foreR', (1,)), Upper=(['head', *ARMS, 'upper'], ['waist-'], 'chest', (2,)), Lower=(['lower'], ['waist+'], 'belly', (2,)),
-    Left=(['left', 'arml'], ['split+'], 'chest', (3,)), Right=(['right', 'armr', 'head'], ['split-'], 'chest', (3,)), NoHead=([*ARMS, 'torso'], ['neck-'], 'chest', (0,)), NoArmL=(['head', 'armr', 'torso'], ['arml-'], 'chest', (1,)), NoArmR=(['head', 'arml', 'torso'], ['armr-'], 'chest', (1,)), NoArms=(['head', 'torso'], ['arml-', 'armr-'], 'chest', (1,)))
-ORDER = ['Whole', 'Head', 'ArmL', 'ArmR', 'Upper', 'Lower', 'Left', 'Right', 'NoHead', 'NoArmL', 'NoArmR', 'NoArms']       # as in Takedown.cs
+    Left=(['left', 'arml'], ['split+'], 'chest', (3,)), Right=(['right', 'armr', 'head'], ['split-'], 'chest', (3,)), NoHead=([*ARMS, 'torso'], ['neck-'], 'chest', (0,)), NoArmL=(['head', 'armr', 'torso'], ['arml-'], 'chest', (1,)), NoArmR=(['head', 'arml', 'torso'], ['armr-'], 'chest', (1,)), NoArms=(['head', 'torso'], ['arml-', 'armr-'], 'chest', (1,)), Opened=(['head', *ARMS, 'gaped'], ['open-'], 'chest', (3,)), Pierced=(['head', *ARMS, 'torso'], [], 'chest', ()))
+ORDER = ['Whole', 'Head', 'ArmL', 'ArmR', 'Upper', 'Lower', 'Left', 'Right', 'NoHead', 'NoArmL', 'NoArmR', 'NoArms', 'Opened', 'Pierced']       # as in Takedown.cs
+HINGE = dict(flapl=np.array([-.088, -.26, .050]), flapr=np.array([.088, -.26, .050]), heart=np.array([.008, -.232, .002]), gash=np.zeros(3))    # what turns, beats or is stuck on, and about which point (in Unity's space)
 def V(*a): return np.array(a, 'f8')
 def rot(ax, deg): a = np.radians(deg); u = np.array(ax, 'f8') / np.linalg.norm(ax); K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
 X, Y, ZZ = (lambda d: rot((1, 0, 0), d)), (lambda d: rot((0, 1, 0), d)), (lambda d: rot((0, 0, 1), d))
@@ -38,6 +39,8 @@ def settle(b, name):
     # arms: hand (sideways, up from the floor, along the body from the chest) | elbow | fingers | palm | curl. Lying on the back the head points to +Z, face down to -Z.
     if name == 'Whole': root = X(86) @ Y(9); head(Y(24) @ X(4), Y(30) @ ZZ(-6)); arms = dict(L=((-.50, FLAT, .22), (-.4, .5, -.6), (-.7, 0, .7), (0, 1, 0), 34), R=((.42, FLAT, -.34), (.8, .4, 0), (.5, 0, -.8), (0, -1, 0), 22)); L[1] = X(-7)
     elif name == 'NoHead': root = X(-84) @ Y(-8); arms = dict(L=((-.38, FLAT, -.44), (-.8, .4, .3), (-.2, 0, -1), (0, -1, 0), 16), R=((.46, FLAT, .24), (.8, .4, 0), (.5, 0, .85), (0, 1, 0), 36)); L[1] = X(8)
+    elif name == 'Opened': root = X(-84) @ Y(5); head(Y(16) @ X(6), Y(34) @ ZZ(8), 20); arms = dict(L=((-.50, FLAT, .12), (-.5, .4, -.6), (-.8, 0, .5), (0, 1, 0), 38), R=((.44, FLAT, -.36), (.8, .4, .2), (.3, 0, -1), (0, 1, 0), 30)); L[1] = X(5)
+    elif name == 'Pierced': root = X(80) @ Y(-24); head(Y(-22) @ X(6), Y(-34), 16); arms = dict(L=((-.34, FLAT, -.42), (-.8, .4, .2), (-.3, 0, -1), (0, 1, 0), 32), R=((.50, FLAT, .20), (.4, .5, -.6), (.8, 0, .6), (0, 1, 0), 26)); L[1] = X(-8)
     elif name == 'NoArmL': root = X(82) @ Y(-16); head(Y(-20), Y(-34) @ X(6)); arms = dict(R=((.50, FLAT, .18), (.3, .5, -.7), (.8, 0, .5), (0, 1, 0), 38)); L[1] = X(-9)
     elif name == 'NoArmR': root = X(-80) @ Y(14); head(Y(26) @ X(8), Y(36)); arms = dict(L=((-.44, FLAT, -.38), (-.8, .4, .2), (-.3, 0, -1), (0, -1, 0), 14)); L[1] = X(6)
     elif name == 'NoArms': root = X(84) @ Y(-5); head(Y(-16) @ X(8), Y(-26)); L[1] = X(-12)

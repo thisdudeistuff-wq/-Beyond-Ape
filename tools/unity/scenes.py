@@ -2,7 +2,7 @@
 import sys
 import prefabs as PF
 from prefabs import *
-import levels as LV
+import levels as LV, echo
 def settings(f):
     """Lighting is baked into textures the shaders read, so Unity's own ambient light, sky and fog are off."""
     return ('--- !u!29 &1\nOcclusionCullingSettings:\n  m_ObjectHideFlags: 0\n  serializedVersion: 2\n  m_OcclusionBakeSettings:\n    smallestOccluder: 5\n    smallestHole: 0.25\n    backfaceThreshold: 100\n  m_SceneGUID: 00000000000000000000000000000000\n  m_OcclusionCullingData: {fileID: 0}\n'
@@ -37,14 +37,15 @@ def world(name):
     q = r.node('Collision'); P = PF.A.pc['physics']
     for su, clear, mesh in cols: n = q.node(LV.SURFACES[su] + (' See-through' if clear else ''), layer=CLEAR if clear else WORLD); n.comp('MeshCollider', m_Mesh=mesh, m_Material=P['Bouncy'] if su == 10 else None); n.comp('SurfaceTag', surface=su)
     if h['water']:
-        q = r.node('Water'); low = float(L.col()[0][:, 1].min())
+        q = r.node('Water'); low = float(L.col()[0][:, 1].min()); sheets = []
         for i, w in enumerate(h['water']):
             sx, sz = w['x1'] - w['x0'], w['z1'] - w['z0']; n = solid(q, f'{w["kind"].title()} {i + 1}', PF.A.sh['water'][name, i], PF.A.mt['water'][name, i], pos=((w['x0'] + w['x1']) / 2, w['y'], L.D - (w['z0'] + w['z1']) / 2), shadow=0, layer=4); d = max(.3, w['y'] - low)
-            n.comp('BoxCollider', m_IsTrigger=1, m_Center=V((0, -d / 2, 0)), m_Size=V((sx, d, sz))); n.comp('WaterVolume', surface=n.r); pieces.append(n.r); squares.append(-1)
+            n.comp('BoxCollider', m_IsTrigger=1, m_Center=V((0, -d / 2, 0)), m_Size=V((sx, d, sz))); n.comp('WaterVolume', surface=n.r); pieces.append(n.r); squares.append(-1); sheets.append(n.r)
+        e = f'{BASE}/Levels/{U}Echo.bytes'; write(e, echo.field(name)); meta_text(e); q.comp('WaterMirror', rooms=Ref(4900000, guid(e), 3), sheets=sheets)
     if h.get('outside'): s = solid(r, 'Night Sky', PF.A.sh['sky'], PF.A.mt['sky'], pos=(L.W / 2, 0, L.D / 2), shadow=0, layer=WORLD); s.r.set(m_DynamicOccludee=0); pieces.append(s.r); squares.append(-1)
     k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
     Z = [dict(id=int(i), name=z['name'], fog=z['fog'], fogColor=tuple(z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
-    r.comp('Level', lobby=name == 'lobby', map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.050, .070, .105, 1)).get(name, (0, 0, 0, 0)), mist=dict(yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
+    r.comp('Level', lobby=name == 'lobby', map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.090, .125, .180, 1)).get(name, (0, 0, 0, 0)), mist=dict(yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
 
 def horror(name, o):
     L, r = world(name); m = L.h['markers']['exit'][0]; dx, dz, _ = m['door']; p = L.pos((dx, m['pos'][1], dz)); e = L.pos(m['pos']); d = np.array(p) - np.array(e); turn = np.arctan2(-d[0], -d[2]); d = np.round(turn / (np.pi / 2)) * np.pi / 2

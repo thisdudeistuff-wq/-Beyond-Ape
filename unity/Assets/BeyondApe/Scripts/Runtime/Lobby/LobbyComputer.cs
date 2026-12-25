@@ -42,7 +42,7 @@ namespace BeyondApe
 
         private void Focus() { if (Focused || PlayerRig.Instance.InHeadset) return; Focused = true; if (told) return; told = true; App.Say("Typing on the computer. Click anywhere else to move again."); }
         /// <summary>A key went down, however it was pressed.</summary>
-        public void Press(string id) { int i = Array.FindIndex(keys, k => k.id == id); if (i >= 0) hit[i] = Time.time; Sound.Play("key", deck.position, 0.6f); Focus(); typing.Press(id); }
+        public void Press(string id) { int i = Array.FindIndex(keys, k => k.id == id); if (i >= 0) hit[i] = Time.time; Vector3 at = i >= 0 ? deck.TransformPoint(new Vector3(keys[i].at.x, 0, keys[i].at.y)) : deck.position; float r = 0.96f + UnityEngine.Random.value * 0.08f; if (id == "SPACE") Sound.Play("key_space", at, 0.8f, r); else if (id == "ENTER" || id == "DELETE" || id == "CLEAR") Sound.Play("key_enter", at, 0.8f, r); else Sound.Play("key", at, 0.8f, r); Focus(); typing.Press(id); }
         private bool Listening => !far && (PlayerRig.Instance.InHeadset || Focused);
         private void Typed(char c) { if (!Listening) return; c = char.ToUpperInvariant(c); if (c == ' ') Press("SPACE"); else if (c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-') Press(c.ToString()); }
 

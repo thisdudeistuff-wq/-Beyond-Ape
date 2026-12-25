@@ -16,7 +16,7 @@ namespace BeyondApe
         private const float Takes = 0.7f;
         private readonly List<int> pools = new List<int>(); private float ask = -9, born, poolAt, warm, felt = -1, hummed; private bool poured; private Loop buzz; private string who = "them"; private int seat;
         // How wide the blood under each piece gets, in metres.
-        private static readonly float[] Wide = { 1.1f, 0.55f, 0.5f, 0.5f, 1.7f, 1.2f, 1.4f, 1.8f, 1.7f, 1.4f, 1.4f, 1.6f };
+        private static readonly float[] Wide = { 1.1f, 0.55f, 0.5f, 0.5f, 1.7f, 1.2f, 1.4f, 1.8f, 1.7f, 1.4f, 1.4f, 1.6f, 1.9f, 1.2f };
 
         protected override void Begin()
         {

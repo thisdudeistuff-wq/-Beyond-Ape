@@ -64,13 +64,13 @@ namespace BeyondApe.Core
         {
             Toss f = p.toss; GamePlayer by = Thrower(p); if (f.speed > 6) Rams(f.at, 0.5f, by); float harm = f.speed < Toss.Hurts ? 0 : Mathf.Lerp(50, Whole, Mathf.InverseLerp(Toss.Hurts, Toss.Deadly, f.speed)); if (p.dragged) harm = Mathf.Min(harm, 12); p.dragged = false; if (harm > 0) { p.health = Mathf.Max(0, p.health - harm); p.hurtAt = Time; } bool kills = p.status == PlayerState.Dying || p.health <= 0; int far = Mathf.RoundToInt(f.Far); if (far >= 8) Praise(by, Feat.Throw, far, f.at, far * 2); MakeNoise(f.at, Mathf.Clamp(f.speed * 0.14f, 0.3f, 1.4f), 0, NoiseKind.Machine);
             if (!kills) { p.toss = null; p.thrower = null; p.sender = 0; p.status = PlayerState.Alive; p.safeUntil = Time + 0.25f; p.shakenUntil = Time + 0.6f + Mathf.Clamp01(f.speed / Toss.Deadly); host.Landed(p.pid, f.speed, Mathf.CeilToInt(p.health)); return; }
-            p.status = PlayerState.Dying; p.gripL = p.gripR = Grip.None; p.end = f.speed < Toss.Bursts ? Takedown.Slam : (Takedown)(1 + Rand.Range(Takedowns.Count - 2)); Praise(by, Feat.Splat, Mathf.RoundToInt(f.speed), f.at, 10 + Mathf.RoundToInt(f.speed)); Tear(p);
+            p.status = PlayerState.Dying; p.gripL = p.gripR = Grip.None; p.end = f.speed < Toss.Bursts ? Takedown.Slam : (Takedown)(1 + Rand.Range((int)Takedown.Waist)); Praise(by, Feat.Splat, Mathf.RoundToInt(f.speed), f.at, 10 + Mathf.RoundToInt(f.speed)); Tear(p);
         }
         /// <summary>The end of somebody, by nobody in particular: a machine, or whoever runs a test.</summary>
         public void Finish(int pid, Takedown? how = null, Vector3? where = null)
         {
             if (!players.TryGetValue(pid, out GamePlayer p) || p.status > PlayerState.Dying || p.status == PlayerState.Dying && p.tornAt > 0) return; if (p.beast) { host.Cue(Fx.Smack, p.prey.head); LetVictimGo(p.body); Reel(p, HookMiss); p.body.Stun(); return; } if (p.heldBy != null) { if (p.heldBy is Beast b) b.Loose(); else p.heldBy.Stun(); p.heldBy = null; }
-            LetGo(pid); p.gripL = p.gripR = Grip.None; p.end = how ?? (Takedown)Rand.Range(Takedowns.Count); p.status = PlayerState.Dying; p.toss = null; p.tornAt = 0; p.sender = 0; if (where.HasValue) p.prey.head = where.Value; Tear(p); Die(p);
+            LetGo(pid); p.gripL = p.gripR = Grip.None; p.end = how ?? Takedowns.Any(Rand); p.status = PlayerState.Dying; p.toss = null; p.tornAt = 0; p.sender = 0; if (where.HasValue) p.prey.head = where.Value; Tear(p); Die(p);
         }
         /// <summary>Tell somebody they did something well, and remember it for the end of the round.</summary>
         private void Praise(GamePlayer p, Feat what, int n, Vector3 at, int points) { if (p == null || !players.ContainsKey(p.pid)) return; p.style += points; host.Cue(Fx.Feat, at, (int)what * 256 + Mathf.Clamp(n, 0, 255), 0, p.pid, p.pid); }

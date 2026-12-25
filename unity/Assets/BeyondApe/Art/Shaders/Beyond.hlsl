@@ -99,8 +99,22 @@ float3 Fresnel(float3 f0, float vh) { return f0 + (1.0 - f0) * exp2((-5.55473 * 
 float Ggx(float a2, float nl, float nv, float nh) { float d = nh * nh * (a2 - 1.0) + 1.0; float k = 0.5 / max(lerp(2.0 * nl * nv, nl + nv, sqrt(a2)), 1e-3); return a2 / (PI * d * d) * k; }
 
 struct Surf { float3 albedo; float metal; float rough; float ao; float3 emission; float3 N; float3 n; float3 V; float rim; };
-/// Baked light from one dominant direction, room reflections and torches on one surface.
-float3 Shade(Surf s, float3 irr, float3 bakedDir, float directional, float3 positionWS)
+// How far it is to the nearest wall, for every spot in the map (see WaterMirror.cs), and where the picture of the surroundings was taken.
+TEXTURE3D(_EchoMap); SAMPLER(sampler_EchoMap); float4 _EchoLow, _EchoSize, _EchoCount, _ShineAt;
+/// Which way to look in the picture of the surroundings for what a puddle shows: follow the ray to the wall it meets, then look at that spot from where the picture was taken.
+float3 Bent(float3 o, float3 d)
+{
+    d.y = max(d.y, 0.02); if (_EchoCount.y < 0.5 || _ShineAt.w < 0.5 || _ProbeCapture > 0.5) return d;
+    float t = 0.10; int jumps = (int)_EchoCount.y;
+    [loop] for (int i = 0; i < jumps; i++)
+    {
+        float3 u = (o + d * t - _EchoLow.xyz) * _EchoSize.xyz; if (any(abs(u - 0.5) > 0.5)) return d;
+        float s = SAMPLE_TEXTURE3D_LOD(_EchoMap, sampler_EchoMap, u, 0).r * _EchoLow.w; if (s < 0.13) break; t += max(s * 0.96, 0.09 + t * _EchoCount.z);
+    }
+    return o + d * t - _ShineAt.xyz;
+}
+/// Baked light from one dominant direction, room reflections and torches on one surface. `look` is where its reflection comes from, `still` how much of it is standing water.
+float3 ShadeWith(Surf s, float3 irr, float3 bakedDir, float directional, float3 positionWS, float3 look, float still)
 {
     float lum = dot(irr, float3(0.3, 0.59, 0.11)); float3 dif = s.albedo * (1.0 - s.metal), f0 = lerp(0.04, s.albedo, s.metal); float nv = max(dot(s.n, s.V), 1e-3), a = s.rough * s.rough, a2 = max(a * a, 1e-3);
     // Widen highlights where the normal map changes faster than the pixels: no sparkle on wet floors.
@@ -109,8 +123,8 @@ float3 Shade(Surf s, float3 irr, float3 bakedDir, float directional, float3 posi
     float3 H = normalize(bakedDir + s.V); float nl = saturate(dot(s.n, bakedDir)), nh = saturate(dot(s.n, H)), vh = saturate(dot(s.V, H));
     c += irr * directional * min(Ggx(max(a2, 0.02), nl, nv, nh), 12.0) * nl * Fresnel(f0, vh) * 1.6 * s.ao;
     // The picture of the surroundings was taken once, from one place, so a lamp in it is not a lamp in this room: keep the glow, lose the glare.
-    float3 mirror = Reflection(reflect(-s.V, s.n), s.rough); mirror /= 1.0 + 3.2 * dot(mirror, float3(0.3, 0.59, 0.11));
-    c += mirror * Fresnel(f0, nv) * (1.0 - s.rough * 0.75) * clamp(lum * 1.6, 0.0, 1.4) * s.ao;
+    float3 mirror = Reflection(look, s.rough); mirror /= 1.0 + lerp(3.2, 0.5, still) * dot(mirror, float3(0.3, 0.59, 0.11));
+    c += mirror * Fresnel(f0, nv) * (1.0 - s.rough * 0.75) * lerp(clamp(lum * 1.6, 0.0, 1.4), clamp(0.35 + lum * 1.6, 0.0, 1.6), still) * s.ao;
     int count = BeamCount();
     for (int i = 0; i < count; i++)
     {
@@ -122,6 +136,7 @@ float3 Shade(Surf s, float3 irr, float3 bakedDir, float directional, float3 posi
     c += s.rim * irr * pow(1.0 - nv, 3.0) * (0.5 + 0.5 * s.albedo);
     return c + s.emission;
 }
+float3 Shade(Surf s, float3 irr, float3 bakedDir, float directional, float3 positionWS) { return ShadeWith(s, irr, bakedDir, directional, positionWS, reflect(-s.V, s.n), 0.0); }
 
 /// Tangent frame from screen derivatives, so meshes need no tangents.
 void Frame(float3 positionWS, float2 uv, float3 N, out float3 T, out float3 B, out bool ok)

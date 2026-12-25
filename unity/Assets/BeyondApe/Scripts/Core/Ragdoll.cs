@@ -19,6 +19,8 @@ namespace BeyondApe.Core
         public readonly Vector3[] at, going, bind; private readonly Vector3[] was; public readonly float[] size; private readonly float[] light; private readonly List<Link> links = new List<Link>();
         /// <summary>Which weight is which. -1 where this piece has none. Left first.</summary>
         public readonly int[] shoulder = { -1, -1 }, elbow = { -1, -1 }, hand = { -1, -1 }; public readonly int skull = -1, hips = -1;
+        /// <summary>For somebody on a blade: where it goes in at the front and comes out at the back. -1 for everybody else. The second one is held by whoever sets stakeAt.</summary>
+        public readonly int front = -1, back = -1; public Vector3? stakeAt; public int staked = -1;
         /// <summary>The weight that follows the path the host agreed to.</summary>
         public readonly int core;
         public int Count => at.Length;
@@ -48,7 +50,7 @@ namespace BeyondApe.Core
                     shoulder[0] = ta = Put(-0.19f, -0.19f, -0.07f, 0.095f, 3); shoulder[1] = tb = Put(0.19f, -0.19f, -0.07f, 0.095f, 3); core = tc = Put(0, -0.35f, -0.06f, 0.13f, 4); solid = true;
                     if (p != Piece.Upper) { hips = Put(0, -0.49f, -0.05f, 0.125f, 3); Tie(core, hips); Tie(ta, hips, 0.9f, 1.05f); Tie(tb, hips, 0.9f, 1.05f); }
                     if (p != Piece.NoHead) { skull = Put(0, 0.05f, -0.05f, 0.125f, 1.8f); Tie(skull, ta, 0.86f, 1.08f); Tie(skull, tb, 0.86f, 1.08f); Tie(skull, core, 0.78f, 1.03f); }
-                    if (p != Piece.NoArmL && p != Piece.NoArms) { Arm(0, core); Apart(elbow[0], tb, 0.26f); } if (p != Piece.NoArmR && p != Piece.NoArms) { Arm(1, core); Apart(elbow[1], ta, 0.26f); } break;
+                    if (p != Piece.NoArmL && p != Piece.NoArms) { Arm(0, core); Apart(elbow[0], tb, 0.26f); } if (p != Piece.NoArmR && p != Piece.NoArms) { Arm(1, core); Apart(elbow[1], ta, 0.26f); } if (p == Piece.Pierced) { front = Put(0, -0.24f, 0.02f, 0.05f, 2); back = Put(0, -0.24f, -0.14f, 0.05f, 2); Tie(front, back); foreach (int i in new[] { front, back }) { Tie(i, ta); Tie(i, tb); Tie(i, core); } } break;
                 }
             }
             if (solid) { Tie(ta, tb); Tie(tb, tc); Tie(ta, tc); } bind = b.ToArray(); size = r.ToArray(); light = m.ToArray(); int n = bind.Length; at = new Vector3[n]; going = new Vector3[n]; was = new Vector3[n]; if (solid) { Quaternion q = Frame(bind); bound = new Quaternion(-q.x, -q.y, -q.z, q.w); } Array(Vector3.zero, Quaternion.identity);
@@ -93,22 +95,23 @@ namespace BeyondApe.Core
             for (int k = 1; k <= n; k++) One(w, pin, pin >= 0 ? Vector3.Lerp(from, pinAt, k / (float)n) : default, home, water);
             if (pin >= 0) { still = awake = 0; return; } awake += n * step; float most = 0; for (int i = 0; i < Count; i++) most = Mathf.Max(most, going[i].sqrMagnitude); still = most < 0.012f ? still + n * step : 0; bool wet = at[core].y < water + 0.05f; if (still > 0.45f && !wet || awake > (wet ? 14 : 7)) { Asleep = true; for (int i = 0; i < Count; i++) going[i] = Vector3.zero; }
         }
+        private bool Staked(int i, int pin) => pin >= 0 && i == staked && stakeAt.HasValue;
         private void One(IWorldQuery w, int pin, Vector3 pinAt, Vector3? home, float water)
         {
             for (int i = 0; i < Count; i++)
             {
-                was[i] = at[i]; if (i == pin) { at[i] = pinAt; continue; } Vector3 v = going[i]; float under = water - at[i].y; if (under > -size[i]) { v *= 0.93f; v.y += (Mathf.Clamp01(0.5f + under / (size[i] * 2)) * 1.65f - 1) * Gravity * step; } else v.y -= Gravity * step;
+                was[i] = at[i]; if (i == pin) { at[i] = pinAt; continue; } if (pin >= 0 && i == staked && stakeAt.HasValue) { at[i] = Vector3.Lerp(at[i], stakeAt.Value, 0.6f); continue; } Vector3 v = going[i]; float under = water - at[i].y; if (under > -size[i]) { v *= 0.93f; v.y += (Mathf.Clamp01(0.5f + under / (size[i] * 2)) * 1.65f - 1) * Gravity * step; } else v.y -= Gravity * step;
                 if (home.HasValue && i == core) { Vector3 d = home.Value - at[i]; d.y = 0; v += Vector3.ClampMagnitude(d * 14, 6) * step; } v *= 0.996f; if (v.sqrMagnitude > 400) v = v.normalized * 20; going[i] = v; at[i] += v * step;
             }
             for (int r = 0; r < Rounds; r++) foreach (Link l in links)
             {
-                Vector3 d = at[l.b] - at[l.a]; float e = d.magnitude; float want = e < l.min ? l.min : e > l.max ? l.max : e; if (want == e) continue; float a = l.a == pin ? 0 : light[l.a], b = l.b == pin ? 0 : light[l.b]; if (a + b <= 0) continue; d = e > 1e-5f ? d * ((e - want) / e / (a + b)) : Vector3.up * (-want / (a + b)); at[l.a] += d * a; at[l.b] -= d * b;
+                Vector3 d = at[l.b] - at[l.a]; float e = d.magnitude; float want = e < l.min ? l.min : e > l.max ? l.max : e; if (want == e) continue; float a = l.a == pin || Staked(l.a, pin) ? 0 : light[l.a], b = l.b == pin || Staked(l.b, pin) ? 0 : light[l.b]; if (a + b <= 0) continue; d = e > 1e-5f ? d * ((e - want) / e / (a + b)) : Vector3.up * (-want / (a + b)); at[l.a] += d * a; at[l.b] -= d * b;
             }
             // An arm caught on the far side of something thin comes back to the rest, instead of being drawn out like string.
             foreach (Link l in links) if (l.max < 9 && l.b != pin) { Vector3 d = was[l.b] - was[l.a]; if (d.sqrMagnitude > l.max * l.max * 2) { was[l.b] = was[l.a] + d.normalized * l.max; at[l.b] = was[l.b]; } }
             for (int i = 0; i < Count; i++)
             {
-                if (i == pin) { going[i] = (at[i] - was[i]) / step; continue; } Vector3 m = at[i] - was[i]; float len = m.magnitude; if (len < 1e-6f || !w.Sweep(was[i], size[i], m, Skin, out SweepHit h)) { going[i] = m / step; continue; }
+                if (i == pin || Staked(i, pin)) { going[i] = (at[i] - was[i]) / step; continue; } Vector3 m = at[i] - was[i]; float len = m.magnitude; if (len < 1e-6f || !w.Sweep(was[i], size[i], m, Skin, out SweepHit h)) { going[i] = m / step; continue; }
                 Vector3 to = was[i] + m * (Mathf.Max(0, h.distance - Skin) / len), over = at[i] - to; float into = Vector3.Dot(over, h.normal); Vector3 slide = over - h.normal * into; Vector3 v = m / step; float hard = -Vector3.Dot(v, h.normal); if (hard > 1.4f) knocks.Add(new Knock { point = i, at = h.point, normal = h.normal, going = v, speed = hard, surface = h.surface });
                 slide *= 0.86f; if (slide.sqrMagnitude > 1e-8f && w.Sweep(to, size[i], slide, Skin, out SweepHit g)) slide *= Mathf.Max(0, g.distance - Skin) / slide.magnitude; at[i] = to + slide;
                 Vector3 along = v - h.normal * Vector3.Dot(v, h.normal); float speed = along.magnitude; along *= Mathf.Max(0, 1 - 0.05f - 1.1f * step * Gravity / Mathf.Max(0.05f, speed)); going[i] = along + h.normal * (hard > 1 ? hard * 0.18f : 0);

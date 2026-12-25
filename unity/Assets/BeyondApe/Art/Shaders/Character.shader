@@ -107,8 +107,9 @@ Shader "Beyond Ape/Character"
             #if defined(_GORE)
                 if (i.gore > 0.01)
                 {
-                    half p = SAMPLE_TEXTURE2D(_GoreMap, sampler_GoreMap, i.uv * 3.0).r, b = smoothstep(1.02 - i.gore * 0.90, 1.32 - i.gore * 0.95, p); // the more there is, the more of the pattern fills in
-                    s.albedo = lerp(s.albedo, float3(0.062, 0.0036, 0.0032) * (0.45 + 1.6 * tex.g), b * 0.94); s.rough = lerp(s.rough, 0.30, b * 0.85); s.rim *= 1.0 - 0.8 * b; s.metal *= 1.0 - b;
+                    // The more there is, the more of the pattern fills in. It creeps along the hairs, so its edge is never a clean line. Thin, it only dyes what is under it; where it lies thick it is nearly black, and wet.
+                    half p = SAMPLE_TEXTURE2D(_GoreMap, sampler_GoreMap, i.uv * 3.0).r * 0.66 + SAMPLE_TEXTURE2D(_GoreMap, sampler_GoreMap, i.uv.yx * 13.0).r * 0.34 + (tn.x + tn.y) * 0.16, from = 1.02 - i.gore * 0.90, dye = smoothstep(from - 0.05, from + 0.13, p), b = smoothstep(from + 0.10, from + 0.42, p);
+                    s.albedo *= exp2(-dye * half3(0.62, 3.7, 4.0)); s.albedo = lerp(s.albedo, float3(0.074, 0.0036, 0.0030) * (0.45 + 1.5 * tex.g), b * 0.92); s.n = normalize(lerp(s.n, s.N, b * 0.35)); s.rough = lerp(lerp(s.rough, 0.46, dye * 0.8), 0.20, b * 0.9); s.rim *= 1.0 - 0.8 * dye; s.metal *= 1.0 - dye;
                 }
             #endif
             #if defined(_BLEED)
@@ -117,7 +118,7 @@ Shader "Beyond Ape/Character"
                     float3 r = W - _BleedAt.xyz; float2 f = float2(dot(r, _BleedSide.xyz), dot(r, _BleedDown.xyz)); float run = _BleedDown.w; half hidden = _BleedSide.w, much = _BleedAt.w;
                     half3 h = SAMPLE_TEXTURE2D(_FlowMap, sampler_FlowMap, f * float2(4.6, 2.3) - float2(0, run)).rgb, k = SAMPLE_TEXTURE2D(_FlowMap, sampler_FlowMap, f * float2(9.4, 4.1) + float2(0.37, -run * 1.6)).rgb; half wide = SAMPLE_TEXTURE2D(_FlowMap, sampler_FlowMap, f.yx * float2(1.9, 1.3) + float2(-run * 0.4, 0.61)).r;
                     half high = h.r * 0.48 + k.r * 0.20 + wide * 0.32, thick = saturate((high - 1.0 + much * 1.06) * 2.1); half2 lean = (h.gb - 0.5) * 1.5 + (k.gb - 0.5) * 0.7; half wet = saturate(thick * 5.0);
-                    s.albedo *= exp2(-(0.35 + 1.5 * thick) * half3(0.55, 3.6, 3.9)); s.albedo = lerp(s.albedo, half3(0.150, 0.0062, 0.0050), smoothstep(0.30, 0.85, thick) * 0.94);
+                    s.albedo *= exp2(-(0.76 * min(much, 0.6) + 1.5 * thick) * half3(0.55, 3.6, 3.9)); s.albedo = lerp(s.albedo, half3(0.150, 0.0062, 0.0050), smoothstep(0.30, 0.85, thick) * 0.94);
                     s.n = normalize(s.n * (1.0 - 0.45 * wet) + s.N * 0.45 * wet - (_BleedSide.xyz * lean.x + _BleedDown.xyz * lean.y) * wet * 0.6); s.rough = lerp(s.rough * 0.62, 0.13, wet); s.ao = lerp(s.ao, 1.0, thick * 0.6);
                     s.albedo = lerp(s.albedo, half3(0.105, 0.0070, 0.0058) * (0.75 + 0.5 * high), hidden); s.n = normalize(lerp(s.n, s.N, hidden * 0.7)); s.rough = lerp(s.rough, 0.34, hidden); s.rim *= 1.0 - 0.7 * wet; s.metal = 0;
                 }

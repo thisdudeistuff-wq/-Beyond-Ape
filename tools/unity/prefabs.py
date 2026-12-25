@@ -82,21 +82,42 @@ def remains():
     """What is left of somebody: a faint warmth to reach into. The pieces themselves are separate, see torn()."""
     r = Node('Remains'); w = r.node('Warmth', pos=(0, .55, 0)); w.comp('Light', m_Type=2, m_Range=2.6, m_Intensity=.9, m_Color=C((1, .52, .2, 1)), m_Shadows=dict(m_Type=0)); w.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); solid(w, 'Glow', A.sh['warm'], A.fx['glow'], (0, -.52, 0), scale=(1.7, 1, 1.7), shadow=0)
     r.comp('RemainsPart', warmth=w, spot=spot(r, (0, .3, 0), .55, 'Call them back')); return r
-WEIGHT = dict(Whole=1, Head=.18, ArmL=.3, ArmR=.3, Upper=.8, Lower=.45, Left=.6, Right=.8, NoHead=.9, NoArmL=.9, NoArmR=.9, NoArms=.8)
+WEIGHT = dict(Whole=1, Head=.18, ArmL=.3, ArmR=.3, Upper=.8, Lower=.45, Left=.6, Right=.8, NoHead=.9, NoArmL=.9, NoArmR=.9, NoArms=.8, Opened=.95, Pierced=1)
+def skinpoint(s, p, z):
+    """Where the skin of the ape's trunk is, straight ahead (1) or behind (-1) a point inside it."""
+    o, c = s.h['lods'][0]['body']; t = s.P[s.I[o:o + c]].reshape(-1, 3, 3); m = t.mean(1); k = np.hypot(m[:, 0] - p[0], m[:, 1] - p[1]) < .012; assert k.any(); q = m[k][:, 2]; return np.array([p[0], p[1], q.max() if z > 0 else q.min()])
+def skin(s, n=640):
+    """Points spread evenly over the ape's skin, each seen from the bone it moves with: that is where a blade can leave a mark."""
+    d = s.h['lods'][0]; I = np.concatenate([s.I[o:o + c] for o, c in d.values()]).reshape(-1, 3); a, b, c = (s.P[I[:, i]] for i in range(3)); w = np.cross(b - a, c - a); area = np.linalg.norm(w, axis=1); R = np.random.default_rng(5); pick = R.choice(len(I), 9000, p=area / area.sum()); u = R.random((9000, 2)); u[u.sum(1) > 1] = 1 - u[u.sum(1) > 1]; P = a[pick] + (b - a)[pick] * u[:, :1] + (c - a)[pick] * u[:, 1:]; near = I[pick, 0]; N = s.N[near]; B = s.si[near, s.sw[near].argmax(1)]; names = [q[0] for q in s.bones]
+    ok = np.array([names[k].rstrip('LR').rstrip('0123456789') in ('chest', 'belly', 'neck', 'head', 'spine', 'up', 'fore', 'hand') for k in B]); P, N, B = P[ok], N[ok], B[ok]; keep = [0]; D = np.linalg.norm(P - P[0], axis=1)
+    while len(keep) < n: k = int(D.argmax()); keep.append(k); D = np.minimum(D, np.linalg.norm(P - P[k], axis=1))
+    at = np.array([q[2] for q in s.bones]); used = sorted(set(B[keep].tolist())); return used, [(*map(float, P[k] - at[B[k]]), float(used.index(B[k]))) for k in keep], [tuple(map(float, N[k])) for k in keep]
+def gash():
+    """One open cut, to be stuck on somebody."""
+    r = Node('Gash'); k = [[solid(r, f'LOD{l}', A.mesh['torn']['c_gash+', l], A.m['innards'], shadow=0).r] for l in range(2)]; lods(r, [(2.5, k[0]), (12, k[1])], .07); return r
 def torn(name):
     """One piece of an ape: only the parts that belong to it, what the cut shows, and the pose it settles in (see torn.py)."""
     import torn as TN
-    s = A.msh['ape']; I = A.msh['torn']; parts, caps, main, soak = TN.PIECES[name]; r = Node('Torn ' + ''.join(' ' + c if c.isupper() else c for c in name).strip()); B = skeleton(s, r.node('Skeleton')); N = {n: q for (n, _, _), q in zip(s.bones, B)}; at = {n: a for n, _, a in s.bones}; fur, lod = [], {}
+    s = A.msh['ape']; I = A.msh['torn']; parts, caps, main, soak = TN.PIECES[name]; r = Node('Torn ' + ''.join(' ' + c if c.isupper() else c for c in name).strip()); B = skeleton(s, r.node('Skeleton')); N = {n: q for (n, _, _), q in zip(s.bones, B)}; at = {n: a for n, _, a in s.bones}; fur, lod, INSIDE = [], {}, []
     for g in parts + ['c_' + c for c in caps]:
         for l in range(3): n = r.node(f'{CH.nice(g[2:] if g[1] == "_" else g).replace("+", " Loose").replace("-", " Left")} LOD{l}'); q = n.comp('SkinnedMeshRenderer', m_Mesh=A.mesh['torn'][g, l], m_Materials=[A.m['innards' if g[1] == '_' else 'ape']], m_Bones=B, m_RootBone=B[0], m_ReflectionProbeUsage=3, m_AABB=dict(m_Center=V((0, -.1, 0)), m_Extent=V((1.15, .9, .9)))); lod.setdefault(l, []).append(q); fur += [q] * (g[1] != '_')
     everything = [q for l in lod.values() for q in l]; cuts = []
     for c in caps:                                                          # a marker in the middle of every cut, facing out of the body
-        o, k = I.h['lods'][0]['c_' + c]; t = I.I[o:o + k].reshape(-1, 3); a, b, d = (I.P[t[:, i]] for i in range(3)); w = np.cross(d - a, b - a).sum(0); w = w / np.linalg.norm(w); assert w @ I.N[np.unique(t)].mean(0) > .2, (name, c, 'points into the body'); m = I.P[np.unique(t)].mean(0); W = np.zeros(len(s.bones)); [np.add.at(W, I.si[np.unique(t), j], I.sw[np.unique(t), j]) for j in range(4)]; n0, _, a0 = s.bones[int(W.argmax())]; u = np.cross((0, 1, 0) if abs(w[1]) < .9 else (0, 0, 1), w); u /= np.linalg.norm(u); M = np.stack([u, np.cross(w, u), w], 1)
+        o, k = I.h['lods'][0]['c_' + c]; t = I.I[o:o + k].reshape(-1, 3); a, b, d = (I.P[t[:, i]] for i in range(3)); w = np.cross(d - a, b - a).sum(0) if c != 'open-' else np.array([0, 0, 1.]); w = w / np.linalg.norm(w); assert c == 'open-' or w @ I.N[np.unique(t)].mean(0) > .2, (name, c, 'points into the body'); m = I.P[np.unique(t)].mean(0) if c != 'open-' else np.array([0, -.27, .035]); W = np.zeros(len(s.bones)); [np.add.at(W, I.si[np.unique(t), j], I.sw[np.unique(t), j]) for j in range(4)]; n0, _, a0 = s.bones[int(W.argmax())]; u = np.cross((0, 1, 0) if abs(w[1]) < .9 else (0, 0, 1), w); u /= np.linalg.norm(u); M = np.stack([u, np.cross(w, u), w], 1)
         cuts.append(N[n0].node('Cut ' + CH.nice(c[:-1]).strip(), pos=tuple(map(float, m - a0)), rot=quat(M)))
-    if any(g in parts for g in ('torso', 'upper', 'right')): k = Kit(r); k.part(N['chest'], 'lamp', tuple(map(float, np.array([.07, -.205, .092]) - np.array(at['chest']))), eul(np.degrees(-.08), np.degrees(-.12)), .82, name='Lamp'); [lod[min(l, 2)].extend(v) for l, v in k.lod.items()]; everything += k.all; worn = N['chest']
+    flaps, heart, C0 = [], None, np.array(at['chest'], 'f8')
+    def rigid(parent, g):                                                   # something that does not bend, in all its levels of detail
+        for l in range(3): q = solid(parent, f'{CH.nice(g.replace("c_", "").replace("+", ""))}{" Inside" if g[1] == "_" and g != "c_heart+" else ""} LOD{l}', A.mesh['torn'][g, l], A.m['innards' if g[1] == '_' else 'ape']).r; lod[l].append(q); everything.append(q); (INSIDE if g[1] == '_' else fur).append(q)
+    if name == 'Opened':
+        for g in ('flapl', 'flapr'): h = N['chest'].node('Flap ' + g[-1].upper(), pos=tuple(map(float, TN.HINGE[g] - C0))); rigid(h, g); rigid(h, f'c_{g}+'); flaps.append(h)
+        heart = N['chest'].node('Heart', pos=tuple(map(float, TN.HINGE['heart'] - C0))); rigid(heart, 'c_heart+')
+    if name == 'Pierced':
+        for z, a in ((1, 0), (-1, np.pi)): p = np.array([0, -.24, 0]); f = skinpoint(s, p, z); h = N['chest'].node('Cut ' + ('Front' if z > 0 else 'Back'), pos=tuple(map(float, f - C0)), rot=yaw(a)); rigid(h, 'c_gash+'); cuts.append(h)
+    plate = flaps[1] if flaps else N['chest']; home = TN.HINGE['flapr'] if flaps else C0
+    if any(g in parts for g in ('torso', 'upper', 'right', 'gaped')): k = Kit(r); k.part(plate, 'lamp', tuple(map(float, np.array([.07, -.205, .092]) - home)), eul(np.degrees(-.08), np.degrees(-.12)), .82, name='Lamp'); [lod[min(l, 2)].extend(v) for l, v in k.lod.items()]; everything += k.all; worn = N['chest']
     else: worn = None
     body = TN.Body(s.h); L, root, p, _ = TN.settle(body, name); G, _ = body.fk(L); lods(N[main], [(4.5, lod[0]), (10, lod[1]), (60, lod[2])], 1.3 if WEIGHT[name] > .5 else .7)
-    r.comp('TornPiece', piece=TN.ORDER.index(name), root=N['chest'], main=N[main], bones=B, rest=[unity(q) for q in L], restAt=(float(p[0]), float(p[1]), -float(p[2])), restTurn=unity(G[body.i[main]]), cuts=cuts, fur=fur, open=[q for q in everything if q not in fur and q.short == 'SkinnedMeshRenderer'], lighting=lit(r, (0, 0, 0), every=.066, renderers=everything), head=N['head'] if 'head' in parts else None, chest=worn, soak=tuple(float(i in soak) for i in range(4)), weight=WEIGHT[name]); return r
+    r.comp('TornPiece', piece=TN.ORDER.index(name), root=N['chest'], main=N[main], bones=B, rest=[unity(q) for q in L], restAt=(float(p[0]), float(p[1]), -float(p[2])), restTurn=unity(G[body.i[main]]), cuts=cuts, fur=fur, flaps=flaps, heart=heart, open=[q for q in everything if q not in fur and (q.short == 'SkinnedMeshRenderer' or q in INSIDE)], lighting=lit(r, (0, 0, 0), every=.066, renderers=everything), head=N['head'] if 'head' in parts else None, chest=worn, soak=tuple(float(i in soak) for i in range(4)), weight=WEIGHT[name]); return r
 def dummies():
     """Plaster apes for sitting on chairs and standing in corners. The head is its own piece, so that it can turn when nobody is watching."""
     import torn as TN
@@ -145,7 +166,7 @@ def ape(root):
     s = A.msh['ape']; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, 'ape', dict(body='ape', head='ape'), (0, 0, 0, 1.3, 1.3, 1.3)); at = {n: a for n, _, a in s.bones}
     k = Kit(root); chest = np.array(at['chest']); p = tuple(map(float, np.array([.07, -.205, .092]) - chest)); L = k.part(N['chest'], 'lamp', p, eul(np.degrees(-.08), np.degrees(-.12)), .82, name='Lamp'); G = k.part(L, 'lamp_lens', mat='lens', name='Lens'); w = k.part(root, 'watch', name='Watch'); w.active = False
     beam = root.node('Beam').comp('Light', m_Type=0, m_Range=17, m_SpotAngle=61.4, m_InnerSpotAngle=34.5, m_Intensity=4.4, m_Color=C((1, .9, .72, 1)), m_Enabled=0, m_Shadows=dict(m_Type=1, m_Resolution=-1, m_CustomResolution=-1, m_Strength=1, m_Bias=.02, m_NormalBias=.35, m_NearPlane=.12, m_CullingMatrixOverride=MTX, m_UseCullingMatrixOverride=0)); beam.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=0, m_AdditionalLightsShadowResolutionTier=2)
-    lod = lods(N['chest'], [(4.5, [R['body', 0], R['head', 0]] + k.lod[0]), (11, [R['body', 1], R['head', 1]] + k.lod[1]), (70, [R['body', 2], R['head', 2]])], 1.4); a = posed(root, N, R, lens=G.rs[0], lamp=L, watch=w, beam=beam, lods=lod); a.miner = miner(root, N, at); a.miner.set(body=a); return a
+    lod = lods(N['chest'], [(4.5, [R['body', 0], R['head', 0]] + k.lod[0]), (11, [R['body', 1], R['head', 1]] + k.lod[1]), (70, [R['body', 2], R['head', 2]])], 1.4); a = posed(root, N, R, lens=G.rs[0], lamp=L, watch=w, beam=beam, lods=lod); a.miner = miner(root, N, at); a.miner.set(body=a); u, pts, out = skin(s); a.set(skinBones=[B[i] for i in u], skinAt=pts, skinOut=out); return a
 def frame(y, z):
     """The rotation that turns up into y and forward as far towards z as it can."""
     y, z = np.array(y, 'f8'), np.array(z, 'f8'); y /= np.linalg.norm(y); z -= y * (z @ y); z /= np.linalg.norm(z); return quat(np.stack([np.cross(y, z), y, z], 1))
@@ -421,7 +442,7 @@ def build():
         fuse=lambda: carry('Fuse', 'Fuse', .035, 0, 1, -.018, 'Fuse: grip to carry', size=.14), canister=lambda: carry('Canister', 'Canister', .075, -.31, 0, -.05, 'Fuel: grip to carry', size=.35), idol=lambda: carry('Idol', 'Idol', .045, -.12, 0, -.05, 'Idol: grip to carry', 'idol', 'body', .25), bottle=lambda: carry('Bottle', 'Bottle', .035, -.10, 1, -.012, 'Bottle: grip, then throw it as a decoy', size=.25),
         door=lambda: door('narrow', 0), door_wide=lambda: door('wide', 0), boards=lambda: door('narrow', 1), boards_wide=lambda: door('wide', 1), fusebox=fusebox, barrel=lambda: heavy('Barrel', 5, 'drum', 'drum', .37, 'drumband'), crate=lambda: heavy('Crate', 6, 'crate', 'board', .29),
         ball=lambda: toy('Beach Ball', 7, 'ball', 'shiny', .17, .175, 'Grip it, or just hit it', 'toy_ball'), duck=lambda: toy('Rubber Duck', 8, 'duck', 'shiny', .12, .10, 'Grip it. Squeeze it.', 'squeak', 3, 'squeak', .45), tyre=lambda: toy('Tyre', 9, 'tyre', 'dull', .17, .20, 'Grip the tyre', 'toy_tyre', 2, '', .12), keg=lambda: toy('Boom Keg', 11, 'keg', 'dull', .27, .27, 'Grip it. Throw it hard. Stand back.', 'toy_keg', 2, 'fuse_fizz', .05, (.44, .54, .44), 4), lump=loose_lump, bag=loose_bag, melon=lambda: toy('Melon', 12, 'melon', 'shiny', .16, .165, 'Grip the melon', 'toy_melon', 2, '', .10), block=block,
-        **{f'torn_{n.lower()}': lambda n=n: torn(n) for n in WEIGHT},
+        **{f'torn_{n.lower()}': lambda n=n: torn(n) for n in WEIGHT}, gash=gash,
         phantom_lank=lambda: monster('lank', 0), phantom_hark=lambda: monster('hark', 0), phantom_bather=lambda: monster('bather', 0)).items(): r = f(); o[k] = save('Props/' + r.name, r)
     W = {i: save('Wear/' + i.title(), wear(i)) for i in WEAR}
     pics = {f'wear_{i}': PC.picture('Wear' + i.title()) for i in WEAR} | {f'map_{i}': PC.picture('Map' + n) for i, n in enumerate(('YellowHalls', 'Pipeworks', 'DrownedBaths'))} | {'map_lobby': PC.picture('MapLobby')}

@@ -187,6 +187,8 @@ MonoBehaviour:
   chest: {fileID: 1797512582756840685}
   soak: {x: 0, y: 1, z: 0, w: 0}
   weight: 0.9
+  flaps: []
+  heart: {fileID: 0}
 --- !u!1 &3615842974570331572
 GameObject:
   m_ObjectHideFlags: 0
@@ -988,13 +990,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2021042483683537248}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.2317144, y: -0.6656534, z: 0.2298294, w: 0.6711128}
-  m_LocalPosition: {x: -0.05605627, y: -0.05666921, z: 0.001264913}
+  m_LocalRotation: {x: 0.2319087, y: -0.6656042, z: 0.2300357, w: 0.6710238}
+  m_LocalPosition: {x: -0.05580226, y: -0.05676018, z: 0.0008392402}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 3926792290517370307}
-  m_LocalEulerAnglesHint: {x: 38.0964, y: -89.532, z: 0}
+  m_LocalEulerAnglesHint: {x: 38.1307, y: -89.5354, z: 0}
 --- !u!1 &4167902181719055200
 GameObject:
   m_ObjectHideFlags: 0
@@ -1824,7 +1826,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300016, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300022, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -1947,7 +1949,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300032, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300044, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -2193,7 +2195,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300020, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300026, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -2316,7 +2318,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300036, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300048, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -2562,7 +2564,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300022, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300028, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -2685,7 +2687,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300038, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300050, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -2808,7 +2810,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300050, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300076, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -2931,7 +2933,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300070, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300106, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}
@@ -3054,7 +3056,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 0
   m_SkinnedMotionVectors: 0
-  m_Mesh: {fileID: 4300090, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
+  m_Mesh: {fileID: 4300136, guid: 57d5b819d4626fa4f665a224b8efaeeb, type: 2}
   m_Bones:
   - {fileID: 1797512582756840685}
   - {fileID: 4146888416102518766}

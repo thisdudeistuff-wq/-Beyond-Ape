@@ -54,11 +54,16 @@ namespace BeyondApe
         // ================================================================================================ blood in the air
         /// <summary>One drop on its way.</summary>
         public void Drop(Vector3 at, Vector3 way, float size) { if (Gore.Blood < 0.01f) return; for (int i = 0; i < beads.Length; i++) { nextBead = (nextBead + 1) % beads.Length; if (!beads[nextBead].live) break; } beads[nextBead] = new Bead { at = at, from = at, way = way, size = size, lit = Effects.Lit(at), live = true }; }
-        /// <summary>A spray of it, with a little mist around it.</summary>
+        /// <summary>A spray of it, with a little mist around it. Most of it leaves in a few ropes: drops one behind the other on the same path, big ones first, which draw arcs in the air and lines on the floor. The rest is fine and goes everywhere.</summary>
         /// <param name="way">Which way it goes and how fast, in metres a second.</param><param name="wide">How far it spreads to the sides.</param>
         public void Burst(Vector3 at, Vector3 way, int n, float wide)
         {
-            n = Gore.Some(n * Gore.Blood); if (n <= 0) return; for (int i = 0; i < n; i++) { float big = Random.value; big *= big; Drop(at + Random.insideUnitSphere * 0.05f, way * (0.35f + Random.value * 0.85f) + Random.insideUnitSphere * wide * (1.15f - big * 0.5f), (0.007f + big * 0.030f) * Gore.Drops); }
+            n = Gore.Some(n * Gore.Blood); if (n <= 0) return; int k = 0; while (k < n * 0.65f)
+            {
+                int links = Mathf.Min(n - k, Random.Range(4, 9)); Vector3 rope = way * (0.75f + Random.value * 0.55f) + Random.insideUnitSphere * wide, bend = Random.insideUnitSphere * (wide * 0.22f), o = at + Random.insideUnitSphere * 0.03f; float fat = 0.6f + Random.value * 0.8f;
+                for (int i = 0; i < links; i++, k++) { float u = i / (float)links; Drop(o, rope * (1.12f - 0.62f * u) + bend * u + Random.insideUnitSphere * (0.10f + wide * 0.05f), Mathf.Lerp(0.024f, 0.005f, Mathf.Sqrt(u)) * fat * Gore.Drops); }
+            }
+            for (; k < n; k++) { float big = Random.value; big *= big; Drop(at + Random.insideUnitSphere * 0.05f, way * (0.3f + Random.value * 0.7f) + Random.insideUnitSphere * wide * 1.3f, (0.005f + big * 0.011f) * Gore.Drops); }
             if (Effects.Instance && n > 3) Effects.Instance.RedMist(at, way * 0.25f, Mathf.Min(4, 1 + n / 7), 0.10f + Mathf.Min(0.2f, n * 0.010f));
         }
         /// <summary>Thrown hard enough to reach the nearest wall or floor at once.</summary>

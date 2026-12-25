@@ -158,7 +158,7 @@ namespace BeyondApe.Core
         private float Attack(GamePlayer me, GamePlayer q)
         {
             Vector3 at = q.prey.head, way = at - head; way.y = 0; way = way.sqrMagnitude > 1e-3f ? way.normalized : Angle.Forward(yaw); BeastInfo f = me.body.Info; bool blade = f.arms == Arms.Blade; int i = rand.Next() < 0.5f && !blade ? 0 : 1; Grip g = Somewhere(); hands[i] = at + Vector3.down * 0.15f - way * 0.1f; lift[i] = 0; from[i] = hands[i]; Tell(0); swung = clock; swings = i;
-            if (rand.Next() < (blade ? 0.8f : 0.42f)) { acted = clock + (blade ? 0.85f : f.recover + 0.45f) + rand.Next() * 0.35f; Vector3 side = new Vector3(way.z, 0, -way.x) * (rand.Next() < 0.5f ? -1 : 1); game.Strike(pid, q.pid, blade ? Blow.Blade : Blow.Fist, g, (blade ? side + way * 0.5f : way + Vector3.up * 0.2f).normalized * (3.6f + rand.Next() * 1.6f), at + Vector3.down * 0.25f); return 1.2f; }
+            if (rand.Next() < (blade ? 0.8f : 0.42f)) { acted = clock + (blade ? 0.85f : f.recover + 0.45f) + rand.Next() * 0.35f; Vector3 side = new Vector3(way.z, 0, -way.x) * (rand.Next() < 0.5f ? -1 : 1); if (blade && rand.Next() < 0.4f && q.health < 80) { swings = 1; hands[1] = at + Vector3.down * 0.25f - way * (0.62f * size); from[1] = hands[1]; game.Strike(pid, q.pid, Blow.Stab, Grip.Chest, way * 4, at + Vector3.down * 0.25f); return 0; } game.Strike(pid, q.pid, blade ? Blow.Blade : Blow.Fist, g, (blade ? side + way * 0.5f : way + Vector3.up * 0.2f).normalized * (3.6f + rand.Next() * 1.6f), at + Vector3.down * 0.25f); return 1.2f; }
             acted = clock + 0.5f; return game.Seize(pid, q.pid) ? 0 : 2;
         }
         /// <summary>When it last swung an arm, and which: the blade follows it.</summary>
@@ -166,7 +166,9 @@ namespace BeyondApe.Core
         /// <summary>How far through a swing it is, from 0 to 1. Over 1 when it is not swinging.</summary>
         public float Swing => (clock - swung) / 0.45f;
         /// <summary>The blade is out: somebody is close, or just was.</summary>
-        public bool armed => game != null && game.players.TryGetValue(pid, out GamePlayer me) && me.beast && !me.masked && me.body != null && me.body.Info.arms == Arms.Blade && me.status == PlayerState.Alive && me.body.Able && (clock - swung < 1.4f || prey != 0 && lost < 0.6f && (seen - head).sqrMagnitude < 20);
+        public bool armed => game != null && game.players.TryGetValue(pid, out GamePlayer me) && me.beast && !me.masked && me.body != null && me.body.Info.arms == Arms.Blade && me.status == PlayerState.Alive && Spears(me) || game != null && game.players.TryGetValue(pid, out me) && me.beast && !me.masked && me.body != null && me.body.Info.arms == Arms.Blade && me.status == PlayerState.Alive && me.body.Able && (clock - swung < 1.4f || prey != 0 && lost < 0.6f && (seen - head).sqrMagnitude < 20);
+        /// <summary>Somebody is on its blade.</summary>
+        private bool Spears(GamePlayer me) { foreach (GamePlayer q in game.players.Values) if (q.heldBy == me.body && (Takedowns.Steel(q.gripL) || Takedowns.Steel(q.gripR))) return true; return false; }
         private Grip Somewhere() { float r = rand.Next(); return r < 0.16f ? Grip.Head : r < 0.32f ? Grip.ArmL : r < 0.48f ? Grip.ArmR : r < 0.76f ? Grip.Chest : r < 0.88f ? Grip.HipL : Grip.HipR; }
         /// <summary>Its chain is out: wait for it, and pull once there is somebody on it.</summary>
         private float Chained(GamePlayer me, float d) { lift[1] = 1; hands[1] = head + Angle.Forward(yaw) * (0.6f * size) + Vector3.down * 0.1f; if (me.hooked != null && game.Time - me.tautAt > 0.45f) game.Yank(pid); return 0; }

@@ -119,10 +119,10 @@ namespace BeyondApe
         /// <summary>One of two hands has let go and the other has not. They hang from the one that is left.</summary>
         private void Half(float dt) { for (int i = 0; i < 2; i++) { open[i] = rig.controls[i].Holding ? 0 : open[i] + dt; if (!Mine(0) || !Mine(1) || open[i] < 0.16f || open[1 - i] > 0) continue; if (i == 0) gripL = Grip.None; else gripR = Grip.None; GameDirector.Instance.GripRpc(gripL, gripR); return; } }
         /// <summary>Hands that had somebody have opened. A moving hand throws, as hard as it was moving; a still one puts them down.</summary>
-        private bool Hurl(int me, bool now)
+        private bool Hurl(int me, bool now, Vector3? with = null)
         {
-            if (!Killing.Victim(me, out int seat, out Vector3 head)) return false; bool xr = rig.InHeadset; if (xr ? !Killing.Opened(me, rig) : !now) return false; float k = rig.form.throws; Vector3 v = Vector3.zero;
-            if (xr) { for (int i = 0; i < 2; i++) { if (!Mine(i)) continue; Vector3 w = rig.swing[i].Release(Time.unscaledTimeAsDouble); if (w.sqrMagnitude > v.sqrMagnitude) v = w; } v = v.magnitude < 1.3f ? Vector3.ClampMagnitude(v, 0.8f) : v * (1.3f * k); } else v = (rig.HeadRot * Vector3.forward * 10 + Vector3.up * 1.8f) * k + rig.Velocity;
+            if (!Killing.Victim(me, out int seat, out Vector3 head)) return false; bool xr = rig.InHeadset; if (with == null && (xr ? !Killing.Opened(me, rig) : !now)) return false; float k = rig.form.throws; Vector3 v = with ?? Vector3.zero;
+            if (with != null) { } else if (xr) { for (int i = 0; i < 2; i++) { if (!Mine(i)) continue; Vector3 w = rig.swing[i].Release(Time.unscaledTimeAsDouble); if (w.sqrMagnitude > v.sqrMagnitude) v = w; } v = v.magnitude < 1.3f ? Vector3.ClampMagnitude(v, 0.8f) : v * (1.3f * k); } else v = (rig.HeadRot * Vector3.forward * 10 + Vector3.up * 1.8f) * k + rig.Velocity;
             v = Vector3.ClampMagnitude(v, Toss.Fastest); againAt = Time.time + 0.45f; seizeAt = Time.time; gripL = gripR = Grip.None; Killing.Fling(seat, me, head, v); GameDirector.Instance.ThrowRpc(head, v); return true;
         }
 
@@ -144,7 +144,10 @@ namespace BeyondApe
             float wait = fist ? rig.form.recover : 0.55f; if (Time.time - hitAt[i] < wait) return; inside[i] = true; hitAt[i] = Time.time; Strike(p, fist ? Blow.Fist : Blow.Shove, g, rel[i] + Vector3.ClampMagnitude(rig.Velocity, 3) * 0.4f, at); rig.Buzz(i, fist ? 1 : 0.5f, fist ? 0.13f : 0.06f);
         }
         /// <summary>Show it here at once, and ask the host to make it true.</summary>
-        private void Strike(NetPlayer p, Blow k, Grip g, Vector3 way, Vector3 at) { way = Vector3.ClampMagnitude(way, 9); Blows.Mine(p.Seat, k, g, at, way); GameDirector.Instance.StrikeRpc((byte)p.Seat, k, g, way, at); }
+        private void Strike(NetPlayer p, Blow k, Grip g, Vector3 way, Vector3 at, int hand = 1) { way = Vector3.ClampMagnitude(way, 9); Blows.Mine(p.Seat, k, g, at, way); GameDirector.Instance.StrikeRpc((byte)p.Seat, k, g, way, at, (byte)hand); }
+        /// <summary>Straight in, up to the guard. If they live, they are stuck on it.</summary>
+        private void Stab(NetPlayer p, int h, Grip g, Vector3 way, Vector3 at) { g = g == Grip.Back ? Grip.Back : Grip.Chest; Grip s = g == Grip.Back ? Grip.SteelBack : Grip.Steel; Strike(p, Blow.Stab, g, way, at, h); if (h == 0) gripL = s; else gripR = s; victim = p; seizeAt = stuckAt = Time.time; peak = Vector3.zero; if (rig.InHeadset) rig.Buzz(h, 1, 0.22f); }
+        private float stuckAt; private Vector3 peak;
         private readonly float[] brokeAt = new float[2];
         /// <summary>What this hand or blade has hit can be broken: a shut door, boards, or a fuse box.</summary>
         private bool Break(Vector3 at, Blow k, float speed)
@@ -186,6 +189,7 @@ namespace BeyondApe
             float S = rig.Size; if (desk)
             {
                 if (rig.Desk.weapon && drawn < 0) { drawn = 1; Sound.Play("draw", rig.Head, 0.7f); sheathAt = Time.time + 6; } else if (rig.Desk.weapon && Time.time - hitAt[0] > 0.36f) { hitAt[0] = Time.time; sheathAt = Time.time + 6; Sound.Play("swing" + Random.Range(0, 2), rig.hands[1], 0.7f); Vector3 f = rig.HeadRot * Vector3.forward, side = rig.HeadRot * (Random.value < 0.5f ? Vector3.left : Vector3.right); if (Ahead(S * 1.35f + 0.8f, out NetPlayer q, out Grip z, out Vector3 to)) Strike(q, Blow.Blade, z, (side + f * 0.4f).normalized * 5.2f, to); else BreakAhead(Blow.Blade, 5.2f); }
+                if (rig.Desk.stab && !Mine(0) && !Mine(1) && Time.time - hitAt[0] > 0.5f) { hitAt[0] = Time.time; if (drawn < 0) Sound.Play("draw", rig.Head, 0.7f); drawn = 1; sheathAt = Time.time + 6; Sound.Play("swing1", rig.hands[1], 0.7f, 1.1f); if (Ahead(S * 1.35f + 0.8f, out NetPlayer q, out Grip z, out Vector3 to)) Stab(q, 1, z, rig.HeadRot * Vector3.forward * 4, to); } if (Mine(1) && Takedowns.Steel(gripR)) sheathAt = Time.time + 2;
                 if (drawn >= 0 && Time.time > sheathAt) drawn = -1; return;
             }
             if (drawn < 0)
@@ -193,14 +197,17 @@ namespace BeyondApe
                 for (int i = 0; i < 2 && drawn < 0; i++) if (Time.time - squeeze[i] < Early && rig.controls[i].Holding && !Mine(i) && Reaching(i)) { drawn = i; squeeze[i] = -9; Sound.Play("draw", rig.hands[i], 0.8f); rig.Buzz(i, 0.8f, 0.12f); Blade.Ends(rig.hands[i], rig.handRots[i], S, out lowWas, out tipWas); for (int k = 0; k < through.Length; k++) through[k] = false; } if (drawn < 0) return;
             }
             int h = drawn; if (!rig.controls[h].Holding && rig.controls[h].grip < 0.3f) { drawn = -1; Sound.Play("sheath", rig.hands[h], 0.6f); rig.Buzz(h, 0.3f, 0.05f); return; } rig.carrying[h] = true; Blade.Ends(rig.hands[h], rig.handRots[h], S, out Vector3 low, out Vector3 tip); if (dt <= 0 || (tip - tipWas).sqrMagnitude > 9) { lowWas = low; tipWas = tip; return; }
-            Vector3 along = tip - low, drift = rig.Velocity * dt; Vector3 v0 = (low - lowWas - drift) / dt, v1 = (tip - tipWas - drift) / dt; float fast = v1.magnitude; if (fast > 6 && Time.time - hitAt[0] > 0.3f) { hitAt[0] = Time.time; Sound.Play("swing" + Random.Range(0, 2), tip, Mathf.Clamp01(fast / 14), 0.95f + Random.value * 0.1f, 1.4f, 16); }
+            Vector3 along = tip - low, drift = rig.Velocity * dt; Vector3 v0 = (low - lowWas - drift) / dt, v1 = (tip - tipWas - drift) / dt; float fast = v1.magnitude; bool point = fast > Game.StabFrom && Vector3.Dot(v1, along) > 0.74f * fast * along.magnitude; if (fast > 6 && Time.time - hitAt[0] > 0.3f) { hitAt[0] = Time.time; Sound.Play("swing" + Random.Range(0, 2), tip, Mathf.Clamp01(fast / 14), 0.95f + Random.value * 0.1f, 1.4f, 16); }
             // Steel does not pass through walls: it throws sparks, and whoever is behind one is safe.
             bool wall = PhysicsWorld.Instance.Sweep(low, 0, along, 0, out SweepHit hit); if (wall && fast > Game.CutFrom && Time.time - brokeAt[1] > rig.form.recover && Break(hit.point, Blow.Blade, fast)) { brokeAt[1] = Time.time; rig.Buzz(h, 1, 0.12f); } if (wall && fast > 1.5f) { Effects.Instance?.Sparks(hit.point + hit.normal * 0.02f, fast > 5 ? 5 : 2); rig.Buzz(h, 0.35f, 0.02f); if (Time.time > scrapeAt) { scrapeAt = Time.time + 0.32f; Sound.Play(fast > 5 ? "clang" : "scrape", hit.point, Mathf.Clamp01(0.3f + fast / 12), 0.94f + Random.value * 0.12f, 1.8f, 30); if (GameDirector.Instance) GameDirector.Instance.NoiseRpc(hit.point, 0.6f); } }
+            // Whoever is on it comes off when it stops hard at the end of a swing.
+            Carryable dead = HandsOn.Instance ? HandsOn.Instance.Held(h) : null; if (Mine(h) || dead && dead.kind == ItemKind.Body) { Vector3 w = v1; if (w.magnitude > peak.magnitude) peak = w; else peak *= Mathf.Exp(-dt * 3.5f); if (Time.time - stuckAt > 0.4f && peak.magnitude > 7.5f && fast < peak.magnitude * 0.62f) { Vector3 fling = Vector3.ClampMagnitude(peak * 0.85f, Toss.Fastest); peak = Vector3.zero; stuckAt = Time.time; Sound.Play("unstick", tip, 0.9f, 0.95f + Random.value * 0.1f, 1.6f, 26); if (Blood.Instance) Blood.Instance.Burst(Vector3.Lerp(low, tip, 0.5f), along.normalized * 1.5f, 14, 1.2f); if (Mine(h)) Hurl(me.seat, true, fling); else HandsOn.Instance.Release(h, true, fling); rig.Buzz(h, 1, 0.16f); } }
+            // Going in point first, only the point counts: the flat of the blade slides past, and so do arms held in front of a body it is on its way to.
             foreach (NetPlayer p in NetPlayer.All)
             {
-                int seat = p.Seat; if (seat < 0 || seat >= through.Length || !Prey(p) || (p.Shown.head - low).sqrMagnitude > 9) continue; float best = 99; Grip g = Grip.None; Vector3 at = tip; float where = 0; int steps = Mathf.Clamp(Mathf.CeilToInt(fast * dt / 0.09f), 1, 6);
-                for (int k = 1; k <= steps; k++) { float u = k / (float)steps; Vector3 a = Vector3.Lerp(lowWas, low, u), b = Vector3.Lerp(tipWas, tip, u); Grip z = Killing.Meets(p.ape, a, b, out float d, out float t); if (d < best) { best = d; g = z; where = t; at = Vector3.Lerp(a, b, t); } }
-                if (best > 0.10f) through[seat] = false; if (best > 0.012f || through[seat] || Time.time - cutAt[seat] < 0.32f) continue; Vector3 v = Vector3.Lerp(v0, v1, where); if (v.magnitude < Game.CutFrom || !PhysicsWorld.Instance.Sees(low, at)) continue; through[seat] = true; cutAt[seat] = Time.time; Strike(p, Blow.Blade, g, v, at); rig.Buzz(h, 1, 0.1f + 0.012f * Mathf.Min(8, v.magnitude));
+                int seat = p.Seat; if (seat < 0 || seat >= through.Length || !Prey(p) || Mine(h) && p == victim || (p.Shown.head - low).sqrMagnitude > 9) continue; float best = 99; Grip g = Grip.None; Vector3 at = tip; float where = 0; bool arms = true; if (point) { Grip ahead = Killing.Meets(p.ape, tipWas, tip + v1 / fast * (0.4f * S), out float off, out _, false); arms = off > 0 || ahead == Grip.Head; } int steps = Mathf.Clamp(Mathf.CeilToInt(fast * dt / 0.09f), 1, 6);
+                for (int k = 1; k <= steps; k++) { float u = k / (float)steps; Vector3 b = Vector3.Lerp(tipWas, tip, u), a = Vector3.Lerp(Vector3.Lerp(lowWas, low, u), b, point ? 0.8f : 0); Grip z = Killing.Meets(p.ape, a, b, out float d, out float t, arms); if (d < best) { best = d; g = z; where = t; at = Vector3.Lerp(a, b, t); } }
+                if (best > 0.10f) through[seat] = false; if (best > 0.012f || through[seat] || Time.time - cutAt[seat] < 0.32f) continue; Vector3 v = Vector3.Lerp(v0, v1, where); bool thrust = point && g is Grip.Chest or Grip.Back or Grip.Waist or Grip.HipL or Grip.HipR && !Mine(h) && !dead && (!Mine(1 - h) || victim == p); if (v.magnitude < Game.CutFrom && !thrust || !PhysicsWorld.Instance.Sees(low, at)) continue; through[seat] = true; cutAt[seat] = Time.time; if (thrust) { Stab(p, h, g, along.normalized * v1.magnitude, at); continue; } Strike(p, Blow.Blade, g, v, at); rig.Buzz(h, 1, 0.1f + 0.012f * Mathf.Min(8, v.magnitude));
             }
             lowWas = low; tipWas = tip;
         }
