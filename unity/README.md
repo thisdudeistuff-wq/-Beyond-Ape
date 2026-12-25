@@ -271,7 +271,7 @@ The **Beyond Ape** menu at the top of the Editor:
 **Beyond Ape > Share Quest Build With Friends** (Windows). Friends install the game from a link and get your later builds as updates. It isn't in the store and nobody reviews it. Up to 200 people can join, and Meta only lets people of 18 or older join.
 
 1. Set up [internet play](#4-turn-on-internet-play) first, so the build has it inside.
-2. Choose the menu item. Unity builds the game, then a blue window opens and does the rest. The first time, it installs Meta's own upload tool, asks you to sign in to your Meta developer account, and opens the pages for anything that account still needs: registering as a developer, a developer team, and Meta's distribution agreement.
+2. Choose the menu item. Unity builds the game, then a text window opens and does the rest. The first time, it installs Meta's own upload tool, asks you to sign in to your Meta developer account, and opens the pages for anything that account still needs: registering as a developer, a developer team, and Meta's distribution agreement.
 3. When it says **It is uploaded**, a message with the link is on your clipboard. Send it to your friend privately. Whoever has the link can join.
 4. Your friend opens the link, signs in with the Meta account their headset uses, presses Join, then **Install on headset**. A new build can take up to an hour before it installs.
 
