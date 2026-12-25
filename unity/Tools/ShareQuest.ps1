@@ -2,6 +2,7 @@
 # Unity starts this: Beyond Ape > Share Quest Build With Friends. Nothing is shown in the store and Meta reviews nothing.
 param([Parameter(Mandatory = $true)][string]$Apk, [int]$Code = 0, [string]$Name = 'Beyond Ape')
 $ErrorActionPreference = 'Continue'
+trap { Write-Host ''; Write-Host "Something went wrong: $_" -ForegroundColor Yellow; Read-Host 'Send me a picture of this window. Press Enter to close' | Out-Null; exit 1 }
 $Host.UI.RawUI.WindowTitle = 'Beyond Ape: share with friends'
 $keptAt = Join-Path $env:LOCALAPPDATA 'BeyondApe/MetaApp.json'
 $kept = [pscustomobject]@{ team = ''; app = '' }
@@ -14,6 +15,13 @@ function Wait-Enter($text) { Read-Host $text | Out-Null }
 function Find-Tool {
     $env:Path = (@([Environment]::GetEnvironmentVariable('Path', 'User'), [Environment]::GetEnvironmentVariable('Path', 'Machine'), $env:Path) | Where-Object { $_ }) -join [IO.Path]::PathSeparator
     [bool](Get-Command metavr -ErrorAction SilentlyContinue)
+}
+# Installed, but Windows doesn't say where yet: look for it.
+function Find-Hidden {
+    foreach ($at in @($env:LOCALAPPDATA, $env:USERPROFILE) | Where-Object { $_ }) {
+        $f = Get-ChildItem $at -Filter 'metavr.exe' -Recurse -Depth 4 -File -Force -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($f) { $env:Path = $f.DirectoryName + [IO.Path]::PathSeparator + $env:Path; return }
+    }
 }
 # Runs Meta's tool and gives back its answer. What it says on the side is shown, and its progress becomes a bar.
 function Ask([string[]]$words) {
@@ -63,8 +71,11 @@ Write-Host 'It is not in the store. Only people with the link can get it, and th
 if (-not (Find-Tool)) {
     Tell 'This needs Meta''s own upload tool, metavr. It comes from developers.meta.com.'
     Wait-Enter 'Press Enter to install it, or close this window to stop'
-    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing 'https://developers.meta.com/vr/install-cli/windows/' | Invoke-Expression } catch { Write-Host "  $_" -ForegroundColor DarkGray }
-    if (-not (Find-Tool)) { Quit 'The tool didn''t install. Send me a picture of this window.' }
+    # In a PowerShell of its own: the installer ends with "exit", which would close this window along with it.
+    & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; Invoke-WebRequest -UseBasicParsing 'https://developers.meta.com/vr/install-cli/windows/' | Invoke-Expression"
+    if (-not (Find-Tool)) { Find-Hidden }
+    if (-not (Get-Command metavr -ErrorAction SilentlyContinue)) { Quit 'The tool didn''t install. Send me a picture of this window.' }
+    Tell 'Meta''s tool is ready.' 'Green'
 }
 
 # Which team
