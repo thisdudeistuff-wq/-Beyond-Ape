@@ -4,12 +4,12 @@ using UnityEngine;
 namespace BeyondApe.Core
 {
     /// <summary>Things worth telling a player they did.</summary>
-    public enum Feat : byte { Throw, Splat, Bowling, Double, Parts, Rescue, Punch, Cut, Hooked }
+    public enum Feat : byte { Throw, Splat, Bowling, Double, Parts, Rescue, Punch, Cut }
 
     public sealed partial class GamePlayer
     {
         /// <summary>The flight this player is on, after a monster threw them. Null on the ground.</summary>
-        public Toss toss; internal float tossAt, killedAt = -99; internal Beast thrower; internal int bowled, sender; internal bool dragged;
+        public Toss toss; internal float tossAt, killedAt = -99; internal Beast thrower; internal int bowled, sender;
         /// <summary>Nobody is playing this one.</summary>
         public bool stray;
         /// <summary>Points for doing it well.</summary>
@@ -62,14 +62,14 @@ namespace BeyondApe.Core
         /// <summary>The end of a flight. Hard enough, and it is the end of them as well.</summary>
         private void Landed(GamePlayer p)
         {
-            Toss f = p.toss; GamePlayer by = Thrower(p); if (f.speed > 6) Rams(f.at, 0.5f, by); float harm = f.speed < Toss.Hurts ? 0 : Mathf.Lerp(50, Whole, Mathf.InverseLerp(Toss.Hurts, Toss.Deadly, f.speed)); if (p.dragged) harm = Mathf.Min(harm, 12); p.dragged = false; if (harm > 0) { p.health = Mathf.Max(0, p.health - harm); p.hurtAt = Time; } bool kills = p.status == PlayerState.Dying || p.health <= 0; int far = Mathf.RoundToInt(f.Far); if (far >= 8) Praise(by, Feat.Throw, far, f.at, far * 2); MakeNoise(f.at, Mathf.Clamp(f.speed * 0.14f, 0.3f, 1.4f), 0, NoiseKind.Machine);
+            Toss f = p.toss; GamePlayer by = Thrower(p); if (f.speed > 6) Rams(f.at, 0.5f, by); float harm = f.speed < Toss.Hurts ? 0 : Mathf.Lerp(50, Whole, Mathf.InverseLerp(Toss.Hurts, Toss.Deadly, f.speed)); if (harm > 0) { p.health = Mathf.Max(0, p.health - harm); p.hurtAt = Time; } bool kills = p.status == PlayerState.Dying || p.health <= 0; int far = Mathf.RoundToInt(f.Far); if (far >= 8) Praise(by, Feat.Throw, far, f.at, far * 2); MakeNoise(f.at, Mathf.Clamp(f.speed * 0.14f, 0.3f, 1.4f), 0, NoiseKind.Machine);
             if (!kills) { p.toss = null; p.thrower = null; p.sender = 0; p.status = PlayerState.Alive; p.safeUntil = Time + 0.25f; p.shakenUntil = Time + 0.6f + Mathf.Clamp01(f.speed / Toss.Deadly); host.Landed(p.pid, f.speed, Mathf.CeilToInt(p.health)); return; }
             p.status = PlayerState.Dying; p.gripL = p.gripR = Grip.None; p.end = f.speed < Toss.Bursts ? Takedown.Slam : (Takedown)(1 + Rand.Range((int)Takedown.Waist)); Praise(by, Feat.Splat, Mathf.RoundToInt(f.speed), f.at, 10 + Mathf.RoundToInt(f.speed)); Tear(p);
         }
         /// <summary>The end of somebody, by nobody in particular: a machine, or whoever runs a test.</summary>
         public void Finish(int pid, Takedown? how = null, Vector3? where = null)
         {
-            if (!players.TryGetValue(pid, out GamePlayer p) || p.status > PlayerState.Dying || p.status == PlayerState.Dying && p.tornAt > 0) return; if (p.beast) { host.Cue(Fx.Smack, p.prey.head); LetVictimGo(p.body); Reel(p, HookMiss); p.body.Stun(); return; } if (p.heldBy != null) { if (p.heldBy is Beast b) b.Loose(); else p.heldBy.Stun(); p.heldBy = null; }
+            if (!players.TryGetValue(pid, out GamePlayer p) || p.status > PlayerState.Dying || p.status == PlayerState.Dying && p.tornAt > 0) return; if (p.beast) { host.Cue(Fx.Smack, p.prey.head); LetVictimGo(p.body); p.body.Stun(); return; } if (p.heldBy != null) { if (p.heldBy is Beast b) b.Loose(); else p.heldBy.Stun(); p.heldBy = null; }
             LetGo(pid); p.gripL = p.gripR = Grip.None; p.end = how ?? Takedowns.Any(Rand); p.status = PlayerState.Dying; p.toss = null; p.tornAt = 0; p.sender = 0; if (where.HasValue) p.prey.head = where.Value; Tear(p); Die(p);
         }
         /// <summary>Tell somebody they did something well, and remember it for the end of the round.</summary>

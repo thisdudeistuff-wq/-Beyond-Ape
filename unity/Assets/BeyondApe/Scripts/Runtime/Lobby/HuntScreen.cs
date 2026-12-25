@@ -11,13 +11,13 @@ namespace BeyondApe
     [Serializable] public sealed class BeastCard { public UiButton card; public Image picture; public TMP_Text title, line, strong, weak, needs; public TMP_Text[] moves = new TMP_Text[3], does = new TMP_Text[3]; public GameObject locked; [Tooltip("Hidden while it is locked.")] public CanvasGroup facts; }
 
     /// <summary>
-    /// Be the Monster, in the Den: choose how to hunt, which of the three monsters to be, and where, and go. A hunt gets a lobby of its own, so nobody here is dragged along,
+    /// Be the Monster, in the Den: choose how to hunt, which of the two monsters to be, and where, and go. A hunt gets a lobby of its own, so nobody here is dragged along,
     /// and anybody here can follow.
     /// </summary>
     public sealed class HuntScreen : Panel
     {
         public GameObject modePage, beastPage, mapPage, busyPage; public TMP_Text step, busyText; public ModeCard[] modes = new ModeCard[4];
-        [Header("Who")] public BeastCard[] beasts = new BeastCard[3]; public UiButton beastBack; public TMP_Text level, next; public RectTransform xp; public Image chosenPicture; public Sprite[] faces = new Sprite[3];
+        [Header("Who")] public BeastCard[] beasts = new BeastCard[2]; public UiButton beastBack; public TMP_Text level, next; public RectTransform xp; public Image chosenPicture; public Sprite[] faces = new Sprite[2];
         [Header("Where")] [Tooltip("In the order of Catalog.Hunts.")] public UiButton[] maps = new UiButton[4]; public TMP_Text chosen, chosenLine, note; public UiButton[] levels = new UiButton[3]; public UiButton back, hunt, survive;
         [Header("Somebody else's hunt")] public GameObject other; public TMP_Text otherText; public UiButton join;
         private int mode, map = -1, scary = 1; private bool picked; private string code = ""; private float look;

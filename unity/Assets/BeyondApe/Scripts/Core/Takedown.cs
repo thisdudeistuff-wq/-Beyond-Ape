@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BeyondApe.Core
 {
-    /// <summary>Where a monster's hand has closed on somebody. The last two are not grips: the blade in that hand went through them, from the front or from behind.</summary>
+    /// <summary>Where a monster's hand has closed on somebody. The last two are not grips: the blade that hand has turned into went through them, from the front or from behind.</summary>
     public enum Grip : byte { None, Head, ArmL, ArmR, Chest, Waist, Back, HipL, HipR, Steel, SteelBack }
     /// <summary>How somebody is finished. It follows from where they were grabbed, and with how many hands.</summary>
     public enum Takedown : byte { Slam, Head, ArmL, ArmR, Arms, Waist, Split, Open, Through }
@@ -34,8 +34,8 @@ namespace BeyondApe.Core
         /// <summary>What two hands, or one, are about to do.</summary>
         public static Takedown From(Grip left, Grip right)
         {
-            // Both hands in the front of the chest open it. From the back, or against a blade, it gives down the middle.
-            if (left == Grip.Chest && right == Grip.Chest) return Takedown.Open; if (left == Grip.None && Steel(right) || right == Grip.None && Steel(left)) return Takedown.Through;
+            // A chest that is held by the front opens, whether the other side of it is in a hand or on a blade. From the back it gives down the middle.
+            if (left == Grip.Chest && (right == Grip.Chest || right == Grip.Steel) || left == Grip.Steel && right == Grip.Chest) return Takedown.Open; if (left == Grip.None && Steel(right) || right == Grip.None && Steel(left)) return Takedown.Through;
             left = Part(left); right = Part(right); if (left == Grip.Head || right == Grip.Head) return Takedown.Head;
             if (Arm(left) && Arm(right) && left != right) return Takedown.Arms;
             if (Arm(left) || Arm(right)) return (Arm(right) ? right : left) == Grip.ArmL ? Takedown.ArmL : Takedown.ArmR;
@@ -51,10 +51,20 @@ namespace BeyondApe.Core
                 case Takedown.Arms: left = Grip.ArmR; right = Grip.ArmL; break; case Takedown.Waist: left = Grip.Chest; right = Grip.Waist; break; case Takedown.Split: left = right = Grip.Back; break; case Takedown.Open: left = right = Grip.Chest; break; case Takedown.Through: right = Grip.Steel; break; default: right = Grip.Chest; break;
             }
         }
-        /// <summary>The hand a piece stays in once it has come away: 0 left, 1 right, or -1 when it simply falls.</summary>
+        /// <summary>The same for something whose right arm is a blade: it takes hold with its left, and the blade does what the other hand would have done.</summary>
+        public static void Armed(ref Grip left, ref Grip right)
+        {
+            if (Steel(right)) return; bool one = left == Grip.None != (right == Grip.None); Grip g = left != Grip.None && Part(left) != Grip.Chest || right == Grip.None ? left : Part(right) != Grip.Chest || left == Grip.None ? right : left;
+            left = g; right = g == Grip.None || one ? Grip.None : g == Grip.Back ? Grip.SteelBack : Grip.Steel;
+        }
+        /// <summary>The hand a piece stays in once it has come away: 0 left, 1 right, or -1 when it simply falls. Only somebody who is on a blade stays on it; pieces slide off.</summary>
         public static int Hand(Takedown t, Piece p, Grip left, Grip right)
         {
-            if (p == Piece.Pierced) return Steel(right) ? 1 : Steel(left) ? 0 : -1; left = Part(left); right = Part(right); switch (p)
+            if (p == Piece.Pierced) return Steel(right) ? 1 : Steel(left) ? 0 : -1; int h = Palm(p, left, right); return h == 0 && Steel(left) || h == 1 && Steel(right) ? -1 : h;
+        }
+        private static int Palm(Piece p, Grip left, Grip right)
+        {
+            left = Part(left); right = Part(right); switch (p)
             {
                 case Piece.Whole: return right != Grip.None ? 1 : left != Grip.None ? 0 : -1; case Piece.Head: return right == Grip.Head ? 1 : 0; case Piece.ArmL: return right == Grip.ArmL ? 1 : 0; case Piece.ArmR: return left == Grip.ArmR && right != Grip.ArmR ? 0 : 1;
                 case Piece.Lower: return right == Grip.Waist ? 1 : 0; case Piece.Upper: return right == Grip.Waist ? left == Grip.None ? -1 : 0 : right == Grip.None ? -1 : 1;

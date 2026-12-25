@@ -698,31 +698,10 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconHook
-      rect:
-        serializedVersion: 2
-        x: 672
-        y: 224
-        width: 128
-        height: 128
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: 67634dc95d98917482313ea6f5c210f9
-      internalID: 864665843
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
       name: IconMask
       rect:
         serializedVersion: 2
-        x: 836
+        x: 672
         y: 224
         width: 128
         height: 128
@@ -740,32 +719,11 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconPull
-      rect:
-        serializedVersion: 2
-        x: 16
-        y: 60
-        width: 128
-        height: 128
-      alignment: 0
-      pivot: {x: 0.5, y: 0.5}
-      border: {x: 0, y: 0, z: 0, w: 0}
-      outline: []
-      physicsShape: []
-      tessellationDetail: 0
-      bones: []
-      spriteID: f40842dec4e9bf65dadbc803354f2fe9
-      internalID: 1678251827
-      vertices: []
-      indices: 
-      edges: []
-      weights: []
-    - serializedVersion: 2
       name: IconPunch
       rect:
         serializedVersion: 2
-        x: 180
-        y: 60
+        x: 836
+        y: 224
         width: 128
         height: 128
       alignment: 0
@@ -785,7 +743,7 @@ TextureImporter:
       name: IconThrow
       rect:
         serializedVersion: 2
-        x: 344
+        x: 16
         y: 60
         width: 128
         height: 128
@@ -1123,14 +1081,12 @@ TextureImporter:
       IconFlag: 301013719
       IconGear: 1916395061
       IconGrab: 27588867
-      IconHook: 864665843
       IconLock: 1756438609
       IconMask: 891789351
       IconMic: 926146953
       IconMuted: 2103796233
       IconPeople: 1738298739
       IconPlus: 790737677
-      IconPull: 1678251827
       IconPunch: 45308823
       IconSkull: 1106824349
       IconTape: 1882552975

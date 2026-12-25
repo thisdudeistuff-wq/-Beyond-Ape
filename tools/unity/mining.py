@@ -159,8 +159,7 @@ def stands():
     r = {}; r['post'] = Form(.4).turn((0, 0, 0), (0, 1, 0), [(0, 0), (.16, 0), (.16, .012), (.05, .02), (.024, .035), (.024, 1), (0, 1)], 16).ref('Screen Post'); f = Form(.4).box((0, .27, 0), (.14, .54, .12), .014).box((0, .015, 0), (.30, .03, .30), .008); [f.turn((x, .03, z), (0, 1, 0), [(.018, 0), (.016, .010), (0, .013)], 8) for x in (-.11, .11) for z in (-.11, .11)]; r['pillar'] = f.ref('Lever Post')
     for k, w, h in (('chess', 1.20, .89), ('crusher', 1.38, .99)): f = Form(.6).box((0, 0, .032), (w, h, .036), .012); [f.box((x * w * .3, 0, .056), (.05, h - .10, .016), .005) for x in (-1, 1)]; r['back', k] = f.ref(f'{k.title()} Screen Back')
     f = Form(.7).box((0, 0, -.018), (.62, .86, .036), .010); r['board'] = f.ref('Pick Board'); f = Form(.4); [f.turn((x, y, -.03), (0, -.25, -1), [(.017, 0), (.015, .10), (.022, .115), (.020, .13), (0, .134)], 10) for x, y in ((.13, .26), (.24, .16), (-.20, -.27))]; r['pegs'] = f.ref('Pick Pegs'); f = Form(.3); a, b = V3(-.27, .30, -.10), V3(.27, -.28, -.10); d = unit(b - a); n = 15; u = unit(np.cross(d, (0, 0, 1)))
-    from arms import loop
-    q = loop(.020, .013, 3)
+    w, h = .013, .020; t = np.linspace(0, np.pi, 3); q = np.r_[np.c_[w * np.cos(t), h + w * np.sin(t), 0 * t], np.c_[-w * np.cos(t), -h - w * np.sin(t), 0 * t]]     # one link of the chain
     for i in range(n): c = a + (b - a) * (i + .5) / n + V3(0, -.05 * np.sin(np.pi * (i + .5) / n), -.02); s, w = (u, V3(0, 0, 1)) if i % 2 else (V3(0, 0, 1), u); tube(f, [c + s * x + d * y for x, y, _ in q], .0052, 4, .3, w, closed=1)
     f.box((.02, -.06, -.135), (.075, .065, .026), .006); tube(f, [(-.005, -.03, -.135), (-.005, .005, -.135), (.02, .022, -.135), (.045, .005, -.135), (.045, -.03, -.135)], .006, 6, .3, (0, 0, 1)); r['chain'] = f.ref('Pick Chain'); return r
 def step():

@@ -98,10 +98,10 @@ namespace BeyondApe.Core
             int n = 0; foreach (Monster o in monsters) if (!o.gone && !(o is Beast)) n++; if (n >= MostMonsters) return false; Marker? where = Free("monster", near, 4.5f); if (!where.HasValue) return false; Marker at = where.Value; int id = Slot();
             Monster m = k == MonsterKind.Lank ? new Lank(id, this, at.pos) : k == MonsterKind.Hark ? (Monster)new Hark(id, this, at.pos) : new Bather(id, this, at.pos); m.yaw = at.yaw; Fill(m); host.MonsterAppeared(m); host.Cue(Fx.Arrive, at.pos, (int)k); host.Cue(Fx.PopIn, at.pos, 1); return true;
         }
-        /// <summary>Become one of the three, or an ape again. Whatever they had in their hands gets away.</summary>
+        /// <summary>Become one of the two, or an ape again. Whatever they had in their hands gets away.</summary>
         private bool Turn(GamePlayer p, int n)
         {
-            if (p.status != PlayerState.Alive || p.toss != null) return false; if (p.beast) { if (n > 0 && p.kind == (BeastKind)(n - 1)) return false; Reel(p, 0); p.body.gone = true; LetVictimGo(p.body); p.body = null; p.beast = p.masked = false; p.hook = null; p.hooked = null; p.health = Whole; Roll(); } else if (n == 0) return false;
+            if (p.status != PlayerState.Alive || p.toss != null) return false; if (p.beast) { if (n > 0 && p.kind == (BeastKind)(n - 1)) return false; p.body.gone = true; LetVictimGo(p.body); p.body = null; p.beast = p.masked = false; p.health = Whole; Roll(); } else if (n == 0) return false;
             if (n > 0) Become(p, true, (BeastKind)(n - 1)); host.RoleChanged(p); host.Cue(Fx.Turn, p.prey.head, n, 0, p.pid); return true;
         }
         /// <summary>An ape that died for good leaves its seat to the next one. What is left of it stays.</summary>

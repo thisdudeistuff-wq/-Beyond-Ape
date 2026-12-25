@@ -39,7 +39,6 @@ namespace BeyondApe
                     Sound.Play("cut" + Random.Range(0, 2), at, gain, rate, 2, 38); fx?.Flesh(at, dir, 0.6f); if (b) { b.Burst(at, dir * 1.8f + Vector3.up * 0.5f, 16, 1.3f); Vector3 side = Vector3.Cross(dir, Vector3.up); for (int i = -2; i <= 2; i++) b.Splash(at, dir + side * (i * 0.12f) + Vector3.up * (0.12f * (2 - Mathf.Abs(i))), 1, 0.8f); }
                     break;
                 case Blow.Slam: Sound.Play("slam_body", at, gain, rate, 2.4f, 48); Vector3 n = way.sqrMagnitude > 0.01f ? dir : Vector3.up; fx?.Impact(at, n, Footfall.Under(at + n * 0.3f, at - n * 0.1f), 0.6f + 0.4f * hard); if (b) { b.Splash(at + n * 0.2f, -n, 3 + (int)(5 * hard), 0.8f + 0.6f * hard); b.Burst(at + n * 0.1f, n * 1.3f, 10, 1.6f); } break;
-                case Blow.Hook: if (b) { b.Burst(at, -dir * 1.2f + Vector3.up * 0.3f, 10, 0.8f); b.Splash(at, dir, 2, 0.7f); } break;
                 case Blow.Stab:
                 {
                     // In at one side, and out at the other. Every later beat on the blade only pushes a little more out of both.
@@ -58,7 +57,7 @@ namespace BeyondApe
             PlayerRig rig = PlayerRig.Instance; Region r = Regions.Of(g); bool free = !rig.held; float hard = Mathf.Clamp01(way.magnitude / 7); rig.hurt = Mathf.Max(rig.hurt, k == Blow.Shove ? 0.25f : r == Region.Head ? 1 : 0.7f); if (!Soft && k != Blow.Shove) { rig.Jolt(way.normalized * (r == Region.Head ? 1.6f : 1)); if (Gore.OnView) rig.spatter = Mathf.Max(rig.spatter, r == Region.Head || k == Blow.Slam ? 0.6f : 0.25f); }
             // Two hands feel a blow to the body. A blow to an arm is felt in that arm, and that hand is no use for a moment.
             if (r == Region.LeftArm || r == Region.RightArm) { int i = r == Region.LeftArm ? 0 : 1; rig.Buzz(i, 1, 0.35f); if (free && k != Blow.Shove) rig.numb[i] = 0.7f; } else rig.Buzz(1, r == Region.Head ? 0.3f : 0.18f);
-            if (r == Region.Head && k != Blow.Shove) { rig.ringing = Mathf.Max(rig.ringing, 0.6f + 0.6f * hard); Sound.Ui("ringing", Soft ? 0.2f : 0.55f); } if (free && k != Blow.Hook && k != Blow.Stab) { Vector3 v = way + Vector3.up * (k == Blow.Shove ? 1.2f : 1.5f + (r is Region.LeftLeg or Region.RightLeg ? 1.1f : 0)); rig.Throw(v); rig.dazed = Mathf.Max(rig.dazed, k == Blow.Shove ? 0.12f : r == Region.Head ? 0.5f : 0.28f); }
+            if (r == Region.Head && k != Blow.Shove) { rig.ringing = Mathf.Max(rig.ringing, 0.6f + 0.6f * hard); Sound.Ui("ringing", Soft ? 0.2f : 0.55f); } if (free && k != Blow.Stab) { Vector3 v = way + Vector3.up * (k == Blow.Shove ? 1.2f : 1.5f + (r is Region.LeftLeg or Region.RightLeg ? 1.1f : 0)); rig.Throw(v); rig.dazed = Mathf.Max(rig.dazed, k == Blow.Shove ? 0.12f : r == Region.Head ? 0.5f : 0.28f); }
             if (lost && health > 0 && health <= 35 && Time.time > lowAt) { lowAt = Time.time + 12; App.Say("You are badly hurt. Stay out of sight until it passes.", Tone.Bad); }
         }
         private static float lowAt;

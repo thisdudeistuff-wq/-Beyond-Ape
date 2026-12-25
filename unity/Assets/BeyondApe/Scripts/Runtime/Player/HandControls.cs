@@ -97,7 +97,7 @@ namespace BeyondApe
         public static string Of(Core.BeastKind b, int move, PadStyle s)
         {
             bool d = s == PadStyle.Desk; string grip = s == PadStyle.Index ? "Squeeze on them" : s == PadStyle.Pad ? "Side button on them" : "Grip on them"; if (move == 3) return d ? "G" : s == PadStyle.Pad ? "Top of a pad" : "Press a stick in"; if (b == Core.BeastKind.Howler) return move == 0 ? d ? "Left click" : grip : move == 1 ? d ? "Click again" : "Swing, let go" : d ? "R" : "Trigger, then hit";
-            if (b == Core.BeastKind.Skulk) return move == 0 ? d ? "T" : "Grip at a shoulder" : move == 1 ? d ? "T again" : "Swing it" : d ? "Left click" : grip; return move == 0 ? d ? "T" : "Trigger, swing, let go" : move == 1 ? d ? "T again" : "Pull your arm back" : d ? "Left click" : grip;
+            return move == 0 ? d ? "T" : "Swing your right arm" : move == 1 ? d ? "Y" : "Push it straight in" : d ? "Left click" : s == PadStyle.Index ? "Squeeze your left hand" : s == PadStyle.Pad ? "Left side button" : "Left grip on them";
         }
         public static string Turn(PadStyle s) => s == PadStyle.Desk ? "Hold the right mouse button to look" : s == PadStyle.Pad ? "Press the sides of the right pad to turn" : "Push the right stick sideways to turn";
     }

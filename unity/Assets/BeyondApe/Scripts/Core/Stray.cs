@@ -40,7 +40,7 @@ namespace BeyondApe.Core
             else if (me.mood == Mood.Wander) want = Stroll(me);
             else if (me.mood == Mood.Fight && Foe()) want = Brave(me);
             else want = Survive(me, dt);
-            if (me != null && me.beast && !game.Has(SandFlag.Still)) Hurl(me); if (flew) Land(); Slide(dt); if (me != null && me.hooked == null && Caught(me)) want = Mathf.Min(want, 0.8f); Move(dt, want); vel = dt > 0 ? (pos - was) / dt : Vector3.zero; Pose(dt, was);
+            if (me != null && me.beast && !game.Has(SandFlag.Still)) Hurl(me); if (flew) Land(); Slide(dt); Move(dt, want); vel = dt > 0 ? (pos - was) / dt : Vector3.zero; Pose(dt, was);
         }
 
         private float Idle(float dt) { if (rest < 0) { if (!spot.HasValue) spot = nav.Spot(rand, pos, 0.8f, 3); if (spot.HasValue && !Near(spot.Value, 0.5f)) { goal = spot.Value; return 1.1f; } spot = null; rest = 2 + rand.Next() * 5; } yaw += Mathf.Sin(clock * 0.7f) * dt * 0.5f; return 0; }
@@ -109,8 +109,6 @@ namespace BeyondApe.Core
             foreach (Item i in game.items) if ((i.kind == ItemKind.Bottle || Toys.Is(i.kind) && i.kind != ItemKind.Block) && i.state == ItemState.Rest && (i.pos - head).sqrMagnitude < 2.2f) { hands[0] = i.pos; Tell(0); if (!game.Take(pid, i.id, 0)) return false; Vector3 h = head + Vector3.up * 0.2f, d = at - h; float t = d.magnitude / 9; game.Drop(pid, i.id, h, d / Mathf.Max(0.1f, t) + Vector3.up * (Weight.Pull / 2 * t)); return true; }
             return false;
         }
-        /// <summary>On somebody's hook: it can hardly get away from there.</summary>
-        private bool Caught(GamePlayer me) { foreach (GamePlayer q in game.players.Values) if (q.hooked == me) return true; return false; }
         private void Caught(GamePlayer me, float dt)
         {
             Monster m = me.heldBy; if (m == null) return; Vector3 f = Angle.Forward(m.yaw), to = m.pos + f * 0.85f + Vector3.up * (m.Height * 0.72f); head = Vector3.Lerp(head, to, Mathf.Min(1, dt * 7)); pos = new Vector3(head.x, pos.y, head.z); fwd = (m.pos + Vector3.up * m.Height - head).normalized; yaw = Mathf.Atan2(fwd.x, fwd.z); vel = Vector3.zero;
@@ -147,31 +145,30 @@ namespace BeyondApe.Core
             if (me.masked) return Prowl(me, best); if (best != null) { prey = best.pid; seen = best.prey.head; lost = 0; } else lost += dt;
             if (best != null)
             {
-                float d = (best.prey.head - head).magnitude; goal = seen + best.prey.vel * Mathf.Min(0.7f, d / 8); if (me.hook != null) return Chained(me, d); if (d < 1.15f * me.body.Size && acted < clock) return Attack(me, best);
-                if (me.body.Info.arms == Arms.Chain && d > 3.2f && d < 10 && acted < clock && rand.Next() < dt * 0.9f) { Vector3 to = best.prey.head + Vector3.down * 0.25f + best.prey.vel * (d / HookFlight.Speed), way = to - hands[1]; acted = clock + 2.5f; hands[1] = head + (to - head).normalized * (0.75f * size); lift[1] = 0; Tell(0); game.Cast(pid, 1, hands[1], way + Vector3.up * (way.magnitude * 0.02f)); return 0; }
+                float d = (best.prey.head - head).magnitude; goal = seen + best.prey.vel * Mathf.Min(0.7f, d / 8); if (d < 1.15f * me.body.Size && acted < clock) return Attack(me, best);
                 return ((me.first ? 3.6f : 2.2f) + game.Difficulty * 0.3f) * me.body.Info.pace;
             }
-            if (me.hook != null) game.Reel(pid); if (lost < 4 && prey != 0) { goal = seen; return 3.5f; }
+            if (lost < 4 && prey != 0) { goal = seen; return 3.5f; }
             if (!spot.HasValue || Near(spot.Value, 1) || think < -9) { think = 0; GamePlayer q = rand.Next() < (me.first ? 0.3f : 0.12f) ? Anyone() : null; spot = nav.Spot(rand, q != null ? q.prey.head : pos, 4, 20); } if (spot.HasValue) goal = spot.Value; return me.first ? 2.4f : 1.9f;
         }
         /// <summary>Within reach. Each of the three has its own way of going about it.</summary>
         private float Attack(GamePlayer me, GamePlayer q)
         {
-            Vector3 at = q.prey.head, way = at - head; way.y = 0; way = way.sqrMagnitude > 1e-3f ? way.normalized : Angle.Forward(yaw); BeastInfo f = me.body.Info; bool blade = f.arms == Arms.Blade; int i = rand.Next() < 0.5f && !blade ? 0 : 1; Grip g = Somewhere(); hands[i] = at + Vector3.down * 0.15f - way * 0.1f; lift[i] = 0; from[i] = hands[i]; Tell(0); swung = clock; swings = i;
-            if (rand.Next() < (blade ? 0.8f : 0.42f)) { acted = clock + (blade ? 0.85f : f.recover + 0.45f) + rand.Next() * 0.35f; Vector3 side = new Vector3(way.z, 0, -way.x) * (rand.Next() < 0.5f ? -1 : 1); if (blade && rand.Next() < 0.4f && q.health < 80) { swings = 1; hands[1] = at + Vector3.down * 0.25f - way * (0.62f * size); from[1] = hands[1]; game.Strike(pid, q.pid, Blow.Stab, Grip.Chest, way * 4, at + Vector3.down * 0.25f); return 0; } game.Strike(pid, q.pid, blade ? Blow.Blade : Blow.Fist, g, (blade ? side + way * 0.5f : way + Vector3.up * 0.2f).normalized * (3.6f + rand.Next() * 1.6f), at + Vector3.down * 0.25f); return 1.2f; }
+            Vector3 at = q.prey.head, way = at - head; way.y = 0; way = way.sqrMagnitude > 1e-3f ? way.normalized : Angle.Forward(yaw); BeastInfo f = me.body.Info; bool blade = f.arms == Arms.Blade; int i = rand.Next() < 0.5f && !blade ? 0 : 1; Grip g = Somewhere(); hands[i] = at + Vector3.down * 0.15f - way * 0.1f; lift[i] = 0; from[i] = hands[i]; Tell(0); swung = clock; swings = i; thrust = false;
+            if (rand.Next() < (blade ? 0.8f : 0.42f)) { acted = clock + (blade ? 0.85f : f.recover + 0.45f) + rand.Next() * 0.35f; Vector3 side = new Vector3(way.z, 0, -way.x) * (rand.Next() < 0.5f ? -1 : 1); if (blade && rand.Next() < 0.4f && q.health < 80) { swings = 1; thrust = true; hands[1] = at + Vector3.down * 0.25f - way * (0.62f * size); from[1] = hands[1]; game.Strike(pid, q.pid, Blow.Stab, Grip.Chest, way * 4, at + Vector3.down * 0.25f); return 0; } game.Strike(pid, q.pid, blade ? Blow.Blade : Blow.Fist, g, (blade ? side + way * 0.5f : way + Vector3.up * 0.2f).normalized * (3.6f + rand.Next() * 1.6f), at + Vector3.down * 0.25f); return 1.2f; }
+            if (blade) { hands[0] = from[0] = hands[1]; lift[0] = 0; hands[1] = from[1] = Home(1, 0); lift[1] = 1; swings = 0; } // it takes hold with the hand it has
             acted = clock + 0.5f; return game.Seize(pid, q.pid) ? 0 : 2;
         }
         /// <summary>When it last swung an arm, and which: the blade follows it.</summary>
-        public float swung = -9; public int swings;
+        public float swung = -9; public int swings; /// <summary>That was a thrust, not a cut.</summary>
+        public bool thrust;
         /// <summary>How far through a swing it is, from 0 to 1. Over 1 when it is not swinging.</summary>
         public float Swing => (clock - swung) / 0.45f;
-        /// <summary>The blade is out: somebody is close, or just was.</summary>
+        /// <summary>The blade is up: somebody is close, or just was.</summary>
         public bool armed => game != null && game.players.TryGetValue(pid, out GamePlayer me) && me.beast && !me.masked && me.body != null && me.body.Info.arms == Arms.Blade && me.status == PlayerState.Alive && Spears(me) || game != null && game.players.TryGetValue(pid, out me) && me.beast && !me.masked && me.body != null && me.body.Info.arms == Arms.Blade && me.status == PlayerState.Alive && me.body.Able && (clock - swung < 1.4f || prey != 0 && lost < 0.6f && (seen - head).sqrMagnitude < 20);
         /// <summary>Somebody is on its blade.</summary>
         private bool Spears(GamePlayer me) { foreach (GamePlayer q in game.players.Values) if (q.heldBy == me.body && (Takedowns.Steel(q.gripL) || Takedowns.Steel(q.gripR))) return true; return false; }
         private Grip Somewhere() { float r = rand.Next(); return r < 0.16f ? Grip.Head : r < 0.32f ? Grip.ArmL : r < 0.48f ? Grip.ArmR : r < 0.76f ? Grip.Chest : r < 0.88f ? Grip.HipL : Grip.HipR; }
-        /// <summary>Its chain is out: wait for it, and pull once there is somebody on it.</summary>
-        private float Chained(GamePlayer me, float d) { lift[1] = 1; hands[1] = head + Angle.Forward(yaw) * (0.6f * size) + Vector3.down * 0.1f; if (me.hooked != null && game.Time - me.tautAt > 0.45f) game.Yank(pid); return 0; }
         /// <summary>Pretending: wander like the rest, and drop the act once somebody is alone.</summary>
         private float Prowl(GamePlayer me, GamePlayer near)
         {
@@ -187,7 +184,7 @@ namespace BeyondApe.Core
         {
             if (behind != null && clock > slamAt) { if (behind.state == Gates.Open && Angle.Flat(behind.pos, pos) < 2.4f && Angle.Flat(behind.pos, pos) > 0.8f) { hands[1] = behind.pos + Vector3.up; Tell(0); game.Use(pid, behind.id); } behind = null; }
             Vector3 way = path.Count > 0 ? path[0] - pos : Angle.Forward(yaw); way.y = 0; bool big = me.beast && !me.masked; float look = big ? 0.85f * size + 0.35f : 0.75f; Entity g = game.Barred(pos, pos + way.normalized * look); if (g == null) return want;
-            if (big) { if (acted < clock && me.body.Able) { BeastInfo f = me.body.Info; bool blade = f.arms == Arms.Blade; int i = rand.Next() < 0.5f && !blade ? 0 : 1; acted = clock + f.recover + 0.35f + rand.Next() * 0.3f; Vector3 at = g.pos + Vector3.up * (0.9f + rand.Next() * 0.4f); hands[i] = at; from[i] = at; lift[i] = 0; swung = clock; swings = i; Tell(0); game.Batter(pid, g.id, blade ? Blow.Blade : Blow.Fist, 4 + rand.Next() * 2, at); } return 0; }
+            if (big) { if (acted < clock && me.body.Able) { BeastInfo f = me.body.Info; bool blade = f.arms == Arms.Blade; int i = rand.Next() < 0.5f && !blade ? 0 : 1; acted = clock + f.recover + 0.35f + rand.Next() * 0.3f; Vector3 at = g.pos + Vector3.up * (0.9f + rand.Next() * 0.4f); hands[i] = at; from[i] = at; lift[i] = 0; swung = clock; swings = i; thrust = false; Tell(0); game.Batter(pid, g.id, blade ? Blow.Blade : Blow.Fist, 4 + rand.Next() * 2, at); } return 0; }
             if (g.value == Gates.Boards) { low = clock + 0.5f; return Mathf.Min(want, 1.3f); } if (acted < clock) { acted = clock + 0.5f; hands[1] = g.pos + Vector3.up * 0.8f; lift[1] = 0; Tell(0); game.Use(pid, g.id); if (scared > 0) { behind = g; slamAt = clock + 0.55f; } } return 0;
         }
         private float low = -9;

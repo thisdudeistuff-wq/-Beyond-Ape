@@ -10,7 +10,7 @@ namespace BeyondApe.Core
         None, Flicker, Blackout, Relight, Whisper, Phantom, Knock, Drag, Footsteps, Phone, Groan, Splash, Tannoy,
         Notice, Withdraw, Charge, Lost, Screech, Listen, Slam, Freeze, Stun, Smack, Arrive,
         Shatter, Clunk, Insert, Ready, PowerUp, Key, Denied, Valve, Burst, Lever, Release, Tone, Chime, YourTurn, Drain, Lift, Doors, Departing, Scald,
-        Turn, Mask, Reveal, Eyes, Loose, Rise, Shaken, Slipped, Snapped,
+        Turn, Mask, Reveal, Eyes, Loose, Rise, Shaken, Slipped,
         Bowl, Pelt, Feat,
         Press, Cannon, Blast, Pad, PopIn, PopOut, Tidy, Full, Switch,
         Gloom, Approach, Cross, Prints, Mimic, Faces, Breath, Stare, Pound,
@@ -94,12 +94,6 @@ namespace BeyondApe.Core
         void Landed(int pid, float speed, int health);
         /// <summary>A monster hit somebody: with what, where on the body, where in the world, which way, and what is left of them. by is 0 when nobody did it.</summary>
         void Struck(int by, int pid, Blow k, Grip where, Vector3 at, Vector3 way, int health);
-        /// <summary>The Goliath has thrown its hook. The start and the direction are all anybody needs.</summary>
-        void Hooked(int pid, int hand, Vector3 from, Vector3 dir);
-        /// <summary>The hook has somebody.</summary>
-        void Caught(int pid, int who);
-        /// <summary>The chain is on its way back, and this is how long until it can be thrown again.</summary>
-        void Unhooked(int pid, float wait);
         /// <summary>Nobody came. The next seconds are the same for everyone who can see it.</summary>
         void Killing(int pid, int monster);
         /// <summary>It is over, and this is where they fell. back is how long until they return by themselves, or 0 for never.</summary>
@@ -282,7 +276,7 @@ namespace BeyondApe.Core
         void IMonsterWorld.Grabbed(Monster m, int pid)
         {
             if (!players.TryGetValue(pid, out GamePlayer p) || p.status != PlayerState.Alive) return;
-            if (p.gripL == Grip.None && p.gripR == Grip.None) Takedowns.Grips(Takedowns.Habit(m.Kind, Rand), out p.gripL, out p.gripR); p.end = Takedowns.From(p.gripL, p.gripR);
+            if (p.gripL == Grip.None && p.gripR == Grip.None) Takedowns.Grips(Takedowns.Habit(m.Kind, Rand), out p.gripL, out p.gripR); if (m is Beast b && Bladed(b.me)) Takedowns.Armed(ref p.gripL, ref p.gripR); p.end = Takedowns.From(p.gripL, p.gripR);
             p.status = PlayerState.Held; p.prey.free = false; p.heldBy = m; p.heldAt = Time; p.tornAt = 0; p.toss = null; p.thrower = null; LetGo(pid);
             host.Held(pid, m.id, p.gripL, p.gripR); lastCaught = Time;
         }

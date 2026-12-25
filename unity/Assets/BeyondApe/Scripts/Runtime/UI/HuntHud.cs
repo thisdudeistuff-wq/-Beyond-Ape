@@ -13,7 +13,7 @@ namespace BeyondApe
     [DefaultExecutionOrder(61)]
     public sealed class HuntHud : MonoBehaviour
     {
-        public Canvas canvas; public CanvasGroup all; public GameObject cards; public Image strip; public TMP_Text line, clock; public MoveCard[] moves = new MoveCard[4]; [Tooltip("Three pictures for each monster, in the order of what they can do.")] public Sprite[] pictures = new Sprite[9];
+        public Canvas canvas; public CanvasGroup all; public GameObject cards; public Image strip; public TMP_Text line, clock; public MoveCard[] moves = new MoveCard[4]; [Tooltip("Three pictures for each monster, in the order of what they can do.")] public Sprite[] pictures = new Sprite[6];
         [Tooltip("How much is left of somebody who has been hurt.")] public CanvasGroup hurt; public RectTransform health; public Image blood; private Vector3 at; private bool first = true; private float next, seen; private Vector3 full; private int before = -1;
         private void Awake() { full = transform.localScale; all.alpha = 0; canvas.enabled = false; }
 
@@ -31,12 +31,12 @@ namespace BeyondApe
         private static Vector3 Flat(Vector3 f, Vector3 other) { f.y = 0; if (f.sqrMagnitude < 0.01f) { f = other; f.y = 0; } return f.sqrMagnitude < 1e-4f ? Vector3.forward : f.normalized; }
         private void Cards(PlayerRig p)
         {
-            Hunter h = Hunter.Instance; bool shape = Hunter.Shape; Hunter.Me(out PlayerRow me); BeastInfo f = Catalog.Of(me.kind); int seat = me.seat; bool busy = Killing.By(seat, out _, out _), hooked = Chain.State(seat, out bool caught, out bool stuck, out _, out _);
+            Hunter h = Hunter.Instance; bool shape = Hunter.Shape; Hunter.Me(out PlayerRow me); BeastInfo f = Catalog.Of(me.kind); int seat = me.seat; bool busy = Killing.By(seat, out _, out _);
             for (int i = 0; i < 4; i++)
             {
-                MoveCard c = moves[i]; bool mask = i == 3, on = mask ? shape : !me.masked; if (c.group.gameObject.activeSelf != on) c.group.gameObject.SetActive(on); if (!on) continue; bool hook = f.arms == Arms.Chain && i == 0; float left = Mathf.Max(mask ? h.MaskLeft : hook ? h.HookLeft : 0, Hunter.Until), charge = Hunter.Until > 0 ? 0 : mask ? h.MaskCharge : hook ? h.HookCharge : 1;
+                MoveCard c = moves[i]; bool mask = i == 3, on = mask ? shape : !me.masked; if (c.group.gameObject.activeSelf != on) c.group.gameObject.SetActive(on); if (!on) continue; float left = Mathf.Max(mask ? h.MaskLeft : 0, Hunter.Until), charge = Hunter.Until > 0 ? 0 : mask ? h.MaskCharge : 1;
                 // Bright when it is the thing to do now.
-                bool can = mask || (f.arms == Arms.Fists ? i != 1 || busy : f.arms == Arms.Blade ? i == 0 ? h.Drawn < 0 : i == 1 ? h.Drawn >= 0 : !busy : i == 0 ? !hooked : i == 1 ? caught || stuck : !hooked && !busy), ready = can && left <= 0; c.group.alpha = can ? 1 : 0.45f; c.charge.anchorMax = new Vector2(charge, 1); c.edge.color = ready ? Palette.Bad : Palette.Line; c.icon.color = ready ? Palette.Text : Palette.Dim; c.title.color = ready ? Palette.Text : Palette.Dim;
+                bool can = mask || (f.arms == Arms.Blade ? i != 2 || !busy : i != 1 || busy), ready = can && left <= 0; c.group.alpha = can ? 1 : 0.45f; c.charge.anchorMax = new Vector2(charge, 1); c.edge.color = ready ? Palette.Bad : Palette.Line; c.icon.color = ready ? Palette.Text : Palette.Dim; c.title.color = ready ? Palette.Text : Palette.Dim;
                 if (!mask) { Sprite pic = pictures[(int)me.kind * 3 + i]; if (c.icon.sprite != pic) c.icon.sprite = pic; } Put(c.title, mask ? me.masked ? "Show yourself" : "Hide again" : f.moves[i]); Put(c.key, ControlNames.Of(me.kind, i, p.controls[0].style)); Put(c.wait, left > 0.4f && can ? Mathf.CeilToInt(left).ToString() : "");
             }
         }

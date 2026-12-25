@@ -67,8 +67,6 @@ def _(i):
     return fade(to(lay(1.7, *q, (cc('zipper-1.mp3', .42, 160, 2600)[:N(.5)] * bell(.5), .02, .35), (cc('squish-5.mp3', .55, 80, 4200), .28, 1), (cc('squish-3.mp3', .48, 80, 2600), .46, .8), (cc('impactPunch_heavy_002.mp3', .7, None, 900), 0, .9)), -18, .9), .001, .3)
 @sfx('draw')
 def _(i): return fade(to(cc('drawKnife1.mp3', .82, 300, 9000), -27, .6), .002, .1)
-@sfx('sheath')
-def _(i): return fade(to(lay(.6, (cc('drawKnife2.mp3', .8, 300, 7000)[::-1], 0, .8), (cc('metalLatch.mp3', .8, 200, 5000), .30, .4)), -29, .5), .004, .1)
 
 # ---------------------------------------------------------------------------------------------- how loud everything is
 # Every sound used to be turned up as far as it goes. Now each kind has a loudness of its own, and only the monsters and the worst moments are really loud.

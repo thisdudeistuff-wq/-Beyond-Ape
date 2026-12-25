@@ -14,7 +14,7 @@ namespace BeyondApe
         /// <summary>Heading and pitch in degrees; pitch is positive looking up.</summary>
         public float yaw, pitch;
         public bool menuDown, lampDown, talk;
-        /// <summary>What a monster does besides taking hold of people, which is the left mouse button: hit them, use its blade or its hook, and change its skin.</summary>
+        /// <summary>What a monster does besides taking hold of people, which is the left mouse button: hit them, use its blade, and change its skin.</summary>
         public bool punch, weapon, stab, mask;
         /// <summary>For the official mod menus: held to fly, and held to pull at a rope or draw.</summary>
         public bool lift, tug;

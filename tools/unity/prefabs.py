@@ -12,7 +12,7 @@ def eul(x=0, y=0, z=0): return (-x, -y, z)                    # a web rotation, 
 def save(name, root): return File(f'{P}/{name}.prefab', [root]).save()
 
 # ================================================================================================ small parts
-FIENDS = dict(beast=1.62, skulk=1.42, goliath=1.86)      # the three monsters a player can be, and how much bigger than an ape they are. Catalog.Beasts has the same numbers.
+FIENDS = dict(beast=1.62, skulk=1.42)      # the two monsters a player can be, and how much bigger than an ape they are. Catalog.Beasts has the same numbers.
 class Art:
     """Converted meshes and the materials that go on them."""
     def __init__(s):
@@ -20,7 +20,7 @@ class Art:
         for n in CH.ALL: s.msh[n], s.mesh[n] = CH.build(n)
         s.msh['torn'], s.mesh['torn'] = CH.torn(); gore = tex(PC.put(PC.gore(), f'{X.T}/Effects/Gore', wrap=0, aniso=2, android=50))
         c = CH.character_material; em = lambda n: tex(X.find(f'{X.T}/Characters/{X.pascal(n)}Color'))
-        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), **{k: v for n in FIENDS for k, v in ((n, c(n, tint=1, _Rim=.35, _TintMask=1, gore=gore)), (n + 'statue', c(n, X.pascal(n) + 'Statue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055))))}, **{n + 'eyes': c(n, X.pascal(n) + 'Eyes', _Rim=0, emission=[v * k for v in lin(h)[:3]] + [1], glow=em(n)) for n, h, k in (('beast', 0xff5a1c, 1), ('skulk', 0xdce8ff, 1.4), ('goliath', 0xff8a3c, 1.6))}, dummy=c('ape', 'Dummy', tint=1, _Rim=.08, _TintMask=1, _RoughnessOffset=.12, color=screen((.80, .76, .66))), innards=c('innards', _Rim=.12, bleeds=tex(PC.put(PC.flow(), f'{X.T}/Effects/Flow', kind='data', wrap=0, aniso=4, android=50))), chunks=c('chunks', _Rim=.25, _RoughnessOffset=-.10), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
+        s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), **{k: v for n in FIENDS for k, v in ((n, c(n, tint=1, _Rim=.35, _TintMask=1, gore=gore)), (n + 'statue', c(n, X.pascal(n) + 'Statue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055))))}, **{n + 'eyes': c(n, X.pascal(n) + 'Eyes', _Rim=0, emission=[v * k for v in lin(h)[:3]] + [1], glow=em(n)) for n, h, k in (('beast', 0xff5a1c, 1), ('skulk', 0xdce8ff, 1.4))}, dummy=c('ape', 'Dummy', tint=1, _Rim=.08, _TintMask=1, _RoughnessOffset=.12, color=screen((.80, .76, .66))), innards=c('innards', _Rim=.12, bleeds=tex(PC.put(PC.flow(), f'{X.T}/Effects/Flow', kind='data', wrap=0, aniso=4, android=50))), chunks=c('chunks', _Rim=.25, _RoughnessOffset=-.10), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
             lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
@@ -170,19 +170,10 @@ def ape(root):
 def frame(y, z):
     """The rotation that turns up into y and forward as far towards z as it can."""
     y, z = np.array(y, 'f8'), np.array(z, 'f8'); y /= np.linalg.norm(y); z -= y * (z @ y); z /= np.linalg.norm(z); return quat(np.stack([np.cross(y, z), y, z], 1))
-def sword(n): a = A.ar; return [solid(n, 'Steel', a['blade'], a['steel']).r, solid(n, 'Guard', a['guard'], a['iron']).r, solid(n, 'Grip', a['grip'], a['wrap']).r]
-def armed(name, s, N, hand=None):
-    """What this monster carries, hung on its bones. Returns (everything that can be seen, the parts its script moves)."""
-    at = {n: a for n, _, a in s.bones}; on = lambda b, n, p, r, z=1: N[b].node(n, pos=tuple(map(float, np.array(p) - at[b])), rot=r, scale=z); a = A.ar
-    if name == 'skulk':
-        if hand:                                    # a statue has it drawn
-            f, q = (np.array(s.h['hands'][hand], 'f8')[i] * (1, 1, -1) for i in (0, 2)); t = np.cross(q, f) * (1 if hand == 'R' else -1); return sword(N['hand' + hand].node('Blade', pos=tuple(map(float, (f * .078 + q * .034) * FIENDS[name])), rot=frame(.955 * t + .297 * f, .955 * f - .297 * t), scale=FIENDS[name])), None
-        return [], dict(rest=on('chest', 'Blade Rest', (.21, -.02, -.335), frame((-.47, -.88, -.03), (.88, -.47, 0))))
-    if name == 'goliath':
-        c = on('belly', 'Spare Chain', (-.475, -.70, -.14), eul(0, 14)); o = [solid(c, 'Links', a['coil'], a['iron']).r]; h = on('belly', 'Hook Rest', (.50, -.90, -.13), frame((.06, -1, 0), (0, 0, 1)))
-        if hand: o.append(solid(h, 'Hook', a['hook'], a['iron']).r)
-        return o, dict(rest=h)
-    return [], None
+def armed(name, s, N):
+    """The Skulk has no right hand: a blade grows out of the arm, straight on, with its edge on the side of the little finger. Returns everything of it that can be seen."""
+    if name != 'skulk': return []
+    f, t, p = (np.array(v, 'f8') * (1, 1, -1) for v in s.h['hands']['R']); z = FIENDS[name]; n = N['handR'].node('Blade', pos=tuple(map(float, f * .05 * z)), rot=frame(.995 * f - .0998 * p, -t), scale=z); return [solid(n, 'Steel', A.ar['blade'], A.ar['steel']).r]
 def pickaxe(parent, kind=0, **k):
     m, t = A.mn, A.mm; n = parent.node('Pickaxe', **k); return n, solid(n, 'Head', m['pick', 'head', kind], t['pick']), solid(n, 'Handle', m['pick', 'handle'], t['handle'])
 SACK, REST = (0, -.20, -.205), (-.02, -.40, -.42)
@@ -191,15 +182,10 @@ def miner(root, N, at):
     m, t = A.mn, A.mm; on = lambda p: tuple(map(float, np.array(p) - at['chest'])); sack = N['chest'].node('Ore Backpack', pos=on(SACK)); c = solid(sack, 'Sack', m['sack', 'cloth'], t['sack']); solid(sack, 'Straps', m['sack', 'straps'], t['straps']); f = solid(sack, 'Frame', m['sack', 'frame'], t['frame'])
     rest = N['chest'].node('Pickaxe Rest', pos=on(REST), rot=tuple(qmul(euler(0, 0, -38), euler(0, 90, 0)))); n, h, g = pickaxe(root); return root.comp('Pickaxe', tool=n, rest=rest, head=h.r, handle=g.r, heads=[m['pick', 'head', i] for i in range(3)], shape=h.f, sack=sack, cloth=c.r, frame=f)
 def beast(root, name='beast'):
-    """A monster a player turns into: the ape's own bones, bigger, with eyes that burn by themselves, and what it carries."""
-    s = A.msh[name]; z = FIENDS[name]; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, name, dict(body=name, head=name, eyes=name + 'eyes'), (0, 0, 0) + (round(1.3 * z, 2),) * 3); seen, own = armed(name, s, N); burn = [R['eyes', l] for l in range(3)]; a = A.ar
-    if name == 'skulk': held = root.node('Blade', scale=z); steel = sword(held); seen += steel
-    if name == 'goliath':
-        hook = solid(root, 'Hook', a['hook'], a['iron']); seen.append(hook.r)
-        fire = N['chest'].node('Fire', pos=(0, -.12, .42)).comp('Light', m_Type=2, m_Range=4.2, m_Intensity=1.4, m_Color=C((1, .42, .12, 1)), m_Shadows=dict(m_Type=0)); fire.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1)
+    """A monster a player turns into: the ape's own bones, bigger, with eyes that burn by themselves. One of them has a blade for an arm."""
+    s = A.msh[name]; z = FIENDS[name]; b = root.node('Skeleton'); B = skeleton(s, b); N = {n: q for (n, _, _), q in zip(s.bones, B)}; R = skins(root, B, name, dict(body=name, head=name, eyes=name + 'eyes'), (0, 0, 0) + (round(1.3 * z, 2),) * 3); seen = armed(name, s, N); burn = [R['eyes', l] for l in range(3)]
     lod = lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')] + seen) for l, d in enumerate((7, 16, 90))], round(1.42 * z, 2)); body = posed(root, N, R, lods=lod, size=z, beast=1, burning=burn)
-    if name == 'skulk': body.arms = root.comp('Blade', body=body, blade=held, rest=own['rest'], steel=steel[0], streak=A.fx['glow'])
-    if name == 'goliath': body.arms = root.comp('Chain', body=body, hook=hook, rest=own['rest'], link=a['link'], metal=a['iron'], furnace=fire)
+    if seen: body.arms = root.comp('Blade', body=body, steel=seen[0], streak=A.fx['glow'])
     return body
 def posed(root, N, R, **more):
     fingers = [N[f'{f}{j}{h}'] for h in 'LR' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for j in (1, 2)]; sh = [shadow(root, n, .3) for n in ('Head Shadow', 'Left Hand Shadow', 'Right Hand Shadow')]
@@ -228,14 +214,13 @@ def stand(s, N, arms, turns, flat=False):
 # How each of them stands on the plinth: how much bigger than itself, how high the eyes are, the hands, how far it leans and how far the mouth hangs open.
 STAND = dict(
     beast=(1.62, 1.052, dict(L=((-.46, -.745, -.30), (-1, .30, .6), (-.25, -.12, -1), (.05, -1, .1), 8), R=((.62, -.02, -.80), (1, -.5, .45), (-.12, .22, -1), (-.25, -.95, -.2), 26)), -10, -24),
-    skulk=(1.50, 1.10, dict(L=((-.52, -.98, -.42), (-1, .45, .5), (-.25, -.06, -1), (.05, -1, .05), 4), R=((.66, -.10, -.66), (1, -.6, .4), (-.35, .10, -1), (-1, -.10, .30), 78)), -14, -16),
-    goliath=(1.10, 1.21, dict(L=((-.72, -1.08, -.36), (-1, .40, .5), (-.05, .06, -1), (.05, -1, -.05), 12), R=((.72, -1.08, -.42), (1, .40, .5), (.05, .06, -1), (-.05, -1, -.05), 12)), -8, -16))
+    skulk=(1.50, 1.10, dict(L=((-.52, -.98, -.42), (-1, .45, .5), (-.25, -.06, -1), (.05, -1, .05), 4), R=((.60, -.34, -.62), (1, -.45, .5), (-.42, .72, -.55), (-.85, -.35, .25), 20)), -14, -16))
 def den():
     """What moves in the Den: the thing on the plinth, which is whichever monster this player has chosen, and two lights that breathe with the room."""
     r = Node('Den'); rx = lambda a: about((1, 0, 0), a); st, hd, ey = [], [], []; shadow(r, 'Shadow', 2.4, (4.15, .572, 0))
     for name, (z, up, arms, chest, jaw) in STAND.items():
         q = r.node(f'Watcher {X.pascal(name)}', pos=(4.30, .56 + up * z, 0), rot=tuple(yaw(-np.pi / 2)), scale=z); s = A.msh[name]; B = skeleton(s, q.node('Skeleton')); N = {n: b for (n, _, _), b in zip(s.bones, B)}; R = skins(q, B, name, dict(body=name + 'statue', head=name + 'statue', eyes=name + 'eyes'), (0, 0, 0, 1.4, 1.4, 1.4))
-        stand(s, N, arms, dict(chest=rx(chest), neck=rx(4), head=rx(2), jaw=rx(jaw)), flat=name != 'beast'); own = armed(name, s, N, 'R')[0]
+        stand(s, N, arms, dict(chest=rx(chest), neck=rx(4), head=rx(2), jaw=rx(jaw)), flat=name != 'beast'); own = armed(name, s, N)
         lods(N['chest'], [(d, [R[g, l] for g in ('body', 'head', 'eyes')] + own) for l, d in enumerate((6, 13, 60))], 2.3); lit(q, (0, 0, -.5), renderers=[c for (g, _), c in R.items() if g != 'eyes'] + own); q.active = name == 'beast'; st.append(q); hd.append(N['head']); ey.append(R['eyes', 0])
     def glow(n, p, reach, power): l = r.node(n, pos=p).comp('Light', m_Type=2, m_Range=reach, m_Intensity=power, m_Color=C((1, .14, .06, 1)), m_Shadows=dict(m_Type=0)); l.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); return l
     r.comp('Den', glow=[glow('Glow Behind', (5.3, 1.9, 0), 4.2, 2.6), glow('Glow Below', (2.4, .7, 0), 3.4, 1.5)], mouth=r.node('Mouth', pos=(-6.0, 1.9, 0)), statues=st, heads=hd, eyes=ey, turn=38); return r
@@ -270,11 +255,11 @@ def save_net(name, root):
     f = File(f'{P}/{name}.prefab', [root]); c = root.get('Unity.Netcode.NetworkObject'); c.set(GlobalObjectIdHash=xxh32(f'GlobalObjectId_V1-1-{guid(f.path)}-{f.idof(c)}-0'.encode())); return f.save()
 def player():
     r = Node('Ape Player'); network(r, 0); b = r.node('Body'); body = ape(b); light_all(b, body.f['lighting']); big = []
-    for k, n in zip(FIENDS, ('Howler', 'Skulk', 'Goliath')): g = r.node(n); g.active = False; big.append(beast(g, k)); light_all(g, big[-1].f['lighting'])
+    for k, n in zip(FIENDS, ('Howler', 'Skulk')): g = r.node(n); g.active = False; big.append(beast(g, k)); light_all(g, big[-1].f['lighting'])
     eyes = solid(r, 'Eyeshine', A.sh['eyes'], A.fx['glow'], shadow=0); t = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); m = r.node('Mouth'); m.comp('AudioSource', m_PlayOnAwake=0, Loop=1, m_Volume=0); v = m.comp('VoiceOut'); v.set(muffle=m.comp('AudioLowPassFilter')); me = r.comp('NetPlayer', ape=body, beasts=big, tag=t, mouth=v, glare=eyes); body.miner.set(owner=me)
     for q in big:
         if hasattr(q, 'arms'): q.arms.set(owner=me)
-    assert me is not None and sum(hasattr(q, 'arms') for q in big) == 2
+    assert me is not None and sum(hasattr(q, 'arms') for q in big) == 1
     return r
 def room(director): r = Node('Room State'); network(r, 0); r.comp('RoomState', directorPrefab=director); r.comp('Commons'); return r
 def director(monsters): r = Node('Game Director'); network(r, 0); r.comp('GameDirector', monsterPrefabs=monsters); return r

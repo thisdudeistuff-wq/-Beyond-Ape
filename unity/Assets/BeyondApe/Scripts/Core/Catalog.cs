@@ -42,7 +42,7 @@ namespace BeyondApe.Core
     public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter, Sandbox }
 
     /// <summary>The three monsters a player can be. The ape is still in there somewhere.</summary>
-    public enum BeastKind : byte { Howler, Skulk, Goliath }
+    public enum BeastKind : byte { Howler, Skulk }
 
     /// <summary>One of the monsters a player can be: when it is unlocked, how it moves, and what it does to people.</summary>
     public sealed class BeastInfo
@@ -115,13 +115,8 @@ namespace BeyondApe.Core
             },
             new BeastInfo
             {
-                name = "Skulk", line = "Thin, quick, and it kept the blade.", level = 10, size = 1.42f, push = 1.12f, throws = 0.85f, pace = 1.1f, punch = 14, knock = 2.8f, recover = 0.34f, smash = 0.8f, arms = Arms.Blade, edge = 46, strong = "A long reach, and nobody hears it walk", weak = "Weak hands without the blade",
-                moves = new[] { "Draw", "Cut", "Grab" }, how = new[] { "Reach over a shoulder and squeeze", "Swing it. Where it lands matters", "With the hand that is empty" }, step = "skulk_step", breath = "skulk_breath", roar = "skulk_roar", voice = 1.24f, loud = 0.36f, carry = 15,
-            },
-            new BeastInfo
-            {
-                name = "Goliath", line = "There is a fire where its heart was.", level = 25, size = 1.86f, push = 0.82f, throws = 1.35f, pace = 0.88f, punch = 40, knock = 6.6f, recover = 0.95f, smash = 1.7f, arms = Arms.Chain, strong = "Its hook reaches across a room", weak = "Slow, and heard from far away",
-                moves = new[] { "Hook", "Pull", "Grab" }, how = new[] { "Hold the trigger, swing, let go", "Pull your arm back. A wall pulls you", "Squeeze the grip on them, then throw" }, step = "goliath_step", breath = "goliath_breath", roar = "goliath_roar", voice = 0.78f, loud = 1.35f, carry = 68,
+                name = "Skulk", line = "Thin, quick, and one arm ends in steel.", level = 10, size = 1.42f, push = 1.12f, throws = 0.85f, pace = 1.1f, punch = 14, knock = 2.8f, recover = 0.34f, smash = 0.8f, arms = Arms.Blade, edge = 46, strong = "Its right arm is a sword, and nobody hears it walk", weak = "Only one hand to grab with",
+                moves = new[] { "Cut", "Stab", "Grab" }, how = new[] { "Swing your right arm at them", "Push it straight in, point first", "With your left hand. Then cut" }, step = "skulk_step", breath = "skulk_breath", roar = "skulk_roar", voice = 1.24f, loud = 0.36f, carry = 15,
             },
         };
         public static BeastInfo Of(BeastKind k) => Beasts[Mathf.Min((int)k, Beasts.Length - 1)];

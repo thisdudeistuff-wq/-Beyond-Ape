@@ -122,11 +122,8 @@ MonoBehaviour:
   - {fileID: 27588867, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
   - {fileID: 1791791067, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
   - {fileID: 45308823, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
-  - {fileID: 598680401, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
   - {fileID: 1619533715, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
-  - {fileID: 27588867, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
-  - {fileID: 864665843, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
-  - {fileID: 1678251827, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  - {fileID: 598680401, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
   - {fileID: 27588867, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
   hurt: {fileID: 4114504273926997490}
   health: {fileID: 1583421394991670876}

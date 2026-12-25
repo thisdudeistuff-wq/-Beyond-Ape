@@ -66,7 +66,7 @@ namespace BeyondApe
         /// <summary>Nobody came in time.</summary>
         public static void Begin(int seat, int monster, int beast)
         {
-            Scene s = Of(seat); if (s == null) { s = new Scene { seat = seat, held = Time.time, r = Grip.Chest }; scenes.Add(s); } s.monster = monster; s.beast = beast; s.killing = true; s.at = Time.time; s.beat = 0; Chain.Back(beast); Vector3 at = At(s);
+            Scene s = Of(seat); if (s == null) { s = new Scene { seat = seat, held = Time.time, r = Grip.Chest }; scenes.Add(s); } s.monster = monster; s.beast = beast; s.killing = true; s.at = Time.time; s.beat = 0; Vector3 at = At(s);
             string who = beast > 0 ? "beast" : Expedition.Who(monster); Sound.Play("maul_" + who, at, Soft ? 0.4f : 1, beast > 0 && NetPlayer.BySeat(beast)?.Form is BeastInfo f ? f.voice : 1, 2.5f, 48); Sound.Play("scream" + seat % 3, at, Soft ? 0.25f : 0.9f, 0.94f + seat % 5 * 0.03f, 2, 55);
         }
 
@@ -110,10 +110,10 @@ namespace BeyondApe
         public static bool By(int beast, out Vector3 victim, out float t) { foreach (Scene s in scenes) if (s.beast == beast && beast > 0 && !s.ended && s.toss == null) { victim = At(s); t = s.killing ? Time.time - s.at : -1; return true; } victim = default; t = 0; return false; }
         /// <summary>Where one hand of a monster of the map should be while it has somebody.</summary>
         public static bool Hands(int monster, int i, out Vector3 at) { foreach (Scene s in scenes) if (s.beast == 0 && s.monster == monster && s.placed && !s.ended && s.toss == null) { at = s.hand[i]; return true; } at = default; return false; }
-        /// <summary>Put a body on the blade in this hand. False when there is no blade out, or when this is not somebody a blade went through.</summary>
+        /// <summary>Put a body on the blade this arm ends in. False when it is an ordinary arm, or when this is not somebody a blade went through.</summary>
         public static bool OnBlade(TornPiece p, NetPlayer b, int h, bool behind)
         {
-            if (p.piece != Piece.Pierced || !b || !b.body || (b.body.flags & (h == 0 ? PoseFlags.ArmL : PoseFlags.ArmR)) == 0) return false; ApeBody y = b.body; Blade.Ends(y.hands[h], y.handRots[h], y.size, out Vector3 g, out Vector3 e); Transform t = y.arms[h * 3 + 2]; Quaternion q = Quaternion.Inverse(t.rotation); p.Spear(t, q * (Vector3.Lerp(g, e, 0.40f) - t.position), q * (e - g).normalized, behind); return true;
+            if (p.piece != Piece.Pierced || h != Blade.Arm || !b || !b.body || !b.Bladed) return false; ApeBody y = b.body; Blade.Ends(y.hands[h], y.handRots[h], y.size, out Vector3 g, out Vector3 e); Transform t = y.arms[h * 3 + 2]; Quaternion q = Quaternion.Inverse(t.rotation); p.Spear(t, q * (Vector3.Lerp(g, e, 0.40f) - t.position), q * (e - g).normalized, behind); return true;
         }
         // ---- which part of a body something touches: everything from the head to the end of the arms, in simple rounded shapes
         private struct Part { public Grip g; public float r; public Vector3 a, b; } private const int Middle = 5; private static readonly Part[] parts = new Part[Middle + 6];
@@ -246,7 +246,8 @@ namespace BeyondApe
                     float open = 1 - Mathf.Clamp01((since - 0.35f) / 0.5f); bool both = s.pieces.Count > 2 || s.how == Takedown.Split || s.how == Takedown.Open; bool full = false; Transform me = Grasp(s, i); foreach (TornPiece p in s.pieces) full |= p && p.Holding && me && (p.At - me.position).sqrMagnitude < 0.36f; float wide = Mathf.Lerp(both ? 0.40f : full ? 0.16f : 0.42f, 0.62f, open);
                     T = slam ? Vector3.Lerp(s.spot + side * (q * 0.22f) + Vector3.up * 0.16f, face + way * (0.35f * size) + side * (q * 0.4f * size) + Vector3.down * (0.35f * size), Mathf.Clamp01((since - 0.35f) / 0.6f)) : face + way * (0.42f * size) + side * (q * wide * size) + Vector3.up * ((full ? both ? 0.02f : 0.08f : -0.28f) * size + 0.02f * Mathf.Sin(now * 5 + i)); palm = side * -q + way * 0.2f; along = Vector3.up + way * 0.4f; if (slam && since < 0.5f) { palm = Vector3.down; along = way; }
                 }
-                Quaternion turn = Palm(i, palm, along); if (Takedowns.Steel(g) && b)
+                Quaternion turn = Palm(i, palm, along); if (i == Blade.Arm && g == Grip.None && !s.torn && b && b.Bladed) { T = face + way * (0.10f * size) + side * (0.46f * size) + Vector3.up * (0.10f * size); turn = Blade.Along((Vector3.up * 0.8f + way * 0.5f + side * 0.25f).normalized, side); } // it cannot help holding, so it hangs over them
+                if (Takedowns.Steel(g) && b)
                 {
                     // This hand has the blade, and the blade has them: it is an arm's length and most of a blade away from what it holds.
                     float far = Mathf.Lerp(Blade.Guard, Blade.Point, 0.42f) * size; Vector3 out_ = (way + Vector3.up * (s.torn ? 0.35f : 0.12f)).normalized; if (!s.torn) T = Spot(a, Grip.Chest, chestPos, s.chest, s.headAt, s.headTurn) - out_ * far; else T = face + way * (0.25f * size) + side * (q * 0.22f * size) + Vector3.down * (0.18f * size); turn = Blade.Along(out_, side * q);
@@ -284,7 +285,7 @@ namespace BeyondApe
         private static void Pulling(Scene s, float dt)
         {
             PlayerRig rig = PlayerRig.Instance; float now = Time.time, k = s.pull; for (int i = 0; i < 2; i++) if ((i == 0 ? s.l : s.r) != Grip.None) rig.Buzz(i, 0.12f + 0.75f * k, 0.03f); if (k > 0.35f && now - s.noise > 0.55f) { s.noise = now; Sound.Play("strain" + Random.Range(0, 3), s.headAt, 0.35f + 0.5f * k, 1, 1.2f, 20); }
-            bool two = s.l != Grip.None && s.r != Grip.None, desk = !rig.InHeadset; if (!s.asked) App.Hint(desk ? "Click to throw them, R to slam them down" : !two && (Takedowns.Steel(s.l) || Takedowns.Steel(s.r)) ? "Flick the blade to fling them off, or grab them and pull" : two ? "Pull your hands apart, or let go to throw" : "Swing and let go to throw. Hit the floor or a wall with them to slam", s.headAt + Vector3.up * 0.35f);
+            bool two = s.l != Grip.None && s.r != Grip.None, desk = !rig.InHeadset; if (!s.asked) App.Hint(desk ? "Click to throw them, R to slam them down" : !two && (Takedowns.Steel(s.l) || Takedowns.Steel(s.r)) ? "Flick the blade to fling them off, or grab them and pull" : two ? Takedowns.Steel(s.r) ? "Pull your arms apart" : "Pull your hands apart, or let go to throw" : Hunter.Instance && Hunter.Instance.Edged(Blade.Arm) ? "Cut them or run them through. Swing and let go to throw" : "Swing and let go to throw. Hit the floor or a wall with them to slam", s.headAt + Vector3.up * 0.35f);
             float held = now - (s.killing ? s.at : s.held), soonest = s.killing ? Takedowns.Soonest : Game.Early; s.told = k > 0.9f ? s.told + dt : 0; if (s.asked) { if (now - s.noise > 0.4f) s.asked = false; return; } if (held < soonest + 0.05f || s.told < 0.05f) return; s.asked = true; s.noise = now; GameDirector.Instance.PullRpc();
         }
         /// <summary>Have all the hands that had somebody opened?</summary>
@@ -292,7 +293,7 @@ namespace BeyondApe
         {
             foreach (Scene s in scenes)
             {
-                if (s.beast != beast || s.ended || s.torn || s.toss != null) continue; bool closed = false; for (int i = 0; i < 2; i++) if ((i == 0 ? s.l : s.r) != Grip.None) { closed |= rig.controls[i].Holding; } return !closed && s.grip > 0.6f;
+                if (s.beast != beast || s.ended || s.torn || s.toss != null) continue; bool closed = false; for (int i = 0; i < 2; i++) if ((i == 0 ? s.l : s.r) != Grip.None) { closed |= rig.controls[i].Holding || Takedowns.Steel(i == 0 ? s.l : s.r); } return !closed && s.grip > 0.6f;
             }
             return false;
         }

@@ -24,7 +24,7 @@ class Msh:
         """Where blood gets on somebody: hands and forearms, around the mouth, the front of the chest, anywhere."""
         if hasattr(s, 'mk'): return s.mk
         n = [b[0] for b in s.bones]; at = {b[0]: b[2] for b in s.bones}; w = np.zeros((len(s.P), len(n))); [np.add.at(w, (np.arange(len(s.P)), s.si[:, k]), s.sw[:, k]) for k in range(4)]; got = lambda *q: sum((w[:, i] for i, b in enumerate(n) if b.startswith(q)), np.zeros(len(s.P)))
-        big = np.ptp(s.P[:, 1]) / .94 if s.name in ('ape', 'beast', 'skulk', 'goliath') else 1.4; m = at.get('jaw', at['head']) + np.array([0, -.005, .085]) * big; mouth = np.clip(1.25 - np.linalg.norm(s.P - m, axis=1) / (.115 * big), 0, 1); front = np.clip(s.N[:, 2] * 1.4 + .1, 0, 1)
+        big = np.ptp(s.P[:, 1]) / .94 if s.name in ('ape', 'beast', 'skulk') else 1.4; m = at.get('jaw', at['head']) + np.array([0, -.005, .085]) * big; mouth = np.clip(1.25 - np.linalg.norm(s.P - m, axis=1) / (.115 * big), 0, 1); front = np.clip(s.N[:, 2] * 1.4 + .1, 0, 1)
         s.mk = np.round(np.c_[np.clip(got('hand', 'index', 'middle', 'ring', 'pinky', 'thumb') + .55 * got('fore'), 0, 1), mouth, np.clip(got('chest', 'neck', 'spine') * front, 0, 1), np.ones(len(s.P))] * 255).astype('u1'); return s.mk
 def nice(g): return ''.join(w[:1].upper() + w[1:] for w in g.split('_'))
 def build(name):
@@ -60,7 +60,7 @@ def torn():
             o, c = d[f'c_{k}+']; I = s.I[o:o + c].reshape(-1, 3)[:, ::-1]; use, inv = np.unique(I, return_inverse=True); r[f'c_{k}+', l] = F.add('Cut ' + nice(k) + f' LOD{l}', {POS: (F32, s.P[use] - at, 0), NRM: (F32, s.N[use], 0), COL: (UN8, np.zeros((len(use), 4), 'u1'), 0), UV0: (F32, s.uv[use], 0)}, inv.reshape(-1))
         for g, (o, c) in ((g, v) for g, v in d.items() if g[2:-1] not in TN.HINGE): r[g, l] = s.mesh(F, 'Cut ' + g[2:].replace('+', ' Loose').replace('-', ' Left') + f' LOD{l}', o, c)
     F.save(); return s, r
-ALL = ['ape', 'beast', 'skulk', 'goliath', 'bather', 'hark', 'lank', 'chunks', 'computer', 'gear', 'idol', 'shard', 'wear']
+ALL = ['ape', 'beast', 'skulk', 'bather', 'hark', 'lank', 'chunks', 'computer', 'gear', 'idol', 'shard', 'wear']
 if __name__ == '__main__':
     for n in ALL: s, r = build(n); print(n, len(r), 'meshes')
     print('torn', len(torn()[1]), 'meshes')

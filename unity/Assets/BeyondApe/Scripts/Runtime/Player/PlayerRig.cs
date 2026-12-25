@@ -248,8 +248,8 @@ namespace BeyondApe
             Head = eyes.transform.position; HeadRot = eyes.transform.rotation; Velocity = Solver.velocity; Grounded = Solver.grounded;
             for (int i = 0; i < 2; i++)
             {
-                HandState h = Solver.hands[i]; HandControls c = controls[i]; Quaternion q = turn * c.rot; palm[i] += ((h.touching && !h.latched ? 1 : 0) - palm[i]) * Mathf.Min(1, dt * 26);
-                // Lay the palm onto the surface it is pressing instead of clipping through it.
+                HandState h = Solver.hands[i]; HandControls c = controls[i]; Quaternion q = turn * c.rot; palm[i] += ((h.touching && !h.latched && !(Hunter.Instance && Hunter.Instance.Edged(i)) ? 1 : 0) - palm[i]) * Mathf.Min(1, dt * 26);
+                // Lay the palm onto the surface it is pressing instead of clipping through it. An arm that ends in a blade has no palm, and must point where it is pointed.
                 if (palm[i] > 0.02f) { Vector3 p = q * Palm[i], into = -h.normal; if (Vector3.Dot(p, into) > 0.05f) q = Quaternion.Slerp(q, Quaternion.FromToRotation(p, into) * q, palm[i] * 0.85f); }
                 Vector3 at = c.tracked ? h.pos + (h.touching ? Vector3.zero : drift) : Head + Quaternion.Euler(0, Heading * Mathf.Rad2Deg, 0) * new Vector3(i == 1 ? 0.22f : -0.22f, -0.42f, 0.05f) * Size;
                 if (palm[i] > 0.02f) at -= h.normal * (0.026f * palm[i] * Size);

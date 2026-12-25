@@ -114,9 +114,6 @@ namespace BeyondApe
         [Rpc(SendTo.Server)] public void ThrowRpc(Vector3 at, Vector3 vel, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(vel)) game.Fling(s, vel, at); }
         [Rpc(SendTo.Server)] public void StrikeRpc(byte seat, Blow k, Grip g, Vector3 way, Vector3 at, byte hand, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(way) && Sane(at)) game.Strike(s, seat, k, g, way, at, hand == 0 ? 0 : 1); }
         [Rpc(SendTo.Server)] public void SlamRpc(float speed, Vector3 at, Vector3 normal, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(normal) && !float.IsNaN(speed)) game.Slam(s, Mathf.Min(speed, 9), at, normal); }
-        [Rpc(SendTo.Server)] public void CastRpc(byte hand, Vector3 from, Vector3 dir, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(from) && Sane(dir) && !game.Cast(s, hand, from, dir)) UnhookedRpc((byte)s, 0, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
-        [Rpc(SendTo.Server)] public void YankRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Yank(s); }
-        [Rpc(SendTo.Server)] public void ReelRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Reel(s); }
         /// <summary>A monster hits a door or a fuse box.</summary>
         [Rpc(SendTo.Server)] public void BatterRpc(ushort id, Blow k, float speed, Vector3 at, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && !float.IsNaN(speed)) game.Batter(s, id, k, Mathf.Min(speed, 9), at); }
         /// <summary>A button in the sandbox.</summary>
@@ -143,10 +140,7 @@ namespace BeyondApe
         void IGameHost.Torn(int pid, Vector3 at, float yaw, Takedown how) => TornRpc((byte)pid, at, yaw, how);
         void IGameHost.Flung(int pid, int by, Vector3 from, Vector3 vel) { Pardon(pid); FlungRpc((byte)pid, (byte)by, from, vel); }
         void IGameHost.Landed(int pid, float speed, int health) => LandedRpc((byte)pid, speed, (byte)Mathf.Clamp(health, 0, 255));
-        void IGameHost.Struck(int by, int pid, Blow k, Grip where, Vector3 at, Vector3 way, int health) { foreach (Stray s in strays) if (s.pid == pid && k != Blow.Hook && k != Blow.Stab) s.Knock(way); StruckRpc((byte)by, (byte)pid, k, where, at, way, (byte)Mathf.Clamp(health, 0, 255)); }
-        void IGameHost.Hooked(int pid, int hand, Vector3 from, Vector3 dir) { Pardon(pid); HookedRpc((byte)pid, (byte)hand, from, dir); }
-        void IGameHost.Caught(int pid, int who) => CaughtRpc((byte)pid, (byte)who);
-        void IGameHost.Unhooked(int pid, float wait) => UnhookedRpc((byte)pid, wait, RpcTarget.ClientsAndHost);
+        void IGameHost.Struck(int by, int pid, Blow k, Grip where, Vector3 at, Vector3 way, int health) { foreach (Stray s in strays) if (s.pid == pid && k != Blow.Stab) s.Knock(way); StruckRpc((byte)by, (byte)pid, k, where, at, way, (byte)Mathf.Clamp(health, 0, 255)); }
         void IGameHost.Killing(int pid, int monster) => KillingRpc((byte)pid, (byte)monster, Player(monster));
         void IGameHost.Died(int pid, int monster, Vector3 at, float back) { DiedRpc((byte)pid, at, back); RoomState.Instance.SetStatus(pid, back > 0 ? Status.Dead : Status.Out); }
         void IGameHost.RoleChanged(GamePlayer p) => RoomState.Instance.SetRole(p.pid, p.beast, p.masked, p.face, p.kind);
@@ -169,9 +163,6 @@ namespace BeyondApe
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void CueRpc(Fx k, Vector3 pos, short n, byte zone, byte about, RpcParams to = default) => Cued?.Invoke(k, pos, n, zone, about);
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void MaskReadyRpc(float wait, RpcParams to = default) { if (Hunter.Instance) Hunter.Instance.MaskWaits(wait); }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void StruckRpc(byte by, byte seat, Blow k, Grip where, Vector3 at, Vector3 way, byte health) => Blows.Struck(by, seat, k, where, at, way, health);
-        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void HookedRpc(byte seat, byte hand, Vector3 from, Vector3 dir) => Chain.Cast(seat, hand, from, dir);
-        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void CaughtRpc(byte seat, byte who) => Chain.Caught(seat, who);
-        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void UnhookedRpc(byte seat, float wait, RpcParams to = default) { Chain.Back(seat); if (Hunter.Instance && RoomState.Instance && RoomState.Instance.MySeat == seat) Hunter.Instance.HookWaits(wait); }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void SavedRpc(byte seat, byte by) => Expedition.Saved(seat, by);
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void KillingRpc(byte seat, byte monster, byte beast) => Killing.Begin(seat, monster, beast);
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void HeldRpc(byte seat, byte monster, byte beast, Grip left, Grip right) => Expedition.Held(seat, monster, beast, left, right);

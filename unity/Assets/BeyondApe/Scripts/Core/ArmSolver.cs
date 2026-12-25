@@ -250,7 +250,7 @@ namespace BeyondApe.Core
                 }
                 Loosen(Mathf.Max(0.02f, dt * 10)); carried = rig - from;
             }
-            grounded = world.Sweep(Torso, tune.torsoRadius * 0.9f, Vector3.down * (tune.torsoRadius * 0.1f + 0.04f), 0, out SweepHit under) && under.normal.y > 0.55f; springy = grounded && under.surface == Surface.Bouncy;
+            grounded = world.Sweep(Torso, tune.torsoRadius * 0.9f, Vector3.down * (tune.torsoRadius * 0.1f + 0.04f), 0, out SweepHit under) && under.normal.y > 0.55f; if (grounded && velocity.y < 0 && carried.y > -1e-4f) velocity.y = 0; springy = grounded && under.surface == Surface.Bouncy;
         }
 
         /// <summary>Ease the body out of anything it is in, a door that closed on it or a table it leaned into, but never through something else.</summary>

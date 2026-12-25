@@ -29,7 +29,6 @@ def drawn():
         p = np.array(pts, 'f8'); n = 90; t = np.linspace(0, 1, n)[:, None]; c = (1 - t) ** 2 * p[0] + 2 * (1 - t) * t * p[1] + t ** 2 * p[2]
         for k in range(n): v = np.interp(k / (n - 1), np.linspace(0, 1, len(w)), w) * Q; x, y = c[k] * Q; d.ellipse((x - v, y - v, x + v, y + v), fill=fill)
     im, d = new(); [sweep(d, [(34 + 27 * i, 12 + 5 * abs(i - 1)), (52 + 23 * i, 60), (22 + 27 * i, 118 - 7 * abs(i - 1))], (1, 7.5, 8, 5, .8)) for i in range(3)]; done('IconClaw', im)
-    # ---- the Skulk's and the Goliath's
     P_ = lambda *q: [(x * Q, y * Q) for x, y in q]; B_ = lambda *v: [x * Q for x in v]
     # ---- what a monster does with its hands, and with what it carries
     im, d = new(); d.ellipse(B_(36, 58, 92, 116), fill=255); [sweep(d, q, (9, 7.5, 3.4)) for q in ([(44, 74), (16, 46), (36, 18)], [(56, 64), (42, 26), (60, 6)], [(72, 64), (80, 26), (72, 8)], [(84, 74), (108, 44), (92, 22)], [(88, 96), (120, 86), (116, 56)])]; done('IconGrab', im)
@@ -37,10 +36,6 @@ def drawn():
     im, d = new(); d.rounded_rectangle(B_(26, 40, 88, 104), 13 * Q, fill=255); [d.rounded_rectangle(B_(76, y, 100, y + 15), 6 * Q, fill=255) for y in (40, 56, 72, 88)]; [d.line(P_((62, y), (101, y)), fill=0, width=3 * Q) for y in (55.5, 71.5, 87.5)]; d.rounded_rectangle(B_(38, 82, 74, 98), 8 * Q, fill=0); d.rounded_rectangle(B_(41, 85, 78, 95), 5 * Q, fill=255); [sweep(d, [(a, b), ((a + e) / 2, (b + f) / 2), (e, f)], (1, 4, 1)) for a, b, e, f in ((104, 34), (122, 18)) and [(104, 32, 122, 14), (108, 72, 127, 72), (104, 112, 122, 126)]]; [sweep(d, [(2, y), (12, y), (20, y)], (.8, 3.6, 2.4)) for y in (54, 72, 90)]; done('IconPunch', im)
     im, d = new(); d.polygon(P_((36, 80), (48, 92), (116, 32), (124, 4), (96, 12)), fill=255); d.line(P_((46, 80), (108, 20)), fill=0, width=int(2.6 * Q)); d.polygon(P_((22, 70), (30, 62), (66, 98), (58, 106)), fill=255); d.polygon(P_((38, 82), (46, 90), (22, 114), (14, 106)), fill=255); d.ellipse(B_(5, 101, 25, 121), fill=255); done('IconBlade', im)
     im, d = new(); d.pieslice(B_(-14, -8, 122, 128), 278, 60, fill=255); d.pieslice(B_(-30, -14, 104, 120), 260, 80, fill=0); sweep(d, [(16, 116), (92, 104), (112, 22)], (.8, 6, .8)); [d.polygon(P_((x, y - 15 * k), (x + 8 * k, y + 2 * k), (x - 8 * k, y + 2 * k)), fill=255) or d.ellipse(B_(x - 8 * k, y - 6 * k, x + 8 * k, y + 10 * k), fill=255) for x, y, k in ((34, 48, 1.25), (58, 76, .9), (18, 82, .8))]; done('IconCut', im)
-    im, d = new(); d.arc(B_(26, 46, 100, 120), -20, 200, fill=255, width=15 * Q); d.polygon(P_((16, 86), (30, 52), (50, 84)), fill=255); d.rounded_rectangle(B_(84, 34, 99, 88), 4 * Q, fill=255); d.ellipse(B_(74, 4, 109, 39), fill=255); d.ellipse(B_(84, 14, 99, 29), fill=0); done('IconHook', im)
-    im, d = new()
-    for k in range(3): c = np.array([22 + 30 * k, 106 - 30 * k]); e = np.array([.7071, -.7071]) * 15; sweep(d, [c - e, c, c + e], (10.5,) * 3); sweep(d, [c - e * .75, c, c + e * .75], (4.4,) * 3, 0)
-    d.polygon(P_((124, 4), (78, 12), (116, 50)), fill=255); done('IconPull', im)
     im, d = new(); d.pieslice([v * Q for v in (16, -34, 112, 62)], 0, 180, fill=255); d.pieslice([v * Q for v in (16, -34, 112, 118)], 0, 180, fill=255); d.rectangle([v * Q for v in (0, 0, 128, 14)], fill=0); [d.ellipse([v * Q for v in b], fill=0) for b in ((30, 34, 56, 54), (72, 34, 98, 54))]; [sweep(d, q, (1, 5, 1), 0) for q in ([(44, 84), (64, 100), (84, 84)], )]; d.line([(q[0] * Q, q[1] * Q) for q in ((84, 12), (74, 30), (90, 58), (78, 76), (88, 104))], fill=0, width=5 * Q, joint='curve'); done('IconMask', im)
     return o
 def sprites():
@@ -59,7 +54,7 @@ def sprites():
         w = Image.open(f'{WEB}/ui/{f}.webp'); s = w.width // len(names)
         for i, n in enumerate(names): put(w.crop((i * s, 0, i * s + s, w.height)), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
     here = os.path.dirname(os.path.abspath(__file__))
-    for f, n in (('lobby', 'MapLobby'), ('sanctuary', 'MapSanctuary'), ('hunt1', 'HuntOne'), ('hunt2', 'HuntTwo'), ('hunt3', 'HuntInfection'), ('hunt4', 'HuntShapeshifter'), ('beast1', 'BeastHowler'), ('beast2', 'BeastSkulk'), ('beast3', 'BeastGoliath')): put(Image.open(f'{here}/{f}.jpg'), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
+    for f, n in (('lobby', 'MapLobby'), ('sanctuary', 'MapSanctuary'), ('hunt1', 'HuntOne'), ('hunt2', 'HuntTwo'), ('hunt3', 'HuntInfection'), ('hunt4', 'HuntShapeshifter'), ('beast1', 'BeastHowler'), ('beast2', 'BeastSkulk')): put(Image.open(f'{here}/{f}.jpg'), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
 SHEET, CUT = UI + '/Interface.png', set()
 def icon(n):
     n = X.pascal(n); assert n in CUT, n; return cut(SHEET, n)

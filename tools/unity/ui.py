@@ -62,7 +62,7 @@ def vote():
     u.script.set(seconds=sec, voted=voted, say=say, left=left, maps=M, levels=L, close=shut, cancel=stop); return u
 
 RED = 'c4281c'
-BEASTS = (('BeastHowler', 'The Howler', ('grab', 'throw', 'punch')), ('BeastSkulk', 'The Skulk', ('blade', 'cut', 'grab')), ('BeastGoliath', 'The Goliath', ('hook', 'pull', 'grab')))
+BEASTS = (('BeastHowler', 'The Howler', ('grab', 'throw', 'punch')), ('BeastSkulk', 'The Skulk', ('cut', 'blade', 'grab')))
 MODES = (('HuntOne', 'One Player'), ('HuntTwo', 'Two Players'), ('HuntInfection', 'Infection'), ('HuntShapeshifter', 'Shapeshifter'))
 def hunt():
     """Be the Monster: how to hunt, as which monster, then where. It hangs in the Den."""
@@ -76,9 +76,9 @@ def hunt():
                 for j in range(3): yy = y + 428 + j * 62; u.icon('dot', x + 30, yy, 34, RED, f'Mark {j + 1}'); R.append(u.wrap('One monster, at full strength', x + 50, yy, cw - 66, 25, DIM, 28, lines=2, name=f'Rule {j + 1}'))
                 d['rules'] = R; M.append(d)
     with u.group('Monster Page', active=False) as pm:
-        bw = (W - 36) / 3; Q = []
+        bw = 640; gap = 28; x0 = (u.w - 2 * bw - gap) / 2; Q = []
         for i, (pic, t, ics) in enumerate(BEASTS):
-            x, y = X + i * (bw + 18), 130; c = u.card(t, x, y, bw, 644, 18); d = dict(card=c)
+            x, y = x0 + i * (bw + gap), 130; c = u.card(t, x, y, bw, 644, 18); d = dict(card=c)
             with u.inside(c.node):
                 q = u.picture(pic, x + 10, y + 10, bw - 20, 262); q.set(m_PreserveAspect=0); u.box(x + 10, y + 267, bw - 20, 6, RED, 3); d['picture'] = q
                 with u.group('Locked', x + 10, y + 10, bw - 20, 257, active=False) as lk: u.box(x + bw / 2 - 166, y + 192, 332, 60, '0e0f0b', 30, ACCENT, .92, name='Needs'); u.icon('lock', x + bw / 2 - 122, y + 221, 38, ACCENT, 'Padlock'); d['needs'] = u.text('Reach level 10', x + bw / 2 + 22, y + 222, 36, ACCENT, 'Head', 'center', max=250, name='Level')
@@ -90,7 +90,7 @@ def hunt():
                 d.update(facts=fc.get('UnityEngine.CanvasGroup'), moves=A, does=B); Q.append(d)
         S.set(beasts=Q, beastBack=u.button('Back', X, 792, 210, 72, size=32, icon='back'), level=u.text('Level 1', X + 240, 814, 40, ACCENT, 'Head', max=200, name='Level'), xp=u.bar(X + 430, 803, W - 430, 22, OFF, ACCENT, name='XP', at=.3), next=u.text('160 XP to level 2. The Skulk unlocks at level 10.', X + 240, 850, 28, DIM, max=W - 240, name='Next'))
     with u.group('Map Page', active=False) as p1:
-        cp = u.picture('BeastHowler', X, 128, 118, 68); cp.set(m_PreserveAspect=0); S.set(chosenPicture=cp, faces=[PC.picture(b[0]) for b in BEASTS], chosen=u.text('One Player, The Howler', X + 138, 162, 42, kind='Head', max=590, fit=.7, name='Mode'), chosenLine=u.text('You against everybody.', X + W, 162, 30, DIM, align='right', max=W - 760, name='Mode Line')); mw = (W - 54) / 4; P = []
+        cp = u.picture('BeastHowler', X, 128, 164, 68); cp.set(m_PreserveAspect=0); S.set(chosenPicture=cp, faces=[PC.picture(b[0]) for b in BEASTS], chosen=u.text('One Player, The Howler', X + 184, 162, 42, kind='Head', max=544, fit=.7, name='Mode'), chosenLine=u.text('You against everybody.', X + W, 162, 30, DIM, align='right', max=W - 760, name='Mode Line')); mw = (W - 54) / 4; P = []
         for i, (j, p, t, m) in enumerate(((3, 'MapSanctuary', 'The Sanctuary', 'Huge. Indoors and out'), (0, 'MapYellowHalls', 'Yellow Halls', 'Long sight lines'), (1, 'MapPipeworks', 'Pipeworks', 'Dark, loud and close'), (2, 'MapDrownedBaths', 'Drowned Baths', 'Water and echoes'))):
             x, y = X + i * (mw + 18), 204; c = u.card(t, x, y, mw, 318, 18)
             with u.inside(c.node): q = u.picture(p, x + 10, y + 10, mw - 20, 206); q.set(m_PreserveAspect=0); u.box(x + 10, y + 210, mw - 20, 6, MAPS[j], 3); u.text(t, x + 22, y + 252, 38, kind='Head', max=mw - 40, name='Title'); u.text(m, x + 22, y + 292, 27, DIM, max=mw - 40, name='About')
@@ -346,8 +346,8 @@ def _keys(u, K, x, y, w, h, l, size, gap=10):
     for i, (t, a, n, *k) in enumerate(l): b = u.button(t, x + i * bw, y, bw - gap, h, k[0] if k else 'plain', size, k[1] if len(k) > 1 else None); K.append(dict(button=b, act=ACTS.index(a), n=n))
 APES = [('Stands there', 'Ape', 0), ('Walks around', 'Ape', 1), ('Runs away', 'Ape', 2), ('Fights back', 'Ape', 3), ('A crowd', 'Crowd', 9, 'plain', 'people')]
 OLD = [('The Lank', 'Monster', 0, 'plain', 'skull'), ('The Hark', 'Monster', 1, 'plain', 'skull'), ('The Bather', 'Monster', 2, 'plain', 'skull')]
-NEW = [('The Howler', 'Beast', 0, 'plain', 'claw'), ('The Skulk', 'Beast', 1, 'plain', 'claw'), ('The Goliath', 'Beast', 2, 'plain', 'claw')]
-SELF = [('An ape', 'Become', 0), ('The Howler', 'Become', 1), ('The Skulk', 'Become', 2), ('The Goliath', 'Become', 3)]
+NEW = [('The Howler', 'Beast', 0, 'plain', 'claw'), ('The Skulk', 'Beast', 1, 'plain', 'claw')]
+SELF = [('An ape', 'Become', 0), ('The Howler', 'Become', 1), ('The Skulk', 'Become', 2)]
 WORLD_ = [('Freeze', 'Switch', 0), ('Slow motion', 'Switch', 1), ('Low gravity', 'Switch', 2), ('Lights out', 'Switch', 3), ('Fast hands', 'Switch', 4), ('Refill', 'Switch', 5)]
 TAKE = [('The head', 'Take', 1), ('An arm', 'Take', 2), ('Both arms', 'Take', 4), ('At the waist', 'Take', 5), ('Down the middle', 'Take', 6), ('Open the chest', 'Take', 7), ('Run them through', 'Take', 8), ('Flat', 'Take', 0)]
 def _sand(name, title, metres, px, rows, top=104, label=250, size=32):
@@ -374,7 +374,7 @@ def sand_copy(): return _sand('Sand Copy Board', 'The Copy', 2.2, (1320, 792), [
 def sand_gate():
     """The screen of the gate in the lobby."""
     u = Ui('Sand Gate Screen', (1140, 920), 1.90, 'SandGate'); W = u.w - 80; u.text('Test anything', u.w / 2, 78, 78, kind='Head', align='center', max=W, name='Heading'); line = u.wrap('Bring in apes and monsters. Be any monster. Throw things. Nothing in there counts.', 40, 152, W, 38, TEXT, 48, 'Label', lines=3, name='Line'); R = []
-    for i, (ic, t) in enumerate((('people', 'Apes that stand, run or fight'), ('skull', 'All three monsters from the maps'), ('claw', 'All three monster apes, unlocked'), ('flag', 'A press, a cannon and launch pads'))): y = 350 + i * 66; u.icon(ic, 72, y, 46, ACCENT, f'Mark {i + 1}'); u.text(t, 118, y, 38, max=W - 90, name=f'Thing {i + 1}')
+    for i, (ic, t) in enumerate((('people', 'Apes that stand, run or fight'), ('skull', 'All three monsters from the maps'), ('claw', 'Both monster apes, unlocked'), ('flag', 'A press, a cannon and launch pads'))): y = 350 + i * 66; u.icon(ic, 72, y, 46, ACCENT, f'Mark {i + 1}'); u.text(t, 118, y, 38, max=W - 90, name=f'Thing {i + 1}')
     e = u.button('Open the sandbox', 40, 610, W, 124, 'danger', 50); j = u.button('Join an open one', 40, 750, W, 78, size=36, icon='people'); n = u.text('You go first. Anyone here can follow.', u.w / 2, 868, 30, DIM, align='center', max=W, name='Note'); u.script.set(enter=e, join=j, line=line, note=n); return u
 
 SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)

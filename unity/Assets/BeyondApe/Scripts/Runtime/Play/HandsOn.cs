@@ -43,6 +43,7 @@ namespace BeyondApe
             Carrying(); if (hint) { App.Hint(hint.Text, hint.At + Vector3.up * 0.2f); return; } if (!any || beast && Killing.By(me.seat, out _, out _)) return;
             Carryable close = null; float cd = 0.62f; foreach (Carryable i in things) if (i.Net.state == ItemState.Rest && i.Mine < 0 && (beast ? i.kind == ItemKind.Body || Gates.Heavy(i.kind) : !Gates.Heavy(i.kind))) { float d = i.Distance(rig.hands[0], rig.hands[1], out _) + (i.kind == ItemKind.Body ? 0.3f : 0); if (d < cd) { cd = d; close = i; } } if (close && !held[0] && !held[1]) App.Hint(close.prompt, close.At + Vector3.up * 0.2f);
         }
+        private static bool Spike(int h) => Hunter.Instance && Hunter.Instance.Edged(h);
         private void Carrying() { for (int h = 0; h < 2; h++) rig.carrying[h] = held[h] || active[h]; }
 
         /// <summary>The host says something is in our hand that we never picked up: what a monster tore off is simply there. It sticks until the hand has closed and opened again.</summary>
@@ -50,7 +51,7 @@ namespace BeyondApe
         {
             foreach (Carryable i in things)
             {
-                if (i.Net.state != ItemState.Held || i.Net.by != RoomState.Instance.MySeat || i.Dropped || i.Mine < 0) continue; int h = i.Net.hand; if (held[h] == i || held[1 - h] == i) continue; if (held[h]) { i.AskDrop(i.At, Vector3.zero); i.Release(i.At, Vector3.zero); continue; } held[h] = i; pending[h] = 0; since[h] = t; clings[h] = !rig.controls[h].Holding;
+                if (i.Net.state != ItemState.Held || i.Net.by != RoomState.Instance.MySeat || i.Dropped || i.Mine < 0) continue; int h = i.Net.hand; if (held[h] == i || held[1 - h] == i) continue; if (held[h]) { i.AskDrop(i.At, Vector3.zero); i.Release(i.At, Vector3.zero); continue; } held[h] = i; pending[h] = 0; since[h] = t; clings[h] = !rig.controls[h].Holding && !Spike(h);
                 if (xr && clings[h] && t - opened[h] < 0.45f) Release(h, true, openly[h]); // they had already let go
             }
         }
@@ -63,6 +64,7 @@ namespace BeyondApe
         private void Carry(int h, HandControls c, Vector3 p, PropSet props, float t, bool xr, bool beast)
         {
             Carryable i = held[h]; if (i.Mine != h) { held[h] = null; return; } if (i.Net.state == ItemState.Held && i.Net.by == RoomState.Instance.MySeat) pending[h] = 0; else if (pending[h] > 0 && t > pending[h]) { pending[h] = 0; held[h] = null; i.Undo(); return; }
+            if (xr && Spike(h)) { if (c.triggerDown) Release(h, true); return; } // whoever is on the blade stays on it until they are flicked off, or slid off with the trigger
             if (clings[h]) { if (xr ? c.Holding || c.grip > 0.6f : t - since[h] > 0.25f) clings[h] = false; else if (xr && t - since[h] > 2.6f) Release(h, true); return; }
             if (props && i.kind != ItemKind.Bottle && i.kind != ItemKind.Body && !Gates.Heavy(i.kind) && pending[h] == 0 && props.SlotFor(i.kind, p, xr ? 0.24f : 0.7f)) { rig.Buzz(h, 1, 0.09f); Release(h, false); return; }
             if (xr ? c.gripUp || c.grip < 0.2f && !c.Holding : c.triggerDown && t - since[h] > 0.3f && pending[h] == 0) Release(h, true);

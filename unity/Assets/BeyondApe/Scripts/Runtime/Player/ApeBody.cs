@@ -8,7 +8,7 @@ namespace BeyondApe
     [Flags] public enum PoseFlags : ushort
     {
         None = 0, TouchL = 1, TouchR = 2, LatchL = 4, LatchR = 8, Torch = 16, Water = 32, Speaking = 64, Desk = 128,
-        /// <summary>A monster's weapon is in this hand: the blade, or the hook before it is thrown.</summary>
+        /// <summary>There is a pickaxe in this hand.</summary>
         ArmL = 256, ArmR = 512
     }
 

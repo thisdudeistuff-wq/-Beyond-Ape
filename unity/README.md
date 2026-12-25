@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.2". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.3". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -129,8 +129,7 @@ The red mouth in the lobby, next to the door of the Drowned Baths, leads to the 
 | Monster | Unlocks at | Strong | Weak |
 |---|---|---|---|
 | The Howler | level 1 | strong hands and a hard punch | has to get close to hurt anyone |
-| The Skulk | level 10 | a blade on its back, a long reach, quiet steps | weak hands without the blade |
-| The Goliath | level 25 | a hook on a chain that reaches across a room | slow, and heard from far away |
+| The Skulk | level 10 | its right arm is a sword, a long reach, quiet steps | only its left hand can grab |
 
    The host checks that the level you arrive with allows your monster, and gives you the Howler if it does not. In Infection, everybody who is turned gets up as the monster they picked last.
 
@@ -149,8 +148,7 @@ There are no powers on buttons. Everything is done with your hands, and nothing 
 | Slam | drive whoever you hold into the floor or a wall | R while holding them |
 | Punch | shut the hand first (or hold the trigger), then hit | R |
 | Push | hit with an open hand | |
-| The Skulk's blade | reach over a shoulder and squeeze, then swing. Push it point first to stab. Open the hand to put it away | T, and Y to stab |
-| The Goliath's hook | hold the trigger, swing, let go. Then pull your arm back to drag them in. If it is stuck in a wall, you fly there | T |
+| The Skulk's sword arm | swing your right arm to cut, or push it point first to stab. Grab with the left hand. With the sword in them, take hold with the left and pull: that takes off whatever you hold | T, and Y to stab |
 | Disguise (Shapeshifter only) | press the right stick | G |
 
 You can take hold of any part of somebody: head, chest, back, waist, arms, and the left or right side at the bottom. Apes have no legs, so those two sides are what you grab instead. Where a punch or a cut lands decides how much it hurts and what they do. Health comes back after a while without being hit.
@@ -173,7 +171,7 @@ Where your hands take hold decides how it ends, and the other hand can still cha
 | the waist, or chest and waist | the body parts across the middle |
 | the front of the chest with both hands | the chest tears open and shows the ribs, the lungs, the heart and the guts. The heart can come out |
 | the back with both hands | it splits from top to bottom |
-| the Skulk's sword | thrust it point first and it goes through. Pull it back out, or lift them off the ground with it |
+| the Skulk's sword | thrust it point first and it goes through. Flick your arm to fling them off, or lift them off the ground with it |
 
 After about a second, **pull your hands apart** to tear. What you tore off stays in your hand.
 
@@ -229,9 +227,9 @@ The screens on the walls do everything, for everybody in there:
 |---|---|
 | Bring in apes | one that stands there, walks around, runs away or fights back, or a whole crowd |
 | Bring in monsters | the three from the maps, at most three at a time |
-| Monster apes | a Howler, a Skulk or a Goliath that hunts by itself |
-| Turn me into | any of the three monster apes, whatever your level, with its blade or hook, and back |
-| The place | freeze everyone, slow motion, low gravity, lights out, the hook without waiting, and new apes for the ones you use up |
+| Monster apes | a Howler or a Skulk that hunts by itself |
+| Turn me into | either of the two monster apes, whatever your level, and back |
+| The place | freeze everyone, slow motion, low gravity, lights out, faster hits, and new apes for the ones you use up |
 | Nothing can hurt me | monsters leave you alone. Only for you |
 | Take one apart | every takedown, on the ape nearest to you |
 | Clean up, send everyone away, reset | start over |

@@ -88,7 +88,7 @@ namespace BeyondApe.Core
         /// <summary>Make somebody one of the monsters. The caller tells the others.</summary>
         private void Become(GamePlayer p, bool first, BeastKind? kind = null)
         {
-            p.beast = true; p.first = first; p.kind = kind ?? host.KindOf(p.pid); p.status = PlayerState.Alive; p.prey.free = false; LetGo(p.pid); int at = Slot(); p.body = new Beast(at, this, p); Fill(p.body); Roll(); p.health = Whole; p.hook = null; p.hooked = null; p.hookReady = Time + 0.5f; if (mode == GameMode.Shapeshifter) Wait(p, first ? Head : 1.5f);
+            p.beast = true; p.first = first; p.kind = kind ?? host.KindOf(p.pid); p.status = PlayerState.Alive; p.prey.free = false; LetGo(p.pid); int at = Slot(); p.body = new Beast(at, this, p); Fill(p.body); Roll(); p.health = Whole; if (mode == GameMode.Shapeshifter) Wait(p, first ? Head : 1.5f);
         }
         private int SomeFace(GamePlayer me) { var l = new List<int>(); foreach (GamePlayer p in players.Values) if (!p.beast) l.Add(p.pid); return l.Count == 0 ? me.pid : l[Rand.Range(l.Count)]; }
 
@@ -118,7 +118,7 @@ namespace BeyondApe.Core
             {
                 if (!p.beast || p.status != PlayerState.Alive) continue;
                 if (mode == GameMode.Shapeshifter && !p.masked && p.body.Able && Time - p.unmaskedAt > Unmasked) { PutOn(p); }
-                if (p.masked) Eyes(p, dt); TickHook(p, dt);
+                if (p.masked) Eyes(p, dt);
             }
         }
         /// <summary>A disguise does not cover the eyes: a lamp held on them for a moment lights them up for everyone, and one held there longer burns the disguise away.</summary>
@@ -130,7 +130,7 @@ namespace BeyondApe.Core
         }
         /// <summary>How long a lamp has to stay on eyes that are already shining.</summary>
         public const float Burns = 1.6f;
-        private void PutOn(GamePlayer p) { p.masked = true; p.face = SomeFace(p); p.litFor = p.burnt = 0; Reel(p, HookMiss); Wait(p, 18); host.RoleChanged(p); host.Cue(Fx.Mask, p.prey.head, 0, 0, p.pid); }
+        private void PutOn(GamePlayer p) { p.masked = true; p.face = SomeFace(p); p.litFor = p.burnt = 0; Wait(p, 18); host.RoleChanged(p); host.Cue(Fx.Mask, p.prey.head, 0, 0, p.pid); }
         private void TakeOff(GamePlayer p) { p.masked = false; p.unmaskedAt = Time; Wait(p, 6); host.RoleChanged(p); host.Cue(Fx.Reveal, p.prey.head, 0, 0, p.pid); }
         private void Wait(GamePlayer p, float s) { p.maskReady = Time + s; host.MaskReady(p.pid, s); }
 
@@ -144,7 +144,7 @@ namespace BeyondApe.Core
         {
             if (!players.TryGetValue(pid, out GamePlayer p) || !p.beast) return false; foreach (GamePlayer q in players.Values)
             {
-                if (q.heldBy != p.body || q.tornAt > 0 || q.status != PlayerState.Held && q.status != PlayerState.Dying) continue; bool more = false; if (q.gripL == Grip.None && left != Grip.None && left <= Grip.HipR) { q.gripL = left; more = true; } if (q.gripR == Grip.None && right != Grip.None && right <= Grip.HipR) { q.gripR = right; more = true; } if (!more && q.status == PlayerState.Held && q.gripL != Grip.None && q.gripR != Grip.None && left == Grip.None != (right == Grip.None)) { if (left == Grip.None) q.gripL = Grip.None; else q.gripR = Grip.None; more = true; } if (!more) return false;
+                if (q.heldBy != p.body || q.tornAt > 0 || q.status != PlayerState.Held && q.status != PlayerState.Dying) continue; if (Bladed(p) && right != Grip.None) { if (!Takedowns.Steel(q.gripR)) return false; right = q.gripR; } bool more = false; if (q.gripL == Grip.None && left != Grip.None && left <= Grip.HipR) { q.gripL = left; more = true; } if (q.gripR == Grip.None && right != Grip.None && right <= Grip.HipR) { q.gripR = right; more = true; } if (!more && q.status == PlayerState.Held && q.gripL != Grip.None && q.gripR != Grip.None && left == Grip.None != (right == Grip.None)) { if (left == Grip.None) q.gripL = Grip.None; else q.gripR = Grip.None; more = true; } if (!more) return false;
                 q.end = Takedowns.From(q.gripL, q.gripR); host.Held(q.pid, p.body.id, q.gripL, q.gripR); return true;
             }
             return false;
@@ -152,10 +152,11 @@ namespace BeyondApe.Core
         /// <summary>A beast's hand closed on somebody, or both did. Without a word about where, it is up to chance.</summary>
         public bool Seize(int pid, int who, Grip left = Grip.None, Grip right = Grip.None)
         {
-            if (!Hunter(pid, out GamePlayer p) || p.masked || p.hook != null || !Hittable(p, who, out GamePlayer q) || q.status != PlayerState.Alive || Time < q.safeUntil || mode == GameMode.Shapeshifter && Time - p.unmaskedAt < 1.1f) return false;
+            if (!Hunter(pid, out GamePlayer p) || p.masked || !Hittable(p, who, out GamePlayer q) || q.status != PlayerState.Alive || Time < q.safeUntil || mode == GameMode.Shapeshifter && Time - p.unmaskedAt < 1.1f) return false;
             Vector3 a = p.prey.head, b = q.prey.head; float reach = 0.75f * p.body.Size + 1.45f; if ((a - b).sqrMagnitude > reach * reach || !Nav.Sees(a, b)) return false; if (left > Grip.HipR) left = Grip.None; if (right > Grip.HipR) right = Grip.None;
+            if (Bladed(p)) { if (right != Grip.None && left == Grip.None) return false; right = Grip.None; } // that arm is a blade
             if (!p.stray && (left != Grip.None || right != Grip.None)) { Vector3 c = b + Vector3.down * 0.3f; float arm = 1.05f + 0.3f * p.body.Size; if ((left == Grip.None || !Near(p.hands[0], c, arm)) && (right == Grip.None || !Near(p.hands[1], c, arm))) return false; } // one of those hands has to be there
-            q.gripL = left; q.gripR = right; q.struggle = 0; for (int i = 0; i < 2; i++) q.wriggled[i] = q.hands[i] - b; Unhook(q); p.body.Take(q.prey); return true;
+            q.gripL = left; q.gripR = right; q.struggle = 0; for (int i = 0; i < 2; i++) q.wriggled[i] = q.hands[i] - b; p.body.Take(q.prey); return true;
         }
         /// <summary>It opened its hands without throwing: they drop to the floor in front of it.</summary>
         public bool Release(int pid) => players.TryGetValue(pid, out GamePlayer p) && p.beast && Fling(pid, Vector3.ClampMagnitude(p.prey.vel, 2));
