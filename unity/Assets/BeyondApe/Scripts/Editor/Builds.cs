@@ -1,30 +1,41 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using Debug = UnityEngine.Debug;
 
 namespace BeyondApe.EditorTools
 {
     /// <summary>Builds the game for a headset or a PC, from the menu or from the command line.</summary>
     public static class Builds
     {
-        public const string QuestPath = "Builds/Quest/BeyondApe.apk", PcPath = "Builds/PC/BeyondApe.exe";
+        public const string QuestPath = "Builds/Quest/BeyondApe.apk", PcPath = "Builds/PC/BeyondApe.exe"; private const string CodeKey = "BeyondApe.QuestBuildNumber";
 
         [MenuItem("Beyond Ape/Build For Quest", priority = 20)] private static void Quest() => FromMenu(BuildTarget.Android, QuestPath, BuildOptions.None);
         [MenuItem("Beyond Ape/Build And Run On Connected Quest", priority = 21)] private static void QuestRun() => FromMenu(BuildTarget.Android, QuestPath, BuildOptions.AutoRunPlayer);
         [MenuItem("Beyond Ape/Build For PC VR (Windows)", priority = 22)] private static void Pc() => FromMenu(BuildTarget.StandaloneWindows64, PcPath, BuildOptions.None);
 
-        private static void FromMenu(BuildTarget target, string path, BuildOptions options)
+        /// <summary>Builds for Quest and hands the build to Meta's own upload tool, which gives a private link for friends. It never goes to the store.</summary>
+        [MenuItem("Beyond Ape/Share Quest Build With Friends", priority = 23)] private static void Share()
         {
-            string wrong = Missing(target); if (wrong != null) { EditorUtility.DisplayDialog("Beyond Ape", wrong, "OK"); return; }
-            if (!OnlinePlay.HasFiles || !OnlinePlay.HasKeys) { int go = EditorUtility.DisplayDialogComplex("Beyond Ape", "Online play isn't set up yet, so in this build codes only work on one Wi-Fi.", "Set It Up", "Cancel", "Build Anyway"); if (go == 0) OnlinePlay.Open(); if (go != 2) return; }
-            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            if (Application.platform != RuntimePlatform.WindowsEditor) { EditorUtility.DisplayDialog("Beyond Ape", "Sharing works from Unity on Windows.", "OK"); return; }
+            var last = new FileInfo(QuestPath); int go = last.Exists && EditorPrefs.HasKey(CodeKey) ? EditorUtility.DisplayDialogComplex("Beyond Ape", $"Upload the Quest build from {last.LastWriteTime:g} ({last.Length / 1048576} MB), or make a new one first?", "Make A New One", "Cancel", "Upload That One") : 0; if (go == 1) return;
+            if (go == 0 && !FromMenu(BuildTarget.Android, QuestPath, BuildOptions.None, false)) return; int code = EditorPrefs.GetInt(CodeKey, 0);
+            Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{Path.GetFullPath("Tools/ShareQuest.ps1")}\" -Apk \"{Path.GetFullPath(QuestPath)}\" -Code {code}") { UseShellExecute = true });
+        }
+
+        private static bool FromMenu(BuildTarget target, string path, BuildOptions options, bool show = true)
+        {
+            string wrong = Missing(target); if (wrong != null) { EditorUtility.DisplayDialog("Beyond Ape", wrong, "OK"); return false; }
+            if (!OnlinePlay.HasFiles || !OnlinePlay.HasKeys) { int go = EditorUtility.DisplayDialogComplex("Beyond Ape", "Online play isn't set up yet, so in this build codes only work on one Wi-Fi.", "Set It Up", "Cancel", "Build Anyway"); if (go == 0) OnlinePlay.Open(); if (go != 2) return false; }
+            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             if (EditorUserBuildSettings.development) options |= BuildOptions.Development;
             BuildReport r = Make(target, path, options);
-            if (r.summary.result == BuildResult.Succeeded && (options & BuildOptions.AutoRunPlayer) == 0) EditorUtility.RevealInFinder(path);
-            else if (r.summary.result == BuildResult.Failed) EditorUtility.DisplayDialog("Beyond Ape", "The build failed. The Console window says why.", "OK");
+            bool made = r.summary.result == BuildResult.Succeeded; if (made && show && (options & BuildOptions.AutoRunPlayer) == 0) EditorUtility.RevealInFinder(path);
+            else if (r.summary.result == BuildResult.Failed) EditorUtility.DisplayDialog("Beyond Ape", "The build failed. The Console window says why.", "OK"); return made;
         }
 
         /// <summary>
@@ -51,7 +62,15 @@ namespace BeyondApe.EditorTools
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))); BuildTargetGroup group = BuildPipeline.GetBuildTargetGroup(target);
             if (EditorUserBuildSettings.activeBuildTarget != target) EditorUserBuildSettings.SwitchActiveBuildTarget(group, target);
             if (target == BuildTarget.Android) { EditorUserBuildSettings.buildAppBundle = false; EditorUserBuildSettings.exportAsGoogleAndroidProject = false; }
-            BuildReport r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(), locationPathName = path, target = target, targetGroup = group, options = options });
+            // Meta takes a build only when its number is higher than the last one's. Minutes since 2025 always are, also in a fresh copy of the project.
+            int number = PlayerSettings.Android.bundleVersionCode, next = Math.Max(number, (int)(DateTime.UtcNow - new DateTime(2025, 1, 1)).TotalMinutes); BuildReport r;
+            try
+            {
+                if (target == BuildTarget.Android) PlayerSettings.Android.bundleVersionCode = next;
+                r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(), locationPathName = path, target = target, targetGroup = group, options = options });
+            }
+            finally { if (target == BuildTarget.Android) PlayerSettings.Android.bundleVersionCode = number; }
+            if (target == BuildTarget.Android && r.summary.result == BuildResult.Succeeded) EditorPrefs.SetInt(CodeKey, next);
             BuildSummary m = r.summary; string line = $"{m.result}: {path}, {m.totalSize / 1048576f:0} MB in {m.totalTime.TotalMinutes:0.0} minutes, {m.totalErrors} errors, {m.totalWarnings} warnings.";
             if (m.result == BuildResult.Succeeded) Debug.Log(line); else Debug.LogError(line); return r;
         }
