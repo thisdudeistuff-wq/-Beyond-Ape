@@ -55,7 +55,8 @@ namespace BeyondApe.Core
         public float lands, flight;
 
         /// <summary>For bodies: which piece, whose it was, the colour of their fur, and the remains it belongs to.</summary>
-        public Piece piece; public int whose, fur = -1, remains;
+        public Piece piece; public int whose, fur = -1, remains; /// <summary>For what a blade left: every cut it has, see Fragment.</summary>
+        public ulong[] code; internal float cutAt = -9;
         /// <summary>For bodies: the part of it that is in the hand.</summary>
         public int part = Anywhere; public const int Anywhere = 255;
         /// <summary>The largest piece: where it lies is where its owner can be called back.</summary>
@@ -87,7 +88,7 @@ namespace BeyondApe.Core
         /// <summary>Something has hold of somebody, and this is where. A friend can still knock it off.</summary>
         void Held(int pid, int monster, Grip left, Grip right);
         /// <summary>The body has come apart. at and yaw are where what is left will lie.</summary>
-        void Torn(int pid, Vector3 at, float yaw, Takedown how);
+        void Torn(int pid, Vector3 at, float yaw, Takedown how, ulong cut, Vector3 swing);
         /// <summary>A beast has thrown somebody. Where they left its hands and how fast is all anybody needs to know.</summary>
         void Flung(int pid, int by, Vector3 from, Vector3 vel);
         /// <summary>They hit something, and lived.</summary>
@@ -310,7 +311,7 @@ namespace BeyondApe.Core
             Item i = items[id]; if (i.state != ItemState.Held || i.by != pid) return;
             Vector3 at = players.TryGetValue(pid, out GamePlayer p) ? p.hands[i.hand] : i.pos;
             if (pos.HasValue && Near(at, pos.Value, 1.2f)) at = pos.Value;
-            vel = Vector3.ClampMagnitude(vel, Reach(i.kind, i.piece, p != null && p.beast && !p.masked));
+            vel = Vector3.ClampMagnitude(vel, Reach(i.kind, i.piece, p != null && p.beast && !p.masked, i.piece == Piece.Sliced ? Fragment.Of(i.code).share : 1));
             foreach (Entity e in entities) if ((e.kind == EntityKind.Socket || e.kind == EntityKind.Breaker) && i.kind == Needed && Near(at, e.pos, 0.55f) && Insert(e, i)) return;
 
             if (p != null) at = Clear(p.prey.head, at, Toys.Is(i.kind) ? Toys.Of(i.kind).girth : 0.05f);
@@ -325,8 +326,8 @@ namespace BeyondApe.Core
         /// <summary>Through the air it goes, and this is what happens where it comes down.</summary>
         private void Send(Item i, Vector3 at, Vector3 vel, int pid, bool turn = true)
         {
-            bool body = i.kind == ItemKind.Body, heavy = Gates.Heavy(i.kind), toy = Toys.Is(i.kind); float girth = heavy ? Gates.Girth : body ? Takedowns.Girth(i.piece) : toy ? Toys.Of(i.kind).girth : 0.05f; float t, speed;
-            List<Vector3> way = body || heavy || toy ? new List<Vector3>() : null; Vector3 land = toy ? Toys.Path(i.kind, Nav.world, at, vel, out t, out speed, way) : ThrowPath(Nav.world, at, vel, out t, out speed, way, girth, lies: body ? Takedowns.Width(i.piece) : 0); if (way != null) land += Vector3.down * girth; i.way = way; i.last = pid; i.struck = 0;
+            bool body = i.kind == ItemKind.Body, heavy = Gates.Heavy(i.kind), toy = Toys.Is(i.kind); float girth = heavy ? Gates.Girth : body ? Takedowns.Girth(i) : toy ? Toys.Of(i.kind).girth : 0.05f; float t, speed;
+            List<Vector3> way = body || heavy || toy ? new List<Vector3>() : null; Vector3 land = toy ? Toys.Path(i.kind, Nav.world, at, vel, out t, out speed, way) : ThrowPath(Nav.world, at, vel, out t, out speed, way, girth, lies: body ? Takedowns.Width(i) : 0); if (way != null) land += Vector3.down * girth; i.way = way; i.last = pid; i.struck = 0;
             i.state = ItemState.Air; i.by = 0; i.from = at; i.vel = vel; i.pos = land; i.lands = Time + t; i.flight = t; if (turn) i.yaw = Rand.Next() * 6; host.ItemChanged(i);
             float due = i.lands; if (Sandbox && way != null) Judge(way, at, pid, due, () => i.state == ItemState.Air && i.lands == due); if (toy && (i.kind == ItemKind.Keg && speed > Toys.KegGoes || i.kind == ItemKind.Melon && speed > Toys.MelonGoes)) { int hit = FirstHit(way, vel); if (hit > 0) { Vector3 where = way[hit]; After(hit / 60f, () => { if (i.state == ItemState.Air && i.lands == due) { i.pos = where + Vector3.down * girth; Lands(i, i.pos, speed); } }); return; } }
             After(t, () =>
@@ -481,7 +482,7 @@ namespace BeyondApe.Core
         private void Tear(GamePlayer p)
         {
             Monster m = p.heldBy; p.tornAt = Time; Vector3 head = p.toss != null ? p.toss.at : p.prey.head; if (m != null) { Vector3 to = head - m.pos; to.y = 0; float far = m is Beast ? 2.4f : 3; if (to.sqrMagnitude > far * far) head = m.pos + to.normalized * 1.2f + Vector3.up * 0.6f; } p.restAt = Fell(head, m); // whatever a bad connection says, they fall at its feet
-            p.restYaw = Angle.Wrap(m != null ? Angle.Towards(m.pos, p.restAt) + (Rand.Next() - 0.5f) : Rand.Next() * 6); host.Torn(p.pid, p.restAt, p.restYaw, p.end); MakeNoise(p.restAt, 0.7f, 0, NoiseKind.Machine);
+            p.restYaw = Angle.Wrap(m != null ? Angle.Towards(m.pos, p.restAt) + (Rand.Next() - 0.5f) : Rand.Next() * 6); host.Torn(p.pid, p.restAt, p.restYaw, p.end, p.end == Takedown.Cut ? p.cut : 0, p.end == Takedown.Cut ? p.swing : default); MakeNoise(p.restAt, 0.7f, 0, NoiseKind.Machine);
         }
         /// <summary>A player who is the monster has pulled its hands apart.</summary>
         public bool Pull(int pid)
@@ -500,7 +501,7 @@ namespace BeyondApe.Core
             int same = 0; Entity oldest = null; foreach (Entity q in entities) if (q.kind == EntityKind.Remains) { if (q.state < 2) same++; if (q.state == 1 && oldest == null) oldest = q; }
             if (same >= 10 && oldest != null) { Changed(oldest, 2); Gather(oldest.id); } // a troop that keeps dying must not fill the map with warnings
             Entity spare = null; foreach (Entity q in entities) if (q.kind == EntityKind.Remains && q.state == 2 && !Claimed(q)) spare = q; // nor may a long round fill the list
-            e = Put(EntityKind.Remains, new Marker { kind = "remains", pos = at, yaw = yaw, size = Vector3.one }, 0, p.pid * 10000 + p.fur, spare); e.index = (int)p.end; e.turn = Angle.Wrap((m is Beast h ? Mathf.Atan2(h.me.prey.fwd.x, h.me.prey.fwd.z) : yaw) + (Rand.Next() - 0.5f) * 1.1f); p.remains = e; if (spare != null) host.EntityChanged(e); else host.EntityAdded(e); Scatter(p, m, e); p.gripL = p.gripR = Grip.None; p.heldBy = null; p.thrower = null; p.toss = null;
+            e = Put(EntityKind.Remains, new Marker { kind = "remains", pos = at, yaw = yaw, size = Vector3.one }, 0, p.pid * 10000 + p.fur, spare); e.index = (int)p.end; e.turn = Angle.Wrap((m is Beast h ? Mathf.Atan2(h.me.prey.fwd.x, h.me.prey.fwd.z) : yaw) + (Rand.Next() - 0.5f) * 1.1f); if (p.end == Takedown.Cut && p.swing.x * p.swing.x + p.swing.z * p.swing.z > 0.5f) e.turn = Mathf.Atan2(p.swing.x, p.swing.z); p.remains = e; if (spare != null) host.EntityChanged(e); else host.EntityAdded(e); Scatter(p, m, e); p.gripL = p.gripR = Grip.None; p.heldBy = null; p.thrower = null; p.toss = null;
             bool turns = mode == GameMode.Infection, ends = !turns && p.strikes >= LivesHere; p.status = ends ? PlayerState.Lost : PlayerState.Dead; float wait = ends || Sandbox && p.stray ? 0 : turns ? 3.4f : Sandbox ? 3 : Active() <= 1 ? 7 : 24; p.backAt = wait > 0 ? Time + wait : 0;
             if (ends || Sandbox && p.stray) Changed(e, 1); if (Sandbox && p.stray) Buried(p); host.Died(p.pid, m != null ? m.id : 0, at, wait); if (Hunt) Goal(); Verdict();
         }

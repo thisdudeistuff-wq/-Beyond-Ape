@@ -14,7 +14,8 @@ namespace BeyondApe.Core
         private struct Link { public int a, b; public float min, max; }
         private float step = 1f / 60; private static float Gravity => Weight.Pull; private const float Skin = 0.004f; private const int Rounds = 6;
 
-        public readonly Piece piece;
+        public readonly Piece piece; /// <summary>For what a blade left. Null for everything else.</summary>
+        public readonly Fragment shape;
         /// <summary>Where each weight is, how fast it goes, and where it belongs on the model, which has its eyes at zero.</summary>
         public readonly Vector3[] at, going, bind; private readonly Vector3[] was; public readonly float[] size; private readonly float[] light; private readonly List<Link> links = new List<Link>();
         /// <summary>Which weight is which. -1 where this piece has none. Left first.</summary>
@@ -30,12 +31,32 @@ namespace BeyondApe.Core
         public bool Asleep { get; private set; }
         private float still, awake;
 
-        public Ragdoll(Piece p)
+        public Ragdoll(Piece p) : this(p, null) { } public Ragdoll(Fragment f) : this(Piece.Sliced, f) { }
+        private Ragdoll(Piece p, Fragment f)
         {
-            piece = p; var b = new List<Vector3>(); var r = new List<float>(); var m = new List<float>(); int Put(float x, float y, float z, float radius, float mass) { b.Add(new Vector3(x, y, z)); r.Add(radius); m.Add(1 / mass); return b.Count - 1; }
+            piece = p; shape = f; var b = new List<Vector3>(); var r = new List<float>(); var m = new List<float>(); int Put(float x, float y, float z, float radius, float mass) { b.Add(new Vector3(x, y, z)); r.Add(radius); m.Add(1 / mass); return b.Count - 1; }
             void Tie(int i, int j, float lo = 1, float hi = 1) { float d = (b[i] - b[j]).magnitude; links.Add(new Link { a = i, b = j, min = d * lo, max = d * hi }); } void Apart(int i, int j, float d) => links.Add(new Link { a = i, b = j, min = d, max = 99 });
             void Arm(int s, int body) { float q = s == 1 ? 1 : -1; elbow[s] = Put(q * 0.402f, -0.402f, -0.07f, 0.055f, 0.8f); hand[s] = Put(q * 0.655f, -0.655f, -0.06f, 0.055f, 0.7f); Tie(shoulder[s], elbow[s]); Tie(elbow[s], hand[s]); Apart(hand[s], shoulder[s], 0.17f); if (body < 0) return; Apart(elbow[s], body, 0.19f); Apart(hand[s], body, 0.17f); if (skull >= 0) { Apart(hand[s], skull, 0.19f); Apart(elbow[s], skull, 0.2f); } }
-            switch (p)
+            if (f != null && f.Loose)
+            {
+                // An arm, or a bit of one. It only bends when the elbow is well inside it.
+                int s = f.Which, r0 = s + 1; float a = f.from[s], e = f.to[s]; void Put_(ref int to, float t, float r1, float m1) { Vector3 q = Slice.On(r0, t); to = Put(q.x, q.y, q.z, r1, m1); }
+                if (a < 0.22f && e > 0.42f) { Put_(ref shoulder[s], Mathf.Clamp(a + 0.03f, 0.0636f, 0.2f), 0.058f, 1); Put_(ref elbow[s], 0.30f, 0.055f, 0.8f); Put_(ref hand[s], Mathf.Min(e - 0.02f, Slice.Knuckles), 0.05f, 0.7f); Tie(shoulder[s], elbow[s]); Tie(elbow[s], hand[s]); Apart(hand[s], shoulder[s], 0.17f); core = elbow[s]; }
+                else { Vector3 c = Slice.On(r0, (a + e) / 2), u = Slice.Along(r0) * Mathf.Max(0.03f, (e - a) * 0.32f), v = new Vector3(-Slice.Along(r0).y, Slice.Along(r0).x, 0) * 0.026f; float r1 = a > 0.55f ? 0.038f : 0.05f; ta = Put(c.x - u.x - v.x, c.y - u.y - v.y, c.z, r1, 0.5f); tb = Put(c.x - u.x + v.x, c.y - u.y + v.y, c.z, r1, 0.5f); tc = Put(c.x + u.x, c.y + u.y, c.z, r1, 0.7f); solid = true; core = tc; }
+            }
+            else if (f != null)
+            {
+                bool whole = f.Has(new Vector3(-0.15f, -0.2f, -0.07f)) && f.Has(new Vector3(0.15f, -0.2f, -0.07f)) && f.Has(new Vector3(0, -0.35f, -0.06f)); solid = true; if (whole) { ta = Put(-0.19f, -0.19f, -0.07f, 0.095f, 3); tb = Put(0.19f, -0.19f, -0.07f, 0.095f, 3); core = tc = Put(0, -0.35f, -0.06f, 0.13f, 4); shoulder[0] = ta; shoulder[1] = tb; if (f.Has(new Vector3(0, -0.49f, -0.05f))) { hips = Put(0, -0.49f, -0.05f, 0.12f, 3); Tie(core, hips); Tie(ta, hips, 0.9f, 1.05f); Tie(tb, hips, 0.9f, 1.05f); } }
+                else { Vector3 m0 = f.middle, l = f.longest * Mathf.Max(0.035f, f.half.x * 0.52f), v = f.second * Mathf.Max(0.03f, f.half.y * 0.5f); float r1 = Mathf.Clamp(Mathf.Min(f.half.y, f.half.z) * 0.8f, 0.035f, 0.12f), w1 = 0.6f + f.body * 7; Vector3 q = m0 + l - v; ta = Put(q.x, q.y, q.z, r1, w1); q = m0 + l + v; tb = Put(q.x, q.y, q.z, r1, w1); q = m0 - l; core = tc = Put(q.x, q.y, q.z, Mathf.Clamp(r1 * 1.1f, 0.035f, 0.12f), w1); }
+                if (f.head > 0.12f && f.body > 0.2f) { Vector3 q = Vector3.zero; float w1 = 0; for (int i = 0; i < f.keep.Length; i++) if (f.keep[i] && Flesh.All[i].region == 0 && Flesh.All[i].at.y > Fragment.Neck) { q += Flesh.All[i].at; w1++; } q /= w1; skull = Put(q.x, q.y, q.z, 0.125f * Mathf.Pow(f.head, 0.34f), 0.4f + 1.4f * f.head); Tie(skull, ta, 0.86f, 1.08f); Tie(skull, tb, 0.86f, 1.08f); Tie(skull, core, 0.80f, 1.03f); }
+                for (int s = 0; s < 2; s++)
+                {
+                    if (f.arm[s] <= 0 || f.to[s] < 0.17f) continue; if (shoulder[s] < 0) { Vector3 q = Slice.Shoulder(s + 1); shoulder[s] = Put(q.x, q.y, q.z, 0.06f, 1); Tie(shoulder[s], ta); Tie(shoulder[s], tb); Tie(shoulder[s], tc); } float e = f.to[s]; bool bends = e > 0.42f; Vector3 g = Slice.On(s + 1, bends ? 0.30f : e - 0.03f); elbow[s] = Put(g.x, g.y, g.z, 0.055f, 0.8f); Tie(shoulder[s], elbow[s]); Apart(elbow[s], core, whole ? 0.19f : 0.10f); if (skull >= 0) Apart(elbow[s], skull, 0.2f);
+                    if (!bends) continue; g = Slice.On(s + 1, Mathf.Min(e - 0.02f, Slice.Knuckles)); hand[s] = Put(g.x, g.y, g.z, 0.055f, 0.7f); Tie(elbow[s], hand[s]); Apart(hand[s], shoulder[s], 0.17f); Apart(hand[s], core, whole ? 0.17f : 0.10f); if (skull >= 0) Apart(hand[s], skull, 0.19f);
+                }
+                if (whole) { if (elbow[0] >= 0) Apart(elbow[0], tb, 0.26f); if (elbow[1] >= 0) Apart(elbow[1], ta, 0.26f); }
+            }
+            else switch (p)
             {
                 case Piece.Head: ta = Put(-0.065f, 0.06f, -0.05f, 0.095f, 1); tb = Put(0.065f, 0.06f, -0.05f, 0.095f, 1); tc = Put(0, -0.055f, -0.015f, 0.085f, 1); solid = true; core = tc; break;
                 case Piece.Lower: ta = Put(-0.09f, -0.42f, -0.05f, 0.10f, 2); tb = Put(0.09f, -0.42f, -0.05f, 0.10f, 2); tc = Put(0, -0.53f, -0.05f, 0.10f, 2); solid = true; core = tc; hips = tc; break;

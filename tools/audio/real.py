@@ -58,6 +58,10 @@ def _(i): return fade(to(lay(1.0, (cc('knifeSlice.mp3', .86, 900, 9000), 0, .40)
 def _(i): return fade(to(lay(1.0, (cc('squish-3.mp3', .7, 110, 4600)[::-1], 0, .7), (cc('squish-5.mp3', .8, 130, 5200), .30, 1), (cc('knifeSlice2.mp3', .95, 1500, 9000), .26, .28)), -23, .75), .01, .2)
 @sfx('cut', 2)
 def _(i): return fade(to(lay(.8, (cc(['knifeSlice.mp3', 'knifeSlice2.mp3'][i], 1.05, 700, 10000), 0, .6), (cc(f'squish-{i + 1}.mp3', .9, 130, 5000), .05, 1), (cc(f'impactPunch_medium_00{i}.mp3', 1, None, 1400), .03, .6)), -22, .8), .001, .16)
+@sfx('cut_off', 3)
+def _(i):
+    # one clean stroke: steel, bone that gives at once, and only then what is wet about it
+    return fade(to(lay(1.1, (cc(['knifeSlice.mp3', 'knifeSlice2.mp3', 'knifeSlice.mp3'][i], [.92, .88, .82][i], 700, 10000), 0, .75), (cc(f'chop_food-{i + 1}.mp3', .78, 110, 7000), .045, 1), (cc(f'twig_snap-{i % 2 + 1}.mp3', .66, 200, 6500), .052, .45), (cc(f'impactPunch_heavy_00{i}.mp3', .8, None, 1100), .04, .8), (cc(f'squish-{i + 2}.mp3', .68, 90, 4400), .09, .9), (cc(f'squish-{i + 1}.mp3', .52, 80, 2200), .26, .5)), -19, .9), .001, .24)
 @sfx('heart_wet')
 def _(i): t = heel(58, 20, .22); return fade(to(lay(.6, (t, 0, 1), (cc('squish-1.mp3', .55, 80, 1100), .01, .22), (heel(68, 26, .2), .20, .7), (cc('squish-2.mp3', .6, 80, 1000), .21, .16)), -27, .6), .004, .1)
 @sfx('tear_open')

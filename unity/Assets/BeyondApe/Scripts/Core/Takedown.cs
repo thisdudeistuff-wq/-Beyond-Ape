@@ -6,16 +6,16 @@ namespace BeyondApe.Core
     /// <summary>Where a monster's hand has closed on somebody. The last two are not grips: the blade that hand has turned into went through them, from the front or from behind.</summary>
     public enum Grip : byte { None, Head, ArmL, ArmR, Chest, Waist, Back, HipL, HipR, Steel, SteelBack }
     /// <summary>How somebody is finished. It follows from where they were grabbed, and with how many hands.</summary>
-    public enum Takedown : byte { Slam, Head, ArmL, ArmR, Arms, Waist, Split, Open, Through }
+    public enum Takedown : byte { Slam, Head, ArmL, ArmR, Arms, Waist, Split, Open, Through, /* by a blade, at any place and any angle: see Slicing */ Cut }
     /// <summary>A part that comes away, or what stays behind without it.</summary>
-    public enum Piece : byte { Whole, Head, ArmL, ArmR, Upper, Lower, Left, Right, NoHead, NoArmL, NoArmR, NoArms, Opened, Pierced }
+    public enum Piece : byte { Whole, Head, ArmL, ArmR, Upper, Lower, Left, Right, NoHead, NoArmL, NoArmR, NoArms, Opened, Pierced, /* what a blade left: which part that is, its code says */ Sliced }
 
     /// <summary>What every device has to agree on about a takedown: which one it is, which pieces it leaves, whose hand has them, and where each comes to rest.</summary>
     public static class Takedowns
     {
         /// <summary>Seconds a monster can take to pull before it happens by itself, the soonest it can, and how long until the round goes on.</summary>
         public const float Strain = 1.15f, Soonest = 0.3f, After = 1.45f;
-        /// <summary>How many different takedowns there are.</summary>
+        /// <summary>How many different takedowns there are, not counting a blade.</summary>
         public const int Count = 9;
 
         private static readonly Piece[][] Made =
@@ -87,7 +87,7 @@ namespace BeyondApe.Core
         public static Takedown Any(Rng dice) => (Takedown)dice.Range(Count - 1);
 
         /// <summary>The piece that stays where they fell, whichever way they came apart.</summary>
-        public static bool Main(Piece p) => p == Piece.Whole || p == Piece.Upper || p == Piece.Right || p >= Piece.NoHead;
+        public static bool Main(Piece p) => p == Piece.Whole || p == Piece.Upper || p == Piece.Right || p >= Piece.NoHead && p != Piece.Sliced;
         /// <summary>How much floor a piece needs on every side of its middle to stay where it is.</summary>
         public static float Width(Piece p) => p == Piece.Head ? 0.1f : 0.26f;
         /// <summary>
@@ -103,6 +103,7 @@ namespace BeyondApe.Core
             }
             if (none < 3) return false; if (over.sqrMagnitude < 0.5f) over = best; over = over.normalized; return true;
         }
+        public static float Width(Item i) => i.piece == Piece.Sliced ? Fragment.Of(i.code).Width : Width(i.piece); public static float Girth(Item i) => i.piece == Piece.Sliced ? Fragment.Of(i.code).Girth : Girth(i.piece);
         /// <summary>How thick a piece is when it flies and rolls.</summary>
         public static float Girth(Piece p) => p == Piece.ArmL || p == Piece.ArmR ? 0.07f : p == Piece.Head ? 0.12f : 0.15f;
 
@@ -113,12 +114,18 @@ namespace BeyondApe.Core
         public static Vector3 Rest(IWorldQuery w, Piece p, Vector3 at, float turn)
         {
             int n = (int)p; if (n == (int)Piece.Whole || n == (int)Piece.Upper || n == (int)Piece.Right || n >= (int)Piece.NoHead) return at;
-            float side = p == Piece.ArmR ? 0.95f : p == Piece.ArmL ? -0.95f : p == Piece.Left ? 0.35f : 0, far = p == Piece.Left || p == Piece.Lower ? 0.95f : p == Piece.Head ? 1.7f : 1.35f; Vector3 best = at, from = at + Vector3.up * 0.42f; float most = 0;
+            float side = p == Piece.ArmR ? 0.95f : p == Piece.ArmL ? -0.95f : p == Piece.Left ? 0.35f : 0, far = p == Piece.Left || p == Piece.Lower ? 0.95f : p == Piece.Head ? 1.7f : 1.35f; return Place(w, at, turn + side, far, Width(p));
+        }
+        /// <summary>The same for what a blade cut off: the lighter it is, the further it goes.</summary>
+        public static Vector3 Rest(IWorldQuery w, Fragment f, bool main, Vector3 at, float turn) => main ? at : Place(w, at, turn, Mathf.Lerp(1.6f, 0.75f, Mathf.Clamp01(f.share * 2)), f.Width);
+        private static Vector3 Place(IWorldQuery w, Vector3 at, float turn, float far, float width)
+        {
+            Vector3 best = at, from = at + Vector3.up * 0.42f; float most = 0;
             for (int k = 0; k < 6; k++)
             {
                 // Straight on first, then further and further round, until there is room.
-                float a = turn + side + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 1.05f; Vector3 way = Angle.Forward(a); float go = w.Sweep(from, 0.15f, way * far, 0.10f, out SweepHit wall) ? Mathf.Max(0, wall.distance - 0.10f) : far; if (go <= most + 0.12f) continue;
-                Vector3 over = from + way * go; if (!w.Sweep(over, 0, Vector3.down * 1.5f, 0, out SweepHit floor) || floor.normal.y < 0.6f || Tips(w, floor.point + Vector3.up * 0.16f, 0.15f, Width(p), way, out _)) continue; most = go; best = floor.point; if (go > far * 0.7f) break;
+                float a = turn + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2) * 1.05f; Vector3 way = Angle.Forward(a); float go = w.Sweep(from, 0.15f, way * far, 0.10f, out SweepHit wall) ? Mathf.Max(0, wall.distance - 0.10f) : far; if (go <= most + 0.12f) continue;
+                Vector3 over = from + way * go; if (!w.Sweep(over, 0, Vector3.down * 1.5f, 0, out SweepHit floor) || floor.normal.y < 0.6f || Tips(w, floor.point + Vector3.up * 0.16f, 0.15f, width, way, out _)) continue; most = go; best = floor.point; if (go > far * 0.7f) break;
             }
             return best;
         }

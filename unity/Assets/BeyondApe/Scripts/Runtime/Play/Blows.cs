@@ -47,7 +47,7 @@ namespace BeyondApe
                     Sound.Play("stab", at, gain, rate, 2, 40); fx?.Flesh(at, dir, 0.7f); if (y && !Soft) { y.Run(y.chest.rotation * Vector3.forward); y.gore = Vector4.Min(Vector4.one, y.gore + new Vector4(0, 0, 0.35f, 0)); } if (b) { b.Burst(o0, dir * (3.1f * Gore.Force) + Vector3.up * 0.5f, 20, 0.7f); b.Burst(i0, dir * -1.1f, 7, 0.8f); b.Splash(o0, dir + Vector3.down * 0.2f, 4, 0.9f); } break;
                 }
             }
-            if (k == Blow.Blade && v && v.ape && v.Seen && !Soft) v.ape.Gash(at, -dir, dir, 0.9f + 0.7f * hard);
+            if (k == Blow.Blade && v && v.ape && v.Seen && !Soft) v.ape.Gash(at, -dir, dir, 0.9f + 0.6f * hard, 1.3f + 0.5f * hard);
             if (!mine && (PlayerRig.Instance.Head - at).sqrMagnitude < 9 && !Me(seat)) PlayerRig.Instance.Buzz(0.3f * hard + 0.1f, 0.05f);
         }
 

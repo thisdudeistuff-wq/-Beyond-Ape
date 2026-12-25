@@ -79,6 +79,8 @@ namespace BeyondApe
         public Vector3 HeadFor(Vector3 chestPos, Quaternion chestQ, Quaternion skull) => chestPos - chestQ * (chestAt - neckAt) - Quaternion.Slerp(skull, chestQ, 0.55f) * neckAt;
         /// <summary>A point of the resting model, when the chest is somewhere. Not for arms, which go their own way.</summary>
         public Vector3 Point(Vector3 model, Vector3 chestPos, Quaternion chestQ) => chestPos + chestQ * (model - chestAt);
+        /// <summary>The other way round: which point of the resting model is there now.</summary>
+        public Vector3 Model(Vector3 at) => chestAt + Quaternion.Inverse(chest.rotation) * (at - chest.position);
         /// <summary>Forget how the body was moving, after a teleport.</summary>
         public void Snap() => fresh = true;
         public bool Shown { get => shown; set { if (shown == value) return; shown = value; foreach (Renderer r in GetComponentsInChildren<Renderer>(true)) r.enabled = value; } }
@@ -88,14 +90,14 @@ namespace BeyondApe
 
         // ---- open cuts, from a blade ---------------------------------------------------------------------------------
         [Tooltip("Points spread over the skin: where, seen from a bone, and which bone.")] public Vector4[] skinAt = new Vector4[0]; [Tooltip("Which way the skin faces there.")] public Vector3[] skinOut = new Vector3[0]; public Transform[] skinBones = new Transform[0];
-        private const int Cuts = 4; private const float Closes = 45; private readonly GameObject[] gash = new GameObject[Cuts]; private readonly float[] gashAt = new float[Cuts], gashBig = new float[Cuts], gashDrip = new float[Cuts]; private int gashNext;
+        private const int Cuts = 4; private const float Closes = 45; private readonly GameObject[] gash = new GameObject[Cuts]; private readonly float[] gashAt = new float[Cuts], gashBig = new float[Cuts], gashDrip = new float[Cuts], gashLong = new float[Cuts]; private int gashNext;
         /// <summary>The blade went over this place: it stays open for a while, bleeds, and closes.</summary>
-        /// <param name="facing">Roughly which way the skin has to face there.</param><param name="along">Which way the blade was going.</param>
-        public void Gash(Vector3 at, Vector3 facing, Vector3 along, float big)
+        /// <param name="facing">Roughly which way the skin has to face there.</param><param name="along">Which way the blade was going.</param><param name="stretch">How much longer than usual it is that way.</param>
+        public void Gash(Vector3 at, Vector3 facing, Vector3 along, float big, float stretch = 1)
         {
             if (!shown || skinAt.Length == 0 || Gore.Blood < 0.05f) return; int best = -1; float bd = 0.12f; Vector3 p = at, n = facing; for (int i = 0; i < skinAt.Length; i++) { Transform b = skinBones[(int)skinAt[i].w]; Vector3 q = b.TransformPoint(skinAt[i]), o = b.rotation * skinOut[i]; float d = (q - at).sqrMagnitude + 0.012f * (1 - Vector3.Dot(o, facing.normalized)); if (d < bd) { bd = d; best = i; p = q; n = o; } } if (best < 0) return;
             int k = gashNext; gashNext = (k + 1) % Cuts; if (!gash[k]) { GameObject g = Library.Active.Prop("gash"); if (!g) return; gash[k] = Instantiate(g); foreach (Renderer r in gash[k].GetComponentsInChildren<Renderer>()) lighting.Take(r); }
-            Vector3 up = along - n * Vector3.Dot(along, n); if (up.sqrMagnitude < 1e-3f) up = Vector3.Cross(n, chest.right); Transform t = gash[k].transform; t.SetParent(skinBones[(int)skinAt[best].w], true); t.SetPositionAndRotation(p, Quaternion.LookRotation(n, up)); gashBig[k] = big; t.localScale = Vector3.one * big; gashAt[k] = Time.time; gashDrip[k] = 0; gash[k].SetActive(true);
+            Vector3 up = along - n * Vector3.Dot(along, n); if (up.sqrMagnitude < 1e-3f) up = Vector3.Cross(n, chest.right); Transform t = gash[k].transform; t.SetParent(skinBones[(int)skinAt[best].w], true); t.SetPositionAndRotation(p, Quaternion.LookRotation(n, up)); gashBig[k] = big; gashLong[k] = stretch; t.localScale = new Vector3(big, big * stretch, big); gashAt[k] = Time.time; gashDrip[k] = 0; gash[k].SetActive(true);
         }
         /// <summary>Straight through the chest: one hole where it went in, and one where it came out.</summary>
         public void Run(Vector3 forward) { Vector3 P(float z) => Point(new Vector3(0, -0.24f, z), chest.position, chest.rotation); Vector3 up = chest.rotation * Vector3.up; Gash(P(0.06f), forward, up, 1); Gash(P(-0.20f), -forward, up, 0.9f); }
@@ -103,7 +105,7 @@ namespace BeyondApe
         {
             for (int i = 0; i < Cuts; i++)
             {
-                if (!gash[i] || !gash[i].activeSelf) continue; float t = Time.time - gashAt[i]; if (!shown || t > Closes) { gash[i].SetActive(false); continue; } if (t > Closes - 4) gash[i].transform.localScale = Vector3.one * (gashBig[i] * (Closes - t) / 4); if (t > 7 || Settings.Data.softScares || !Blood.Instance || (gashDrip[i] -= dt) > 0) continue;
+                if (!gash[i] || !gash[i].activeSelf) continue; float t = Time.time - gashAt[i]; if (!shown || t > Closes) { gash[i].SetActive(false); continue; } if (t > Closes - 4) { float left = gashBig[i] * (Closes - t) / 4; gash[i].transform.localScale = new Vector3(left, left * gashLong[i], left); } if (t > 7 || Settings.Data.softScares || !Blood.Instance || (gashDrip[i] -= dt) > 0) continue;
                 gashDrip[i] = Mathf.Lerp(0.05f, 0.5f, t / 7); Transform g = gash[i].transform; Blood.Instance.Drop(g.position + g.forward * 0.01f - g.up * (0.02f * gashBig[i]), g.forward * (0.55f * (1 - t / 7)) + UnityEngine.Random.insideUnitSphere * 0.12f, 0.010f + 0.006f * (1 - t / 7));
             }
         }

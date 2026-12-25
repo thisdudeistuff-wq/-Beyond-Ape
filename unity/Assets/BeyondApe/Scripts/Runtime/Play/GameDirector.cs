@@ -112,7 +112,9 @@ namespace BeyondApe
         [Rpc(SendTo.Server)] public void GripRpc(Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0) game.Regrip(s, left, right); }
         [Rpc(SendTo.Server)] public void PullRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Pull(s); }
         [Rpc(SendTo.Server)] public void ThrowRpc(Vector3 at, Vector3 vel, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(vel)) game.Fling(s, vel, at); }
-        [Rpc(SendTo.Server)] public void StrikeRpc(byte seat, Blow k, Grip g, Vector3 way, Vector3 at, byte hand, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(way) && Sane(at)) game.Strike(s, seat, k, g, way, at, hand == 0 ? 0 : 1); }
+        [Rpc(SendTo.Server)] public void StrikeRpc(byte seat, Blow k, Grip g, Vector3 way, Vector3 at, byte hand, ulong cut, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(way) && Sane(at)) game.Strike(s, seat, k, g, way, at, hand == 0 ? 0 : 1, cut); }
+        /// <summary>A blade went through something that was somebody.</summary>
+        [Rpc(SendTo.Server)] public void SliceRpc(ushort id, ulong cut, Vector3 at, Vector3 way, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(way)) game.Carve(s, id, cut, at, way); }
         [Rpc(SendTo.Server)] public void SlamRpc(float speed, Vector3 at, Vector3 normal, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && Sane(normal) && !float.IsNaN(speed)) game.Slam(s, Mathf.Min(speed, 9), at, normal); }
         /// <summary>A monster hits a door or a fuse box.</summary>
         [Rpc(SendTo.Server)] public void BatterRpc(ushort id, Blow k, float speed, Vector3 at, RpcParams q = default) { int s = Who(q); if (s > 0 && Sane(at) && !float.IsNaN(speed)) game.Batter(s, id, k, Mathf.Min(speed, 9), at); }
@@ -137,7 +139,7 @@ namespace BeyondApe
         /// <summary>The seat of the player who is this monster, or 0.</summary>
         private byte Player(int monster) { foreach (Monster m in game.monsters) if (m.id == monster && m is Beast b) return (byte)b.me.pid; return 0; }
         void IGameHost.Held(int pid, int monster, Grip left, Grip right) { Pardon(pid); HeldRpc((byte)pid, (byte)monster, Player(monster), left, right); }
-        void IGameHost.Torn(int pid, Vector3 at, float yaw, Takedown how) => TornRpc((byte)pid, at, yaw, how);
+        void IGameHost.Torn(int pid, Vector3 at, float yaw, Takedown how, ulong cut, Vector3 swing) => TornRpc((byte)pid, at, yaw, how, cut, swing);
         void IGameHost.Flung(int pid, int by, Vector3 from, Vector3 vel) { Pardon(pid); FlungRpc((byte)pid, (byte)by, from, vel); }
         void IGameHost.Landed(int pid, float speed, int health) => LandedRpc((byte)pid, speed, (byte)Mathf.Clamp(health, 0, 255));
         void IGameHost.Struck(int by, int pid, Blow k, Grip where, Vector3 at, Vector3 way, int health) { foreach (Stray s in strays) if (s.pid == pid && k != Blow.Stab) s.Knock(way); StruckRpc((byte)by, (byte)pid, k, where, at, way, (byte)Mathf.Clamp(health, 0, 255)); }
@@ -166,7 +168,7 @@ namespace BeyondApe
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void SavedRpc(byte seat, byte by) => Expedition.Saved(seat, by);
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void KillingRpc(byte seat, byte monster, byte beast) => Killing.Begin(seat, monster, beast);
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void HeldRpc(byte seat, byte monster, byte beast, Grip left, Grip right) => Expedition.Held(seat, monster, beast, left, right);
-        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void TornRpc(byte seat, Vector3 at, float yaw, Takedown how) => Killing.Tear(seat, at, yaw, how);
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void TornRpc(byte seat, Vector3 at, float yaw, Takedown how, ulong cut, Vector3 swing) => Killing.Tear(seat, at, yaw, how, cut, swing);
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void FlungRpc(byte seat, byte by, Vector3 from, Vector3 vel) => Killing.Fling(seat, by, from, vel);
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void LandedRpc(byte seat, float speed, byte health) => Expedition.Landed(seat, speed, health);
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void DiedRpc(byte seat, Vector3 at, float back) => Expedition.Died(seat, at, back);

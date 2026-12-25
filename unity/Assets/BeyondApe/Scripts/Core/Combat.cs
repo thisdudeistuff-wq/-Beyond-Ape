@@ -31,7 +31,7 @@ namespace BeyondApe.Core
     {
         public const float Whole = 100, Heals = 6, HealsAfter = 9;
         /// <summary>The slowest hand that still counts as a shove, as a punch, as a cut and as a slam.</summary>
-        public const float ShoveFrom = 1.5f, PunchFrom = 2, CutFrom = 1.8f, SlamFrom = 2.6f, StabFrom = 1.3f;
+        public const float ShoveFrom = 1.5f, PunchFrom = 2, CutFrom = 1.8f, SlamFrom = 2.6f, StabFrom = 1.3f, Through = 14, Fastest = 16;
         /// <summary>What a second on the end of a blade costs, and how often that is felt.</summary>
         public const float Bleeds = 9, Pulse = 0.7f;
         /// <summary>How long nobody can take hold of somebody who has just slipped away.</summary>
@@ -46,20 +46,20 @@ namespace BeyondApe.Core
         {
             switch (k)
             {
-                case Blow.Fist: return f.punch * Mathf.Lerp(0.65f, 1.35f, Mathf.InverseLerp(PunchFrom, 7, speed)); case Blow.Blade: return f.edge * Mathf.Lerp(0.6f, 1.3f, Mathf.InverseLerp(CutFrom, 7.5f, speed)); case Blow.Stab: return f.edge * Mathf.Lerp(1, 1.5f, Mathf.InverseLerp(StabFrom, 5, speed));
+                case Blow.Fist: return f.punch * Mathf.Lerp(0.65f, 1.35f, Mathf.InverseLerp(PunchFrom, 7, speed)); case Blow.Blade: return f.edge * (Mathf.Lerp(0.6f, 1.3f, Mathf.InverseLerp(CutFrom, 7.5f, speed)) * Mathf.Lerp(0.2f, 1, Mathf.InverseLerp(CutFrom, 3.6f, speed)) + 1.25f * Mathf.InverseLerp(10, Through, speed)); /* a full swing goes right through, less leaves a wound, and steel that only brushes past a scratch */ case Blow.Stab: return f.edge * Mathf.Lerp(1, 1.5f, Mathf.InverseLerp(StabFrom, 5, speed));
                 case Blow.Slam: return Mathf.Lerp(24, 62, Mathf.InverseLerp(SlamFrom, 7.5f, speed)) * Mathf.Lerp(1, f.throws, 0.6f); default: return 0;
             }
         }
 
         /// <summary>A fist, an open hand or a blade met somebody.</summary>
-        /// <param name="g">Where on them.</param><param name="way">Which way the hand was going, and how fast.</param>
-        public bool Strike(int pid, int who, Blow k, Grip g, Vector3 way, Vector3 at, int hand = 1)
+        /// <param name="g">Where on them.</param><param name="way">Which way the hand was going, and how fast.</param><param name="cut">For a blade: where it goes through them, and at which angle.</param>
+        public bool Strike(int pid, int who, Blow k, Grip g, Vector3 way, Vector3 at, int hand = 1, ulong cut = 0)
         {
             bool stab = k == Blow.Stab; if (k > Blow.Blade && !stab || g == Grip.None || g > Grip.HipR || !Swinging(pid, out GamePlayer p) || !Hittable(p, who, out GamePlayer q)) return false; BeastInfo f = p.body.Info; bool steel = stab || k == Blow.Blade; if (steel ? f.arms != Arms.Blade || hand == 0 : hand != 0 && f.arms == Arms.Blade) return false; if (stab && (Takedowns.Steel(q.gripL) || Takedowns.Steel(q.gripR))) return false;
-            float speed = Mathf.Min(way.magnitude, 9); if (speed < (k == Blow.Fist ? PunchFrom : k == Blow.Blade ? CutFrom : stab ? StabFrom : ShoveFrom) * 0.95f || Time < p.blowAt[(int)k]) return false;
+            float speed = Mathf.Min(way.magnitude, k == Blow.Blade ? Fastest : 9); if (speed < (k == Blow.Fist ? PunchFrom : k == Blow.Blade ? CutFrom : stab ? StabFrom : ShoveFrom) * 0.95f || Time < p.blowAt[(int)k]) return false;
             Vector3 a = p.prey.head, b = q.prey.head; float reach = f.size * (steel ? 1.35f : 0.85f) + 0.95f; if ((a - b).sqrMagnitude > reach * reach || !Nav.Sees(a, b)) return false; if (!Near(at, b, 1.6f)) at = b + Vector3.down * 0.3f;
             p.blowAt[(int)k] = Time + (k == Blow.Fist ? f.recover : k == Blow.Blade ? 0.32f : stab ? 0.6f : 0.55f) * (Has(SandFlag.Quick) ? 0.5f : 1); Region r = Regions.Of(g); Vector3 push = way.normalized; push.y = Mathf.Clamp(push.y, -0.3f, 0.45f);
-            push = push.normalized * (f.knock * (k == Blow.Fist ? 1 : k == Blow.Shove ? 0.85f : 0.45f) * Mathf.Lerp(0.6f, 1.25f, Mathf.InverseLerp(ShoveFrom, 7, speed)) * (r == Region.Torso ? 1.15f : 1)); Hurt(q, p, k, g, Force(f, k, speed) * (k == Blow.Shove ? 0 : Regions.Harm(r, k)), at, stab ? way.normalized * speed : push, hand == 0 ? 0 : 1); if (stab) Skewer(p, q, g, hand == 0 ? 0 : 1); return true;
+            push = push.normalized * (f.knock * (k == Blow.Fist ? 1 : k == Blow.Shove ? 0.85f : 0.45f) * Mathf.Lerp(0.6f, 1.25f, Mathf.InverseLerp(ShoveFrom, 7, speed)) * (r == Region.Torso ? 1.15f : 1)); Hurt(q, p, k, g, Force(f, k, speed) * (k == Blow.Shove ? 0 : Regions.Harm(r, k)), at, stab ? way.normalized * speed : push, hand == 0 ? 0 : 1, k == Blow.Blade ? cut : 0, way.normalized * Mathf.Min(speed, 9)); if (stab) Skewer(p, q, g, hand == 0 ? 0 : 1); return true;
         }
         /// <summary>The blade went in and they are still alive: now they hang on it, until they are flung off, pulled off, or have bled out.</summary>
         private void Skewer(GamePlayer p, GamePlayer q, Grip g, int hand)
@@ -81,24 +81,21 @@ namespace BeyondApe.Core
         private static bool Bladed(GamePlayer p) => p.body != null && p.body.Info.arms == Arms.Blade;
 
         /// <summary>The one place anybody in a hunt loses health, and the one place it kills them.</summary>
-        private void Hurt(GamePlayer q, GamePlayer by, Blow k, Grip g, float amount, Vector3 at, Vector3 way, int hand = 1)
+        private void Hurt(GamePlayer q, GamePlayer by, Blow k, Grip g, float amount, Vector3 at, Vector3 way, int hand = 1, ulong cut = 0, Vector3 swing = default)
         {
             q.health = Mathf.Max(0, q.health - amount); if (amount > 0) q.hurtAt = Time; Region r = Regions.Of(g); if (q.status == PlayerState.Alive) q.shakenUntil = Mathf.Max(q.shakenUntil, Time + (k == Blow.Shove ? 0.35f : r == Region.Head ? 1.1f : 0.6f)); MakeNoise(at, 0.7f, 0, NoiseKind.Machine);
-            host.Struck(by?.pid ?? 0, q.pid, k, g, at, way, Mathf.CeilToInt(q.health)); if (q.health > 0) return; Praise(by, k == Blow.Blade || k == Blow.Stab ? Feat.Cut : k == Blow.Fist ? Feat.Punch : Feat.Splat, k == Blow.Slam ? 13 : 1, at, 15);
+            host.Struck(by?.pid ?? 0, q.pid, k, g, at, way, Mathf.CeilToInt(q.health)); if (q.health > 0) return; if (k == Blow.Blade) { q.cut = Slicing.Check(cut, g, Rand); q.swing = swing.sqrMagnitude > 0.01f ? swing : way; } Praise(by, k == Blow.Blade || k == Blow.Stab ? Feat.Cut : k == Blow.Fist ? Feat.Punch : Feat.Splat, k == Blow.Slam ? 13 : 1, at, 15);
             if (k == Blow.Stab && by != null)
             {
                 // They end up on the blade, whole, and whoever holds it has them.
                 bool had = q.status == PlayerState.Held && q.heldBy == by.body; if (!had) { LetGo(q.pid); q.heldBy = by.body; q.heldAt = Time; } if (!Takedowns.Steel(q.gripL) && !Takedowns.Steel(q.gripR)) { Grip s = g == Grip.Back ? Grip.SteelBack : Grip.Steel; q.gripL = hand == 0 ? s : Grip.None; q.gripR = hand == 0 ? Grip.None : s; } else if (Takedowns.Steel(q.gripL)) q.gripR = Grip.None; else q.gripL = Grip.None;
                 q.end = Takedown.Through; Doom(q); Tear(q); return;
             }
-            if (q.status == PlayerState.Held && q.heldBy != null) { if (k == Blow.Blade) { q.end = q.gripL == Grip.Chest && g == Grip.Chest ? Takedown.Open : Cut(g); q.gripL = q.end == Takedown.Open ? Grip.Chest : Grip.None; q.gripR = Grip.None; } else q.end = Takedowns.Steel(q.gripL) || Takedowns.Steel(q.gripR) ? Takedown.Through : Takedown.Slam; Doom(q); Tear(q); return; }
-            LetGo(q.pid); q.gripL = q.gripR = Grip.None; q.thrower = by?.body; q.status = PlayerState.Dying; q.tornAt = 0; q.heldAt = Time; if (k == Blow.Blade) { q.end = Cut(g); Tear(q); return; }
+            if (q.status == PlayerState.Held && q.heldBy != null) { if (k == Blow.Blade) { q.end = Takedown.Cut; if (Takedowns.Steel(q.gripL)) q.gripL = Grip.None; q.gripR = Grip.None; /* what the other hand has stays in it */ } else q.end = Takedowns.Steel(q.gripL) || Takedowns.Steel(q.gripR) ? Takedown.Through : Takedown.Slam; Doom(q); Tear(q); return; }
+            LetGo(q.pid); q.gripL = q.gripR = Grip.None; q.thrower = by?.body; q.status = PlayerState.Dying; q.tornAt = 0; q.heldAt = Time; if (k == Blow.Blade) { q.end = Takedown.Cut; Tear(q); return; }
             // A last punch carries them across the room.
             q.end = Takedown.Slam; Vector3 v = way.normalized * Mathf.Clamp(way.magnitude * 1.7f, 4, 10) + Vector3.up * 2.4f; q.toss = new Toss(Nav.world, q.prey.head, v); q.tossAt = Time; q.hits.Clear(); q.bowled = 0; host.Flung(q.pid, by?.pid ?? 0, q.prey.head, v);
         }
-        /// <summary>What comes away when a blade ends it there.</summary>
-        public static Takedown Cut(Grip g) => g switch { Grip.Head => Takedown.Head, Grip.ArmL => Takedown.ArmL, Grip.ArmR => Takedown.ArmR, Grip.Chest => Takedown.Split, Grip.Back => Takedown.Split, _ => Takedown.Waist };
-
         /// <summary>Everything that wears off, and everything that is running out. Once a tick for everybody who is not a monster.</summary>
         private void Recover(GamePlayer p, float dt)
         {

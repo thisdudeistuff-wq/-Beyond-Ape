@@ -49,7 +49,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.5". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.6". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -148,7 +148,7 @@ There are no powers on buttons. Everything is done with your hands, and nothing 
 | Slam | drive whoever you hold into the floor or a wall | R while holding them |
 | Punch | shut the hand first (or hold the trigger), then hit | R |
 | Push | hit with an open hand | |
-| The Skulk's sword arm | swing your right arm to cut, or push it point first to stab. Grab with the left hand. With the sword in them, take hold with the left and pull: that takes off whatever you hold | T, and Y to stab |
+| The Skulk's sword arm | swing your right arm to cut, or push it point first to stab. The cut goes exactly where the blade goes, at the angle it goes. A full swing cuts right through; a lighter one leaves a wound, and just brushing past only scratches. Grab with the left hand. With the sword in them, take hold with the left and pull: that takes off whatever you hold | T, and Y to stab |
 | Disguise (Shapeshifter only) | press the right stick | G |
 
 You can take hold of any part of somebody: head, chest, back, waist, arms, and the left or right side at the bottom. Apes have no legs, so those two sides are what you grab instead. Where a punch or a cut lands decides how much it hurts and what they do. Health comes back after a while without being hit.
@@ -171,7 +171,8 @@ Where your hands take hold decides how it ends, and the other hand can still cha
 | the waist, or chest and waist | the body parts across the middle |
 | the front of the chest with both hands | the chest tears open and shows the ribs, the lungs, the heart and the guts. The heart can come out |
 | the back with both hands | it splits from top to bottom |
-| the Skulk's sword | thrust it point first and it goes through. Flick your arm to fling them off, or lift them off the ground with it |
+| a swing of the Skulk's sword | cut through right there, at any angle: a slanted piece of a head, half a hand, a shoulder with the arm on it. What lies on the floor, flies past or hangs from your left hand can be cut again, up to six times |
+| a stab with the Skulk's sword | thrust it point first and it goes through. Flick your arm to fling them off, or lift them off the ground with it |
 
 After about a second, **pull your hands apart** to tear. What you tore off stays in your hand.
 

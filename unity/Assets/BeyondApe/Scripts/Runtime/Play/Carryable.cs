@@ -51,7 +51,7 @@ namespace BeyondApe
         /// <summary>This hand is letting go of it where it belongs, on one's own back. True when that is all there is to do.</summary>
         public virtual bool Stow(int hand) => false;
         /// <summary>How fast it can be thrown.</summary>
-        public float Fastest(bool beast) => Game.Reach(kind, Net.piece, beast);
+        public float Fastest(bool beast) => Game.Reach(kind, Net.piece, beast, Net.piece == Piece.Sliced ? Net.Shape.share : 1);
 
         protected void Fly(Vector3 at, Vector3 vel, bool restart) { path.Clear(); path.Add(at); Route(at, vel); flying = true; if (restart) t0 = Time.time; }
         /// <summary>Where a throw takes it, one point for every sixtieth of a second.</summary>

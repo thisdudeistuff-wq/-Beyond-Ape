@@ -349,7 +349,7 @@ OLD = [('The Lank', 'Monster', 0, 'plain', 'skull'), ('The Hark', 'Monster', 1, 
 NEW = [('The Howler', 'Beast', 0, 'plain', 'claw'), ('The Skulk', 'Beast', 1, 'plain', 'claw')]
 SELF = [('An ape', 'Become', 0), ('The Howler', 'Become', 1), ('The Skulk', 'Become', 2)]
 WORLD_ = [('Freeze', 'Switch', 0), ('Slow motion', 'Switch', 1), ('Low gravity', 'Switch', 2), ('Lights out', 'Switch', 3), ('Fast hands', 'Switch', 4), ('Refill', 'Switch', 5)]
-TAKE = [('The head', 'Take', 1), ('An arm', 'Take', 2), ('Both arms', 'Take', 4), ('At the waist', 'Take', 5), ('Down the middle', 'Take', 6), ('Open the chest', 'Take', 7), ('Run them through', 'Take', 8), ('Flat', 'Take', 0)]
+TAKE = [('The head', 'Take', 1), ('An arm', 'Take', 2), ('Both arms', 'Take', 4), ('At the waist', 'Take', 5), ('Down the middle', 'Take', 6), ('Open the chest', 'Take', 7), ('Stab', 'Take', 8), ('Flat', 'Take', 0), ('Any angle', 'Take', 9)]
 def _sand(name, title, metres, px, rows, top=104, label=250, size=32):
     """rows = [(what it is about, how tall, [buttons])]; a row without words uses the whole width."""
     u = Ui(name, px, metres, 'SandBoard'); X, W = 36, u.w - 72; u.box(X, 22, 12, 60, ACCENT, 4, name='Mark'); u.text(title, X + 30, 52, 54, kind='Head', max=W * .6, name='Heading'); crowd = u.text('1 ape, 0 monsters', X + W, 52, 34, DIM, align='right', max=W * .38, name='Crowd'); K = []; y = top; free = (u.h - top - 26 - sum(r[1] for r in rows)) / max(1, len(rows) - 1)

@@ -132,6 +132,8 @@ MonoBehaviour:
     prefab: {fileID: 3513365228137463222, guid: 7e977cd60c450f3b97d6921e3f79efe3, type: 3}
   - id: torn_pierced
     prefab: {fileID: 3984685051266921920, guid: 74f5ae15f8cfa667edf01bbf67ec0923, type: 3}
+  - id: torn_sliced
+    prefab: {fileID: 4276858052628594991, guid: d4450aaa57e871c9701311cb62b019af, type: 3}
   - id: gash
     prefab: {fileID: 1397808282679951880, guid: 158dc7ae2c2f9855f2b2947f0a39e42e, type: 3}
   - id: phantom_lank

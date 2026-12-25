@@ -70,7 +70,7 @@ namespace BeyondApe.Core
         public void Finish(int pid, Takedown? how = null, Vector3? where = null)
         {
             if (!players.TryGetValue(pid, out GamePlayer p) || p.status > PlayerState.Dying || p.status == PlayerState.Dying && p.tornAt > 0) return; if (p.beast) { host.Cue(Fx.Smack, p.prey.head); LetVictimGo(p.body); p.body.Stun(); return; } if (p.heldBy != null) { if (p.heldBy is Beast b) b.Loose(); else p.heldBy.Stun(); p.heldBy = null; }
-            LetGo(pid); p.gripL = p.gripR = Grip.None; p.end = how ?? Takedowns.Any(Rand); p.status = PlayerState.Dying; p.toss = null; p.tornAt = 0; p.sender = 0; if (where.HasValue) p.prey.head = where.Value; Tear(p); Die(p);
+            LetGo(pid); p.gripL = p.gripR = Grip.None; p.end = how ?? Takedowns.Any(Rand); if (p.end == Takedown.Cut) { p.cut = Slicing.Check(0, (Grip)(1 + Rand.Range(8)), Rand); p.swing = Angle.Forward(Rand.Next() * 6.28f) * 4; } p.status = PlayerState.Dying; p.toss = null; p.tornAt = 0; p.sender = 0; if (where.HasValue) p.prey.head = where.Value; Tear(p); Die(p);
         }
         /// <summary>Tell somebody they did something well, and remember it for the end of the round.</summary>
         private void Praise(GamePlayer p, Feat what, int n, Vector3 at, int points) { if (p == null || !players.ContainsKey(p.pid)) return; p.style += points; host.Cue(Fx.Feat, at, (int)what * 256 + Mathf.Clamp(n, 0, 255), 0, p.pid, p.pid); }
@@ -79,9 +79,9 @@ namespace BeyondApe.Core
         /// <summary>The pieces of somebody become things that can be picked up. What a player tore off stays in their hand.</summary>
         private void Scatter(GamePlayer p, Monster by, Entity e)
         {
-            IReadOnlyList<Piece> l = Takedowns.Pieces(p.end); GamePlayer who = by is Beast b && !b.me.stray && p.thrower == null && b.me.status == PlayerState.Alive ? b.me : null; for (int n = 0; n < l.Count; n++)
+            Fragment half = null, off = null; if (p.end == Takedown.Cut && !Slicing.Halves(p.cut, out half, out off)) p.end = Takedown.Waist; bool cut = off != null; IReadOnlyList<Piece> l = Takedowns.Pieces(p.end); GamePlayer who = by is Beast b && !b.me.stray && p.thrower == null && b.me.status == PlayerState.Alive ? b.me : null; for (int n = 0; n < (cut ? 2 : l.Count); n++)
             {
-                Item i = Body(l[n], p.pid, e.id); int hand = who == null ? -1 : Takedowns.Hand(p.end, l[n], p.gripL, p.gripR); if (hand >= 0 && Full(who.pid, hand)) hand = -1; i.pos = Takedowns.Rest(Nav.world, l[n], e.pos, e.turn); i.yaw = n == 0 ? e.yaw : e.turn; i.main = n == 0; i.lands = Time; i.flight = 0; i.from = i.pos; i.vel = Vector3.zero;
+                Fragment f = n == 0 ? half : off; Item i = Body(cut ? Piece.Sliced : l[n], p.pid, e.id); if (cut) i.code = f.code; int hand = who == null ? -1 : cut ? Slicing.Hand(f, p.gripL, p.gripR) : Takedowns.Hand(p.end, l[n], p.gripL, p.gripR); if (hand >= 0 && Full(who.pid, hand)) hand = -1; i.pos = cut ? Takedowns.Rest(Nav.world, f, n == 0, e.pos, e.turn) : Takedowns.Rest(Nav.world, l[n], e.pos, e.turn); i.yaw = n == 0 ? e.yaw : e.turn; i.main = n == 0; i.lands = Time; i.flight = 0; i.from = i.pos; i.vel = Vector3.zero;
                 if (hand >= 0) { i.state = ItemState.Held; i.by = who.pid; i.hand = hand; i.pos = who.hands[hand]; } else i.state = ItemState.Rest; host.ItemChanged(i);
             }
             Warm(e);
@@ -100,7 +100,7 @@ namespace BeyondApe.Core
         {
             Item free = null, old = null; int n = 0; foreach (Item q in items) { if (q.kind != ItemKind.Body) continue; if (q.state == ItemState.Used) free = q; else n++; if (q.state == ItemState.Rest && (old == null || q.lands < old.lands)) old = q; }
             if (free == null || n >= MostBodies && old != null) { if (n >= MostBodies && old != null) free = old; else items.Add(free = new Item { id = items.Count, kind = ItemKind.Body }); }
-            free.piece = piece; free.whose = whose; free.fur = -1; /* the host knows how they were painted */ free.remains = remains; free.by = 0; free.hand = 0; free.part = Item.Anywhere; free.main = false; free.way = null; return free;
+            free.piece = piece; free.whose = whose; free.fur = -1; /* the host knows how they were painted */ free.remains = remains; free.by = 0; free.hand = 0; free.part = Item.Anywhere; free.main = false; free.way = null; free.code = null; free.cutAt = -9; return free;
         }
         /// <summary>Somebody who can be called back can only be called back where most of them lies.</summary>
         private void Warm(Entity e)
@@ -123,6 +123,6 @@ namespace BeyondApe.Core
             foreach (GamePlayer q in players.Values) { if (q.pid == i.last || q.status != PlayerState.Alive || q.beast && !q.masked || i.struck == q.pid || (at - q.prey.head - Vector3.down * 0.15f).sqrMagnitude > 0.36f) continue; i.struck = q.pid; host.Cue(Fx.Pelt, at, (int)i.piece, 0, q.pid); if (by != null && by.beast) Praise(by, Feat.Parts, 0, at, 5); return; }
         }
         /// <summary>How fast somebody can throw a piece of this kind. A head goes far; a whole ape does not, unless a monster throws it.</summary>
-        public static float Reach(ItemKind k, Piece p, bool beast) => Toys.Is(k) ? Toys.Of(k).reach * (beast ? 1.2f : 1) : Gates.Heavy(k) ? beast ? 12.5f : 0 : k != ItemKind.Body ? 14 : beast ? Toss.Fastest : p == Piece.Head || p == Piece.ArmL || p == Piece.ArmR ? 12 : 7.5f;
+        public static float Reach(ItemKind k, Piece p, bool beast, float share = 1) => Toys.Is(k) ? Toys.Of(k).reach * (beast ? 1.2f : 1) : Gates.Heavy(k) ? beast ? 12.5f : 0 : k != ItemKind.Body ? 14 : beast ? Toss.Fastest : p == Piece.Head || p == Piece.ArmL || p == Piece.ArmR || p == Piece.Sliced && share < 0.25f ? 12 : 7.5f;
     }
 }

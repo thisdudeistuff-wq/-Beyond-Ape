@@ -61,7 +61,7 @@ namespace BeyondApe.Core
                 case SandAct.Under: { Marker m = All("press")[0]; return Bring(h, Mood.Stand, null, new Marker { kind = "npc", pos = m.pos + new Vector3(Rand.Next() - 0.5f, 0, Rand.Next() - 0.5f) * 1.6f, yaw = m.yaw }) != null || Full(pid, 1, h); }
                 case SandAct.Cannon: return Light(pid);
                 case SandAct.Load: { Marker m = All("cannon")[0]; if (fused || Bring(h, Mood.Stand, null, m) == null) return Full(pid, 1, h); return Light(pid); }
-                case SandAct.Take: { GamePlayer q = Nearest(h); if (q == null || n < 0 || n >= Takedowns.Count) return false; Finish(q.pid, (Takedown)n); return true; }
+                case SandAct.Take: { GamePlayer q = Nearest(h); if (q == null || n < 0 || n > (int)Takedown.Cut) return false; Finish(q.pid, (Takedown)n); return true; }
                 case SandAct.Clean: Clean(); return true;
                 case SandAct.Empty: Empty(); return true;
                 case SandAct.Toy: return Toy(p, n) || Full(pid, 2, h);

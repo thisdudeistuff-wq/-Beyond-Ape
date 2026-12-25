@@ -45,7 +45,7 @@ namespace BeyondApe.Tests
             public void Saved(int pid, int by) => saved.Add(pid);
             public readonly List<(int pid, Grip l, Grip r)> held = new List<(int, Grip, Grip)>(); public readonly List<(int pid, Vector3 at, float yaw)> torn = new List<(int, Vector3, float)>();
             public void Held(int pid, int monster, Grip l, Grip g) => held.Add((pid, l, g));
-            public void Torn(int pid, Vector3 at, float yaw, Takedown how) => torn.Add((pid, at, yaw));
+            public void Torn(int pid, Vector3 at, float yaw, Takedown how, ulong cut, Vector3 swing) => torn.Add((pid, at, yaw));
             public readonly List<(int pid, int by, Vector3 from, Vector3 vel)> flung = new List<(int, int, Vector3, Vector3)>(); public readonly List<(int pid, float speed)> landed = new List<(int, float)>();
             public void Flung(int pid, int by, Vector3 from, Vector3 vel) => flung.Add((pid, by, from, vel));
             public void Landed(int pid, float speed, int health) => landed.Add((pid, speed));
@@ -610,10 +610,20 @@ namespace BeyondApe.Tests
         [Test]
         public void ABladeCutsWhatItMeets()
         {
-            foreach (var c in new[] { (Grip.Head, Takedown.Head), (Grip.ArmL, Takedown.ArmL), (Grip.ArmR, Takedown.ArmR), (Grip.Chest, Takedown.Split), (Grip.HipL, Takedown.Waist) })
+            foreach (var c in new[] { (Grip.Head, Takedown.Cut), (Grip.ArmL, Takedown.Cut), (Grip.ArmR, Takedown.Cut), (Grip.Chest, Takedown.Cut), (Grip.HipL, Takedown.Cut) })
             {
                 Game g = Den(BeastKind.Skulk, a => new[] { a + Vector3.up * 0.3f, a + Vector3.right * 1.3f, a + Vector3.forward * 1.2f, a + Vector3.forward * 1.4f }, out HuntRun r, out Action<float> pass); GamePlayer q = g.players[2]; Vector3 at = q.prey.head + Vector3.down * 0.2f; Assert.IsFalse(g.Strike(1, 2, Blow.Blade, c.Item1, Vector3.forward, at), "resting it on somebody does nothing");
                 int n = 0; while (q.status == PlayerState.Alive && n < 9) { Assert.IsTrue(g.Strike(1, 2, Blow.Blade, c.Item1, Vector3.forward * 5, at)); n++; if (q.status == PlayerState.Alive) pass(0.5f); } Assert.AreEqual(c.Item1 == Grip.Head ? 1 : c.Item1 == Grip.Chest ? 3 : 3, n, c.Item1 + ""); Assert.AreEqual(c.Item2, q.end); Assert.AreEqual(1, r.host.torn.Count); pass(1.5f); Assert.AreEqual(PlayerState.Lost, q.status); Assert.IsTrue(r.host.cues.Any(f => f.k == Fx.Feat && f.n / 256 == (int)Feat.Cut)); Assert.IsTrue(g.items.Any(i => i.kind == ItemKind.Body && i.state == ItemState.Rest), "what is left can be picked up"); Assert.IsFalse(g.items.Any(i => i.kind == ItemKind.Body && i.state == ItemState.Held), "a blade holds nothing");
+            }
+        }
+        /// <summary>A light swing leaves a wound; a full one goes right through, wherever it lands.</summary>
+        [Test]
+        public void AFullSwingGoesRightThrough()
+        {
+            foreach (Grip part in new[] { Grip.Head, Grip.ArmL, Grip.Chest, Grip.Waist, Grip.HipR }) foreach (float speed in new[] { 1.9f, 5f, 9f, 15f })
+            {
+                Game g = Den(BeastKind.Skulk, a => new[] { a + Vector3.up * 0.3f, a + Vector3.right * 1.3f, a + Vector3.forward * 1.2f, a + Vector3.forward * 1.4f }, out HuntRun r, out Action<float> pass); GamePlayer q = g.players[2]; Vector3 at = q.prey.head + Vector3.down * 0.2f;
+                Assert.IsTrue(g.Strike(1, 2, Blow.Blade, part, Vector3.right * speed, at)); Assert.AreEqual(speed > 14 || speed > 4 && part == Grip.Head, q.status != PlayerState.Alive, part + " at " + speed); if (speed < 2) Assert.Greater(q.health, 60, "only a scratch: " + part);
             }
         }
         [Test]
@@ -631,6 +641,31 @@ namespace BeyondApe.Tests
                 q.health = 5; pass(1.6f); Assert.AreEqual(Takedown.Through, q.end); Assert.AreEqual(1, r.host.torn.Count); pass(2.5f); Assert.AreEqual(PlayerState.Lost, q.status); Item left2 = g.items.Last(i => i.kind == ItemKind.Body); Assert.AreEqual(Piece.Pierced, left2.piece, "in one piece, with a hole in it"); Assert.AreEqual(1, g.players[1].kills);
             }
         }
+        /// <summary>Any place, any angle: what comes off is what was on the other side of the blade, and it is the same for everybody.</summary>
+        [Test]
+        public void ABladeCutsAtAnyAngle()
+        {
+            Func<Vector3, Vector3[]> near = a => new[] { a + Vector3.up * 0.3f, a + Vector3.right * 1.3f, a + Vector3.forward * 1.2f, a + Vector3.forward * 1.4f }; var dice = new Rng(8); float R() => dice.Next() * 2 - 1;
+            for (int k = 0; k < 14; k++)
+            {
+                Game g = Den(BeastKind.Skulk, near, out HuntRun r, out Action<float> pass); GamePlayer q = g.players[2]; q.health = 1; Vector3 at = q.prey.head + Vector3.down * 0.2f, n = new Vector3(R(), R(), R()).normalized, p = k % 3 == 0 ? Slice.On(1 + k % 2, 0.15f + dice.Next() * 0.4f) : new Vector3(R() * 0.1f, -0.2f + R() * 0.25f, -0.05f); ulong want = Slicing.At(p, n).Pack();
+                Assert.IsTrue(g.Strike(1, 2, Blow.Blade, Grip.Chest, Vector3.right * 5, at, 1, k == 13 ? ulong.MaxValue : want)); Assert.AreEqual(Takedown.Cut, q.end); pass(1.5f); Item[] l = g.items.Where(i => i.kind == ItemKind.Body && i.state != ItemState.Used).ToArray(); Assert.AreEqual(2, l.Length); Fragment a = Game.Shape(l[0]), b = Game.Shape(l[1]); Assert.IsTrue(l[0].main && !l[1].main && a.share >= b.share); Assert.AreEqual(1, a.share + b.share, 1e-3f, "nothing is lost");
+                if (k < 13) { Slice s = Slice.Unpack(want); Assert.IsTrue(a.cuts[0].part == s.part && (a.cuts[0].n - s.n).magnitude < 0.01f && Mathf.Abs(a.cuts[0].d - s.d) < 0.03f, "where the blade was, and not somewhere else"); } Vector3 off = l[1].pos - l[0].pos; Assert.Less(off.magnitude, 2.6f); if (off.magnitude > 0.4f) Assert.Greater(off.x, -0.9f, "with the blade, unless there is a wall"); Assert.IsTrue(l.All(i => i.state == ItemState.Rest));
+            }
+        }
+        /// <summary>What is lying there, flying or hanging from the monster's hand can be cut again.</summary>
+        [Test]
+        public void PiecesCanBeCutAgain()
+        {
+            Func<Vector3, Vector3[]> near = a => new[] { a + Vector3.up * 0.3f, a + Vector3.right * 1.3f, a + Vector3.forward * 1.2f, a + Vector3.forward * 1.4f }; Game g = Den(BeastKind.Skulk, near, out HuntRun r, out Action<float> pass); GamePlayer me = g.players[1]; g.players[2].health = 1; Vector3 head = g.players[2].prey.head;
+            Assert.IsTrue(g.Strike(1, 2, Blow.Blade, Grip.Waist, Vector3.right * 5, head + Vector3.down * 0.3f, 1, new Slice(Slice.Trunk, Vector3.up, -0.36f).Pack())); pass(1.5f); Item big = g.items.Single(i => i.kind == ItemKind.Body && i.main); ulong down = new Slice(Slice.Trunk, Vector3.right, 0.01f).Pack(); Vector3 way = Vector3.right * 5, at = big.pos + Vector3.up * 0.2f; int Left() => g.items.Count(i => i.kind == ItemKind.Body && i.state != ItemState.Used);
+            Assert.IsFalse(g.Carve(3, big.id, down, at, way), "an ape has no blade"); Assert.IsFalse(g.Carve(1, big.id, down, at, way * 0.2f), "only resting on it"); Assert.IsFalse(g.Carve(1, big.id, down, at + Vector3.right * 9, way), "not over there"); Assert.IsFalse(g.Carve(1, big.id, Slice.Opened, at, way), "nonsense from the network"); Assert.IsFalse(g.Carve(1, 9999, down, at, way)); Assert.IsFalse(g.Carve(1, big.id, new Slice(Slice.Trunk, Vector3.up, -0.5f).Pack(), at, way), "there is nothing of it there"); Assert.AreEqual(2, Left());
+            float all = Game.Shape(big).share; ulong[] was = big.code; Assert.IsTrue(g.Carve(1, big.id, down, at, way)); Assert.AreEqual(3, Left()); Item other = g.items.Single(i => i.kind == ItemKind.Body && i.state == ItemState.Air); Assert.IsTrue(Slicing.Follows(big.code, was) && Slicing.Follows(other.code, was)); Assert.AreEqual(all, Game.Shape(big).share + Game.Shape(other).share, 1e-3f); Assert.IsFalse(g.Carve(1, big.id, new Slice(Slice.Trunk, Vector3.up, -0.2f).Pack(), at, way), "one swing, one cut"); pass(3); Assert.AreEqual(ItemState.Rest, other.state);
+            // In its hand: the hand keeps what it has hold of, and where somebody can be called back goes with the bigger half.
+            Item arm = big; me.hands[0] = arm.pos; Assert.IsTrue(g.Take(1, arm.id, 0, 0)); Vector3 grip = new Ragdoll(Game.Shape(arm)).bind[0]; pass(0.5f); at = me.hands[0]; Assert.IsTrue(g.Carve(1, arm.id, new Slice(Slice.Trunk, Vector3.up, -0.25f).Pack(), at, way)); Assert.AreEqual(ItemState.Held, arm.state); Assert.IsTrue(Game.Shape(arm).Has(grip)); Assert.Less(arm.part, new Ragdoll(Game.Shape(arm)).Count); Assert.AreEqual(1, g.items.Count(i => i.kind == ItemKind.Body && i.main && i.state != ItemState.Used)); pass(3);
+            // For ever is too long: after a while there is nothing left that can be cut, and the floor never fills up.
+            int cuts = 0; var dice = new Rng(3); for (int k = 0; k < 400; k++) { Item i = g.items.Where(x => x.kind == ItemKind.Body && x.state == ItemState.Rest).OrderBy(x => (x.pos - me.prey.head).sqrMagnitude).ElementAtOrDefault(dice.Range(4)); if (i == null) { pass(0.12f); continue; } Fragment f = Game.Shape(i); if (g.Carve(1, i.id, Slicing.At(f.middle, new Vector3(dice.Next() - 0.5f, dice.Next() - 0.5f, dice.Next() - 0.5f)).Pack(), i.pos + Vector3.up * 0.1f, way)) cuts++; pass(0.12f); } Assert.Greater(cuts, 15, cuts + " cuts"); Assert.LessOrEqual(Left(), Game.MostBodies); Assert.IsTrue(g.items.Where(i => i.kind == ItemKind.Body && i.state != ItemState.Used).All(i => i.piece != Piece.Sliced || i.code.Length <= Fragment.Most));
+        }
         /// <summary>The right arm is steel, so everything a hand does is done with the left.</summary>
         [Test]
         public void ABladeForAnArm()
@@ -639,8 +674,9 @@ namespace BeyondApe.Tests
             Game g = Den(BeastKind.Skulk, near, out HuntRun r, out Action<float> pass); GamePlayer q = g.players[2]; Vector3 at = q.prey.head + Vector3.down * 0.2f;
             Assert.IsFalse(g.Strike(1, 2, Blow.Blade, Grip.ArmL, Vector3.right * 5, at, 0), "no steel on the left"); Assert.IsFalse(g.Strike(1, 2, Blow.Fist, Grip.ArmL, Vector3.right * 5, at, 1), "no fist on the right"); Assert.AreEqual(Game.Whole, q.health); Assert.IsTrue(g.Strike(1, 2, Blow.Fist, Grip.ArmL, Vector3.right * 5, at, 0)); pass(1);
             Assert.IsFalse(g.Seize(1, 2, Grip.None, Grip.Head), "nothing to take hold with"); Assert.IsTrue(g.Seize(1, 2, Grip.Chest, Grip.Head)); Assert.AreEqual(Grip.Chest, q.gripL); Assert.AreEqual(Grip.None, q.gripR); pass(0.4f);
-            // Held by the front of the chest, and the blade goes in and across: that opens them.
-            int n = 0; while (q.status == PlayerState.Held && n < 9) { Assert.IsTrue(g.Strike(1, 2, Blow.Blade, Grip.Chest, Vector3.forward * 5, at, 1)); n++; pass(0.5f); } Assert.LessOrEqual(n, 4); Assert.AreEqual(Takedown.Open, q.end); pass(3); Assert.AreEqual(PlayerState.Lost, q.status);
+            // Held by the front of the chest, and the blade goes right across below it: the hand keeps the upper half, and the rest falls.
+            ulong waist = new Slice(Slice.Trunk, Vector3.up, -0.36f).Pack(); int n = 0; while (q.status == PlayerState.Held && n < 9) { Assert.IsTrue(g.Strike(1, 2, Blow.Blade, Grip.Waist, Vector3.forward * 5, at, 1, waist)); n++; pass(0.5f); } Assert.LessOrEqual(n, 4); Assert.AreEqual(Takedown.Cut, q.end); pass(3); Assert.AreEqual(PlayerState.Lost, q.status);
+            Item[] two = g.items.Where(i => i.kind == ItemKind.Body && i.state != ItemState.Used).ToArray(); Assert.AreEqual(2, two.Length); Item inHand = two.Single(i => i.state == ItemState.Held); Assert.AreEqual(0, inHand.hand); Assert.IsTrue(Game.Shape(inHand).Has(new Vector3(0, 0.05f, -0.05f)), "the half with the head on it");
             // In the other order: run through first, then held, then pulled apart.
             foreach (var c in new[] { (Grip.Head, Takedown.Head), (Grip.ArmL, Takedown.ArmL), (Grip.Waist, Takedown.Waist), (Grip.Chest, Takedown.Open), (Grip.Back, Takedown.Split) })
             {

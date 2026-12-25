@@ -41,7 +41,7 @@ namespace BeyondApe
         private void Dry() { if (Blood.Instance) foreach (int i in pools) Blood.Instance.Drain(i); pools.Clear(); }
         private void Update()
         {
-            if (!poured && Time.time > poolAt && E.state != 2) { poured = true; bool soft = Settings.Data.softScares; if (Blood.Instance && !soft) foreach (Piece k in Takedowns.Pieces((Takedown)Mathf.Clamp(E.index, 0, Takedowns.Count - 1))) pools.Add(Blood.Instance.Pool(Takedowns.Rest(PhysicsWorld.Instance, k, E.pos, E.turn), Wide[(int)k] * Gore.Pools, born > 0)); }
+            if (!poured && Time.time > poolAt && E.state != 2) { poured = true; bool soft = Settings.Data.softScares; if (Blood.Instance && !soft && E.index == (int)Takedown.Cut) pools.Add(Blood.Instance.Pool(E.pos, 1.5f * Gore.Pools, born > 0)); /* the rest of it bleeds where it lies, see BodyItem */ else if (Blood.Instance && !soft) foreach (Piece k in Takedowns.Pieces((Takedown)Mathf.Clamp(E.index, 0, Takedowns.Count - 1))) pools.Add(Blood.Instance.Pool(Takedowns.Rest(PhysicsWorld.Instance, k, E.pos, E.turn), Wide[(int)k] * Gore.Pools, born > 0)); }
             if (!P) return; if (Time.time - felt > 0.15f) warm = Mathf.Max(0, warm - Time.deltaTime * 2); float age = Time.time - born; bool near = (P.Head - transform.position).sqrMagnitude < 100; if (near && E.state == 0 && Effects.Instance && Random.value < Time.deltaTime * (7 + 60 * warm)) Effects.Instance.Ember(transform.position + new Vector3(Random.Range(-0.5f, 0.5f), 0.08f, Random.Range(-0.5f, 0.5f)));
             bool flies = near && age > 20 && E.state != 3; if (flies && buzz == null) buzz = Sound.Loop("flies", transform.position + Vector3.up * 0.35f, 0.35f, 0.6f, 8); else if (!flies && buzz != null) { buzz.Stop(0.5f); buzz = null; }
         }
