@@ -78,9 +78,20 @@ namespace BeyondApe
     public struct RoomInfo : INetworkSerializable, IEquatable<RoomInfo>
     {
         public FixedString32Bytes code; public bool open; public Phase phase; public MapId map; public byte difficulty; public sbyte count; public ulong leader; public GameMode mode;
-        public bool Hunt => mode != GameMode.Expedition;
+        public bool Hunt => mode != GameMode.Expedition && !Catalog.Party(mode); public bool Party => Catalog.Party(mode);
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref code); s.SerializeValue(ref open); s.SerializeValue(ref phase); s.SerializeValue(ref map); s.SerializeValue(ref difficulty); s.SerializeValue(ref count); s.SerializeValue(ref leader); s.SerializeValue(ref mode); }
         public bool Equals(RoomInfo o) => code == o.code && open == o.open && phase == o.phase && map == o.map && difficulty == o.difficulty && count == o.count && leader == o.leader && mode == o.mode;
+    }
+
+    /// <summary>What a party game is doing now, for everybody. Times are the host's clock, so all devices agree.</summary>
+    public struct ContestNet : INetworkSerializable, IEquatable<ContestNet>
+    {
+        public Act act; public Order order; public bool said; public byte seat, round, rounds, serial; public double began; public float lasts, level; public int chances, done, home;
+        public ContestNet(in ContestNews n, double now) { act = n.act; order = n.order; said = n.said; seat = n.seat; round = n.round; rounds = n.rounds; serial = n.serial; began = now - n.into; lasts = n.lasts; level = n.level; chances = n.chances; done = n.done; home = n.home; }
+        public readonly float Into => NetworkManager.Singleton ? Mathf.Max(0, (float)(NetworkManager.Singleton.ServerTime.Time - began)) : 0; public readonly float Left => lasts - Into;
+        public readonly int Chances(int s) => s > 0 && s < 15 ? chances >> s * 2 & 3 : 0; public readonly bool Done(int s) => s > 0 && s < 31 && (done >> s & 1) != 0; public readonly bool Home(int s) => s > 0 && s < 31 && (home >> s & 1) != 0;
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref act); s.SerializeValue(ref order); s.SerializeValue(ref said); s.SerializeValue(ref seat); s.SerializeValue(ref round); s.SerializeValue(ref rounds); s.SerializeValue(ref serial); s.SerializeValue(ref began); s.SerializeValue(ref lasts); s.SerializeValue(ref level); s.SerializeValue(ref chances); s.SerializeValue(ref done); s.SerializeValue(ref home); }
+        public bool Equals(ContestNet o) => act == o.act && order == o.order && said == o.said && seat == o.seat && round == o.round && rounds == o.rounds && serial == o.serial && began == o.began && lasts == o.lasts && level == o.level && chances == o.chances && done == o.done && home == o.home;
     }
 
     /// <summary>What kind of hunt a new lobby is for.</summary>

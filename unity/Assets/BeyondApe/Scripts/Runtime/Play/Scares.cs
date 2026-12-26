@@ -154,7 +154,7 @@ namespace BeyondApe
         // ================================================================================================ every frame
         public static void Tick(float dt)
         {
-            if (!d || !L || !P) return; bool chased = P.held; float near = 99; Vector3 at = Vector3.zero; bool hunting = false; int me = RoomState.Instance.MySeat;
+            if (!d || !L || !P) return; if (d.Party) return; /* ContestStage looks after the light there */ bool chased = P.held; float near = 99; Vector3 at = Vector3.zero; bool hunting = false; int me = RoomState.Instance.MySeat;
             foreach (MonsterActor m in MonsterActor.All) { if (m.Hidden) continue; float r = (m.transform.position - P.Head).magnitude; if (m.State.state == MonsterState.Chase && (m.State.target == me || r < 9) || r < 5) chased = true; if (r < near) { near = r; at = m.transform.position; hunting = m.State.state == MonsterState.Chase; } }
             foreach (NetPlayer q in NetPlayer.All) { if (!q.HasShown || !q.Row.Shows || q.Local) continue; float r = (q.Shown.head - P.Head).magnitude; if (r < near) { near = r; at = q.Shown.head + Vector3.down; hunting = true; } }
             if (chased && (running.Count > 0 || figure) && !rolling) Calm();

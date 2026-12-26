@@ -60,7 +60,7 @@ namespace BeyondApe.Core
     public sealed partial class Game
     {
         public readonly GameMode mode;
-        public bool Hunt => mode != GameMode.Expedition;
+        public bool Hunt => mode != GameMode.Expedition && !Contest;
         /// <summary>Seconds everyone else has to run while a beast is still changing.</summary>
         public const float Head = 9;
         /// <summary>How long a disguise can stay off, and how long it takes to be able to put it on again.</summary>

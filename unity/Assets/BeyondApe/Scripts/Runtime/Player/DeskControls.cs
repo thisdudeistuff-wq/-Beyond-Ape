@@ -8,6 +8,7 @@ namespace BeyondApe
     /// <summary>
     /// Lets you test in the Unity Editor without a headset. There is still no walking: the keys drive a pair of simulated arms
     /// through exactly the same physics a headset uses. WASD paddles, Space jumps, right mouse button looks, left mouse button reaches and grabs.
+    /// 1 and 2 hold up the left and the right hand, 3 claps, 4 stretches both arms out, and 5 puts both hands on your head.
     /// </summary>
     public sealed class DeskControls
     {
@@ -46,7 +47,7 @@ namespace BeyondApe
             }
             want[0] = On(Key.Q); if (On(Key.E)) want[1] = true;
 
-            arms.Step(dt, x, f, On(Key.LeftShift) || On(Key.RightShift), On(Key.Space), want[0], want[1], yaw, pitch, clearance, ahead, grounded);
+            arms.Step(dt, x, f, On(Key.LeftShift) || On(Key.RightShift), On(Key.Space), want[0], want[1], yaw, pitch, clearance, ahead, grounded, On(Key.Digit3) ? Stance.Clap : On(Key.Digit4) ? Stance.Wide : On(Key.Digit5) ? Stance.OnHead : On(Key.Digit1) ? On(Key.Digit2) ? Stance.BothUp : Stance.LeftUp : On(Key.Digit2) ? Stance.RightUp : Stance.None);
             for (int i = 0; i < 2; i++)
             {
                 HandControls h = hands[i]; float s = i == 1 ? 1 : -1, r = arms.reach[i]; h.pos = arms.pos[i];

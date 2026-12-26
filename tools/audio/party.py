@@ -1,0 +1,65 @@
+# Party games: the one who gives the orders, the one who turns round, lava, a fuse, and the small sounds that say right or wrong.
+# The words are spoken by a machine (espeak-ng) and then made to come out of something much bigger. They are kept in voice/, so nobody needs that program to build the game.
+VOICES = os.path.join(os.path.dirname(__file__), 'voice')
+def said(key, text, voice='en-us+m3', speed=130, pitch=30):
+    """The bare voice, without silence around it."""
+    p = os.path.join(VOICES, key + '.flac')
+    if not os.path.exists(p):
+        os.makedirs(VOICES, exist_ok=True); w = subprocess.run(['espeak-ng', '-v', voice, '-s', str(speed), '-p', str(pitch), '-a', '170', '--stdout', text], stdout=subprocess.PIPE, check=True).stdout
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', '-', '-ac', '1', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', p], input=w, check=True)
+    x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], stdout=subprocess.PIPE, check=True).stdout, '<f4').astype('f8'); e = np.where(np.abs(x) > np.abs(x).max() * .02)[0]; return x[max(0, e[0] - 200):e[-1] + 1200]
+def slower(x, r): n = int(len(x) / r); return np.interp(np.arange(n) * r, np.arange(len(x)), x)
+def giant(key, text, speed=165, pitch=42):
+    """Simon. The same words three times at once: a big chest, the voice itself, and breath on top."""
+    a = slower(said(key, text, speed=speed, pitch=pitch), .80); n = len(a); breath = np.abs(filt(a, 90, 5000)); k = int(.006 * SR); breath = np.convolve(breath, np.ones(k) / k, 'same'); t = np.arange(n) / SR
+    low = shape(filt(a * np.sin(TAU * 41 * t), 40, 420), 2.5); air = filt(R.normal(size=n), 2200, 8500) * breath; x = shape(norm(filt(a, 110, 7500)), 1.6) + .34 * norm(low) + .16 * norm(air); x = x + .45 * filt(x, 1500, 4200)   # the last part keeps the words clear from across the room
+    return norm(fade(verb(np.r_[x, np.zeros(int(.1 * SR))], 1.5, .24, 4200, 160), .002, .5), .95)
+ORDERS = dict(handsup='hands up', leftup='left hand up', rightup='right hand up', clap='clap your hands', wide='arms out wide', onhead='hands on your head', jump='jump', lookup='look up', turn='turn around', ring='get in the ring', outofring='get out of the ring', floor='touch the floor', freeze='freeze')
+for _k, _w in ORDERS.items(): sfx('simon_' + _k)(lambda i, k=_k, w=_w: giant('simon_' + k, f'Simon says, {w}!'))
+for _k in ('handsup', 'leftup', 'rightup', 'clap', 'wide', 'onhead', 'jump'): sfx('trick_' + _k)(lambda i, k=_k: giant('trick_' + k, ORDERS[k].capitalize() + '!', 160, 46))
+@sfx('red_light')
+def _(i):
+    a = slower(said('red_light', 'Red light!', 'en-us+f4', 150, 74), .93); n = len(a); t = np.arange(n) / SR; x = norm(filt(a, 180, 9000)); x = x + .5 * norm(slower(a, .5)[:n] * np.linspace(0, 1, n)) + .3 * filt(x, 1800, 4800); x = shape(norm(x), 1.5)
+    o = box(len(x) / SR + .9); put(o, x, .16, 1); [put(o, cc('creak1.mp3', r, 180, 5000), at, g) for r, at, g in ((1.5, 0, .9), (1.9, .10, .6))]; put(o, noise(.05, 700, 6000) * env(.05, .0006, 90), .13, .9); return norm(fade(verb(o, 2.0, .28, 4600, 160), .001, .6), .95)
+@loop('musicbox', 12.8)
+def _(d):
+    # A waltz of its own, eight bars long, on a comb with two teeth that are a little out of tune.
+    x = np.zeros(int(d * SR + 1e-6)); b = d / 24; A4 = 440.; f = lambda n: A4 * 2 ** (n / 12); tune = [(0, 12), (2, 15), (3, 19), (5, 17), (6, 15), (8, 14), (9, 12), (11, 10), (12, 8), (14, 12), (15, 15), (17, 14), (18, 12), (19, 11), (20, 14), (21, 12)]; bass = [(0, 0), (3, -4), (6, -5), (9, 0), (12, -4), (15, 3), (18, -5), (21, 0)]
+    def tooth(n, g, at):
+        w = 1.9; p = f(n) * (1.006 if n in (14, 8) else 1); s = modal(w, [p, p * 2.01, p * 5.3, p * 9.1], [2.6, 4.4, 14, 30], [1, .32, .16, .06]) * g + noise(w, 3000, 9000) * env(w, .0004, 260) * .10 * g; m = int(at * SR); k = np.arange(len(s)) + m; np.add.at(x, k % len(x), s)
+    for q, n in tune: tooth(n, 1, q * b)
+    for q, n in bass: tooth(n, .7, q * b); tooth(n + 7, .34, (q + 1) * b); tooth(n + 12, .34, (q + 2) * b)
+    ratchet = np.zeros(len(x)); [put(ratchet, noise(.012, 2500, 9000) * env(.012, .0003, 420), k * b / 2, .05 + .02 * (k % 2)) for k in range(48)]; return norm(wrapverb(x + ratchet * 3, 1.8, .3, 5200), .8)
+# ---- right and wrong
+def bell(f, d, k): return modal(d, [f, f * 2, f * 3.01, f * 5.2], [k, k * 1.8, k * 3, k * 6], [1, .4, .18, .08])
+@sfx('right')
+def _(i): x = box(1.1); put(x, bell(784, .8, 6), 0, .8); put(x, bell(1175, 1, 5), .085, 1); put(x, noise(.03, 3000, 9000) * env(.03, .0005, 160), 0, .2); return norm(fade(verb(x, .7, .16), .001, .3), .8)
+@sfx('strike')
+def _(i):
+    d = .9; t = T(d); x = shape(saw(np.full(len(t), 118.) * (1 - .10 * np.minimum(1, t / .5))) + .8 * saw(np.full(len(t), 125.)), 2) * np.minimum(1, t / .004) * np.exp(-np.maximum(0, t - .34) * 16); x = filt(x, 90, 2600)
+    o = box(1.3); put(o, x, 0, .8); put(o, heel(70, 22, .3), 0, 1.1); put(o, cc('impactMetal_heavy_000.mp3', .7, 90, 3000) if os.path.exists(os.path.join(os.path.dirname(__file__), 'cc0', 'impactMetal_heavy_000.mp3')) else noise(.2, 200, 2000) * env(.2, .001, 30), 0, .5); return norm(fade(verb(o, .9, .18, 3000), .001, .3), .92)
+# ---- the potato
+@sfx('tick', 2)
+def _(i): x = box(.22); put(x, modal(.12, [2350 - 420 * i, 3900 - 600 * i, 6100], [70, 110, 180], [1, .5, .25]), 0, .8); put(x, noise(.01, 1500, 11000) * env(.01, .0002, 600), 0, 1.2); put(x, modal(.14, [310 - 40 * i, 720], [42, 70], [1, .4]), .001, .7); return norm(fade(verb(x, .25, .10), .0004, .08), .9)
+@loop('fuse_burn', 5.0)
+def _(d):
+    n = int(d * SR + 1e-6); x = noise(d, 2600, 12000) * (.45 + .3 * np.abs(wrapslow(d, 23))) + .5 * noise(d, 900, 2600) * (.4 + .4 * np.abs(wrapslow(d, 11)))
+    for _q in range(130): s = noise(.018, 1800, 12000) * env(.018, .0003, R.uniform(180, 420)); k = (np.arange(len(s)) + R.integers(n)) % n; np.add.at(x, k, s * R.uniform(.5, 2.4))
+    return norm(x, .7)
+@sfx('potato_pass')
+def _(i): return norm(fade(verb(lay(.9, (cc('slap-1.mp3', 1.15, 200, 6000), 0, 1), (noise(.34, 500, 5200) * np.hanning(int(.34 * SR + 1e-6)), .02, .5), (bell(392, .5, 9), .03, .20), (bell(523, .5, 9), .10, .22)), .5, .14), .0006, .25), .92)
+# ---- lava
+def blob(f, d=.34): t = T(d); return np.sin(TAU * osc(f * (.7 + 1.5 * (t / d) ** 2))) * np.minimum(1, t / .02) * np.exp(-t * 11) + filt(R.normal(size=len(t)), 120, 900) * np.exp(-t * 26) * .5
+@loop('lava_boil', 9.0)
+def _(d):
+    n = int(d * SR + 1e-6); x = .55 * filt(noise(d, 28, 190), None, 190) * (.7 + .3 * wrapslow(d, 1.4)) * 3 + .05 * noise(d, 900, 5000) * (.4 + .6 * np.abs(wrapslow(d, 6)))
+    for _q in range(46): s = blob(R.uniform(52, 170), R.uniform(.22, .5)); k = (np.arange(len(s)) + R.integers(n)) % n; np.add.at(x, k, s * R.uniform(.2, .9))
+    for _q in range(60): s = noise(.03, 900, 7000) * env(.03, .0006, R.uniform(90, 240)); k = (np.arange(len(s)) + R.integers(n)) % n; np.add.at(x, k, s * R.uniform(.1, .5))
+    return norm(shape(norm(x), 1.4), .85)
+@sfx('lava_rise')
+def _(i): d = 3.4; t = T(d); up = np.minimum(1, t / 1.6); x = noise(d, 26, 240) * (.3 + up) * 2 + np.sin(TAU * osc(34 + 26 * up)) * up * .8 + noise(d, 600, 4200) * .16 * up; x = x * np.minimum(1, t / .5) * np.clip((d - t) / 1.2, 0, 1); o = box(d); put(o, x, 0, 1); [put(o, blob(R.uniform(60, 150), .4), R.uniform(.4, 2.6), R.uniform(.5, 1)) for _ in range(14)]; return norm(fade(verb(shape(norm(o), 1.8), 1.8, .2, 3000, 60), .01, .8), .95)
+@sfx('lava_warn')
+def _(i):
+    x = box(2.6); t = T(.62); horn = lambda f: filt(shape(saw(np.full(len(t), f)) + .8 * saw(np.full(len(t), f * 1.5)) + .5 * saw(np.full(len(t), f * 1.007)), 2.2), 140, 2600) * np.minimum(1, t / .02) * np.clip((.62 - t) / .08, 0, 1); put(x, horn(196), 0, .8); put(x, horn(196), .82, .9); return norm(fade(verb(x, 1.9, .28, 3200, 120), .002, .7), .92)
+@sfx('lava_burn')
+def _(i): d = 1.5; t = T(d); x = noise(d, 1400, 9500) * env(d, .006, 3.4) * (.6 + .4 * np.abs(slow(d, 34))) + .8 * noise(d, 200, 1500) * env(d, .004, 7); o = box(1.7); put(o, x, 0, 1); [put(o, blob(R.uniform(90, 200), .3), R.uniform(0, .5), .7) for _ in range(6)]; put(o, heel(64, 18, .35), 0, 1); return norm(fade(verb(o, .9, .16, 5200), .001, .4), .95)

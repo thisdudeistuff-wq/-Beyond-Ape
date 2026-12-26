@@ -8,7 +8,7 @@ namespace BeyondApe.Core
     /// it runs from what it can see, looks for amber, helps friends, and hunts once it has been turned.
     /// It also works out where its head and hands are, so that it swings along the floor like a player does.
     /// </summary>
-    public sealed class Stray
+    public sealed partial class Stray
     {
         public static readonly string[] Names = { "Bruno", "Mags", "Otis", "Pip", "Dorothy", "Hank", "Wren", "Gus", "Ida", "Moss", "Tully", "Bea" };
 
@@ -35,12 +35,13 @@ namespace BeyondApe.Core
             else if (me.status == PlayerState.Held || me.status == PlayerState.Dying) { Caught(me, dt); return; }
             else if (me.status != PlayerState.Alive) { speed = 0; vel = Vector3.zero; return; }
             else if (game.Has(SandFlag.Still)) want = 0;
+            else if (game.Contest) want = Contest(me, dt);
             else if (me.beast) want = game.Loose && me.body.Able ? Hunt(me, dt) : 0;
             else if (me.mood == Mood.Stand) want = Wait(me, dt);
             else if (me.mood == Mood.Wander) want = Stroll(me);
             else if (me.mood == Mood.Fight && Foe()) want = Brave(me);
             else want = Survive(me, dt);
-            if (me != null && me.beast && !game.Has(SandFlag.Still)) Hurl(me); if (flew) Land(); Slide(dt); Move(dt, want); vel = dt > 0 ? (pos - was) / dt : Vector3.zero; Pose(dt, was);
+            if (me != null && me.beast && !game.Has(SandFlag.Still)) Hurl(me); if (flew) Land(); if (want < 0 || high) speed = 0; else { Slide(dt); Move(dt, want); } vel = dt > 0 ? (pos - was) / dt : Vector3.zero; Pose(dt, was);
         }
 
         private float Idle(float dt) { if (rest < 0) { if (!spot.HasValue) spot = nav.Spot(rand, pos, 0.8f, 3); if (spot.HasValue && !Near(spot.Value, 0.5f)) { goal = spot.Value; return 1.1f; } spot = null; rest = 2 + rand.Next() * 5; } yaw += Mathf.Sin(clock * 0.7f) * dt * 0.5f; return 0; }
@@ -206,7 +207,7 @@ namespace BeyondApe.Core
                 down[i] = lift[i] >= 1;
             }
             float up = down[0] && down[1] ? 0 : 1; bob += (up * Mathf.Min(0.12f, speed * 0.03f) - bob) * Mathf.Min(1, dt * 9); float look = Mathf.Sin(clock * 0.8f + pid) * 0.35f * Mathf.Clamp01(1 - speed / 2); fwd = (Angle.Forward(yaw + look) + Vector3.down * 0.08f).normalized;
-            Vector3 at = pos + Vector3.up * ((clock < low ? 0.36f : 0.66f + bob + Mathf.Sin(clock * 1.6f) * 0.008f) * size) + Angle.Forward(yaw) * (0.05f * size); head = dt > 0 && (head - at).sqrMagnitude < 4 ? Vector3.Lerp(head, at, Mathf.Min(1, dt * 14)) : at; Tell(dt);
+            Vector3 at = pos + Vector3.up * ((clock < low ? 0.36f : 0.66f + bob + Mathf.Sin(clock * 1.6f) * 0.008f) * size + Hopping()) + Angle.Forward(yaw) * (0.05f * size); head = dt > 0 && (head - at).sqrMagnitude < 4 ? Vector3.Lerp(head, at, Mathf.Min(1, dt * 14)) : at; Gesture(dt); Tell(dt);
         }
         /// <summary>Let the rules know where this one is. The same news arrives over the network for real players.</summary>
         private void Tell(float dt) => game?.Pose(pid, head, fwd, vel, hands[0], hands[1], 0, torch);

@@ -47,7 +47,7 @@ def enamel(text, seed):
     streak = np.asarray(Image.fromarray((r.random((3, w // 9)) * 255).astype('u1')).resize((w, h), Image.BICUBIC), 'f4')[..., None] / 255; c *= 1 - .42 * np.clip(streak * 1.8 - 1.0, 0, 1); chip = np.clip((wear(7) * .55 + wear(22) * .45 - .70) * 14, 0, 1); c = c * (1 - chip) + np.array((.10, .045, .022), 'f4') * chip; return Image.fromarray((np.clip(c, 0, 1) * 255).astype('u1')).convert('RGBA')
 def metres(n):
     w, h = 512, 256; im = Image.new('RGB', (w, h), (16, 17, 19)); d = ImageDraw.Draw(im); d.rectangle((10, 10, w - 11, h - 11), outline=(236, 176, 40), width=8); letters(d, f'{n} M', w / 2, h * .49, font(176), (250, 224, 170), 8, 'm'); return im.convert('RGBA')
-NIGHT = dict(market=('THE NIGHT MARKET', (1.0, .52, .16)), way=('ARRIVALS', (1.0, .70, .36)), gambit=('GORILLA GAMBIT', (.20, 1.0, .46)), mods=('MODS', (.72, .28, 1.0)), vault=('THE VAULT', (1.0, .72, .14)), cafe=('LATE CAFE', (1.0, .22, .52)), outfit=('OUTFITTER', (1.0, .60, .14)), mine=('THE AMBER MINE', (1.0, .60, .10)))
+NIGHT = dict(market=('THE NIGHT MARKET', (1.0, .52, .16)), way=('ARRIVALS', (1.0, .70, .36)), gambit=('GORILLA GAMBIT', (.20, 1.0, .46)), mods=('MODS', (.72, .28, 1.0)), vault=('THE VAULT', (1.0, .72, .14)), cafe=('LATE CAFE', (1.0, .22, .52)), outfit=('OUTFITTER', (1.0, .60, .14)), mine=('THE AMBER MINE', (1.0, .60, .10)), partygames=('PARTY GAMES', (1.0, .34, .10)))
 CAVE = dict(crusher=('THE CRUSHER', (.98, .72, .20)), drift=('THE SILVER DRIFT', (.80, .88, 1.0)), heart=('THE HEART', (1.0, .46, .16)))
 def tube(text, c):
     """A shop sign of the Night Market: bent glass letters with a thin second tube around them."""

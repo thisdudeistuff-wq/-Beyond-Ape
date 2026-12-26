@@ -4,9 +4,9 @@ from multiprocessing import Pool
 import numpy as np
 from uy import *
 spec = importlib.util.spec_from_file_location('make', os.path.join(ROOT, 'tools', 'audio', 'make.py')); M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
-for n in ('horror.py', 'mine.py', 'play.py', 'real.py'):
+for n in ('horror.py', 'mine.py', 'play.py', 'real.py', 'party.py'):
     with open(os.path.join(ROOT, 'tools', 'audio', n)) as fh: exec(compile(fh.read(), n, 'exec'), M.__dict__)      # sounds only this version has
-M.NEW = [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename == 'real.py']; M.MINE = set(M.NEW); A = BASE + '/Art/Audio'
+FROM = lambda *f: [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename in f]; M.NEW = FROM('party.py'); M.MINE = set(FROM('real.py', 'party.py')); A = BASE + '/Art/Audio'
 def job(q):
     kind, name = q; M.R = np.random.default_rng(zlib.crc32(name.encode()))
     if kind == 's': f, i, _ = M.SFX[name]; x = M.master(name, f(i)); p = f'{A}/Effects/{name}.wav'; codec = ['-c:a', 'pcm_s16le', '-f', 'wav']
@@ -34,6 +34,6 @@ def clips():
     return out
 if __name__ == '__main__':
     import sys
-    if len(sys.argv) > 1: r = [job(('s' if n in M.SFX else 'l', n)) for n in M.__dict__['NEW'] if sys.argv[1] == 'new']      # only those from real.py
+    if len(sys.argv) > 1: r = [job(('s' if n in M.SFX else 'l', n)) for n in M.__dict__['NEW'] if sys.argv[1] == 'new']      # only those from party.py
     else: r = run()
     print(len(r), 'sounds')

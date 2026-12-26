@@ -677,10 +677,31 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: IconGrab
+      name: IconDie
       rect:
         serializedVersion: 2
         x: 508
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ce4d5777afac886d8bc632026f862411
+      internalID: 609016725
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconGrab
+      rect:
+        serializedVersion: 2
+        x: 672
         y: 224
         width: 128
         height: 128
@@ -698,11 +719,74 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
+      name: IconHands
+      rect:
+        serializedVersion: 2
+        x: 836
+        y: 224
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9776c6b4352c020584d715bedb099119
+      internalID: 635105861
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconLava
+      rect:
+        serializedVersion: 2
+        x: 16
+        y: 60
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 256a01f107b8e6a413c87a2199f25272
+      internalID: 1416585213
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: IconLight
+      rect:
+        serializedVersion: 2
+        x: 180
+        y: 60
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 33a74d455739c3640644759846138b38
+      internalID: 953769379
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
       name: IconMask
       rect:
         serializedVersion: 2
-        x: 672
-        y: 224
+        x: 344
+        y: 60
         width: 128
         height: 128
       alignment: 0
@@ -719,11 +803,32 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
+      name: IconPotato
+      rect:
+        serializedVersion: 2
+        x: 508
+        y: 60
+        width: 128
+        height: 128
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3dd9e66816866193497c0c07b836aef8
+      internalID: 1202407915
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
       name: IconPunch
       rect:
         serializedVersion: 2
-        x: 836
-        y: 224
+        x: 672
+        y: 60
         width: 128
         height: 128
       alignment: 0
@@ -743,7 +848,7 @@ TextureImporter:
       name: IconThrow
       rect:
         serializedVersion: 2
-        x: 16
+        x: 836
         y: 60
         width: 128
         height: 128
@@ -1076,17 +1181,22 @@ TextureImporter:
       IconCross: 62251183
       IconCrown: 1903019529
       IconCut: 1619533715
+      IconDie: 609016725
       IconDoor: 1574344279
       IconDot: 1901547635
       IconFlag: 301013719
       IconGear: 1916395061
       IconGrab: 27588867
+      IconHands: 635105861
+      IconLava: 1416585213
+      IconLight: 953769379
       IconLock: 1756438609
       IconMask: 891789351
       IconMic: 926146953
       IconMuted: 2103796233
       IconPeople: 1738298739
       IconPlus: 790737677
+      IconPotato: 1202407915
       IconPunch: 45308823
       IconSkull: 1106824349
       IconTape: 1882552975

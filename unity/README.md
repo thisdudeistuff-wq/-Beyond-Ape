@@ -45,12 +45,13 @@ Every package installs by itself when the project opens. `Packages/manifest.json
 | Right mouse button | look |
 | Left mouse button, Q, E | reach and grab |
 | M or Tab / F / V | menu / chest lamp / talk |
+| 1 / 2 / 3 / 4 / 5 | left hand up / right hand up (both: 1 and 2) / clap / arms wide / hands on your head, for Simon Says |
 
 These keys work in the Editor and in development builds, not in a finished build.
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.8". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 3.9". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -247,6 +248,21 @@ Past the hall:
 - **Secrets:** five golden ducks to find and squeeze, and two rooms nobody mentions.
 
 The door with the amber light leads home: whoever leads takes everyone along, anybody else goes alone.
+
+### Party games
+
+The red **PARTY GAMES** machine stands in the lobby. Press a game, or **Surprise me**, and you are on your way. If you lead a lobby, everyone in it comes along. Friends in another lobby can join with the button on their own machine or with your code. The game starts 12 seconds after somebody arrives, or at once from the wrist menu. Empty places are filled, so it also works alone.
+
+| Game | How it goes |
+|---|---|
+| **Simon Says** | The Lank stands on the floor of the Proving Ground and calls out what to do: hands up, clap, jump, turn around, get in the ring. Do it only if he says "Simon says". 18 orders, each a little faster |
+| **Red Light, Green Light** | Swing to the far line and back while the music plays. When it stops, the Bather turns around. Whoever still moves goes back to the start and loses a chance. The first one home wins |
+| **The Floor Is Lava** | The lava comes up eight times, higher every time, and in between you have to touch the ring in the middle again. The first three times cost you one chance at most |
+| **Hot Potato** | Somebody holds a potato with a burning fuse. Touch another ape to pass it on. It cannot come straight back, and the fuse gets shorter every round |
+
+Everyone has three chances (two in Hot Potato), shown as dots in front of you and on the scoreboards on the wall. When the last one is gone the game gets you, and you watch the rest. In Simon Says and Red Light it is the monster that comes over. It uses the takedowns, so your gore setting counts here too. Playing pays coins and XP, and winning pays more.
+
+The host's game decides who moved, who was too slow and who holds the potato, so everyone sees the same result.
 
 ### Sound
 

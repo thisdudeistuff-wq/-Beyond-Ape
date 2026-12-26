@@ -38,8 +38,8 @@ namespace BeyondApe.Core
         public MapInfo(string title, string blurb, string monster, string scene, int minutes) { this.title = title; this.blurb = blurb; this.monster = monster; this.scene = scene; this.minutes = minutes; }
     }
 
-    /// <summary>What kind of round is being played. Everything but an expedition is a hunt, in which players are the monsters.</summary>
-    public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter, Sandbox }
+    /// <summary>What kind of round is being played. In a hunt some of the players are the monsters; in a party game nobody is.</summary>
+    public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter, Sandbox, /* the party games */ SimonSays, RedLight, Lava, HotPotato }
 
     /// <summary>The three monsters a player can be. The ape is still in there somewhere.</summary>
     public enum BeastKind : byte { Howler, Skulk }
@@ -94,7 +94,12 @@ namespace BeyondApe.Core
         /// <summary>Any place a round can be in.</summary>
         public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : m == MapId.Sanctuary ? Park : Ground;
         /// <summary>Does this kind of round go with this place? Nobody explores the Sanctuary, and the sandbox is only a sandbox.</summary>
-        public static bool Fits(GameMode g, MapId m) => g == GameMode.Sandbox ? m == MapId.Sandbox : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
+        public static bool Fits(GameMode g, MapId m) => g == GameMode.Sandbox || Party(g) ? m == MapId.Sandbox : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
+        /// <summary>One of the party games: played for fun in the Proving Ground, with a winner at the end.</summary>
+        public static bool Party(GameMode g) => g >= GameMode.SimonSays && g <= GameMode.HotPotato;
+        /// <summary>Be the Monster, in one of its four kinds.</summary>
+        public static bool Hunting(GameMode g) => g >= GameMode.OnePlayer && g <= GameMode.Shapeshifter;
+        public static readonly GameMode[] PartyGames = { GameMode.SimonSays, GameMode.RedLight, GameMode.Lava, GameMode.HotPotato };
         /// <summary>One for each GameMode, in the same order.</summary>
         public static readonly ModeInfo[] Modes =
         {
@@ -104,6 +109,10 @@ namespace BeyondApe.Core
             new ModeInfo("Infection", "Everyone you catch joins you.", 3, 1, 7, "The dead rise as monsters", "There is no lift", "They win if one lasts three minutes"),
             new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "A lamp held on your eyes burns it off"),
             new ModeInfo("Sandbox", "Nobody keeps score.", 0, 0, 0),
+            new ModeInfo("Simon Says", "Do what Simon says. Only when Simon says it.", 6, 0, 6, "He tells you what to do", "Never move unless he says \u201cSimon says\u201d", "Three mistakes and he comes over"),
+            new ModeInfo("Red Light, Green Light", "Go when her back is turned. Stop before she looks.", 4, 0, 8, "On green, swing to the far line and back", "On red, do not move at all", "Get caught three times and she takes you"),
+            new ModeInfo("The Floor Is Lava", "Climb. It gets higher every time.", 6, 0, 6, "Get off the floor before it rises", "Come down to the ring in between", "In the end only the tower is left"),
+            new ModeInfo("Hot Potato", "It is ticking. Give it to somebody else.", 6, 0, 6, "Touch somebody to pass it on", "It cannot come straight back", "Do not be holding it when it goes off"),
         };
         /// <summary>One for each BeastKind, in the same order.</summary>
         public static readonly BeastInfo[] Beasts =

@@ -109,9 +109,11 @@ def hunt_hud():
         for i, (ic, t) in enumerate((('grab', 'Grab'), ('throw', 'Throw'), ('punch', 'Punch'), ('mask', 'Disguise'))):
             x, y, w = 7 + i * 250, 84, 236; q = u.box(x, y, w, 160, '160f0d', 18, LINE, .86, name=t); n = q.node; n.comp('LayoutElement', m_MinWidth=w, m_PreferredWidth=w); cg = n.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0)
             with u.inside(n): k = u.icon(ic, x + 44, y + 48, 56, TEXT); P.append(dict(group=cg, back=q, edge=q.line, icon=k, wait=u.text('', x + w - 18, y + 48, 46, ACCENT, 'Head', 'right', max=100, name='Wait'), title=u.text(t, x + 16, y + 100, 30, max=w - 30, fit=.7, name='Title'), key=u.text('Grip and trigger', x + 16, y + 128, 23, DIM, max=w - 30, fit=.6, name='Key'), charge=u.bar(x + 14, y + 145, w - 28, 7, OFF, RED, name='Charge', at=1)))
-    cards.active = False; hu = u.node('Health', 300, 78, 400, 30); hurt = hu.comp('CanvasGroup', m_Alpha=0, m_Interactable=0, m_BlocksRaycasts=0)
+    cards.active = False; ch = u.node('Chances', 440, 76, 120, 30, active=False)
+    with u.inside(ch): pips = [u.icon('dot', 464 + i * 36, 91, 30, ACCENT, f'Chance {i + 1}') for i in range(3)]
+    hu = u.node('Health', 300, 78, 400, 30); hurt = hu.comp('CanvasGroup', m_Alpha=0, m_Interactable=0, m_BlocksRaycasts=0)
     with u.inside(hu): bar = u.bar(300, 84, 400, 16, OFF, BAD, name='Health', at=1); blood = bar.get('UnityEngine.UI.Image')
-    u.script.set(canvas=u.canvas, all=g, cards=cards, strip=b, line=line, clock=clock, moves=P, hurt=hurt, health=bar, blood=blood, pictures=[PC.icon('icon_' + ic) for b in BEASTS for ic in b[2]]); return u
+    u.script.set(canvas=u.canvas, all=g, cards=cards, strip=b, line=line, clock=clock, moves=P, hurt=hurt, health=bar, blood=blood, chances=ch, pips=pips, pictures=[PC.icon('icon_' + ic) for b in BEASTS for ic in b[2]]); return u
 
 def door_tally():
     """The votes for one door, hanging in the doorway. Returns (panel, number, word)."""
@@ -247,10 +249,11 @@ def results():
             b = u.box(36, 184 + i * 38, u.w - 72, 34, CARD, 10, name=f'Line {i + 1}'); r = b.node; r.comp('LayoutElement', m_MinHeight=32, m_PreferredHeight=61); q = r.node('Icon', rect=(0, 0, 30, 30)); tall(q, 14, 30); d = dict(row=r, back=b, icon=u.graphic(q, m_Sprite=PC.icon('icon_door'), m_PreserveAspect=1, m_Color=rgba(GOOD)))
             for k, nm in enumerate(('name', 'shards', 'rescues', 'coins', 'xp')): t = r.node(nm.title(), rect=(0, 0, 330 if not k else 150, 30)); tall(t, 60 if not k else col[k] - 36, t.rect[2], k > 0); t.ui.update(m_SizeDelta=(t.rect[2], -10)); d[nm] = u.words(t, '0' if k else 'Ape', 34, ACCENT if k > 2 else TEXT, align='right' if k else 'left', fit=.5)
             L.append(d)
-        t = u.node('Tiles', 36, 420, u.w - 72, 200); t.comp('LayoutElement', m_MinHeight=130, m_PreferredHeight=230); V4 = []
+        t = u.node('Tiles', 36, 420, u.w - 72, 200); t.comp('LayoutElement', m_MinHeight=130, m_PreferredHeight=230); V4, names = [], []
         with u.inside(t):
             for i, l in enumerate(('Time inside', 'Got out', 'Amber found', 'Friends saved')):
-                b = t.node(l, rect=(0, 0, 10, 10)); b.ui.update(m_AnchorMin=(i / 4, 0), m_AnchorMax=((i + 1) / 4, 1), m_AnchoredPosition=(0, 0), m_SizeDelta=(-12, -10), m_Pivot=(.5, .5)); u.sliced(b, 'box', 14, rgba(CARD)); u.rim(b, LINE, 14); a = b.node('Number', rect=(0, 0, 10, 10)); a.ui.update(m_AnchorMin=(0, .3), m_AnchorMax=(1, .92), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); V4.append(u.words(a, '0', 84, kind='Head', align='center', fit=.4)); c = b.node('Label', rect=(0, 0, 10, 10)); c.ui.update(m_AnchorMin=(0, .06), m_AnchorMax=(1, .3), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); last = u.words(c, l, 27, DIM, align='center', fit=.6)
+                b = t.node(l, rect=(0, 0, 10, 10)); b.ui.update(m_AnchorMin=(i / 4, 0), m_AnchorMax=((i + 1) / 4, 1), m_AnchoredPosition=(0, 0), m_SizeDelta=(-12, -10), m_Pivot=(.5, .5)); u.sliced(b, 'box', 14, rgba(CARD)); u.rim(b, LINE, 14); a = b.node('Number', rect=(0, 0, 10, 10)); a.ui.update(m_AnchorMin=(0, .3), m_AnchorMax=(1, .92), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); V4.append(u.words(a, '0', 84, kind='Head', align='center', fit=.4)); c = b.node('Label', rect=(0, 0, 10, 10)); c.ui.update(m_AnchorMin=(0, .06), m_AnchorMax=(1, .3), m_AnchoredPosition=(0, 0), m_SizeDelta=(-20, 0), m_Pivot=(.5, .5)); last = u.words(c, l, 27, DIM, align='center', fit=.6); names.append(last)
+    S.set(amberHead=heads[1], timeTile=names[0], outTile=names[1], amberTile=names[2], crown=PC.icon('icon_crown'))
     y = 690; S.set(nextBeast=u.text('The Skulk unlocks at level 10', m, y + 34, 25, DIM, align='center', max=u.w - 100, name='Next Monster'), level=u.text('Level 1', 48, y, 42, ACCENT, 'Head', max=190, name='Level'), toNext=u.text('100 XP to level 2', u.w - 44, y, 27, DIM, align='right', max=200, fit=.7, name='To Next')); a = u.bar(250, y - 13, u.w - 500, 26, CARD, ACCENT, LINE, 'XP', .6); S.set(after=a, before=u.part(a.parent, '8f7a2a', 13, .3, 'Before'), lines=L, tiles=t, totals=V4, door=PC.icon('icon_door'), skull=PC.icon('icon_skull'), claw=PC.icon('icon_claw'), freedHead=heads[2], freedTile=last); a.parent.children.sort(key=lambda c: c.name == 'Edge'); return u
 
 def hud():
@@ -377,7 +380,24 @@ def sand_gate():
     for i, (ic, t) in enumerate((('people', 'Apes that stand, run or fight'), ('skull', 'All three monsters from the maps'), ('claw', 'Both monster apes, unlocked'), ('flag', 'A press, a cannon and launch pads'))): y = 350 + i * 66; u.icon(ic, 72, y, 46, ACCENT, f'Mark {i + 1}'); u.text(t, 118, y, 38, max=W - 90, name=f'Thing {i + 1}')
     e = u.button('Open the sandbox', 40, 610, W, 124, 'danger', 50); j = u.button('Join an open one', 40, 750, W, 78, size=36, icon='people'); n = u.text('You go first. Anyone here can follow.', u.w / 2, 868, 30, DIM, align='center', max=W, name='Note'); u.script.set(enter=e, join=j, line=line, note=n); return u
 
-SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
+PARTY = [('hands', 'Simon Says', 'Do it only when Simon says so.', 'c8b45a'), ('light', 'Red Light, Green Light', 'Run on green. Be a statue on red.', '6fc27a'), ('lava', 'The Floor Is Lava', 'Climb before it comes up.', 'ff8a3a'), ('potato', 'Hot Potato', 'Pass it on before it goes off.', 'e06a5a')]
+def contest_gate():
+    """The screen of the Party Games machine: four games, one press each."""
+    u = Ui('Contest Gate Screen', (1180, 960), 2.30, 'ContestGate', bg='15100c'); X, W = 40, u.w - 80; line = u.text('Pick a game', X, 58, 56, kind='Head', max=W * .6, name='Line'); a = u.button('Surprise me', X + W - 320, 22, 320, 76, size=34, icon='die'); G = []; w, h = (W - 20) / 2, 306
+    for i, (ic, t, s, c) in enumerate(PARTY):
+        x, y = X + i % 2 * (w + 20), 124 + i // 2 * (h + 20); b = u.button('', x, y, w, h, 'plain', 40, name=t, r=20); G.append(b)
+        with u.inside(b.node): u.box(x + 18, y + 20, 10, h - 40, c, 5, name='Colour'); u.icon(ic, x + 104, y + 92, 112, c, 'Picture'); u.wrap(t, x + 184, y + 66, w - 204, 46, TEXT, 52, 'Head', lines=2, name='Title'); u.wrap(s, x + 48, y + 206, w - 70, 32, DIM, 40, 'Label', lines=2, name='What')
+    j = u.button('Join a game that is starting: Simon Says', X, 786, W, 84, 'main', 34, icon='people', name='Join', active=False); n = u.text('Empty places are filled, so you can always play.', u.w / 2, 916, 30, DIM, align='center', max=W, name='Note'); u.script.set(games=G, any=a, join=j, line=line, note=n); return u
+def contest_board():
+    """The scoreboard of a party game."""
+    u = Ui('Contest Board', (1560, 936), 2.6, 'ContestBoard', press=False); X, W = 44, u.w - 88; t = u.text('Simon Says  3 of 18', X, 66, 68, ACCENT, 'Head', max=W * .8, name='Title'); c = u.text('4', X + W, 66, 84, TEXT, 'Head', 'right', max=W * .18, name='Clock'); now = u.text('Simon says: hands up', X, 146, 50, max=W, fit=.7, name='Now'); u.box(X, 192, W, 4, '3a3424', 2, name='Rule'); L = []; w = (W - 24) / 2
+    for i in range(12):
+        x, y = X + i // 6 * (w + 24), 216 + i % 6 * 98; b = u.box(x, y, w, 86, CARD, 12, name=f'Line {i + 1}')
+        with u.inside(b.node): d = dict(row=b.node, back=b, name=u.text('Ape', x + 24, y + 43, 40, max=w * .42, name='Name'), state=u.text('Still in', x + w - 150, y + 43, 32, DIM, align='right', max=w * .32, name='State'), pips=[u.icon('dot', x + w - 116 + k * 42, y + 43, 38, ACCENT, f'Chance {k + 1}') for k in range(3)])
+        L.append(d)
+    r = u.wrap('Do it only when Simon says so. If he does not say it, do nothing.', X, 836, W, 32, DIM, 42, 'Label', lines=2, name='Rules'); u.script.set(title=t, now=now, clock=c, rules=r, lines=L); return u
+
+SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, ContestGate=contest_gate, ContestBoard=contest_board, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
 def build():
     out = {}
     for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()

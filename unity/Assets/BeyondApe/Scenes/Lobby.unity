@@ -119,6 +119,7 @@ Transform:
   - {fileID: 294896679316032344}
   - {fileID: 477441509465523376}
   - {fileID: 2988968011665148081}
+  - {fileID: 800971823078857423}
   - {fileID: 2901009297143790710}
   - {fileID: 3769968969934799209}
   - {fileID: 4480208191640768939}
@@ -48034,6 +48035,63 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 03acf9c2e9665779e81cf380704d750f, type: 3}
+--- !u!1001 &1979937665462042063
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 4429196511592462032}
+    m_Modifications:
+    - target: {fileID: 1770684509473208084, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_Name
+      value: Party Games Machine
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 16.12
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 58.03
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 6.123234e-17
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
 --- !u!1001 &3877500867275944754
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -53063,6 +53121,11 @@ Transform:
 Transform:
   m_CorrespondingSourceObject: {fileID: 1491636193441244235, guid: 03acf9c2e9665779e81cf380704d750f, type: 3}
   m_PrefabInstance: {fileID: 4452276232773496058}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &800971823078857423 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1182117318280455936, guid: 83191d541617354956bcb6fc00fdde4d, type: 3}
+  m_PrefabInstance: {fileID: 1979937665462042063}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &2901009297143790710 stripped
 Transform:

@@ -199,7 +199,12 @@ MonoBehaviour:
   - {fileID: 2278692084376662692}
   freedHead: {fileID: 1981685823417072639}
   freedTile: {fileID: 4077495836340603628}
+  amberHead: {fileID: 2028541584119070185}
+  amberTile: {fileID: 4588572642713641454}
+  outTile: {fileID: 2270964773039281359}
+  timeTile: {fileID: 1325318328602374882}
   claw: {fileID: 1570993397, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
+  crown: {fileID: 1903019529, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
   before: {fileID: 4344122377325971956}
   after: {fileID: 3608112786664517712}
   door: {fileID: 1574344279, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}

@@ -26,7 +26,7 @@ namespace BeyondApe
         public static bool Is => Me(out PlayerRow r) && r.beast;
         /// <summary>A monster that looks like one.</summary>
         public static bool Shows => Me(out PlayerRow r) && r.Shows;
-        public static bool Hunting => GameDirector.Instance && GameDirector.Instance.IsSpawned && GameDirector.Instance.Mode != GameMode.Expedition;
+        public static bool Hunting => GameDirector.Instance && GameDirector.Instance.IsSpawned && GameDirector.Instance.Mode != GameMode.Expedition && !GameDirector.Instance.Party;
         /// <summary>Seconds until the monsters are let loose.</summary>
         public static float Until { get { GameDirector g = GameDirector.Instance; if (!g || loose == g || g.Sandbox || g.Elapsed > Game.Head + 3) return 0; return Mathf.Max(0.1f, Game.Head - g.Elapsed); } }
         private static GameDirector loose;

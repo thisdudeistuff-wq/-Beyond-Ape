@@ -25,7 +25,7 @@ namespace BeyondApe.Core
         /// <summary>The most pieces of people that lie about at once.</summary>
         public const int MostBodies = 20;
 
-        private float Holds(GamePlayer p) => !Hunt ? HoldFor : p.heldBy is Beast b && !b.me.stray ? float.MaxValue : 1.7f;
+        private float Holds(GamePlayer p) => Contest ? 1.3f : !Hunt ? HoldFor : p.heldBy is Beast b && !b.me.stray ? float.MaxValue : 1.7f;
         /// <summary>From coming apart until the round goes on. Somebody who does it with their own hands does not have to stand there and watch.</summary>
         private float Aftermath(GamePlayer p) => p.thrower != null ? 0.6f : p.heldBy is Beast b && !b.me.stray ? 0.3f : Takedowns.After;
 
@@ -62,7 +62,7 @@ namespace BeyondApe.Core
         /// <summary>The end of a flight. Hard enough, and it is the end of them as well.</summary>
         private void Landed(GamePlayer p)
         {
-            Toss f = p.toss; GamePlayer by = Thrower(p); if (f.speed > 6) Rams(f.at, 0.5f, by); float harm = f.speed < Toss.Hurts ? 0 : Mathf.Lerp(50, Whole, Mathf.InverseLerp(Toss.Hurts, Toss.Deadly, f.speed)); if (harm > 0) { p.health = Mathf.Max(0, p.health - harm); p.hurtAt = Time; } bool kills = p.status == PlayerState.Dying || p.health <= 0; int far = Mathf.RoundToInt(f.Far); if (far >= 8) Praise(by, Feat.Throw, far, f.at, far * 2); MakeNoise(f.at, Mathf.Clamp(f.speed * 0.14f, 0.3f, 1.4f), 0, NoiseKind.Machine);
+            Toss f = p.toss; GamePlayer by = Thrower(p); if (f.speed > 6) Rams(f.at, 0.5f, by); float harm = Contest || f.speed < Toss.Hurts ? 0 : Mathf.Lerp(50, Whole, Mathf.InverseLerp(Toss.Hurts, Toss.Deadly, f.speed)); if (harm > 0) { p.health = Mathf.Max(0, p.health - harm); p.hurtAt = Time; } bool kills = p.status == PlayerState.Dying || p.health <= 0; int far = Mathf.RoundToInt(f.Far); if (far >= 8) Praise(by, Feat.Throw, far, f.at, far * 2); MakeNoise(f.at, Mathf.Clamp(f.speed * 0.14f, 0.3f, 1.4f), 0, NoiseKind.Machine);
             if (!kills) { p.toss = null; p.thrower = null; p.sender = 0; p.status = PlayerState.Alive; p.safeUntil = Time + 0.25f; p.shakenUntil = Time + 0.6f + Mathf.Clamp01(f.speed / Toss.Deadly); host.Landed(p.pid, f.speed, Mathf.CeilToInt(p.health)); return; }
             p.status = PlayerState.Dying; p.gripL = p.gripR = Grip.None; p.end = f.speed < Toss.Bursts ? Takedown.Slam : (Takedown)(1 + Rand.Range((int)Takedown.Waist)); Praise(by, Feat.Splat, Mathf.RoundToInt(f.speed), f.at, 10 + Mathf.RoundToInt(f.speed)); Tear(p);
         }

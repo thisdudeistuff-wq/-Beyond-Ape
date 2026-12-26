@@ -72,10 +72,10 @@ namespace BeyondApe
         public void Open(string code, bool open, HuntPlan? hunt = null)
         {
             var i = new RoomInfo { code = new FixedString32Bytes(code), open = open, count = -1, leader = NetworkManager.ServerClientId };
-            if (hunt.HasValue) { i.mode = hunt.Value.mode; i.map = Catalog.Fits(i.mode, hunt.Value.map) ? hunt.Value.map : i.mode == GameMode.Sandbox ? MapId.Sandbox : MapId.Sanctuary; i.difficulty = hunt.Value.difficulty; i.phase = Phase.Gather; i.count = i.mode == GameMode.Sandbox ? (sbyte)1 : (sbyte)GatherFor; } info.Value = i;
+            if (hunt.HasValue) { i.mode = hunt.Value.mode; i.map = Catalog.Fits(i.mode, hunt.Value.map) ? hunt.Value.map : i.mode == GameMode.Sandbox || i.Party ? MapId.Sandbox : MapId.Sanctuary; i.difficulty = hunt.Value.difficulty; i.phase = Phase.Gather; i.count = i.mode == GameMode.Sandbox ? (sbyte)1 : i.Party ? (sbyte)PartyFor : (sbyte)GatherFor; } info.Value = i;
         }
         /// <summary>How long a hunt waits for others to join before it begins.</summary>
-        public const int GatherFor = 25;
+        public const int GatherFor = 25, PartyFor = 12;
 
         // ================================================================================================ looking things up
         public PlayerRow Row(int i) => rows[i];
@@ -145,7 +145,7 @@ namespace BeyondApe
         /// <summary>A real player is coming in: one of the strays makes room for them.</summary>
         private void Yield()
         {
-            if (!info.Value.Hunt || info.Value.mode == GameMode.Sandbox && rows.Count < Catalog.MaxPlayers) return; int best = -1; for (int i = 0; i < rows.Count; i++) if (rows[i].stray && (best < 0 || !rows[i].beast && rows[best].beast || rows[i].beast == rows[best].beast && rows[i].status == Status.Alive)) best = i;
+            if (!info.Value.Hunt && !info.Value.Party || info.Value.mode == GameMode.Sandbox && rows.Count < Catalog.MaxPlayers) return; int best = -1; for (int i = 0; i < rows.Count; i++) if (rows[i].stray && (best < 0 || !rows[i].beast && rows[best].beast || rows[i].beast == rows[best].beast && rows[i].status == Status.Alive)) best = i;
             if (best < 0 || rows[best].beast && rows.Count < Catalog.MaxPlayers) return; int seat = rows[best].seat; rows.RemoveAt(best); if (GameDirector.Instance) GameDirector.Instance.Remove(seat); NetPlayer.Dismiss(seat);
         }
         private void Left(ulong c)
@@ -178,7 +178,7 @@ namespace BeyondApe
             Edit(q.Receive.SenderClientId, r => { r.ready = on; r.status = info.Value.phase is Phase.Game or Phase.Gather ? r.status : on ? Status.Ready : Status.Lobby; return r; }); Enough();
         }
         /// <summary>The leader starts the vote at once, whoever is ready.</summary>
-        [Rpc(SendTo.Server)] public void StartRpc(RpcParams q = default) { if (info.Value.phase == Phase.Gather) { if (FromLeader(q, "start the hunt now") && info.Value.count > 3) { countAt = Time.time; Room(v => { v.count = 3; return v; }); } } else if (info.Value.phase == Phase.Lobby && FromLeader(q, "start the vote now")) Poll(); }
+        [Rpc(SendTo.Server)] public void StartRpc(RpcParams q = default) { if (info.Value.phase == Phase.Gather) { if (FromLeader(q, "start now") && info.Value.count > 3) { countAt = Time.time; Room(v => { v.count = 3; return v; }); } } else if (info.Value.phase == Phase.Lobby && FromLeader(q, "start the vote now")) Poll(); }
         /// <summary>Vote for a map, a difficulty or both: 1 to 3, or 0 to leave that one as it is. You can change your mind until time is up.</summary>
         [Rpc(SendTo.Server)]
         public void VoteRpc(byte map, byte level, RpcParams q = default)
@@ -239,6 +239,7 @@ namespace BeyondApe
         public void HuntRpc(FixedString32Bytes code, GameMode mode, MapId map, FixedString64Bytes who, bool closing, RpcParams q = default)
         {
             closing &= q.Receive.SenderClientId == NetworkManager.ServerClientId; bool sand = mode == GameMode.Sandbox; Hunt = (code.ToString(), mode, map, who.ToString(), Time.realtimeSinceStartup + (sand ? 1200 : GatherFor + 8)); if (sand) { if (closing) Party.Follow(code.ToString(), $"{who} is going to the sandbox. Everyone comes along"); else { App.Say($"{who} went to the sandbox. Follow them at the red button.", Tone.Good); Changed?.Invoke(); } return; }
+            if (Catalog.Party(mode)) { string what = Catalog.Modes[(int)mode].title; if (closing) Party.Follow(code.ToString(), $"{who} is starting {what}. Everyone comes along"); else { App.Say($"{who} is starting {what}. Join at the Party Games machine.", Tone.Good); Changed?.Invoke(); } return; }
             if (closing) Party.Follow(code.ToString(), $"{who} is hunting. Everyone comes along"); else { App.Say($"{who} is the monster now. Join the hunt at the Den.", Tone.Bad); Changed?.Invoke(); }
         }
         /// <summary>The last hunt somebody left this lobby for, while it can still be joined before it begins.</summary>
@@ -350,7 +351,7 @@ namespace BeyondApe
         private void ResultsRpc(ResultNet[] list, bool win, float seconds)
         {
             Results = list; Won = win; ResultsUntil = Time.time + 14; ExpeditionTime = seconds; int me = MySeat;
-            foreach (ResultNet r in list) if (r.seat == me && Profile.Reward(r.coins, r.xp, r.rescues, r.escaped, seconds)) { App.Say($"Level {Profile.Level}!", Tone.Good, "level"); for (int i = 1; i < Catalog.Beasts.Length; i++) if (Profile.News(i)) App.Say($"New monster unlocked: {Catalog.Beasts[i].The}", Tone.Good, "unlock"); }
+            foreach (ResultNet r in list) if (r.seat == me && Profile.Reward(r.coins, r.xp, Info.Party ? 0 : r.rescues, r.escaped && !Info.Party, seconds)) { App.Say($"Level {Profile.Level}!", Tone.Good, "level"); for (int i = 1; i < Catalog.Beasts.Length; i++) if (Profile.News(i)) App.Say($"New monster unlocked: {Catalog.Beasts[i].The}", Tone.Good, "unlock"); }
             ResultsIn?.Invoke(); Changed?.Invoke();
         }
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void TapesRpc(FixedString512Bytes ids, RpcParams to = default) { foreach (string id in ids.ToString().Split(',')) Profile.Tape(id); }

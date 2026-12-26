@@ -109,7 +109,7 @@ namespace BeyondApe
         public void Depart(string scene)
         {
             MapInfo m = null; int id = 0; for (int i = 0; i < Catalog.Maps.Length; i++) if (Catalog.Maps[i].scene == scene) { m = Catalog.Maps[i]; id = i; }
-            if (scene == Catalog.Park.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sanctuary, Catalog.Park.title); return; } if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
+            if (scene == Catalog.Park.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sanctuary, Catalog.Park.title); return; } if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, RoomState.Instance && RoomState.Instance.IsSpawned && RoomState.Instance.Info.Party ? Catalog.Modes[(int)RoomState.Instance.Info.mode].title : Catalog.Ground.title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : "Going home");
         }
         private void Away() { HuntPlan? h = session.Going; if (h.HasValue) { Sound.Ui("depart", 0.9f); Travel(h.Value.map, h.Value.mode == GameMode.Sandbox ? Catalog.Ground.title : Catalog.Modes[(int)h.Value.mode].title); } else Travel(RandomMap(), "Beyond Ape"); }
         private void Travel(MapId show, string title) { Proving.Reset(); if ((int)show >= Catalog.Maps.Length) show = RandomMap(); if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }

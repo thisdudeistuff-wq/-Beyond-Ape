@@ -26,7 +26,7 @@ namespace BeyondApe
         private readonly NetworkVariable<byte> difficulty = new NetworkVariable<byte>();
         private readonly NetworkVariable<GameMode> mode = new NetworkVariable<GameMode>();
         /// <summary>The switches of the sandbox, and above them one bit for every seat nothing may touch.</summary>
-        private readonly NetworkVariable<int> sand = new NetworkVariable<int>(); private readonly NetworkList<int> climbs = new NetworkList<int>();
+        private readonly NetworkVariable<int> sand = new NetworkVariable<int>(); private readonly NetworkList<int> climbs = new NetworkList<int>(); private readonly NetworkVariable<ContestNet> contest = new NetworkVariable<ContestNet>();
 
         // ---- what everyone's copy tells the scene
         public event Action<EntityNet> EntityUpdated, EntityAdded; public event Action<ItemNet> ItemUpdated, ItemAdded; public event Action<GoalNet, GoalNet> GoalUpdated;
@@ -34,6 +34,7 @@ namespace BeyondApe
 
         public GameMode Mode => mode.Value; public MapId Map => map.Value; public int Difficulty => difficulty.Value; public GoalNet Goal => goal.Value;
         public float Limit => Game.LimitOf(map.Value, mode.Value); public float Elapsed => IsSpawned ? Mathf.Max(0, (float)(NetworkManager.ServerTime.Time - began.Value)) : 0;
+        public bool Party => Catalog.Party(mode.Value); public ContestNet Contest => contest.Value;
         public bool Sandbox => mode.Value == GameMode.Sandbox; public SandFlag Switches => (SandFlag)(sand.Value & 255); public bool Ghost(int seat) => seat > 0 && (sand.Value >> 8 >> seat & 1) != 0;
         /// <summary>Has this hidden duck been found?</summary>
         public bool Duck(int n) => (sand.Value >> 21 >> n & 1) != 0;
@@ -160,8 +161,11 @@ namespace BeyondApe
         void IGameHost.SandChanged(SandFlag on, int ghosts, int found) => sand.Value = (int)on | ghosts << 8 | found << 21;
         void IGameHost.Loosen(Item i) { if (Expedition.Props && i.id < Expedition.Props.Items.Count && Expedition.Props.Items[i.id] is ToyItem t) t.Loosen(); }
         void IGameHost.Climbed(int pid, int time) { int v = pid << 16 | time; for (int i = 0; i < climbs.Count; i++) if (climbs[i] >> 16 == pid) { if (time > 0) climbs[i] = v; else climbs.RemoveAt(i); return; } if (time > 0) climbs.Add(v); }
+        void IGameHost.ContestChanged(in ContestNews n) => contest.Value = new ContestNet(n, NetworkManager.ServerTime.Time);
+        void IGameHost.Placed(int pid, Vector3 head, float yaw) { Pardon(pid); foreach (Stray s in strays) if (s.pid == pid) s.Put(head + Vector3.down * 0.75f, yaw); if (!Nobody(pid) && RoomState.Instance.Seat(pid, out _)) PlacedRpc(head, yaw, To(pid)); }
         void IGameHost.Finished(bool win, List<ResultRow> rows, Dictionary<int, List<string>> tapes) => RoomState.Instance.Finish(win, rows, tapes, game.Time);
 
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void PlacedRpc(Vector3 head, float yaw, RpcParams to = default) => ContestStage.Placed(head, yaw);
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void CueRpc(Fx k, Vector3 pos, short n, byte zone, byte about, RpcParams to = default) => Cued?.Invoke(k, pos, n, zone, about);
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void MaskReadyRpc(float wait, RpcParams to = default) { if (Hunter.Instance) Hunter.Instance.MaskWaits(wait); }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void StruckRpc(byte by, byte seat, Blow k, Grip where, Vector3 at, Vector3 way, byte health) => Blows.Struck(by, seat, k, where, at, way, health);

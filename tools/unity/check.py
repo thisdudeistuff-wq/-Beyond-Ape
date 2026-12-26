@@ -181,7 +181,7 @@ if own == falls: err('the player needs exactly one source of gravity', f'Rigidbo
 clips = {re.sub(r'\.(wav|ogg)$', '', os.path.basename(p)) for p in ids.values() if '/Art/Audio/' in p}; clips |= {c[:-1] for c in clips if c.endswith('0')}; SURFACES = set(re.findall(r'"(\w+)"', re.search(r'string\[\] On = [^;]*', open(full('Assets/BeyondApe/Scripts/Runtime/Audio/Footfall.cs')).read())[0])) - {'bounce'}; assert SURFACES, 'surface names'
 for p in (q for q in ids.values() if q.startswith('Assets/BeyondApe/Scripts/Runtime/') and q.endswith('.cs')):
     for m in re.finditer(r'Sound\.(?:Ui|Play|Loop)\(((?:[^(),"]|"[^"]*"|\([^()]*\))*)', open(full(p), encoding='utf-8').read()):
-        for q in re.findall(r'(?<![=+] )(?<!== )"([a-z]\w+)"(?! \+)', m[1]): n['sounds named'] += 1; (q in clips or q.endswith('_') and all(q + w in clips for w in SURFACES)) or err('no such sound', f'{p}: {q}')
+        for q in re.findall(r'(?<![=+] )(?<!== )"([a-z]\w+)"(?! \+)', m[1]): n['sounds named'] += 1; (q in clips or q.endswith('_') and (all(q + w in clips for w in SURFACES) or sum(c.startswith(q) for c in clips) == dict(simon_=13, trick_=7).get(q))) or err('no such sound', f'{p}: {q}')
 for a in (p for p in ids.values() if p.endswith('.asmdef')): json.load(open(full(a)))
 lock = json.load(open(full('Packages/packages-lock.json')))['dependencies']; man = json.load(open(full('Packages/manifest.json')))['dependencies']
 for k, v in man.items():

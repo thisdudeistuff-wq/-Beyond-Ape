@@ -16,6 +16,7 @@ namespace BeyondApe.Core
         Gloom, Approach, Cross, Prints, Mimic, Faces, Breath, Stare, Pound,
         Latch, Batter, Splinter, Rip, Mended, Crash,
         Bonk, Boom, Thrown, Juice, Ring, Lap, Quack, DuckRain, Score, Bell,
+        Wrong, Right, Passed, Crown, Stray,
     }
     public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad, Gate, Fusebox }
     /// <summary>Body: a piece of somebody, or all of them. Barrels and crates are too heavy for anybody but a monster.</summary>
@@ -117,6 +118,10 @@ namespace BeyondApe.Core
         void Sent(int pid);
         /// <summary>Sandbox only. Somebody worked a switch.</summary>
         void SandChanged(SandFlag on, int ghosts, int found);
+        /// <summary>Party games only. What is going on now.</summary>
+        void ContestChanged(in ContestNews n) { }
+        /// <summary>Party games only. Somebody is put where they start.</summary>
+        void Placed(int pid, Vector3 head, float yaw) { }
         void Finished(bool win, List<ResultRow> rows, Dictionary<int, List<string>> tapes);
     }
 
@@ -142,7 +147,7 @@ namespace BeyondApe.Core
     public sealed partial class Game : IMonsterWorld
     {
         public readonly MapId map;
-        public readonly float limit;
+        public float limit;
         public readonly List<Entity> entities = new List<Entity>();
         public readonly List<Item> items = new List<Item>();
         public readonly List<Monster> monsters = new List<Monster>();
@@ -185,7 +190,7 @@ namespace BeyondApe.Core
             for (int i = 0; i < power.Length; i++) power[i] = 1;
             foreach (Zone z in zones) if (z.dark && z.id >= 0 && z.id < power.Length) { darkZones.Add(z.id); power[z.id] = map == MapId.Yellow ? 0.03f : 0.06f; }
 
-            if (Sandbox) { StartSandbox(zones); return; }
+            if (Sandbox) { StartSandbox(zones); return; } if (Contest) { StartContest(zones); return; }
             Put(EntityKind.Exit, All("exit")[0]);
             foreach (Marker m in All("shard")) Put(EntityKind.Shard, m);
             var ids = new List<int>(); for (int i = 0; i < Catalog.Tapes.Length; i++) if (Catalog.Tapes[i].map == map) ids.Add(i);
@@ -250,13 +255,13 @@ namespace BeyondApe.Core
         }
 
         // ---- players coming and going ----------------------------------------------------------------------------
-        public void Join(int pid, string name, int strikes = 0) { players[pid] = new GamePlayer { pid = pid, name = name, strikes = strikes }; players[pid].prey.pid = pid; Roll(); if (Hunt && Time > 0) Goal(); }
+        public void Join(int pid, string name, int strikes = 0) { players[pid] = new GamePlayer { pid = pid, name = name, strikes = strikes }; players[pid].prey.pid = pid; Roll(); if (Hunt && Time > 0) Goal(); if (Contest && Time > 0 && strikes == 0) LateTo(players[pid]); }
         public void Leave(int pid)
         {
             LetGo(pid); foreach (Monster m in monsters) if (m.victim == pid) m.victim = 0;
             if (players.TryGetValue(pid, out GamePlayer gone) && gone.body != null) { gone.body.gone = true; LetVictimGo(gone.body); }
             laps.Remove(pid); if (pid >= 0 && pid < best.Length && best[pid] > 0) { best[pid] = 0; host.Climbed(pid, 0); }      // the next one in this seat starts with no time of their own
-            players.Remove(pid); Roll(); if (Hunt && !Over) Goal(); Verdict();
+            players.Remove(pid); Roll(); if (Contest) { ContestLeft(pid); return; } if (Hunt && !Over) Goal(); Verdict();
         }
         private void Roll() { prey.Clear(); foreach (GamePlayer p in players.Values) if (!p.beast) prey.Add(p.prey); }
         private void LetGo(int pid) { foreach (Item i in items) if (i.state == ItemState.Held && i.by == pid) Drop(pid, i.id, null, Vector3.zero); }
@@ -463,7 +468,7 @@ namespace BeyondApe.Core
         public void Hit(int pid, int monster, float speed)
         {
             if (!Acting(pid, out GamePlayer p) || monster < 0 || monster >= monsters.Count || speed < 2.2f) return;
-            Monster m = monsters[monster]; Vector3 c = m.pos + Vector3.up * (m.Height * 0.5f); if (m is Beast) return; // nobody fights a player who is the monster
+            Monster m = monsters[monster]; Vector3 c = m.pos + Vector3.up * (m.Height * 0.5f); if (m is Beast || m is Master) return; // nobody fights a player who is the monster
             if (Mathf.Min((p.hands[0] - c).magnitude, (p.hands[1] - c).magnitude) > m.Height * 0.5f + 0.7f) return;
             host.Cue(Fx.Smack, c); if (m.state == MonsterState.Grab) Interrupt(m, pid);
         }
@@ -538,7 +543,7 @@ namespace BeyondApe.Core
 
         private void Goal()
         {
-            if (Hunt) { objective = HuntGoal(); host.ObjectiveChanged(objective); return; }
+            if (Hunt || Contest) { objective = Contest ? ContestGoal() : HuntGoal(); host.ObjectiveChanged(objective); return; }
             Objective O(string title, string hint, int done, int total) => new Objective { title = title, hint = hint, done = done, total = total, stage = stage };
             Objective lift = doorOpen ? O("Get in the lift", "It will not wait for long.", 0, 0) : O("Survive until the lift arrives", "Everything heard that.", 0, 0);
             int used = UsedParts;
@@ -571,7 +576,7 @@ namespace BeyondApe.Core
         {
             if (Over) return;
             Time += dt;
-            if (Sandbox) TickSandbox(); if (Hunt) TickHunt(dt); else if (monsters.Count == 0 && Time > 14 - Difficulty * 3) SpawnMonsters();
+            if (Sandbox) TickSandbox(); if (Contest) TickContest(dt); else if (Hunt) TickHunt(dt); else if (monsters.Count == 0 && Time > 14 - Difficulty * 3) SpawnMonsters();
             if (Over) return;
             for (int i = later.Count - 1; i >= 0; i--) if (i < later.Count && later[i].at <= Time) { Action f = later[i].f; later.RemoveAt(i); f(); if (Over) return; }
             for (int n = 0; n < noises.Count; n++) { Noise q = noises[n]; foreach (Monster m in monsters) if (!m.gone) m.Hear(q); }
@@ -582,7 +587,7 @@ namespace BeyondApe.Core
 
             if (liftAt > 0 && !doorOpen && Time >= liftAt) { doorOpen = true; Entity x = First(EntityKind.Exit); Changed(x, 1); host.Cue(Fx.Doors, x.pos); Goal(); }
             if (doorOpen && TickLift()) return;
-            if (Sandbox) return; if (Time > limit) { Finish(mode == GameMode.Infection); return; }
+            if (Sandbox) return; if (Contest) { if (Time > limit && !crowned) Crown(); return; } if (Time > limit) { Finish(mode == GameMode.Infection); return; }
             Direct(dt);
         }
 
@@ -697,7 +702,7 @@ namespace BeyondApe.Core
         private bool AllDead() { int n = 0; foreach (GamePlayer p in players.Values) if (p.status <= PlayerState.Dead && !p.beast) { if (p.status != PlayerState.Dead) return false; n++; } return n > 0; }
         private void Verdict()
         {
-            if (Over || Sandbox) return;
+            if (Over || Sandbox || Contest) return;
             if (Hunt && Beasts == 0) { Finish(true); return; }
             if (Active() == 0) { if (Hunt) After(4, () => { if (Active() == 0) Finish(false); }); else Finish(false); return; } // a hunt gives the last death a moment to be seen
             if (startCount > 1 && Active() > 1 && AllDead() && mode != GameMode.Infection) After(1.5f, () => { if (AllDead()) Finish(false); });
@@ -711,7 +716,7 @@ namespace BeyondApe.Core
             float k = 1 + Difficulty * 0.35f; var rows = new List<ResultRow>(); var tapes = new Dictionary<int, List<string>>();
             foreach (GamePlayer p in players.Values)
             {
-                bool esc = p.status == PlayerState.Escaped || win && mode == GameMode.Infection && !p.beast && p.status <= PlayerState.Held; tapes[p.pid] = p.tapes; if (Hunt) { rows.Add(HuntScore(p, win, esc)); continue; }
+                bool esc = p.status == PlayerState.Escaped || win && mode == GameMode.Infection && !p.beast && p.status <= PlayerState.Held; tapes[p.pid] = p.tapes; if (Contest) { rows.Add(ContestScore(p)); continue; } if (Hunt) { rows.Add(HuntScore(p, win, esc)); continue; }
                 rows.Add(new ResultRow
                 {
                     pid = p.pid, name = p.name, escaped = esc, shards = p.shards, rescues = p.rescues,

@@ -65,7 +65,7 @@ def lobby(o):
     for m in M['display']: g.put(Instance(o['plinth'], f'Plinth {m["slot"] + 1}', change={o['plinth'].root.get('BeyondApe.Plinth'): dict(slot=m['slot'])}, **at(L, m)))
     g = r.node('Portals')
     for m in M['portal']: g.put(Instance(o['portal', MAPS.index(m['map'])], **at(L, m)))
-    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['den'], **at(L, M['den'][0]))); r.put(Instance(o['gate'], pos=L.pos((12.15, 0, 5.72)), rot=tuple(yaw(-np.pi / 2)))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
+    r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['den'], **at(L, M['den'][0]))); r.put(Instance(o['gate'], pos=L.pos((12.15, 0, 5.72)), rot=tuple(yaw(-np.pi / 2)))); r.put(Instance(o['partygate'], pos=(16.12, 0, 58.03), rot=tuple(euler(0, 180, 0)))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
     for m in M['egg']: n = g.node(m['id'].title(), **at(L, m)); s = EGGS[m['id']]; n.comp('Secret', id=m['id'], says=s[1], sound=s[0], flash=(1, .8, .3, 1), spot=spot(n, (0, 0, 0), .36))
     for i, m in enumerate(M['orb']): n = g.node(f'Orb {i + 1}', **at(L, m)); b = solid(n, 'Crystal', PF.A.mesh['shard']['body', 0], PF.A.m['orb'], scale=2.6, shadow=0); n.comp('Secret', id=f'orb{i}', says='', sound='secret', flash=(.3, 1, .8, 1), floats=b, spot=spot(n, (0, 0, 0), .42))
     g = r.node('Night Market'); wall = lambda m, d=.012: dict(pos=tuple(np.array(L.pos(m['pos'])) + qrot(euler(*eul(0, np.degrees(m['yaw']))), (0, 0, -d))), rot=tuple(euler(*eul(0, np.degrees(m['yaw'])))))
@@ -82,6 +82,9 @@ def sandbox(o):
     g = r.node('Machines'); g.put(Instance(o['press'], **at(L, M['press'][0]))); g.put(Instance(o['cannon'], **at(L, M['cannon'][0]))); g.put(Instance(o['home'], **at(L, M['home'][0]))); c = o['launchpad'].root.get('BeyondApe.LaunchPad')
     for i, m in enumerate(M['pad']): g.put(Instance(o['launchpad'], f'Launch Pad {i + 1}', change={c: dict(index=i)}, **at(L, m)))
     q = euler(*eul(0, np.degrees(M['climb'][0]['yaw']))); r.children[[c.name for c in r.children].index('Boards')].put(Instance(File.all[f'{UI.FOLDER}/Climb Board.prefab'], pos=tuple(np.array(L.pos(M['climb'][0]['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
+    s = r.put(PF.partystage()); k = s.node('Scoreboards')          # they hang where the Test Floor and the Range have their buttons on other days
+    for i in (0, 3): m = M['board'][i]; q = euler(*eul(0, np.degrees(m['yaw']))); k.put(Instance(File.all[f'{UI.FOLDER}/Contest Board.prefab'], f"{'Range' if i else 'Test Floor'} Scoreboard", pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q)))
+    s.comp('ContestStage', boards=[r.children[[c.name for c in r.children].index('Boards')]], scores=[k], **s.stage)
     g = r.node('Playground'); g.put(PF.climb([tuple(L.pos(m['pos'])) for m in sorted(M['ring'], key=lambda m: m['slot'])])); g.put(Instance(o['bell'], **at(L, M['bell'][0]))); g.put(Instance(o['keglight']))
     w, f = M['wind'][0], M['falls'][0]; n = PF.windshaft([(m['pos'][1] - w['pos'][1], k) for m, k in zip(M['fan'], (1, .98))]); n.pos = tuple(L.pos(w['pos'])); g.put(n); n = PF.waterfall(f['w'], f['h'] + .05); a = at(L, f); n.pos, n.rot = a['pos'], a['rot']; g.put(n); d = o['goldduck'].root.get('BeyondApe.GoldDuck')
     for m in M['goldduck']: g.put(Instance(o['goldduck'], f"Golden Duck {m['slot'] + 1}", change={d: dict(index=m['slot'])}, **at(L, m)))

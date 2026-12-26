@@ -3,7 +3,7 @@ import json, sys
 from ub import *
 from levels import LEVELS, Lvl, screen, shader, tex3
 from uikit import Ui
-import arms as AR, audio as AU, characters as CH, machines as MC, mining as MN, pieces as PC, toys as TY, ui as UI
+import arms as AR, audio as AU, characters as CH, contest as CT, machines as MC, mining as MN, pieces as PC, toys as TY, ui as UI
 import textures as X
 P = BASE + '/Prefabs'; M = BASE + '/Art/Materials'
 WORLD, CLEAR, BODY, LOADING, FRONT = 6, 7, 8, 10, 5
@@ -24,7 +24,7 @@ class Art:
             lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
-        s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build(); s.mn, s.mm = MN.build(); s.ty, s.tm = TY.build()
+        s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build(); s.mn, s.mm = MN.build(); s.ty, s.tm = TY.build(); s.cn, s.cm = CT.build()
 A = None
 def solid(parent, name, mesh, mat, pos=(0, 0, 0), rot=None, scale=1, shadow=1, layer=None, order=0):
     """An ordinary mesh object."""
@@ -360,6 +360,15 @@ def gate():
     k = r.node('Button', pos=(0, .38, -1.10)); cap = solid(k, 'Cap', m['cap'], q['button']); parts.append(cap); u = Instance(File.all[f'{UI.FOLDER}/Sand Gate Screen.prefab'], parent=r, pos=(0, 2.06, -.905)); si = [r.node(f'Beacon {i + 1}', pos=(x, 3.84, -.50)) for i, x in enumerate((-1.0, 1.0))]; [solid(n, 'Dome', m['siren'], q['amber'], shadow=0) for n in si]; sp = spot(k, (0, .09, 0), .23, 'Press for the sandbox')
     r.gate = dict(spot=sp, cap=cap, glow=lamp(k, 'Glow', (0, .30, -.12), (1, .12, .05), 2.4, 2.2), beacons=si); u.set(File.all[f'{UI.FOLDER}/Sand Gate Screen.prefab'].root.get('BeyondApe.SandGate'), **r.gate); lamp(r, 'Sign Light', (0, 3.0, -1.7), (1, .62, .25), 5.5, 3.2); shadow(r, 'Floor Shadow', 0, (0, .012, -.75), 'deskshadow', (3.3, 1, 1.9)); lit(r, (0, 1.2, -1.8), renderers=[p.r for p in parts]); return r
 
+def partygate():
+    """In the Canopy, right where people arrive: the machine the party games start from."""
+    m, q = A.cn, A.cm; r = Node('Party Games Machine'); b = r.node('Body', layer=WORLD); parts = [solid(b, 'Cabinet', m['body'], MC.Q['red']), solid(b, 'Pillars', m['pillars'], q['cream']), solid(b, 'Trim', m['trim'], q['trim'])]; box(b, (0, 1.66, -.24), (2.78, 3.32, .50), 4); solid(r, 'Sign', A.sh['wall'], q['sign'], (0, 3.06, -.468), scale=(2.10, .35, 1), shadow=0); B = [solid(r, f'Bulbs {i + 1}', m['bulbs', i], q['bulb'], shadow=0) for i in (0, 1)]
+    u = r.put(Instance(File.all[f'{UI.FOLDER}/Contest Gate Screen.prefab'], pos=(0, 1.525, -.432))); u.set(File.all[f'{UI.FOLDER}/Contest Gate Screen.prefab'].root.get('BeyondApe.ContestGate'), bulbs=[x.r for x in B]); lamp(r, 'Glow', (0, 2.2, -1.3), (1, .55, .24), 4.2, 2.4); shadow(r, 'Floor Shadow', 0, (0, .012, -.45), 'deskshadow', (3.3, 1, 1.3)); lit(r, (0, 1.3, -1.3), gain=1.15, lift=.05, renderers=[p.r for p in parts]); return r
+def partystage():
+    """In the Proving Ground: what only shows itself while a party game is on."""
+    m, q = A.cn, A.cm; r = Node('Party Games'); l = solid(r, 'Lava', m['lava'], q['lava'], (30, -.25, 22), shadow=0); heat = lamp(r, 'Lava Light', (30, 1.4, 22), (1, .36, .08), 19, 7); k = solid(r, 'Lit Ring', m['ring'], q['ring'], (30, 0, 22), shadow=0)
+    b = r.node('Potato', pos=(30, 1, 22)); P = [solid(b, 'Skin', m['potato'], q['potato']), solid(b, 'Straps', m['strap'], MC.Q['dark']), solid(b, 'Fuse', m['fuse'], MC.Q['grey'])]; solid(b, 'Dial', m['dial'], MC.Q['button'], shadow=0); s = solid(b, 'Spark', m['spark'], q['spark'], m['tip'], shadow=0); f = lamp(b, 'Fuse Light', (0, .26, 0), (1, .62, .22), 2.6, 2.2); lit(b, (0, .1, -.1), every=.2, renderers=[p.r for p in P])
+    r.stage = dict(lava=l, lavaSheet=l.r, heat=heat, bomb=b, spark=s, fuse=f, ring=k.r); return r
 # ================================================================================================ the player's rig
 # ================================================================================================ the Night Market and the mine
 def screen_on(r, name, pos, y=0, foot=None):
@@ -443,7 +452,7 @@ def build():
     mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for k, r in dummies().items(): o[f'dummy_{k}'] = save('Props/' + r.name, r)
     for m in ('yellow', 'pipes', 'baths', 'sanctuary'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
-    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', orenode), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home), ('goldduck', goldduck), ('bell', bell), ('keglight', keglight))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
+    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o['partygate'] = save('Lobby/Party Games Machine', partygate()); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', orenode), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home), ('goldduck', goldduck), ('bell', bell), ('keglight', keglight))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', i] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))
     return o
 if __name__ == '__main__': r = build(); print(len(r), 'prefabs;', len(written), 'files')
