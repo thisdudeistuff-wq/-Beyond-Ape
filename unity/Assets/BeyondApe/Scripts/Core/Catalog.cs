@@ -39,7 +39,7 @@ namespace BeyondApe.Core
     }
 
     /// <summary>What kind of round is being played. In a hunt some of the players are the monsters; in a party game nobody is.</summary>
-    public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter, Sandbox, /* the party games */ SimonSays, RedLight, Lava, HotPotato }
+    public enum GameMode : byte { Expedition, OnePlayer, TwoPlayers, Infection, Shapeshifter, Sandbox, /* the party games */ SimonSays, RedLight, Lava, HotPotato, /* a lobby of its own, where those are voted on */ PartyRoom }
 
     /// <summary>The three monsters a player can be. The ape is still in there somewhere.</summary>
     public enum BeastKind : byte { Howler, Skulk }
@@ -89,14 +89,22 @@ namespace BeyondApe.Core
         public static readonly MapInfo Ground = new MapInfo("The Proving Ground", "Bring in anything. Break it. Do it again.", "Whatever you like", "Sandbox", 0);
         /// <summary>The big one, indoors and out. It was made for Be the Monster and is only ever played there.</summary>
         public static readonly MapInfo Park = new MapInfo("The Sanctuary", "They were safe here once. Slam the doors, cut the lights, and listen to the trees.", "You", "Sanctuary", 0);
+        /// <summary>The other lobby: people meet there to vote for a party game, and come back to it afterwards.</summary>
+        public static readonly MapInfo Hall = new MapInfo("The Party Room", "Somebody booked it for a birthday. Nobody ever came to clear it away.", "Simon", "PartyRoom", 0);
         /// <summary>Where a hunt can be, the one that was made for it first.</summary>
         public static readonly MapId[] Hunts = { MapId.Sanctuary, MapId.Yellow, MapId.Pipes, MapId.Baths };
         /// <summary>Any place a round can be in.</summary>
-        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : m == MapId.Sanctuary ? Park : Ground;
+        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : m == MapId.Sanctuary ? Park : m == MapId.Party ? Hall : Ground;
         /// <summary>Does this kind of round go with this place? Nobody explores the Sanctuary, and the sandbox is only a sandbox.</summary>
-        public static bool Fits(GameMode g, MapId m) => g == GameMode.Sandbox || Party(g) ? m == MapId.Sandbox : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
+        public static bool Fits(GameMode g, MapId m) => g == GameMode.PartyRoom ? m == MapId.Party : g == GameMode.Sandbox || Party(g) ? m == MapId.Sandbox : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
         /// <summary>One of the party games: played for fun in the Proving Ground, with a winner at the end.</summary>
         public static bool Party(GameMode g) => g >= GameMode.SimonSays && g <= GameMode.HotPotato;
+        /// <summary>The two kinds of lobby, where nothing is being played yet: the Canopy, and the Party Room.</summary>
+        public static bool Resting(GameMode g) => g == GameMode.Expedition || g == GameMode.PartyRoom;
+        /// <summary>The kind of lobby people go back to when a round of this kind is over.</summary>
+        public static GameMode Home(GameMode g) => Party(g) || g == GameMode.PartyRoom ? GameMode.PartyRoom : GameMode.Expedition;
+        public static string HomeScene(GameMode g) => Home(g) == GameMode.PartyRoom ? Hall.scene : LobbyScene;
+        public static bool IsHome(string scene) => scene == LobbyScene || scene == Hall.scene;
         /// <summary>Be the Monster, in one of its four kinds.</summary>
         public static bool Hunting(GameMode g) => g >= GameMode.OnePlayer && g <= GameMode.Shapeshifter;
         public static readonly GameMode[] PartyGames = { GameMode.SimonSays, GameMode.RedLight, GameMode.Lava, GameMode.HotPotato };
@@ -113,6 +121,7 @@ namespace BeyondApe.Core
             new ModeInfo("Red Light, Green Light", "Go when her back is turned. Stop before she looks.", 4, 0, 8, "On green, swing to the far line and back", "On red, do not move at all", "Get caught three times and she takes you"),
             new ModeInfo("The Floor Is Lava", "Climb. It gets higher every time.", 6, 0, 6, "Get off the floor before it rises", "Come down to the ring in between", "In the end only the tower is left"),
             new ModeInfo("Hot Potato", "It is ticking. Give it to somebody else.", 6, 0, 6, "Touch somebody to pass it on", "It cannot come straight back", "Do not be holding it when it goes off"),
+            new ModeInfo("Party Room", "Everybody votes. Then everybody plays.", 0, 0, 0),
         };
         /// <summary>One for each BeastKind, in the same order.</summary>
         public static readonly BeastInfo[] Beasts =

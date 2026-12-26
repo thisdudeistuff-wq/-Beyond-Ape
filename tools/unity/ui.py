@@ -211,7 +211,7 @@ def wrist():
             with u.inside(b.node): S.set(**{k + 'Picture': u.picture(pic, x + 10, y + 6, 100, 100), k: u.text(l, x + 124, y + 40, 32, kind='Head', max=hw - 140, fit=.55, name='Name')}); u.text(l, x + 124, y + 80, 24, DIM)
         y += 124; b = u.box(X, y, W, 96, CARD, 12, LINE, name='Monsters And Clothes'); B, K = [], []
         with u.inside(b.node):
-            for i in range(3): x = X + 34 + i * (W / 3 - 6); K.append(u.icon('lock', x, y + 32, 26, FAINT, f'Mark {i + 1}')); B.append(u.text('The Howler', x + 24, y + 32, 27, max=W / 3 - 60, fit=.7, name=f'Monster {i + 1}'))
+            for i in range(2): x = X + 34 + i * (W / 2 - 6); K.append(u.icon('lock', x, y + 32, 26, FAINT, f'Mark {i + 1}')); B.append(u.text('The Howler', x + 24, y + 32, 27, max=W / 2 - 60, fit=.7, name=f'Monster {i + 1}'))
             S.set(wears=u.text('Wearing nothing but fur', X + 22, y + 72, 25, DIM, max=W - 40, fit=.7, name='Clothes'))
         y += 108
         for i, l in enumerate(('Expeditions', 'Escapes', 'Rescues', 'Lumps mined')):
@@ -382,12 +382,41 @@ def sand_gate():
 
 PARTY = [('hands', 'Simon Says', 'Do it only when Simon says so.', 'c8b45a'), ('light', 'Red Light, Green Light', 'Run on green. Be a statue on red.', '6fc27a'), ('lava', 'The Floor Is Lava', 'Climb before it comes up.', 'ff8a3a'), ('potato', 'Hot Potato', 'Pass it on before it goes off.', 'e06a5a')]
 def contest_gate():
-    """The screen of the Party Games machine: four games, one press each."""
-    u = Ui('Contest Gate Screen', (1180, 960), 2.30, 'ContestGate', bg='15100c'); X, W = 40, u.w - 80; line = u.text('Pick a game', X, 58, 56, kind='Head', max=W * .6, name='Line'); a = u.button('Surprise me', X + W - 320, 22, 320, 76, size=34, icon='die'); G = []; w, h = (W - 20) / 2, 306
-    for i, (ic, t, s, c) in enumerate(PARTY):
-        x, y = X + i % 2 * (w + 20), 124 + i // 2 * (h + 20); b = u.button('', x, y, w, h, 'plain', 40, name=t, r=20); G.append(b)
-        with u.inside(b.node): u.box(x + 18, y + 20, 10, h - 40, c, 5, name='Colour'); u.icon(ic, x + 104, y + 92, 112, c, 'Picture'); u.wrap(t, x + 184, y + 66, w - 204, 46, TEXT, 52, 'Head', lines=2, name='Title'); u.wrap(s, x + 48, y + 206, w - 70, 32, DIM, 40, 'Label', lines=2, name='What')
-    j = u.button('Join a game that is starting: Simon Says', X, 786, W, 84, 'main', 34, icon='people', name='Join', active=False); n = u.text('Empty places are filled, so you can always play.', u.w / 2, 916, 30, DIM, align='center', max=W, name='Note'); u.script.set(games=G, any=a, join=j, line=line, note=n); return u
+    """The screen of the Party Games machine in the Canopy: what there is to play, and then the question whether you want to go there."""
+    u = Ui('Contest Gate Screen', (1180, 960), 2.30, 'ContestGate', bg='15100c'); X, W = 40, u.w - 80; w = (W - 60) / 4
+    with u.group('Front') as f:
+        u.text('Four games. One Party Room.', u.w / 2, 82, 66, kind='Head', align='center', max=W, name='Heading'); u.text('Everyone votes on what to play.', u.w / 2, 158, 38, DIM, align='center', max=W, name='Line')
+        for i, (ic, t, s, c) in enumerate(PARTY):
+            x = X + i * (w + 20); b = u.box(x, 214, w, 420, CARD, 20, LINE, name=t)
+            with u.inside(b.node): u.box(x + 14, 228, w - 28, 10, c, 5, name='Colour'); u.icon(ic, x + w / 2, 352, 150, c, 'Picture'); u.wrap(t, x + w / 2, 496, w - 28, 40, TEXT, 50, 'Head', 'center', 2, name='Title')
+        play = u.button('Go to the Party Games', X, 676, W, 150, 'main', 62, icon='door', name='Play')
+    with u.group('Question', active=False) as q:
+        u.icon('people', u.w / 2, 150, 150, ACCENT, 'Picture'); u.wrap('Do you want to go to the Party Games?', u.w / 2, 290, W, 82, TEXT, 100, 'Head', 'center', 2, name='Question'); yes = u.button('Yes, let\u2019s go', X, 500, W, 180, 'main', 66, sub='You open a new Party Room', name='Yes'); no = u.button('Not now', X, 706, W, 120, size=46, name='Not now')
+    n = u.text('It is a lobby of its own. Friends can join you there with its code.', u.w / 2, 892, 32, DIM, align='center', max=W, fit=.7, name='Note'); u.script.set(front=f, question=q, play=play, yes=yes, no=no, note=n); return u
+def contest_stand():
+    """The screen of one machine in the Party Room: a game, how it goes, and who wants it."""
+    u = Ui('Contest Stand Screen', (1180, 960), 2.30, 'ContestStand', bg='15100c'); X, W = 40, u.w - 80; ic, t, s, c = PARTY[0]; pic = u.icon(ic, X + 118, 154, 220, c, 'Picture'); ti = u.text(t, X + 262, 116, 92, TEXT, 'Head', max=W - 262, fit=.6, name='Title'); st = u.box(X, 286, W, 10, c, 5, name='Colour'); li = u.text(s, X + 262, 214, 46, DIM, max=W - 262, fit=.7, name='Line'); R = []
+    for i in range(3): u.icon('dot', X + 18, 346 + i * 106, 30, ACCENT, f'Point {i + 1}'); R.append(u.wrap('Do it only when Simon says so.', X + 50, 346 + i * 106, 760, 41, TEXT, 46, 'Label', lines=2, name=f'Rule {i + 1}'))
+    b = u.box(X + W - 270, 330, 270, 276, CARD, 20, LINE, name='Tally')
+    with u.inside(b.node): n = u.text('0', X + W - 135, 440, 170, DIM, 'Head', 'center', max=250, name='Count'); v = u.text('votes', X + W - 135, 564, 40, DIM, align='center', max=250, name='Votes')
+    V = []; g = W / 12
+    for k in range(12):
+        ring = u.icon('dot', X + g * (k + .5), 676, 74, TEXT, f'Voter {k + 1}'); ring.node.active = False
+        with u.inside(ring.node): V.append(u.icon('dot', X + g * (k + .5), 676, 60, '6b5038', 'Fur'))
+    vote_ = u.button('Vote for this', X, 742, W, 176, 'main', 72, name='Vote'); u.script.set(pictures=[PC.icon('icon_' + q[0]) for q in PARTY], colors=[rgba(q[3]) for q in PARTY], picture=pic, stripe=st, title=ti, line=li, count=n, votes=v, rules=R, vote=vote_, voters=V); return u
+def hall_board():
+    """The big board over the stage of the Party Room."""
+    u = Ui('Hall Board', (1800, 950), 5.4, 'HallBoard', bg='15100c'); X, W = 48, u.w - 96; t = u.text('What do we play?', X, 88, 104, ACCENT, 'Head', max=W * .8, name='Title'); c = u.text('30', X + W, 92, 132, ACCENT, 'Head', 'right', max=W * .18, name='Clock'); now = u.text('Press the button on one of the four machines. The first vote starts the clock.', X, 184, 46, max=W, fit=.7, name='Now'); L = []; w = (W - 24) / 2
+    for i, (ic, n, s, col) in enumerate(PARTY):
+        x, y = X + i % 2 * (w + 24), 236 + i // 2 * 172; b = u.box(x, y, w, 156, CARD, 18, name=n)
+        with u.inside(b.node): u.icon(ic, x + 84, y + 78, 112, col, 'Picture'); d = dict(back=b, name=u.text(n, x + 162, y + 56, 54, TEXT, 'Head', max=w - 300, fit=.6, name='Name'), votes=u.text('2', x + w - 32, y + 58, 72, ACCENT, 'Head', 'right', max=110, name='Votes')); k = u.box(x + 162, y + 112, w - 194, 20, OFF, 10, name='Rail'); d['bar'] = u.part(k.node, col, 10, .5)
+        L.append(d)
+    u.text('How hard?', X, 634, 46, DIM, name='How hard'); lw = (W - 280 - 32) / 3; V = [u.button(l, X + 280 + i * (lw + 16), 588, lw, 126, size=48, sub=s, name=l) for i, (l, s) in enumerate((('Uneasy', 'Gentle'), ('Dreadful', 'As it should be'), ('Nightmare', 'You asked for it')))]
+    u.box(X, 746, W, 4, '3a3424', 2, name='Rule'); q = u.wrap('This Party Room\u2019s code is APE123. Anyone can join.', X, 806, W, 54, TEXT, 62, 'Label', lines=1, name='Code'); u.text('Other codes go into the computer by the coats.', X, 886, 38, DIM, max=W, name='Where'); u.script.set(title=t, now=now, clock=c, code=q, lines=L, levels=V); return u
+def way_home():
+    """Beside the way out of the Party Room."""
+    u = Ui('Way Home Screen', (900, 620), 1.55, 'WayHome', bg='0e1510'); X, W = 40, u.w - 80; t = u.text('Back to the Canopy', u.w / 2, 96, 72, kind='Head', align='center', max=W, fit=.7, name='Title'); n = u.wrap('The horror maps, the shop and the mine are there.', u.w / 2, 190, W, 38, DIM, 46, 'Label', 'center', 2, name='Note')
+    a = u.button('Leave the Party Room', X, 330, W, 220, 'main', 56, icon='door', name='Leave'); y = u.button('Yes, leave', X, 300, W, 140, 'danger', 52, name='Yes', active=False); k = u.button('Stay here', X, 460, W, 110, size=46, name='Stay', active=False); u.script.set(leave=a, yes=y, no=k, title=t, note=n); return u
 def contest_board():
     """The scoreboard of a party game."""
     u = Ui('Contest Board', (1560, 936), 2.6, 'ContestBoard', press=False); X, W = 44, u.w - 88; t = u.text('Simon Says  3 of 18', X, 66, 68, ACCENT, 'Head', max=W * .8, name='Title'); c = u.text('4', X + W, 66, 84, TEXT, 'Head', 'right', max=W * .18, name='Clock'); now = u.text('Simon says: hands up', X, 146, 50, max=W, fit=.7, name='Now'); u.box(X, 192, W, 4, '3a3424', 2, name='Rule'); L = []; w = (W - 24) / 2
@@ -397,7 +426,7 @@ def contest_board():
         L.append(d)
     r = u.wrap('Do it only when Simon says so. If he does not say it, do nothing.', X, 836, W, 32, DIM, 42, 'Label', lines=2, name='Rules'); u.script.set(title=t, now=now, clock=c, rules=r, lines=L); return u
 
-SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, ContestGate=contest_gate, ContestBoard=contest_board, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
+SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, ContestGate=contest_gate, ContestStand=contest_stand, HallBoard=hall_board, WayHome=way_home, ContestBoard=contest_board, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
 def build():
     out = {}
     for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()

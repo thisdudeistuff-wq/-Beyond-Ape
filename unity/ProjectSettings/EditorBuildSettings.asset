@@ -26,6 +26,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/BeyondApe/Scenes/Sanctuary.unity
     guid: d13acc882e0fc55dfef3b2164f3d3b9a
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/PartyRoom.unity
+    guid: 994cb8245fc10dfb77abf997e8c0606b
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e3aee76b9372917449aef639e2f74814, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 87b413c5a910b15498a98200731b1754, type: 2}

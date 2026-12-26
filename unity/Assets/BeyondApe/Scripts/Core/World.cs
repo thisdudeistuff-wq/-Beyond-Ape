@@ -10,8 +10,8 @@ namespace BeyondApe.Core
         Default = 0, Carpet = 1, Wallpaper = 2, Concrete = 3, Metal = 4, Tile = 5, Wood = 6, Water = 7, Wet = 8, Climb = 9, Bouncy = 10, Fabric = 11, Glass = 12, Foliage = 13,
     }
 
-    /// <summary>The three maps of the vote, the one that is only there to try things out in, and the one that was made for Be the Monster.</summary>
-    public enum MapId : byte { Yellow = 0, Pipes = 1, Baths = 2, Sandbox = 3, Sanctuary = 4 }
+    /// <summary>The three maps of the vote, the one that is only there to try things out in, the one that was made for Be the Monster, and the room where the party games are voted on.</summary>
+    public enum MapId : byte { Yellow = 0, Pipes = 1, Baths = 2, Sandbox = 3, Sanctuary = 4, Party = 5 }
 
     /// <summary>How hard everything is pulled down. The same everywhere, except in the sandbox, where there is a switch for it.</summary>
     public static class Weight

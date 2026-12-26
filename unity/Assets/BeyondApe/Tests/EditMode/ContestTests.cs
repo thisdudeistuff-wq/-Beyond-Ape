@@ -10,6 +10,23 @@ namespace BeyondApe.Tests
     /// <summary>The party games, played from start to finish in the real rooms: by apes nobody controls, and by one player who does exactly as the test says.</summary>
     public sealed class ContestTests
     {
+        // ================================================================================================ the Party Room
+        [Test] public void PartyGamesComeFromThePartyRoomAndGoBackThere()
+        {
+            foreach (GameMode g in Catalog.PartyGames) { Assert.AreEqual(GameMode.PartyRoom, Catalog.Home(g), g.ToString()); Assert.AreEqual("PartyRoom", Catalog.HomeScene(g)); Assert.IsTrue(Catalog.Fits(g, MapId.Sandbox)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); Assert.IsFalse(Catalog.Resting(g)); }
+            foreach (GameMode g in new[] { GameMode.Expedition, GameMode.Sandbox, GameMode.OnePlayer }) { Assert.AreEqual(GameMode.Expedition, Catalog.Home(g), g.ToString()); Assert.AreEqual(Catalog.LobbyScene, Catalog.HomeScene(g)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); }
+            Assert.AreEqual(GameMode.PartyRoom, Catalog.Home(GameMode.PartyRoom)); Assert.IsTrue(Catalog.Fits(GameMode.PartyRoom, MapId.Party)); Assert.IsFalse(Catalog.Fits(GameMode.PartyRoom, MapId.Sandbox)); Assert.IsFalse(Catalog.Party(GameMode.PartyRoom), "standing in the Party Room is not playing"); Assert.IsTrue(Catalog.IsHome("PartyRoom") && Catalog.IsHome(Catalog.LobbyScene) && !Catalog.IsHome("Sandbox")); Assert.AreEqual("PartyRoom", Catalog.Place(MapId.Party).scene);
+        }
+        [Test] public void FourGamesCanBeVotedOn()
+        {
+            var t = new int[Catalog.PartyGames.Length]; Assert.AreEqual(5, Ballot.Count(new byte[] { 4, 4, 1, 2, 4, 0, 5 }, t)); Verdict v = Ballot.Decide(t, new Rng(3)); Assert.AreEqual(3, v.choice); Assert.AreEqual(3, v.votes); Assert.AreEqual(GameMode.HotPotato, Catalog.PartyGames[v.choice]);
+            Ballot.Count(new byte[] { 1, 3 }, t); bool a = false, b = false; for (int k = 1; k < 60; k++) { int c = Ballot.Decide(t, new Rng(k)).choice; Assert.IsTrue(c == 0 || c == 2); a |= c == 0; b |= c == 2; } Assert.IsTrue(a && b, "luck settles a tie, either way"); StringAssert.Contains("game", Ballot.Why(0, 0, false, "game"));
+        }
+        [Test] public void EveryApeStandsWellInThePartyRoom()
+        {
+            TestLevel l = TestLevels.Open(MapId.Party); Marker[] m = l.markers.Where(x => x.kind == "spawn").ToArray(); Assert.GreaterOrEqual(m.Length, Catalog.MaxPlayers); foreach (Marker s in m) { Assert.IsTrue(l.world.Sweep(s.pos + Vector3.up * 0.8f, 0, Vector3.down, 0.2f, out SweepHit h), "ground under " + s.pos); Assert.Greater(h.normal.y, 0.9f); Assert.IsFalse(l.world.Overlap(s.pos + Vector3.up * 0.75f, 0.3f, out _, out _), "room for a head at " + s.pos); }
+            for (int i = 0; i < m.Length; i++) for (int k = 0; k < i; k++) Assert.Greater(Vector3.Distance(m[i].pos, m[k].pos), 1.0f); foreach (string k in new[] { "voteboard", "leaderboard", "computer", "wayhome", "radio" }) Assert.AreEqual(1, l.markers.Count(x => x.kind == k), k); Assert.AreEqual(4, l.markers.Count(x => x.kind == "gamestand"));
+        }
         private sealed class Host : IGameHost
         {
             public readonly List<(Fx k, int n, int zone, int about)> cues = new List<(Fx, int, int, int)>(); public readonly List<(int pid, Vector3 head)> placed = new List<(int, Vector3)>(); public readonly List<int> died = new List<int>(), torn = new List<int>(), held = new List<int>(); public Action<int, Vector3, float> put; public ContestNews news; public int told; public bool win; public List<ResultRow> rows; public Objective goal;

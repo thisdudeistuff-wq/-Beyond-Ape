@@ -35,6 +35,6 @@ namespace BeyondApe.Core
         /// Two friends who type the same code at the same moment each open a lobby. Should the one who is alone in theirs go over to the other one?
         /// The fuller lobby stays. Of two empty ones the lower owner's stays, so that they never swap places.
         /// </summary>
-        public bool Draws(string me) => owner != me && count < Catalog.MaxPlayers && (count > 1 || mode != GameMode.Expedition || string.CompareOrdinal(owner, me) < 0);
+        public bool Draws(string me) => owner != me && count < Catalog.MaxPlayers && (count > 1 || !Catalog.Resting(mode) || string.CompareOrdinal(owner, me) < 0);
     }
 }

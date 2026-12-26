@@ -146,11 +146,9 @@ MonoBehaviour:
   beasts:
   - {fileID: 2270707895563520213}
   - {fileID: 4345722405275169397}
-  - {fileID: 3561874093285585862}
   beastMarks:
   - {fileID: 1282899226451331900}
   - {fileID: 4207925084952854049}
-  - {fileID: 1951691544866887220}
   gear:
   - {fileID: 21300000, guid: 0f6a450cae84879cd2cfd404369183bf, type: 3}
   - {fileID: 21300000, guid: 60f19e75b3c123ab4c72abbd0d2f32c5, type: 3}
@@ -3438,8 +3436,6 @@ RectTransform:
   - {fileID: 4227206974034867915}
   - {fileID: 1675461614691139276}
   - {fileID: 1572476253786689500}
-  - {fileID: 1353057617509582167}
-  - {fileID: 3530542785972083445}
   - {fileID: 1596061042418015207}
   m_Father: {fileID: 4505413390955880166}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -3636,7 +3632,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 58, y: -11.75}
-  m_SizeDelta: {x: 292, y: 40.5}
+  m_SizeDelta: {x: 468, y: 40.5}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &3996767981967190700
 CanvasRenderer:
@@ -3712,7 +3708,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 366.1333, y: -18.13333}
+  m_AnchoredPosition: {x: 542.1334, y: -18.13333}
   m_SizeDelta: {x: 27.73333, y: 27.73333}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &4429067826337741770
@@ -3774,8 +3770,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 404, y: -11.75}
-  m_SizeDelta: {x: 292, y: 40.5}
+  m_AnchoredPosition: {x: 580, y: -11.75}
+  m_SizeDelta: {x: 468, y: 40.5}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &3530748671647969219
 CanvasRenderer:
@@ -3792,145 +3788,6 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1636125701556024585}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_text: The Howler
-  m_fontAsset: {fileID: 11400000, guid: 445a57c7c977d1daffabee63e07230f5, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: d21fefd6677aff833c959dc37349d66b, type: 2}
-  m_fontColor32:
-    serializedVersion: 2
-    rgba: 4292866035
-  m_fontColor: {r: 0.9529412, g: 0.9372549, b: 0.8745098, a: 1}
-  m_fontSize: 27
-  m_fontSizeBase: 27
-  m_enableAutoSizing: 1
-  m_fontSizeMin: 18.9
-  m_fontSizeMax: 27
-  m_HorizontalAlignment: 1
-  m_VerticalAlignment: 8192
-  m_characterSpacing: 0
-  m_TextWrappingMode: 0
-  m_overflowMode: 0
-  m_enableKerning: 1
-  m_isRichText: 0
-  m_RaycastTarget: 0
---- !u!1 &4306432390256146581
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1353057617509582167}
-  - component: {fileID: 1769718805383550774}
-  - component: {fileID: 1951691544866887220}
-  m_Layer: 5
-  m_Name: Mark 3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &1353057617509582167
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4306432390256146581}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 3752271249327505430}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 712.1334, y: -18.13333}
-  m_SizeDelta: {x: 27.73333, y: 27.73333}
-  m_Pivot: {x: 0, y: 1}
---- !u!222 &1769718805383550774
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4306432390256146581}
-  m_CullTransparentMesh: 1
---- !u!114 &1951691544866887220
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4306432390256146581}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  m_Sprite: {fileID: 1756438609, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
-  m_PreserveAspect: 1
-  m_Material: {fileID: 2100000, guid: cb9f771306428b815c068f9562a601c8, type: 2}
-  m_Color: {r: 0.2705882, g: 0.2666667, b: 0.227451, a: 1}
-  m_RaycastTarget: 0
---- !u!1 &1555485480170511466
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 3530542785972083445}
-  - component: {fileID: 3862851365279161899}
-  - component: {fileID: 3561874093285585862}
-  m_Layer: 5
-  m_Name: Monster 3
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &3530542785972083445
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1555485480170511466}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 3752271249327505430}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 750, y: -11.75}
-  m_SizeDelta: {x: 292, y: 40.5}
-  m_Pivot: {x: 0, y: 1}
---- !u!222 &3862851365279161899
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1555485480170511466}
-  m_CullTransparentMesh: 1
---- !u!114 &3561874093285585862
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1555485480170511466}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}

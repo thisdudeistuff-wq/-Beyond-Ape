@@ -63,3 +63,24 @@ def _(i):
     x = box(2.6); t = T(.62); horn = lambda f: filt(shape(saw(np.full(len(t), f)) + .8 * saw(np.full(len(t), f * 1.5)) + .5 * saw(np.full(len(t), f * 1.007)), 2.2), 140, 2600) * np.minimum(1, t / .02) * np.clip((.62 - t) / .08, 0, 1); put(x, horn(196), 0, .8); put(x, horn(196), .82, .9); return norm(fade(verb(x, 1.9, .28, 3200, 120), .002, .7), .92)
 @sfx('lava_burn')
 def _(i): d = 1.5; t = T(d); x = noise(d, 1400, 9500) * env(d, .006, 3.4) * (.6 + .4 * np.abs(slow(d, 34))) + .8 * noise(d, 200, 1500) * env(d, .004, 7); o = box(1.7); put(o, x, 0, 1); [put(o, blob(R.uniform(90, 200), .3), R.uniform(0, .5), .7) for _ in range(6)]; put(o, heel(64, 18, .35), 0, 1); return norm(fade(verb(o, .9, .16, 5200), .001, .4), .95)
+# ---- the music of the Party Room: a waltz on a fairground organ that has been playing by itself for years
+@loop('m_party', 38.4)
+def _(d):
+    n = int(d * SR + 1e-6); L, Q = np.zeros((n, 2)), d / 96; f = lambda m: 440 * 2 ** ((m - 69) / 12); lame = {74: 1.011, 81: .988, 69: 1.006, 65: .993}      # some pipes have gone out of tune
+    def add(x, at, g, p): k = (np.arange(len(x)) + int(at * SR)) % n; y = pan(x, p) * g; np.add.at(L, k, y)
+    def pipe(m, w, bright=1.):
+        t = T(w); h = f(m) * lame.get(m, 1) * (1 + .0045 * np.sin(TAU * 5.6 * t + m)); p = TAU * np.cumsum(h) / SR; e = np.minimum(1, t / .028) * np.minimum(1, (w - t) / .07); return (np.sin(p) + .42 * bright * np.sin(2 * p) + .20 * bright * np.sin(3 * p) + .07 * np.sin(4 * p)) * e + noise(w, 1200, 5200) * np.exp(-t * 42) * .16 + noise(w, f(m) * 1.6, f(m) * 3.4) * e * .035
+    # 32 bars: a tune in a minor key that tries to be a happy one, then the same an octave up with one hand missing
+    H = [(50, 57, 62, 65), (50, 57, 62, 65), (45, 57, 61, 64), (45, 57, 61, 64), (43, 58, 62, 67), (50, 57, 62, 65), (45, 55, 61, 64), (50, 57, 62, 65), (53, 57, 60, 65), (48, 58, 60, 64), (53, 57, 60, 65), (46, 58, 62, 65), (43, 58, 62, 67), (50, 57, 62, 65), (45, 55, 61, 64), (50, 57, 62, 65)]
+    M = [(0, 74, 2), (2, 77, 1), (3, 81, 2), (5, 77, 1), (6, 76, 2), (8, 73, 1), (9, 69, 3), (12, 79, 2), (14, 82, 1), (15, 81, 2), (17, 77, 1), (18, 76, 1), (19, 77, 1), (20, 73, 1), (21, 74, 3), (24, 81, 2), (26, 84, 1), (27, 82, 1), (28, 81, 1), (29, 79, 1), (30, 81, 2), (32, 77, 1), (33, 74, 3), (36, 82, 1), (37, 81, 1), (38, 79, 1), (39, 77, 2), (41, 74, 1), (42, 76, 1), (43, 73, 1), (44, 76, 1), (45, 74, 3)]
+    for r in (0, 1):
+        for b, c in enumerate(H):
+            at = (r * 48 + b * 3) * Q; add(pipe(c[0] - 12, Q * .95, .5), at, .62, -.1); add(np.sin(TAU * osc(52 + 60 * np.exp(-T(.3) * 34))) * env(.3, .002, 15), at, .42, 0)
+            for k in (1, 2):
+                for j, m in enumerate(c[1:]): add(pipe(m, Q * .46, .6), at + k * Q, .17, -.5 + j * .15)
+                add(noise(.10, 3500, 11000) * env(.10, .001, 48), at + k * Q, .10, .45)
+        for b, m, l in M:
+            if r and b in (15, 17, 39, 41): continue      # it forgets these
+            at = (r * 48 + b) * Q; add(pipe(m + 12 * r, l * Q * .93), at, .36 if r else .46, .25)
+            if r: add(modal(1.1, [f(m), f(m) * 2.76, f(m) * 5.4], [4.5, 9, 18], [1, .4, .15]), at, .22, .55)
+    x = np.stack([filt(L[:, k], 110, 6200) for k in (0, 1)], 1); w = 1 + .05 * wrapslow(d, .5)[:, None]; return norm(wrapverb(np.tanh(x * w * .9), 2.2, .30, 4200), .55)

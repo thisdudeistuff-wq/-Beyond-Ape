@@ -27,20 +27,20 @@ namespace BeyondApe
         private void Go()
         {
             RoomState r = Room; if (!r || !r.Me(out PlayerRow me)) return;
-            switch (r.Info.phase) { case Phase.Vote: Close(); App.Instance.vote.Open(); return; case Phase.Countdown: r.CancelRpc(); return; case Phase.Gather: if (r.Leader) { r.StartRpc(); Close(); } return; case Phase.Lobby: if (r.Leader) r.StartRpc(); else r.ReadyRpc(!me.ready); return; }
+            switch (r.Info.phase) { case Phase.Vote: if (r.Info.Hall) return; Close(); App.Instance.vote.Open(); return; case Phase.Countdown: r.CancelRpc(); return; case Phase.Gather: if (r.Leader) { r.StartRpc(); Close(); } return; case Phase.Lobby: if (r.Leader) r.StartRpc(); else r.ReadyRpc(!me.ready); return; }
         }
         /// <summary>The rest of my profile. The number is only for telling players apart; it opens nothing.</summary>
         private void You(Account d)
         {
             Put(ids, "Player " + Tag(d.id)); Put(amber, d.amber.ToString("N0")); Put(coins, d.coins.ToString("N0")); Put(pick, Wares.Picks[d.pick].name); Put(pack, $"{Wares.Packs[Bank.Bag].name}  \u00b7  {d.Load} of {Bank.Holds}"); pickPicture.sprite = gear[d.pick]; packPicture.sprite = gear[6 + Bank.Bag];
             Look l = Profile.Look; string on = ""; for (int i = 0; i < 4; i++) { Cosmetic c = Wares.Find(l[(Slot)i]); if (c != null) on += (on.Length > 0 ? ", " : "") + c.name; } Finish p = Wares.FindFinish(d.finish); if (p != null) on += (on.Length > 0 ? ", " : "") + p.name + " paint"; Put(wears, on.Length > 0 ? "Wearing " + on : "Wearing nothing but fur");
-            for (int i = 0; i < 3; i++) { bool has = Profile.Level >= Catalog.Beasts[i].level; Put(beasts[i], has ? Catalog.Beasts[i].The : $"{Catalog.Beasts[i].The}, level {Catalog.Beasts[i].level}"); beasts[i].color = has ? Palette.Text : Palette.Dim; beastMarks[i].sprite = has ? open : locked; beastMarks[i].color = has ? Palette.Good : Palette.Faint; }
+            for (int i = 0; i < beasts.Length && i < Catalog.Beasts.Length; i++) { bool has = Profile.Level >= Catalog.Beasts[i].level; Put(beasts[i], has ? Catalog.Beasts[i].The : $"{Catalog.Beasts[i].The}, level {Catalog.Beasts[i].level}"); beasts[i].color = has ? Palette.Text : Palette.Dim; beastMarks[i].sprite = has ? open : locked; beastMarks[i].color = has ? Palette.Good : Palette.Faint; }
         }
         private static string Tag(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h % 100000000).ToString("0000 0000"); }
         private void ShowGo(RoomState r)
         {
             r.Me(out PlayerRow me); Phase p = r.Info.phase; int n = 0; for (int i = 0; i < r.Count; i++) if (r.Row(i).ready) n++; ready.Usable = p != Phase.Countdown || r.Leader; ready.Chosen = p == Phase.Lobby && me.ready;
-            if (p == Phase.Gather) { ready.Usable = r.Leader && r.Info.count > 3; ready.Text = r.Leader ? r.Info.Party ? "Start the game" : "Start the hunt" : "Waiting"; ready.Sub = $"begins in {r.Info.count}"; return; } ready.Text = p == Phase.Vote ? "Vote now" : p == Phase.Countdown ? r.Leader ? "Call it off" : "Leaving" : r.Leader ? "Start a vote" : me.ready ? "Ready" : "I\u2019m ready"; ready.Sub = p == Phase.Vote ? $"{r.Info.count} seconds left" : p == Phase.Countdown ? $"in {r.Info.count}" : $"{n} of {r.Count} ready";
+            if (p == Phase.Gather) { ready.Usable = r.Leader && r.Info.count > 3; ready.Text = r.Leader ? r.Info.Party ? "Start the game" : "Start the hunt" : "Waiting"; ready.Sub = $"begins in {r.Info.count}"; return; } if (p == Phase.Vote && r.Info.Hall) { ready.Usable = false; ready.Text = "Vote at a machine"; ready.Sub = $"{r.Info.count} seconds left"; return; } ready.Text = p == Phase.Vote ? "Vote now" : p == Phase.Countdown ? r.Leader ? "Call it off" : "Leaving" : r.Leader ? "Start a vote" : me.ready ? "Ready" : "I\u2019m ready"; ready.Sub = p == Phase.Vote ? $"{r.Info.count} seconds left" : p == Phase.Countdown ? $"in {r.Info.count}" : $"{n} of {r.Count} ready";
         }
         public void Toggle() { if (IsOpen) Close(); else Open(); }
         public void Open() { PlayerRig p = PlayerRig.Instance; if (p.held) return; IsOpen = true; tab = 0; sure = false; opened = p.Head; people.Reset(); gameObject.SetActive(true); Place(true); Sound.Ui("ui_open", 0.8f); Dirty(); }

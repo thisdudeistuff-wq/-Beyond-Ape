@@ -20,4 +20,4 @@ def field(name, step=None, reach=4.):
     d = distance_transform_edt(~on, sampling=step); return struct.pack('<I3if3ff', 0x4f484345, *map(int, n), step, *map(float, lo), reach) + np.clip(np.round(d / reach * 255), 0, 255).astype('u1').transpose(2, 1, 0).tobytes()
 if __name__ == '__main__':
     import sys, time
-    for n in sys.argv[1:] or ('lobby', 'yellow', 'pipes', 'baths', 'sandbox', 'sanctuary'): t = time.time(); b = field(n); h = struct.unpack('<I3if3ff', b[:36]); print(n, h[1:], len(b) // 1000, 'kB', round(time.time() - t, 1), 's', round(np.mean(np.frombuffer(b, 'u1', offset=36) == 0), 3))
+    for n in sys.argv[1:] or ('lobby', 'yellow', 'pipes', 'baths', 'sandbox', 'sanctuary', 'party'): t = time.time(); b = field(n); h = struct.unpack('<I3if3ff', b[:36]); print(n, h[1:], len(b) // 1000, 'kB', round(time.time() - t, 1), 's', round(np.mean(np.frombuffer(b, 'u1', offset=36) == 0), 3))

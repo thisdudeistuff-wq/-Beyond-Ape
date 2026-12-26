@@ -32,7 +32,7 @@ namespace BeyondApe.Core
         }
         /// <summary>A vote starts by itself when more than half of the troop is ready.</summary>
         public static bool Enough(int ready, int here) => here > 0 && ready * 2 > here;
-        /// <summary>One line that says how the map was chosen.</summary>
-        public static string Why(int votes, int cast, bool tie) => cast == 0 ? "Nobody picked a map, so luck did." : tie ? $"A tie, {votes} {(votes == 1 ? "vote" : "votes")} each. Luck settled it." : cast == 1 ? "" : $"{votes} of {cast} votes.";
+        /// <summary>One line that says how the map or the game was chosen.</summary>
+        public static string Why(int votes, int cast, bool tie, string what = "map") => cast == 0 ? $"Nobody picked a {what}, so luck did." : tie ? $"A tie, {votes} {(votes == 1 ? "vote" : "votes")} each. Luck settled it." : cast == 1 ? "" : $"{votes} of {cast} votes.";
     }
 }

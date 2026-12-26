@@ -18,7 +18,7 @@ namespace BeyondApe.EditorTools
     public static class ProjectCheck
     {
         private const string Root = "Assets/BeyondApe";
-        private static readonly string[] Scenes = { "Boot", "Lobby", "YellowHalls", "Pipeworks", "DrownedBaths" };
+        private static readonly string[] Scenes = { "Boot", "Lobby", "YellowHalls", "Pipeworks", "DrownedBaths", "Sandbox", "Sanctuary", "PartyRoom" };
 
         [MenuItem("Beyond Ape/Check Project", priority = 40)]
         private static void FromMenu()

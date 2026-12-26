@@ -11,11 +11,12 @@ namespace BeyondApe
     {
         public Transform head;
         [Tooltip("It stands with its face to a wall, and takes much longer to turn round.")] public bool wall;
+        [Tooltip("A paper hat, for the birthday in the Party Room.")] public GameObject hat; public bool party;
         public static readonly List<Dummy> All = new List<Dummy>();
         private const float Near = 12, Neck = 118;
         private float unseen, wait; private Quaternion home; private int turned;
 
-        private void Awake() { home = head.localRotation; All.Add(this); wait = Random.Range(0.8f, 3f) * (wall ? 4 : 1); }
+        private void Awake() { if (hat) hat.SetActive(party); home = head.localRotation; All.Add(this); wait = Random.Range(0.8f, 3f) * (wall ? 4 : 1); }
         private void OnDestroy() => All.Remove(this);
         public bool Watched(Vector3 eye, Vector3 way) => Vector3.Dot(way, (head.position - eye).normalized) > 0.42f;
 

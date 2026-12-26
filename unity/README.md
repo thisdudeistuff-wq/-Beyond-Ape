@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 3.9". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 4.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -251,7 +251,14 @@ The door with the amber light leads home: whoever leads takes everyone along, an
 
 ### Party games
 
-The red **PARTY GAMES** machine stands in the lobby. Press a game, or **Surprise me**, and you are on your way. If you lead a lobby, everyone in it comes along. Friends in another lobby can join with the button on their own machine or with your code. The game starts 12 seconds after somebody arrives, or at once from the wrist menu. Empty places are filled, so it also works alone.
+The red **PARTY GAMES** machine stands in the lobby. Press its button and it asks: *Do you want to go to the Party Games?* Say yes and you travel to the **Party Room**, a separate place that is a lobby of its own.
+
+- **Voting.** Four machines stand by the stage, one for each game. Press **Vote for this** on the one you want. The first vote starts a 30 second clock on the big board, and it ends early once everybody has voted. You can change your mind, and you can also vote for how hard it should be. A tie is settled by chance.
+- **Codes.** The Party Room has a code of its own, shown on the board. The computer under **TYPE A CODE HERE** works like the one in the lobby: type a friend's code to join them, or a new one to open another Party Room. A Party Room's code also works on the computer in the normal lobby.
+- **Who comes along.** If you lead a lobby, everyone in it comes with you and it stays private if it was. If you are a guest you go alone, and the others can follow from the machine. If you are alone and somebody has a public Party Room open, you join them.
+- **After a game** everybody is back in the Party Room and can vote again. To go home, push the green door under **WAY OUT**.
+
+Empty places in a game are filled by computer apes, so it also works alone.
 
 | Game | How it goes |
 |---|---|
@@ -367,7 +374,7 @@ You should not need to change any of this. **Check Project** tells you if someth
 
 | Folder in `Assets/BeyondApe` | |
 |---|---|
-| `Scenes` | Boot, Lobby, YellowHalls, Pipeworks, DrownedBaths, Sandbox, Sanctuary |
+| `Scenes` | Boot, Lobby, YellowHalls, Pipeworks, DrownedBaths, Sandbox, Sanctuary, PartyRoom |
 | `Scripts/Core` | arm movement, monster thinking, puzzles and prices, with no scene code |
 | `Scripts/Runtime` | everything that lives in a scene: player, networking, voice, monsters, UI, sound |
 | `Scripts/Editor` | the Beyond Ape menu |

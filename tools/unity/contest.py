@@ -14,6 +14,7 @@ def lumpy(P): q = P / np.array((.150, .118, .118)); return P * (1 + .07 * np.sin
 def build():
     F = MeshFile(f'{BASE}/Art/Meshes/Contest.asset'); Q = MC.Q; Form = MC.Form; T = X.T; ref = lambda f, n: PC.flat(F, n, f.P, f.N, f.U, f.I); r = {}
     c = lambda n, m, tint, rough=0, metal=0, glow=(0, 0, 0): material(f'{BASE}/Art/Materials/Contest/{n}.mat', shader('Character'), m, dict(_RoughnessOffset=rough, _MetallicOffset=metal, _Rim=.1), dict(_BaseColor=(*tint, 1), _EmissionColor=(*glow, 1)))
+    glass = lambda n: material(f'{BASE}/Art/Materials/Signs/{X.pascal(n)}.mat', shader('Glow'), dict(_BaseMap=tex(f'{T}/Signs/{X.pascal(n)}.png')), dict(_Kind=0), {}, keywords=['_KIND_PLAIN']); coat = lambda n, k: c(n, tex3(T + '/Surfaces/PaintMetal'), k, -.12, .05)
     q = dict(cream=c('Cream Paint', tex3(T + '/Surfaces/PaintMetal'), (1.25, 1.02, .70), -.22, 0), trim=c('Bright Trim', tex3(T + '/Surfaces/PaintMetal'), (1.10, .74, .30), -.34, .85), bulb=c('Bulbs', {}, (.9, .6, .3), 0, 0, (3.4, 1.7, .55)), ring=c('Lit Ring', {}, (.8, .5, .1), 0, 0, (2.6, 1.25, .16)), potato=c('Potato', dict(_BaseMap=tex(PC.put(skin(), f'{T}/Props/Potato', wrap=0, aniso=2, android=50))), (1, 1, 1), .10, -1), spark=c('Spark', {}, (1, .8, .4), 0, 0, (6, 3.6, 1.2)),
         sign=material(f'{BASE}/Art/Materials/Signs/Partygames.mat', shader('Glow'), dict(_BaseMap=tex(f'{T}/Signs/Partygames.png')), dict(_Kind=0), {}, keywords=['_KIND_PLAIN']), lava=material(f'{BASE}/Art/Materials/Water/Lava.mat', shader('Lava'), {}, dict(_Speed=1), dict(_Crust=(.030, .012, .009, 1), _Hot=(1.9, .34, .028, 1), _White=(3.0, 1.55, .36, 1))))
     # ---- the machine: a round-shouldered cabinet, like something from a seaside arcade. The wall is at z = 0 and whoever plays stands at negative z.
@@ -31,6 +32,14 @@ def build():
     for i in range(17):
         for s in (-1, 1): dome(B[(i + (s > 0)) % 2], (s * 1.20, .64 + i * .1107, -.465))
     for i, b in enumerate(B): r['bulbs', i] = ref(b, f'Party Bulbs {i + 1}')
+    q['stand'] = [(coat('Mustard Paint', (.98, .56, .06)), glass('pg_simon')), (coat('Green Paint', (.07, .50, .16)), glass('pg_light')), (coat('Orange Paint', (1.15, .27, .03)), glass('pg_lava')), (coat('Plum Paint', (.52, .08, .26)), glass('pg_potato'))]
+    # ---- a paper hat, for guests who have been sitting there for a while. Its rim is at y = 0.
+    A = [Form(.12), Form(.12)]; k = 14; top = .205
+    for i in range(k):
+        for j in range(8):
+            a0, a1, h0, h1 = 2 * np.pi * i / k, 2 * np.pi * (i + 1) / k, j / 8, (j + 1) / 8; P = np.array([(np.sin(a) * .074 * (1 - h) + 0., top * h, np.cos(a) * .074 * (1 - h)) for a, h in ((a0, h0), (a1, h0), (a1, h1), (a0, h1))]); N = np.array([(np.sin(a), .36, np.cos(a)) for a in (a0, a1, a1, a0)]); N /= np.linalg.norm(N, axis=1, keepdims=True)
+            A[(j + (i * 2 // k)) % 2].tri(P, N, np.array([(a0, h0), (a1, h0), (a1, h1), (a0, h1)]) * .3, [(0, 1, 2), (0, 2, 3)] if h1 < 1 else [(0, 1, 2)])
+    b = ball((.022, .022, .022), 12, 8, None); r['hat'] = [ref(A[0], 'Party Hat Stripes 1'), ref(A[1], 'Party Hat Stripes 2'), ref(b, 'Party Hat Tuft')]; q['hat'] = [c('Paper Red', {}, (.62, .06, .10), .5, -1), c('Paper Cream', {}, (.80, .72, .52), .5, -1)]
     # ---- the potato: strapped to a clock, with a fuse out of the top
     r['potato'] = ref(ball((.150, .118, .118), 24, 15), 'Potato'); f = Form(.25)
     for x in (-.055, .055): f.turn((x - .011, 0, 0), (1, 0, 0), [(.110, 0), (.127, 0), (.127, .022), (.110, .022)], 26)

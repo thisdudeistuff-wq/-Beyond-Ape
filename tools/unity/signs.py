@@ -47,8 +47,8 @@ def enamel(text, seed):
     streak = np.asarray(Image.fromarray((r.random((3, w // 9)) * 255).astype('u1')).resize((w, h), Image.BICUBIC), 'f4')[..., None] / 255; c *= 1 - .42 * np.clip(streak * 1.8 - 1.0, 0, 1); chip = np.clip((wear(7) * .55 + wear(22) * .45 - .70) * 14, 0, 1); c = c * (1 - chip) + np.array((.10, .045, .022), 'f4') * chip; return Image.fromarray((np.clip(c, 0, 1) * 255).astype('u1')).convert('RGBA')
 def metres(n):
     w, h = 512, 256; im = Image.new('RGB', (w, h), (16, 17, 19)); d = ImageDraw.Draw(im); d.rectangle((10, 10, w - 11, h - 11), outline=(236, 176, 40), width=8); letters(d, f'{n} M', w / 2, h * .49, font(176), (250, 224, 170), 8, 'm'); return im.convert('RGBA')
-NIGHT = dict(market=('THE NIGHT MARKET', (1.0, .52, .16)), way=('ARRIVALS', (1.0, .70, .36)), gambit=('GORILLA GAMBIT', (.20, 1.0, .46)), mods=('MODS', (.72, .28, 1.0)), vault=('THE VAULT', (1.0, .72, .14)), cafe=('LATE CAFE', (1.0, .22, .52)), outfit=('OUTFITTER', (1.0, .60, .14)), mine=('THE AMBER MINE', (1.0, .60, .10)), partygames=('PARTY GAMES', (1.0, .34, .10)))
-CAVE = dict(crusher=('THE CRUSHER', (.98, .72, .20)), drift=('THE SILVER DRIFT', (.80, .88, 1.0)), heart=('THE HEART', (1.0, .46, .16)))
+NIGHT = dict(market=('THE NIGHT MARKET', (1.0, .52, .16)), way=('ARRIVALS', (1.0, .70, .36)), gambit=('GORILLA GAMBIT', (.20, 1.0, .46)), mods=('MODS', (.72, .28, 1.0)), vault=('THE VAULT', (1.0, .72, .14)), cafe=('LATE CAFE', (1.0, .22, .52)), outfit=('OUTFITTER', (1.0, .60, .14)), mine=('THE AMBER MINE', (1.0, .60, .10)), partygames=('PARTY GAMES', (1.0, .34, .10)), pr_title=('THE PARTY ROOM', (1.0, .26, .56)), pr_desk=('TYPE A CODE HERE', (1.0, .66, .24)), pr_out=('WAY OUT', (.30, 1.0, .46)), pg_simon=('SIMON SAYS', (1.0, .78, .26)), pg_light=('RED LIGHT, GREEN LIGHT', (.26, 1.0, .40)), pg_lava=('THE FLOOR IS LAVA', (1.0, .36, .08)), pg_potato=('HOT POTATO', (1.0, .24, .22)))
+CAVE = dict(crusher=('THE CRUSHER', (.98, .72, .20)), drift=('THE SILVER DRIFT', (.80, .88, 1.0)), heart=('THE HEART', (1.0, .46, .16)), pr_late=('YOU ARE LATE', (.92, .20, .24)))
 def tube(text, c):
     """A shop sign of the Night Market: bent glass letters with a thin second tube around them."""
     w, h = 1536, 256; n = 168
@@ -78,6 +78,27 @@ def digging():
     for i, t in enumerate(('Swing at the shining stones.', 'Carry them back to the Crusher.', 'It pays in amber and XP.', 'Better picks reach deeper rock.')):
         yy = 748 + i * 48; d.ellipse((62, yy - 17, 96, yy + 17), fill=(250, 176, 52)); letters(d, str(i + 1), 79, yy, font(26), (32, 18, 8), 0, 'm'); letters(d, t, 116, yy, f, (236, 218, 190), 1)
     d.rectangle((14, 14, w - 15, h - 15), outline=(196, 128, 40), width=4); return im.convert('RGBA')
-def draw(): return dict(poster_mine=digging(), **{k: tube(*v) for k, v in NIGHT.items()}, **{k: plank(*v, i) for i, (k, v) in enumerate(CAVE.items())}, monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)}, **{f'sb_{k}': board(*v) for k, v in BOARDS.items()}, **{f'sb_m{n}': metres(n) for n in range(5, 36, 5)}, **{f'sn_{k}': enamel(v, i) for i, (k, v) in enumerate(PARK.items())}, sandbox=board('SANDBOX', (1.0, .62, .20)))
+def banner():
+    """HAPPY BIRTHDAY, painted by hand on an old bed sheet, one letter at a time, for whoever is looking at it."""
+    w, h = 1184, 768; r = np.random.default_rng(66); im = Image.fromarray((r.random((12, 18)) * 255).astype('u1')).resize((w, h), Image.BICUBIC); a = np.asarray(im, 'f4')[..., None] / 255; y, x = np.mgrid[0:h, 0:w]
+    weave = 1 + .05 * np.sin(x * 1.3)[..., None] * np.sin(y * 1.3)[..., None]; fold = 1 - .16 * np.exp(-((x % 296 - 148) / 5.) ** 2)[..., None] - .13 * np.exp(-((y % 256 - 128) / 5.) ** 2)[..., None]; c = np.array((.80, .74, .60), 'f4') * (.74 + .30 * a) * weave * fold
+    for _ in range(5): u, v, s = r.integers(w), r.integers(h), r.uniform(40, 120); d = np.hypot(x - u, y - v) / s; c *= (1 - .20 * np.exp(-((d - 1) / .10) ** 2) - .10 * (d < 1))[..., None]
+    im = Image.fromarray((np.clip(c, 0, 1) * 255).astype('u1')); paint = ((186, 34, 40), (30, 92, 142), (206, 130, 22), (42, 118, 62), (138, 48, 122))
+    def line(text, cy, size, k0, colours=paint, drip=.35):
+        f = font(size); space = size * .07; W = [f.getlength(q) for q in text]; at = w / 2 - (sum(W) + space * (len(text) - 1)) / 2
+        for k, q in enumerate(text):
+            if q != ' ':
+                m = Image.new('L', (int(W[k]) + 80, int(size * 1.7)), 0); d = ImageDraw.Draw(m); d.text((40, m.height / 2), q, font=f, fill=255, anchor='lm'); m = m.rotate(r.uniform(-7, 7), Image.BICUBIC); brush = np.asarray(Image.fromarray((r.random((m.height // 3, 9)) * 255).astype('u1')).resize(m.size, Image.BICUBIC), 'f4') / 255; t = np.asarray(m, 'f4') / 255
+                m = Image.fromarray((t * np.clip(.62 + .75 * brush, 0, 1) * 238).astype('u1')); o = (int(at - 40), int(cy - m.height / 2 + r.uniform(-9, 9))); im.paste(colours[(k + k0) % len(colours)], o, m)
+                if r.random() < drip: u = int(at + W[k] * r.uniform(.3, .7)); l = int(r.uniform(30, 96)); g = ImageDraw.Draw(im); g.line((u, int(cy + size * .30), u, int(cy + size * .30) + l), fill=colours[(k + k0) % len(colours)], width=5); g.ellipse((u - 4, int(cy + size * .30) + l - 4, u + 4, int(cy + size * .30) + l + 6), fill=colours[(k + k0) % len(colours)])
+            at += W[k] + space
+    line('HAPPY', 146, 196, 0); line('BIRTHDAY', 352, 214, 2); line('TO YOU', 556, 168, 1); line('everybody is already here', 694, 58, 0, ((58, 30, 26),), 0); e = np.minimum.reduce([x, w - 1 - x, y, h - 1 - y])[..., None]; c = np.asarray(im, 'f4') / 255 * np.clip(.55 + e / 90, 0, 1); return Image.fromarray((np.clip(c, 0, 1) * 255).astype('u1')).convert('RGBA')
+def pane():
+    """One pane of the dance floor: thick ribbed glass with a lamp under the middle, dirty at the edges and scratched by shoes."""
+    n = 256; r = np.random.default_rng(12); y, x = np.mgrid[0:n, 0:n]; d = np.hypot(x - n / 2 + .5, y - n / 2 + .5) / (n / 2); e = np.minimum.reduce([x, n - 1 - x, y, n - 1 - y]); a = .42 + .72 * np.exp(-(d / .62) ** 2) + .07 * np.cos(x * 2 * np.pi / 16) * np.cos(y * 2 * np.pi / 16); a *= np.clip(.35 + e / 16, 0, 1); a = np.where((e > 5) & (e < 8), a * 1.35, a)
+    soft = np.asarray(Image.fromarray((r.random((14, 14)) * 255).astype('u1')).resize((n, n), Image.BICUBIC), 'f4') / 255; a *= .80 + .32 * soft; im = Image.new('L', (n, n), 0); g = ImageDraw.Draw(im)
+    for _ in range(34): u, v, w, l = r.uniform(0, n), r.uniform(0, n), r.uniform(0, 7), r.uniform(12, 70); g.line((u, v, u + l * np.cos(w), v + l * np.sin(w)), fill=int(r.uniform(40, 130)), width=1)
+    a *= 1 - np.asarray(im.filter(ImageFilter.GaussianBlur(.7)), 'f4') / 255; return Image.fromarray((np.clip(np.repeat(a[..., None], 3, 2), 0, 1) * 255).astype('u1')).convert('RGBA')
+def draw(): return dict(poster_mine=digging(), pr_banner=banner(), pr_tile=pane(), **{k: tube(*v) for k, v in NIGHT.items()}, **{k: plank(*v, i) for i, (k, v) in enumerate(CAVE.items())}, monster=monster(), **{f'hunt{i + 1}': poster(i) for i in range(4)}, **{f'sb_{k}': board(*v) for k, v in BOARDS.items()}, **{f'sb_m{n}': metres(n) for n in range(5, 36, 5)}, **{f'sn_{k}': enamel(v, i) for i, (k, v) in enumerate(PARK.items())}, sandbox=board('SANDBOX', (1.0, .62, .20)))
 if __name__ == '__main__':
     o = draw(); s = Image.new('RGB', (1536, 760)); s.paste(o['monster'].convert('RGB'), (0, 0)); [s.paste(o[f'hunt{i + 1}'].convert('RGB').resize((320, 488)), (i * 330, 264)) for i in range(4)]; s.save(sys.argv[1])

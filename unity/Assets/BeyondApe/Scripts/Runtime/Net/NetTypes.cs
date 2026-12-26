@@ -78,7 +78,9 @@ namespace BeyondApe
     public struct RoomInfo : INetworkSerializable, IEquatable<RoomInfo>
     {
         public FixedString32Bytes code; public bool open; public Phase phase; public MapId map; public byte difficulty; public sbyte count; public ulong leader; public GameMode mode;
-        public bool Hunt => mode != GameMode.Expedition && !Catalog.Party(mode); public bool Party => Catalog.Party(mode);
+        public bool Hunt => !Catalog.Resting(mode) && !Catalog.Party(mode); public bool Party => Catalog.Party(mode);
+        /// <summary>This lobby is a Party Room, and people in it are choosing a game.</summary>
+        public bool Hall => mode == GameMode.PartyRoom;
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref code); s.SerializeValue(ref open); s.SerializeValue(ref phase); s.SerializeValue(ref map); s.SerializeValue(ref difficulty); s.SerializeValue(ref count); s.SerializeValue(ref leader); s.SerializeValue(ref mode); }
         public bool Equals(RoomInfo o) => code == o.code && open == o.open && phase == o.phase && map == o.map && difficulty == o.difficulty && count == o.count && leader == o.leader && mode == o.mode;
     }
