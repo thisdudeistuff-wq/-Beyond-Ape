@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 4.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 4.1". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -358,6 +358,26 @@ Nobody is left standing alone. A player whose Wi-Fi drops goes back to the same 
 2. On GitHub, open the repository's **Settings > Secrets and variables > Actions** and add three secrets: `UNITY_LICENSE` (everything in that file), `UNITY_EMAIL` and `UNITY_PASSWORD`. Never put them anywhere else.
 3. Open **Actions > Unity > Run workflow**. The finished builds appear at the bottom of the run's page.
 
+## Keeping it smooth
+
+On **Auto** (Settings > Game > Detail) the game starts at what each headset can do, and then watches every frame.
+
+| | Quest 2 | Quest 3S | Quest 3 | PC VR |
+|---|---|---|---|---|
+| Size of the picture at its fullest, next to what the headset asks for | 100% (starts at 94%) | 105% | 120% | 115% |
+| The least it may shrink to, as a share of that | 76% | 78% | 74% | 70% |
+| Torches that throw shadows | yours | everybody's | everybody's | everybody's |
+| Friends' torches at once | 1 | 2 | 2 | 3 |
+| Drops, sparks and splinters | 80% | 100% | 100% | 100% |
+
+- **When frames come late,** it takes small steps, four at most. Each one makes the picture slightly smaller and lets simpler models take over a little nearer to you. The edges of the view soften early on, and your own torch loses its shadow last. When it is the processor that is late, it leaves the picture alone and lets far-off players move their fingers and faces less often.
+- **When there is room again,** it takes the steps back. If that turns out to be too soon, it waits longer the next time, so the picture does not keep changing.
+- **When the headset gets warm,** it says so, and the game eases off until it has cooled down.
+- **New surfaces are prepared behind the loading screen,** so the first torch or the first monster does not make the picture stop. The first visit to each place takes a little longer for that.
+- **In a loud lobby** each player hears the six nearest voices, which keeps the host's connection free.
+
+**To see how it is doing,** open Settings > Game on the wrist menu. The line at the bottom shows the frame rate, the headset, the size of the picture and whether it is warm.
+
 ## How it is set up
 
 You should not need to change any of this. **Check Project** tells you if something is off.
@@ -366,9 +386,10 @@ You should not need to change any of this. **Check Project** tells you if someth
 |---|---|
 | XR Plug-in Management | OpenXR on for Windows and Android, started with the game, single-pass instanced |
 | OpenXR controllers | Oculus Touch, Quest Touch Pro and Plus; on Windows also Valve Index, HTC Vive, Windows Mixed Reality and HP Reverb G2 |
-| OpenXR on Android | Meta Quest Support (Quest 2, 3, 3S) and Foveated Rendering |
+| OpenXR on Android | Meta Quest Support (Quest 2, 3, 3S), Foveated Rendering, and XR Performance Settings, which reports heat |
 | Android player | IL2CPP, ARM64, Vulkan, Android 12L (API 32) or newer |
 | Rendering | URP Forward, linear colour, 4x MSAA. `Settings/Rendering/Quest` and `PC` hold the two quality levels |
+| Speed | The game knows which headset it is on and adjusts itself. See [Keeping it smooth](#keeping-it-smooth) |
 | Physics | PhysX. The player is moved by the game itself once per drawn frame, so hands never lag behind the headset, and the game keeps its own copy of each place's floors and walls in case Unity's physics is off |
 | Input | Input System only; every binding is in `Settings/Controls` |
 

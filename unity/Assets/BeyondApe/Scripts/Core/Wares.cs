@@ -117,7 +117,7 @@ namespace BeyondApe.Core
         public static int XpFor(int level) => 120 * (level - 1) + 40 * (level - 1) * (level - 1);
         public static int LevelOf(int xp) { int l = 1; while (l < TopLevel && xp >= XpFor(l + 1)) l++; return l; }
         /// <summary>The level at which each of the three monsters is unlocked.</summary>
-        public static readonly int[] BeastLevels = { 1, 10, 25 };
+        public static readonly int[] BeastLevels = { 1, 10 };
         public static readonly string[] Eggs = { "gnome", "cat", "bananas", "tv", "orb0", "orb1", "orb2", "orb3" };
         public static readonly string[] Tapes = { "y0", "y1", "y2", "y3", "p0", "p1", "p2", "p3", "b0", "b1", "b2", "b3" };
         /// <summary>A colour from the paint shelf, or one that was typed on the computer (see Catalog.FurDigits).</summary>

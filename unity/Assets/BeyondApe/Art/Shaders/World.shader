@@ -49,7 +49,13 @@ Shader "Beyond Ape/World"
             #pragma multi_compile_instancing
             // normal.w holds the room number, in 1/127 steps
             struct In { float4 positionOS : POSITION; float4 normalOS : NORMAL; float2 uv : TEXCOORD0; float2 uv1 : TEXCOORD1; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Out { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; half3 power : TEXCOORD3; half4 baked : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
+            struct Out { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; half3 power : TEXCOORD3;
+            #if defined(_VERTEXLIT)
+                half4 baked : TEXCOORD4;
+            #else
+                float2 uv1 : TEXCOORD4; // long: a short number cannot point at every dot of a light map this large
+            #endif
+                UNITY_VERTEX_OUTPUT_STEREO };
             Out Vert(In v)
             {
                 Out o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
@@ -57,7 +63,7 @@ Shader "Beyond Ape/World"
             #if defined(_VERTEXLIT)
                 o.baked = v.color;
             #else
-                o.baked = half4(v.uv1, 0, 1);
+                o.uv1 = v.uv1;
             #endif
                 return o;
             }
@@ -68,40 +74,37 @@ Shader "Beyond Ape/World"
             #if defined(_ALPHATEST_ON)
                 clip(tex.a - 0.45);
             #endif
-                float3 W = i.positionWS, N = normalize(i.normalWS); N = IS_FRONT_VFACE(facing, true, false) ? N : -N;
-                half3 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv).rgb; float3 T, B; bool ok; Frame(W, i.uv, N, T, B, ok);
-                float3 tn = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale); tn = normalize(tn);
-                Surf s; s.N = N; s.n = ok ? normalize(T * tn.x + B * tn.y + N * tn.z) : N; s.V = normalize(GetCameraPositionWS() - W); s.albedo = tex.rgb * _BaseColor.rgb; s.rough = clamp(mask.g + _RoughnessOffset, 0.05, 1.0); s.metal = saturate(mask.b + _MetallicOffset); s.ao = mask.r; s.emission = 0; s.rim = 0;
+                float3 W = i.positionWS; half3 N = half3(normalize(i.normalWS)); N = IS_FRONT_VFACE(facing, true, false) ? N : -N;
+                half3 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv).rgb, T, B; bool ok; Frame(W, i.uv, N, T, B, ok);
+                half3 tn = normalize(UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale));
+                Surf s; s.N = N; s.n = ok ? normalize(T * tn.x + B * tn.y + N * tn.z) : N; s.V = half3(normalize(GetCameraPositionWS() - W)); s.albedo = tex.rgb * _BaseColor.rgb; s.rough = clamp(mask.g + _RoughnessOffset, 0.05, 1.0); s.metal = saturate(mask.b + _MetallicOffset); s.ao = mask.r; s.emission = 0; s.rim = 0;
                 // Slow grime over whole walls, heavier near the floor, so tiling never shows.
-                bool flat = abs(N.y) > 0.6; half3 mc = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, (flat ? W.xz : float2(W.x + W.z, W.y * 0.7)) * 0.115).rgb; float low = flat ? 0.0 : smoothstep(0.9, 0.0, frac(W.y / 40.0) * 40.0);
-                float g = saturate(mc.r * 0.75 + mc.g * 0.35 * (1.0 - abs(N.y)) + low * 0.35) * _Grime; s.albedo *= lerp(1.0, float3(0.60, 0.53, 0.42), g * 0.75) * (0.90 + 0.2 * mc.b); s.rough = clamp(s.rough + (mc.b - 0.5) * 0.22 + g * 0.12, 0.05, 1.0);
+                bool flat = abs(N.y) > 0.6; half3 mc = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, (flat ? W.xz : float2(W.x + W.z, W.y * 0.7)) * 0.115).rgb; half h = half(frac(W.y / 40.0) * 40.0), low = flat ? 0.0 : smoothstep(0.9, 0.0, h);
+                half g = saturate(mc.r * 0.75 + mc.g * 0.35 * (1.0 - abs(N.y)) + low * 0.35) * _Grime; s.albedo *= lerp(half3(1.0, 1.0, 1.0), half3(0.60, 0.53, 0.42), g * 0.75) * (0.90 + 0.2 * mc.b); s.rough = clamp(s.rough + (mc.b - 0.5) * 0.22 + g * 0.12, 0.05, 1.0);
                 // Wallpaper that has given up: torn off down to the plaster, damp creeping up from the floor, brown runs from the ceiling.
                 if (_Decay > 0.0 && !flat)
                 {
-                    float h = frac(W.y / 40.0) * 40.0; half3 rot = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, float2(W.x + W.z, W.y * 0.42) * 0.47).rgb; float torn = mc.r * 0.56 + rot.r * 0.60, bare = smoothstep(0.66, 0.675, torn) * _Decay, curl = (smoothstep(0.58, 0.66, torn) - smoothstep(0.66, 0.675, torn)) * _Decay;
-                    float line1 = 0.16 + rot.r * 0.75 + mc.r * 0.35, rise = smoothstep(line1, line1 - 0.30, h) * _Decay, edge = saturate(1.0 - abs(h - line1) * 28.0) * _Decay, run = smoothstep(0.04, 0.45, rot.g) * _Decay;
-                    s.albedo = lerp(s.albedo * (1.0 - 0.50 * curl), float3(0.225, 0.185, 0.130) * (0.55 + 0.9 * rot.b), bare); s.albedo *= lerp(1.0, float3(0.46, 0.38, 0.27), saturate(rise * 0.85 + run * 0.75)) * (1.0 - 0.30 * edge);
+                    half3 rot = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, float2(W.x + W.z, W.y * 0.42) * 0.47).rgb; half torn = mc.r * 0.56 + rot.r * 0.60, bare = smoothstep(0.66, 0.675, torn) * _Decay, curl = (smoothstep(0.58, 0.66, torn) - smoothstep(0.66, 0.675, torn)) * _Decay;
+                    half line1 = 0.16 + rot.r * 0.75 + mc.r * 0.35, rise = smoothstep(line1, line1 - 0.30, h) * _Decay, edge = saturate(1.0 - abs(h - line1) * 28.0) * _Decay, run = smoothstep(0.04, 0.45, rot.g) * _Decay;
+                    s.albedo = lerp(s.albedo * (1.0 - 0.50 * curl), half3(0.225, 0.185, 0.130) * (0.55 + 0.9 * rot.b), bare); s.albedo *= lerp(half3(1.0, 1.0, 1.0), half3(0.46, 0.38, 0.27), saturate(rise * 0.85 + run * 0.75)) * (1.0 - 0.30 * edge);
                     s.n = normalize(lerp(s.n, N, bare * 0.7)); s.ao *= 1.0 - 0.35 * curl; s.rough = clamp(s.rough + bare * 0.15 - rise * 0.10, 0.05, 1.0);
                 }
                 // Carpets and ceilings soak it up: broad dark patches with a darker rim where they dried.
                 else if (_Decay > 0.0)
                 {
-                    half3 rot = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.xz * 0.29 + 0.37).rgb; float soak = mc.r * 0.55 + rot.r * 0.55, patch0 = smoothstep(0.36, 0.47, soak), rim0 = saturate(1.0 - abs(soak - 0.40) * 32.0), deep0 = smoothstep(0.62, 0.70, soak);
-                    s.albedo *= lerp(1.0, float3(0.55, 0.46, 0.34), patch0 * _Decay) * (1.0 - (0.34 * rim0 + 0.45 * deep0) * _Decay); s.rough = clamp(s.rough - 0.12 * deep0 * _Decay, 0.05, 1.0);
+                    half3 rot = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.xz * 0.29 + 0.37).rgb; half soak = mc.r * 0.55 + rot.r * 0.55, patch0 = smoothstep(0.36, 0.47, soak), rim0 = saturate(1.0 - abs(soak - 0.40) * 32.0), deep0 = smoothstep(0.62, 0.70, soak);
+                    s.albedo *= lerp(half3(1.0, 1.0, 1.0), half3(0.55, 0.46, 0.34), patch0 * _Decay) * (1.0 - (0.34 * rim0 + 0.45 * deep0) * _Decay); s.rough = clamp(s.rough - 0.12 * deep0 * _Decay, 0.05, 1.0);
                 }
                 // Standing water: damp round the edge, then a clean line, and flat and shining inside it. It follows its reflection to the walls of this room.
-                float still = 0.0; float3 look = reflect(-s.V, s.n);
-                if (_Wet > 0.0 && N.y > 0.6) { float edge = lerp(0.12, 0.02, saturate(_Wet * 1.6 - 0.5)), damp = smoothstep(0.02, 0.32, mc.r) * _Wet, pool = smoothstep(0.37 - edge, 0.37 + edge, mc.r + (mask.r - 0.8) * 0.22) * _Wet; s.albedo *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pool); s.rough = lerp(s.rough * (1.0 - 0.25 * damp), 0.06, pool * 0.95); s.n = normalize(lerp(s.n, N, pool * 0.93)); s.ao = lerp(s.ao, 1.0, pool); look = reflect(-s.V, s.n); still = saturate(pool * 1.7 - 0.5); if (still > 0.02) look = Bent(W, look); }
-                float3 irr, D; float directional;
+                half still = 0.0; float3 look = reflect(-s.V, s.n);
+                if (_Wet > 0.0 && N.y > 0.6) { half edge = lerp(0.12, 0.02, saturate(_Wet * 1.6 - 0.5)), damp = smoothstep(0.02, 0.32, mc.r) * _Wet, pool = smoothstep(0.37 - edge, 0.37 + edge, mc.r + (mask.r - 0.8) * 0.22) * _Wet; s.albedo *= (1.0 - 0.38 * damp) * (1.0 - 0.45 * pool); s.rough = lerp(s.rough * (1.0 - 0.25 * damp), 0.06, pool * 0.95); s.n = normalize(lerp(s.n, N, pool * 0.93)); s.ao = lerp(s.ao, 1.0, pool); look = reflect(-s.V, s.n); still = saturate(pool * 1.7 - 0.5); if (still > 0.02) look = Bent(W, look); }
+                half3 irr, D; half directional;
             #if defined(_VERTEXLIT)
-                const float3 up = float3(0.18, 0.95, 0.22); irr = i.baked.rgb * i.baked.rgb * _LightScale * (0.78 + 0.22 * clamp(1.0 + 2.2 * (dot(s.n, up) - dot(N, up)), 0.0, 2.0)); D = up; directional = 0.25;
+                const half3 up = half3(0.18, 0.95, 0.22); irr = i.baked.rgb * i.baked.rgb * half(_LightScale) * (0.78 + 0.22 * clamp(1.0 + 2.2 * (dot(s.n, up) - dot(N, up)), 0.0, 2.0)); D = up; directional = 0.25;
             #else
-                const float3 B0 = float3(0.8164966, 0.0, 0.5773503), B1 = float3(-0.4082483, 0.7071068, 0.5773503), B2 = float3(-0.4082483, -0.7071068, 0.5773503);
-                float3 lm = SAMPLE_TEXTURE2D_LOD(_BakedMap, sampler_BakedMap, i.baked.xy, 0).rgb * _LightScale, r = SAMPLE_TEXTURE2D_LOD(_BakedDirection, sampler_BakedDirection, i.baked.xy, 0).rgb; float mean = max((r.x + r.y + r.z) / 3.0, 0.02);
-                float3 w = max(float3(dot(tn, B0), dot(tn, B1), dot(tn, B2)), 0.0); w *= w; w /= max(w.x + w.y + w.z, 1e-3); irr = lm * clamp(dot(r, w) / mean, 0.0, 2.4);
-                float3 dt = B0 * r.x + B1 * r.y + B2 * r.z; directional = saturate((max(r.x, max(r.y, r.z)) - min(r.x, min(r.y, r.z))) / (mean * 1.6)); dt = normalize(dt + float3(0, 0, 0.02)); D = normalize(T * dt.x + B * dt.y + N * dt.z);
+                half3 dt; irr = Baked(SAMPLE_TEXTURE2D_LOD(_BakedMap, sampler_BakedMap, i.uv1, 0).rgb * half(_LightScale), SAMPLE_TEXTURE2D_LOD(_BakedDirection, sampler_BakedDirection, i.uv1, 0).rgb, tn, dt, directional); D = normalize(T * dt.x + B * dt.y + N * dt.z);
             #endif
-                return Finish(ShadeWith(s, irr * i.power * Gloom(W) + _Night.rgb * (0.75 + 0.25 * s.n.y), D, directional, W, look, still), 1, W, i.positionCS);
+                return Finish(ShadeWith(s, irr * (i.power * Gloom(W)) + half3(_Night.rgb) * (0.75 + 0.25 * s.n.y), D, directional, W, look, still), 1, W, i.positionCS);
             }
             ENDHLSL
         }

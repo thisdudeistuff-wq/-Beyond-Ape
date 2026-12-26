@@ -60,14 +60,14 @@ Shader "Beyond Ape/Splat"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 const float e = 0.0022; half m = Amount(i, 0), wet = smoothstep(0.32, 0.62, m) * i.age.w * i.tone.a; half2 slope = half2(Amount(i, float2(e, 0)) - m, Amount(i, float2(0, e)) - m);
                 float2 fx = ddx(i.map.xy), fy = ddy(i.map.xy); float near = saturate(e * 1.2 / max(sqrt(max(dot(fx, fx), dot(fy, fy))), 1e-6)); slope *= near / max(1.0, length(slope) * 5.0); wet *= 0.35 + 0.65 * near; // drops too small to make out do not glitter
-                half2 sx = ddx(slope), sy = ddy(slope); float a2 = 0.012 + min((dot(sx, sx) + dot(sy, sy)) * 2.9, 0.18); // and where the surface changes from pixel to pixel the shine is spread out, so it does not sparkle when the head moves
+                half2 sx = ddx(slope), sy = ddy(slope); half a2 = 0.012 + min((dot(sx, sx) + dot(sy, sy)) * 2.9, 0.18); // and where the surface changes from pixel to pixel the shine is spread out, so it does not sparkle when the head moves
                 if (wet < 0.01) return 0;
-                float3 N = normalize(i.normalWS), T, B; bool ok; Frame(i.positionWS, i.map.xy, N, T, B, ok); float3 n = ok ? normalize(N - (T * slope.x + B * slope.y) * 2.4) : N, V = normalize(GetCameraPositionWS() - i.positionWS); float nv = max(0.5 * (abs(dot(N, V)) + saturate(dot(n, V))), 1e-3); // a thin film: its edges lean a little, they never turn into a mirror
-                half3 deep = half3(0.030, 0.0011, 0.0009) * smoothstep(0.50, 0.95, m); float3 glow = deep * i.tone.r * 1.4; // however thick it lies, or however much of it lies on top of each other, light finds its way back out: it is deep red, never black
-                float3 c = Reflection(reflect(-V, n), 0.16) * Fresnel(0.045, nv) * clamp(i.tone.r * 1.6, 0.0, 1.3) * 1.5; int count = BeamCount();
-                for (int k = 0; k < count; k++) { Beam b = GetBeam(k, i.positionWS, N); if (b.light.r + b.light.g < 1e-4) continue; glow += deep * b.light * saturate(dot(N, b.dir)); float3 h = normalize(b.dir + V); c += b.light * saturate(dot(n, b.dir)) * min(Ggx(a2, saturate(dot(n, b.dir)), nv, saturate(dot(n, h))), 4.0) * Fresnel(0.045, saturate(dot(V, h))) * PI; }
+                half3 N = half3(normalize(i.normalWS)), T, B; bool ok; Frame(i.positionWS, i.map.xy, N, T, B, ok); half3 n = ok ? normalize(N - (T * slope.x + B * slope.y) * 2.4) : N, V = half3(normalize(GetCameraPositionWS() - i.positionWS)); half nv = max(0.5 * (abs(dot(N, V)) + saturate(dot(n, V))), 1e-3); // a thin film: its edges lean a little, they never turn into a mirror
+                half3 deep = half3(0.030, 0.0011, 0.0009) * smoothstep(0.50, 0.95, m); half3 glow = deep * i.tone.r * 1.4; // however thick it lies, or however much of it lies on top of each other, light finds its way back out: it is deep red, never black
+                half3 c = Reflection(reflect(-V, n), 0.16) * Fresnel(0.045, nv) * clamp(i.tone.r * 1.6, 0.0, 1.3) * 1.5; int count = BeamCount();
+                for (int k = 0; k < count; k++) { Beam b = GetBeam(k, i.positionWS, N); if (b.light.r + b.light.g < 1e-4) continue; glow += deep * b.light * saturate(dot(N, b.dir)); half3 h = SafeNormalize(b.dir + V); half l = saturate(dot(n, b.dir)); c += b.light * (l * min(Ggx(a2, l, nv, n, h), 4.0) * 3.14159) * Fresnel(0.045, saturate(dot(V, h))); }
                 c = c / (1.0 + 3.5 * max(c.r, max(c.g, c.b))); // a torch straight in front of it makes a glint, not a white patch
-                return half4(Film((c * float3(1.0, 0.70, 0.66) * _Shine + glow) * wet * exp(-distance(i.positionWS, GetCameraPositionWS()) * _AirColor.a)), 0);
+                return half4(Film((c * half3(1.0, 0.70, 0.66) * _Shine + glow) * (wet * half(exp(-distance(i.positionWS, GetCameraPositionWS()) * _AirColor.a)))), 0);
             }
             ENDHLSL
         }

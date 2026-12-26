@@ -58,7 +58,7 @@ namespace BeyondApe
         /// <param name="way">Which way it goes and how fast, in metres a second.</param><param name="wide">How far it spreads to the sides.</param>
         public void Burst(Vector3 at, Vector3 way, int n, float wide)
         {
-            n = Gore.Some(n * Gore.Blood); if (n <= 0) return; int k = 0; while (k < n * 0.65f)
+            n = Quality.Some(Gore.Some(n * Gore.Blood)); if (n <= 0) return; int k = 0; while (k < n * 0.65f)
             {
                 int links = Mathf.Min(n - k, Random.Range(4, 9)); Vector3 rope = way * (0.75f + Random.value * 0.55f) + Random.insideUnitSphere * wide, bend = Random.insideUnitSphere * (wide * 0.22f), o = at + Random.insideUnitSphere * 0.03f; float fat = 0.6f + Random.value * 0.8f;
                 for (int i = 0; i < links; i++, k++) { float u = i / (float)links; Drop(o, rope * (1.12f - 0.62f * u) + bend * u + Random.insideUnitSphere * (0.10f + wide * 0.05f), Mathf.Lerp(0.024f, 0.005f, Mathf.Sqrt(u)) * fat * Gore.Drops); }
@@ -69,7 +69,7 @@ namespace BeyondApe
         /// <summary>Thrown hard enough to reach the nearest wall or floor at once.</summary>
         public void Splash(Vector3 at, Vector3 way, int n, float size)
         {
-            n = Gore.Some(n * Gore.Blood); for (int i = 0; i < n; i++) { Vector3 d = (way.normalized + Random.insideUnitSphere * 0.75f).normalized; if (!PhysicsWorld.Instance.Sweep(at, 0, d * 2.6f, 0, out SweepHit h) || h.body) continue; Land(h, d * (6 - h.distance), (0.030f + Random.value * 0.022f) * size * Gore.Drops); }
+            n = Quality.Some(Gore.Some(n * Gore.Blood)); for (int i = 0; i < n; i++) { Vector3 d = (way.normalized + Random.insideUnitSphere * 0.75f).normalized; if (!PhysicsWorld.Instance.Sweep(at, 0, d * 2.6f, 0, out SweepHit h) || h.body) continue; Land(h, d * (6 - h.distance), (0.030f + Random.value * 0.022f) * size * Gore.Drops); }
         }
         /// <summary>Somebody hit this wall or this floor at full speed: one big mark in the middle, streaks flung out of it on every side, and on a wall all of it runs down.</summary>
         /// <param name="at">Close to where it happened.</param><param name="n">Away from the surface.</param><param name="size">How wide the middle is, in metres.</param>

@@ -18,7 +18,7 @@ namespace BeyondApe
         /// <summary>Some planks, spread over a surface. across and up are half its size, way is where they go and how fast.</summary>
         public static void Throw(Mesh plank, Material wood, Vector3 at, Vector3 across, Vector3 up, Vector3 way, int n)
         {
-            if (!plank || !wood) return; if (!me) me = new GameObject("Splinters").AddComponent<Splinters>(); if (Quality.Level == 0) n = (n + 1) / 2; for (int i = 0; i < n; i++) me.One(plank, wood, at + across * (Random.value * 2 - 1) + up * (Random.value * 2 - 1), way);
+            if (!plank || !wood) return; if (!me) me = new GameObject("Splinters").AddComponent<Splinters>(); n = Quality.Some(Quality.Level == 0 ? (n + 1) / 2 : n); for (int i = 0; i < n; i++) me.One(plank, wood, at + across * (Random.value * 2 - 1) + up * (Random.value * 2 - 1), way);
         }
         private void Awake() => block = new MaterialPropertyBlock();
         private void OnDestroy() { if (me == this) me = null; }

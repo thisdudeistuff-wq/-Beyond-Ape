@@ -26,7 +26,8 @@ namespace BeyondApe.Tests
         }
         [Test] public void MonstersFollowTheLevel()
         {
-            var a = new Account(); Refused(a, Want(Ask.Monster, "", 1)); a.xp = Wares.XpFor(10); Assert.IsTrue(Do(a, Want(Ask.Monster, "", 1))); StringAssert.Contains("25", Refused(a, Want(Ask.Monster, "", 2))); a.xp = Wares.XpFor(25); Assert.IsTrue(Do(a, Want(Ask.Monster, "", 2))); Refused(a, Want(Ask.Monster, "", 3)); Refused(a, Want(Ask.Monster, "", -1));
+            var a = new Account(); StringAssert.Contains("10", Refused(a, Want(Ask.Monster, "", 1))); a.xp = Wares.XpFor(10); Assert.IsTrue(Do(a, Want(Ask.Monster, "", 1))); a.xp = Wares.XpFor(40); Refused(a, Want(Ask.Monster, "", 2)); Refused(a, Want(Ask.Monster, "", -1));
+            a.monster = 2; Ledger.Mend(a); Assert.Less(a.monster, Catalog.Beasts.Length, "somebody who had picked the monster that is gone"); Assert.AreEqual(Catalog.Beasts.Length, Wares.BeastLevels.Length);
             for (int i = 0; i < Wares.BeastLevels.Length; i++) Assert.AreEqual(Catalog.Beasts[i].level, Wares.BeastLevels[i], "the two lists of levels do not agree");
         }
         [Test] public void ToolsComeOneAfterTheOther()

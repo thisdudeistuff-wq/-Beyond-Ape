@@ -19,6 +19,8 @@ namespace BeyondApe
         public static event Action Changed;
 
         [Tooltip("Spawned by the host in each map to run the expedition.")] public NetworkObject directorPrefab;
+        /// <summary>The monsters that may be waiting in the maps.</summary>
+        public System.Collections.Generic.IEnumerable<GameObject> Beasts { get { GameDirector d = directorPrefab ? directorPrefab.GetComponent<GameDirector>() : null; if (d) foreach (NetworkObject o in d.monsterPrefabs) if (o) yield return o.gameObject; } }
 
         private readonly NetworkVariable<RoomInfo> info = new NetworkVariable<RoomInfo>(new RoomInfo { count = -1 });
         private readonly NetworkList<PlayerRow> rows = new NetworkList<PlayerRow>();

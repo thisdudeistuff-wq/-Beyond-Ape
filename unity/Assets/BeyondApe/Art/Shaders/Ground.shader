@@ -53,25 +53,22 @@ Shader "Beyond Ape/Ground"
             half4 Frag(Out i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                float3 W = i.positionWS, N = normalize(i.normalWS), T, B; bool ok; Frame(W, i.uv, N, T, B, ok); float2 gx = ddx(i.uv), gy = ddy(i.uv);
+                float3 W = i.positionWS; half3 N = half3(normalize(i.normalWS)), T, B; bool ok; Frame(W, i.uv, N, T, B, ok); float2 gx = ddx(i.uv), gy = ddy(i.uv);
                 half3 mc = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.xz * 0.061).rgb, md = SAMPLE_TEXTURE2D(_MacroMap, sampler_MacroMap, W.zx * 0.23 + 0.31).rgb;
                 half3 w = saturate(i.layers + (md.b - 0.5) * 0.35 * saturate(i.layers * 6.0)); half g = saturate(1.0 - w.r - w.g - w.b);
                 // Grass, looked at twice at different sizes so that the pattern never shows. Dry and lush patches come from the slow map.
-                half3 c0 = 0, c1 = 0, c2 = 0, c3 = 0; half3 grass = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb, far = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.yx * 0.37 + 0.21).rgb; c0 = lerp(grass, far, 0.40) * _Tint.rgb * lerp(half3(0.72, 0.86, 0.70), half3(1.42, 1.16, 0.82), saturate(mc.r * 0.9 + md.b * 0.45)); float3 n0 = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, i.uv), 1.0);
-                float3 n1 = float3(0, 0, 1), n2 = n1, n3 = n1; bool side = abs(N.x) > abs(N.z); bool steep = abs(N.y) < 0.72; float2 ur = (steep ? (side ? W.zy : W.xy) : W.xz) * _RockScale, rx = (steep ? (side ? ddx(W).zy : ddx(W).xy) : ddx(W).xz) * _RockScale, ry = (steep ? (side ? ddy(W).zy : ddy(W).xy) : ddy(W).xz) * _RockScale;
+                half3 c0 = 0, c1 = 0, c2 = 0, c3 = 0; half3 grass = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb, far = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv.yx * 0.37 + 0.21).rgb; c0 = lerp(grass, far, 0.40) * _Tint.rgb * lerp(half3(0.72, 0.86, 0.70), half3(1.42, 1.16, 0.82), saturate(mc.r * 0.9 + md.b * 0.45)); half3 n0 = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BaseMap, i.uv), 1.0);
+                half3 n1 = half3(0, 0, 1), n2 = n1, n3 = n1; bool side = abs(N.x) > abs(N.z); bool steep = abs(N.y) < 0.72; float2 ur = (steep ? (side ? W.zy : W.xy) : W.xz) * _RockScale, rx = (steep ? (side ? ddx(W).zy : ddx(W).xy) : ddx(W).xz) * _RockScale, ry = (steep ? (side ? ddy(W).zy : ddy(W).xy) : ddy(W).xz) * _RockScale;
                 [branch] if (w.r > 0.01) { c1 = SAMPLE_TEXTURE2D_GRAD(_Layer1Map, sampler_BaseMap, i.uv, gx, gy).rgb; n1 = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_Layer1Normal, sampler_BaseMap, i.uv, gx, gy), 1.0); }
                 [branch] if (w.g > 0.01) { c2 = SAMPLE_TEXTURE2D_GRAD(_Layer2Map, sampler_BaseMap, i.uv, gx, gy).rgb; n2 = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_Layer2Normal, sampler_BaseMap, i.uv, gx, gy), 1.0); }
                 [branch] if (w.b > 0.01) { c3 = SAMPLE_TEXTURE2D_GRAD(_Layer3Map, sampler_BaseMap, ur, rx, ry).rgb; n3 = UnpackNormalScale(SAMPLE_TEXTURE2D_GRAD(_Layer3Normal, sampler_BaseMap, ur, rx, ry), 1.0); }
                 half4 q = half4(g + Tall(c0) * 0.55, w.r + Tall(c1) * 0.75, w.g + Tall(c2) * 0.65, w.b + Tall(c3) * 0.75) * step(0.01, half4(g, w)); half top = max(max(q.x, q.y), max(q.z, q.w)) - 0.22; q = max(q - top, 0.0); q /= dot(q, 1.0);
-                Surf s; s.N = N; s.V = normalize(GetCameraPositionWS() - W); s.albedo = c0 * q.x + c1 * q.y + c2 * q.z + c3 * q.w; s.metal = 0; s.emission = 0; s.rim = 0; s.rough = dot(q, half4(0.88, 0.82, 0.62, 0.74)); s.ao = saturate(0.55 + Tall(s.albedo) * 0.9);
-                float3 rock = steep ? (side ? float3(0, n3.y, n3.x) : float3(n3.x, n3.y, 0)) : float3(n3.x, 0, n3.y), flat = n0 * q.x + n1 * q.y + n2 * q.z; float3 n = normalize(N * max(flat.z + n3.z * q.w, 0.05) + (ok ? T * flat.x + B * flat.y : 0) + rock * q.w);
+                Surf s; s.N = N; s.V = half3(normalize(GetCameraPositionWS() - W)); s.albedo = c0 * q.x + c1 * q.y + c2 * q.z + c3 * q.w; s.metal = 0; s.emission = 0; s.rim = 0; s.rough = dot(q, half4(0.88, 0.82, 0.62, 0.74)); s.ao = saturate(0.55 + Tall(s.albedo) * 0.9);
+                half3 rock = steep ? (side ? half3(0, n3.y, n3.x) : half3(n3.x, n3.y, 0)) : half3(n3.x, 0, n3.y), flat = n0 * q.x + n1 * q.y + n2 * q.z; half3 n = normalize(N * max(flat.z + n3.z * q.w, 0.05) + (ok ? T * flat.x + B * flat.y : 0) + rock * q.w);
                 // Rain stands in the mud.
-                float pool = smoothstep(0.30, 0.52, md.r * 0.75 + mc.r * 0.5 - Tall(c2) * 0.35) * q.z * _Wet * smoothstep(0.90, 0.98, N.y); s.albedo *= 1.0 - 0.50 * pool - 0.22 * q.z * _Wet; s.rough = lerp(s.rough, 0.05, pool); n = normalize(lerp(n, N, pool * 0.95)); s.ao = lerp(s.ao, 1.0, pool); s.n = n;
-                const float3 B0 = float3(0.8164966, 0.0, 0.5773503), B1 = float3(-0.4082483, 0.7071068, 0.5773503), B2 = float3(-0.4082483, -0.7071068, 0.5773503); float3 tn = ok ? float3(dot(n, T), dot(n, B), dot(n, N)) : float3(0, 0, 1);
-                float3 lm = SAMPLE_TEXTURE2D_LOD(_BakedMap, sampler_BakedMap, i.baked, 0).rgb * _LightScale, r = SAMPLE_TEXTURE2D_LOD(_BakedDirection, sampler_BakedMap, i.baked, 0).rgb; float mean = max((r.x + r.y + r.z) / 3.0, 0.02);
-                float3 k = max(float3(dot(tn, B0), dot(tn, B1), dot(tn, B2)), 0.0); k *= k; k /= max(k.x + k.y + k.z, 1e-3); float3 irr = lm * clamp(dot(r, k) / mean, 0.0, 2.4);
-                float3 dt = B0 * r.x + B1 * r.y + B2 * r.z; float directional = saturate((max(r.x, max(r.y, r.z)) - min(r.x, min(r.y, r.z))) / (mean * 1.6)); dt = normalize(dt + float3(0, 0, 0.02)); float3 D = ok ? normalize(T * dt.x + B * dt.y + N * dt.z) : N;
-                return Finish(Shade(s, irr * i.power * Gloom(W) + _Night.rgb * (0.75 + 0.25 * s.n.y), D, directional, W), 1, W, i.positionCS);
+                half pool = smoothstep(0.30, 0.52, md.r * 0.75 + mc.r * 0.5 - Tall(c2) * 0.35) * q.z * _Wet * smoothstep(0.90, 0.98, N.y); s.albedo *= 1.0 - 0.50 * pool - 0.22 * q.z * _Wet; s.rough = lerp(s.rough, 0.05, pool); n = normalize(lerp(n, N, pool * 0.95)); s.ao = lerp(s.ao, 1.0, pool); s.n = n;
+                half3 tn = ok ? half3(dot(n, T), dot(n, B), dot(n, N)) : half3(0, 0, 1), dt; half directional; half3 irr = Baked(SAMPLE_TEXTURE2D_LOD(_BakedMap, sampler_BakedMap, i.baked, 0).rgb * half(_LightScale), SAMPLE_TEXTURE2D_LOD(_BakedDirection, sampler_BakedMap, i.baked, 0).rgb, tn, dt, directional), D = ok ? normalize(T * dt.x + B * dt.y + N * dt.z) : N;
+                return Finish(Shade(s, irr * (i.power * Gloom(W)) + half3(_Night.rgb) * (0.75 + 0.25 * s.n.y), D, directional, W), 1, W, i.positionCS);
             }
             ENDHLSL
         }

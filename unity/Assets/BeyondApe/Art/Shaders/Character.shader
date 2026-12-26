@@ -96,11 +96,11 @@ Shader "Beyond Ape/Character"
             half4 Frag(Out i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
-                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); float3 W = i.positionWS, N = normalize(i.normalWS); half3 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv).rgb;
-                float3 T, B; bool ok; Frame(W, i.uv, N, T, B, ok); float3 tn = normalize(UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv)));
-                Surf s; s.N = N; s.n = ok ? normalize(T * tn.x + B * tn.y + N * tn.z) : N; s.V = normalize(GetCameraPositionWS() - W); s.rough = clamp(mask.g + _RoughnessOffset, 0.05, 1.0); s.metal = saturate(mask.b + _MetallicOffset); s.ao = mask.r; s.rim = _Rim;
+                half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv); float3 W = i.positionWS; half3 N = half3(normalize(i.normalWS)), mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv).rgb;
+                half3 T, B; bool ok; Frame(W, i.uv, N, T, B, ok); half3 tn = normalize(UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv)));
+                Surf s; s.N = N; s.n = ok ? normalize(T * tn.x + B * tn.y + N * tn.z) : N; s.V = half3(normalize(GetCameraPositionWS() - W)); s.rough = clamp(mask.g + _RoughnessOffset, 0.05, 1.0); s.metal = saturate(mask.b + _MetallicOffset); s.ao = mask.r; s.rim = _Rim;
             #if defined(_TINTMASK)
-                s.albedo = tex.rgb * lerp(1.0, _BaseColor.rgb, tex.a);
+                s.albedo = tex.rgb * lerp(half3(1.0, 1.0, 1.0), _BaseColor.rgb, tex.a);
             #else
                 s.albedo = tex.rgb * _BaseColor.rgb;
             #endif
@@ -109,7 +109,7 @@ Shader "Beyond Ape/Character"
                 {
                     // The more there is, the more of the pattern fills in. It creeps along the hairs, so its edge is never a clean line. Thin, it only dyes what is under it; where it lies thick it is nearly black, and wet.
                     half p = SAMPLE_TEXTURE2D(_GoreMap, sampler_GoreMap, i.uv * 3.0).r * 0.66 + SAMPLE_TEXTURE2D(_GoreMap, sampler_GoreMap, i.uv.yx * 13.0).r * 0.34 + (tn.x + tn.y) * 0.16, from = 1.02 - i.gore * 0.90, dye = smoothstep(from - 0.05, from + 0.13, p), b = smoothstep(from + 0.10, from + 0.42, p);
-                    s.albedo *= exp2(-dye * half3(0.62, 3.7, 4.0)); s.albedo = lerp(s.albedo, float3(0.074, 0.0036, 0.0030) * (0.45 + 1.5 * tex.g), b * 0.92); s.n = normalize(lerp(s.n, s.N, b * 0.35)); s.rough = lerp(lerp(s.rough, 0.46, dye * 0.8), 0.20, b * 0.9); s.rim *= 1.0 - 0.8 * dye; s.metal *= 1.0 - dye;
+                    s.albedo *= exp2(-dye * half3(0.62, 3.7, 4.0)); s.albedo = lerp(s.albedo, half3(0.074, 0.0036, 0.0030) * (0.45 + 1.5 * tex.g), b * 0.92); s.n = normalize(lerp(s.n, s.N, b * 0.35)); s.rough = lerp(lerp(s.rough, 0.46, dye * 0.8), 0.20, b * 0.9); s.rim *= 1.0 - 0.8 * dye; s.metal *= 1.0 - dye;
                 }
             #endif
             #if defined(_BLEED)
@@ -124,9 +124,7 @@ Shader "Beyond Ape/Character"
                 }
             #endif
                 s.emission = _EmissionColor.rgb * SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb;
-                float3 nn = s.n * s.n, irr = nn.x * (s.n.x > 0 ? _AmbientXP.rgb : _AmbientXN.rgb) + nn.y * (s.n.y > 0 ? _AmbientYP.rgb : _AmbientYN.rgb) + nn.z * (s.n.z > 0 ? _AmbientZP.rgb : _AmbientZN.rgb);
-                const float3 lw = float3(0.3, 0.6, 0.1); float3 D = float3(dot(_AmbientXP.rgb - _AmbientXN.rgb, lw), dot(_AmbientYP.rgb - _AmbientYN.rgb, lw), dot(_AmbientZP.rgb - _AmbientZN.rgb, lw)); float dl = length(D), sum = dot(_AmbientXP.rgb + _AmbientXN.rgb + _AmbientYP.rgb + _AmbientYN.rgb + _AmbientZP.rgb + _AmbientZN.rgb, lw) / 6.0;
-                float directional = saturate(dl / max(sum * 3.0, 1e-3)); D = dl > 1e-4 ? D / dl : float3(0, 1, 0); half alpha = 1;
+                half3 D; half directional; half3 irr = Around(s.n, half3(_AmbientXP.rgb), half3(_AmbientXN.rgb), half3(_AmbientYP.rgb), half3(_AmbientYN.rgb), half3(_AmbientZP.rgb), half3(_AmbientZN.rgb), D, directional); half alpha = 1;
             #if defined(_ALPHABLEND)
                 alpha = tex.a * _BaseColor.a;
             #endif

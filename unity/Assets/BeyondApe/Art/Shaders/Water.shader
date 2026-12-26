@@ -72,26 +72,26 @@ Shader "Beyond Ape/Water"
                     float2 r = p - s.xy; float d = length(r), x = (d - s.z * 1.6) * 2.4; g += r / max(d, 0.05) * cos(d * 16.0 - s.z * 26.0) * exp(-x * x) * exp(-s.z * 1.4) * s.w * 0.55;
                 }
                 float away = distance(GetCameraPositionWS(), W); float3 n = normalize(float3(-g.x, 1.0, -g.y)), V = (GetCameraPositionWS() - W) / max(away, 0.01); bool under = V.y < 0.0; if (under) n = -n;
-                float nv = saturate(dot(n, V)), F = saturate((0.03 + 0.97 * pow(1.0 - nv, 5.0)) * 1.15); float3 env;
+                half nv = half(saturate(dot(n, V))), F = saturate((0.03 + 0.97 * pow(1.0 - nv, 5.0)) * 1.15); half3 env;
                 if (under) env = Reflection(reflect(-V, n), 0.08);
                 else { float calm = 1.0 / (1.0 + away * 0.10); float3 m = reflect(-V, normalize(float3(-g.x * calm, 1.0, -g.y * calm))); m.y = max(m.y, 0.015); env = Traced(W, normalize(m)); } // far off, the small waves even out
-                float bright = dot(env, float3(0.3, 0.59, 0.11)); env *= lerp(0.80, 1.9, saturate(bright * 1.8)) / (1.0 + 0.9 * bright); float3 room = _RoomLight.rgb; float3 c; float a;
+                half bright = dot(env, half3(0.3, 0.59, 0.11)); env *= lerp(0.80, 1.9, saturate(bright * 1.8)) / (1.0 + 0.9 * bright); half3 room = half3(_RoomLight.rgb), pale = half3(_Shallow.rgb), dark = half3(_Deep.rgb), c; half a;
                 if (under)
                 {
-                    float window = smoothstep(0.60, 0.74, nv); c = lerp(lerp(_Deep.rgb, _Shallow.rgb, 0.35) * room, env + _Shallow.rgb * room * 0.35, window); a = lerp(0.97, 0.62, window); // the world above, seen through a round window
+                    half window = smoothstep(0.60, 0.74, nv); c = lerp(lerp(dark, pale, 0.35) * room, env + pale * room * 0.35, window); a = lerp(0.97, 0.62, window); // the world above, seen through a round window
                 }
                 else
                 {
-                    float3 R = refract(-V, n, 0.75); float down = max(-R.y, 0.42), path = depth / down, hidden = 1.0 - exp(-path * _Murk);
-                    float2 bed = p + R.xz * (depth / down) + g * depth * 1.6; float light = (Net(bed * 1.15, _Time.y * 0.9) * 0.75 + Net(bed * 2.1 + 3.7, _Time.y * 1.3) * 0.45) * _Dance * saturate(depth * 2.5) * exp(-depth * 0.45);
-                    float3 body = lerp(_Shallow.rgb, _Deep.rgb, saturate(path * _Murk * 0.42)) * room; body *= 0.88 + 0.30 * pow(clamp(0.5 + 9.0 * (g.x + g.y), 0.0, 1.5), 3.0);
-                    float3 k = body * hidden + (_Shallow.rgb + 0.25) * room * light * (1.0 - hidden * 0.75); a = saturate(hidden + light * 0.30);
-                    float edge = 1.0 - smoothstep(0.0, 0.30, depth), froth = edge * smoothstep(0.35, 0.95, Net(p * 2.6 + g * 6.0, _Time.y * 0.7) + 0.55 * edge + 0.25 * sin(depth * 34.0 - _Time.y * 1.3)) * _Foam;
-                    k = lerp(k, (_Shallow.rgb * 0.4 + 0.6) * room * 0.8, froth); a = max(a, froth * 0.85);
+                    float3 R = refract(-V, n, 0.75); float down = max(-R.y, 0.42), path = depth / down; half hidden = half(1.0 - exp(-path * _Murk));
+                    float2 bed = p + R.xz * (depth / down) + g * depth * 1.6; half light = (Net(bed * 1.15, _Time.y * 0.9) * 0.75 + Net(bed * 2.1 + 3.7, _Time.y * 1.3) * 0.45) * _Dance * saturate(depth * 2.5) * exp(-depth * 0.45);
+                    half3 body = lerp(pale, dark, half(saturate(path * _Murk * 0.42))) * room; body *= 0.88 + 0.30 * pow(clamp(0.5 + 9.0 * (g.x + g.y), 0.0, 1.5), 3.0);
+                    half3 k = body * hidden + (pale + 0.25) * room * light * (1.0 - hidden * 0.75); a = saturate(hidden + light * 0.30);
+                    half edge = 1.0 - smoothstep(0.0, 0.30, depth), froth = edge * smoothstep(0.35, 0.95, Net(p * 2.6 + g * 6.0, _Time.y * 0.7) + 0.55 * edge + 0.25 * sin(depth * 34.0 - _Time.y * 1.3)) * _Foam;
+                    k = lerp(k, (pale * 0.4 + 0.6) * room * 0.8, froth); a = max(a, froth * 0.85);
                     k = k * (1.0 - F) + env * F; a = a + F - a * F; c = k / max(a, 0.02);
                 }
                 int count = BeamCount();
-                for (int j = 0; j < count; j++) { Beam b = GetBeam(j, W, n); float s = pow(saturate(dot(n, normalize(b.dir + V))), 420.0) * 26.0; c += b.light * (s + 0.05 * _Shallow.rgb); a = saturate(a + dot(b.light, 0.33) * s * 0.2); }
+                for (int j = 0; j < count; j++) { Beam b = GetBeam(j, W, n); float s = pow(saturate(dot(n, normalize(b.dir + V))), 420.0) * 26.0; c += b.light * (s + 0.05 * pale); a = saturate(a + (b.light.r + b.light.g + b.light.b) * 0.33 * s * 0.2); }
                 c *= lerp(0.25, 1.0, Gloom(W));
                 return Finish(c, a, W, i.positionCS);
             }

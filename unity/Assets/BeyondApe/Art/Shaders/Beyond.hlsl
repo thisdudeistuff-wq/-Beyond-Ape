@@ -20,40 +20,45 @@ float4 _Night;
 /// What the pools of darkness leave of the light at a point. Dying lamps, monsters and worse things use these.
 half Gloom(float3 p)
 {
-    float4 x = _DarkX - p.x, y = _DarkY - p.y, z = _DarkZ - p.z, k = saturate(1.0 - (x * x + y * y + z * z) * _DarkI);
-    return half(1.0 - saturate(dot(k * k * (3.0 - 2.0 * k), _DarkA)));
+    [branch] if (dot(_DarkA, 1.0) < 1e-4) return 1.0; // mostly there are none
+    float4 x = _DarkX - p.x, y = _DarkY - p.y, z = _DarkZ - p.z; half4 k = half4(saturate(1.0 - (x * x + y * y + z * z) * _DarkI));
+    return 1.0 - saturate(dot(k * k * (3.0 - 2.0 * k), half4(_DarkA)));
 }
 
 float Hash12(float2 p) { float3 q = frac(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return frac((q.x + q.y) * q.z); }
 
+// Headsets do sums on short numbers (half) twice as fast as on long ones (float). Colours, directions and shares are short everywhere below; places, texture
+// coordinates and anything that is squared until it is tiny stay long, or are written so that a short number is enough.
+
 /// The air, with mist lying on the floor.
-float3 AddFog(float3 c, float3 positionWS)
+half3 AddFog(half3 c, float3 positionWS)
 {
-    float low = exp2(-max(positionWS.y - _Mist.y, 0.0) * _Mist.z);
-    return lerp(_AirColor.rgb * (1.0 + _Mist.w * low), c, exp(-distance(positionWS, GetCameraPositionWS()) * _AirColor.a * (1.0 + _Mist.x * low)));
+    half low = half(exp2(-max(positionWS.y - _Mist.y, 0.0) * _Mist.z)), away = half(distance(positionWS, GetCameraPositionWS()) * _AirColor.a);
+    return lerp(half3(_AirColor.rgb) * (1.0 + half(_Mist.w) * low), c, exp(-away * (1.0 + half(_Mist.x) * low)));
 }
 
 /// Filmic curve (ACES, Stephen Hill's fit). Done here, per pixel, so the headset never needs an extra full-screen pass.
-float3 Film(float3 c)
+half3 Film(half3 c)
 {
-    c *= 1.25 * (1.0 + _ExposureOffset) / 0.6;
-    c = float3(dot(c, float3(0.59719, 0.35458, 0.04823)), dot(c, float3(0.07600, 0.90834, 0.01566)), dot(c, float3(0.02840, 0.13383, 0.83777)));
-    c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
-    c = float3(dot(c, float3(1.60475, -0.53108, -0.07367)), dot(c, float3(-0.10208, 1.10813, -0.00605)), dot(c, float3(-0.00327, -0.07276, 1.07602)));
+    c = min(c * half(1.25 / 0.6 * (1.0 + _ExposureOffset)), 60.0);
+    c = half3(dot(c, half3(0.59719, 0.35458, 0.04823)), dot(c, half3(0.07600, 0.90834, 0.01566)), dot(c, half3(0.02840, 0.13383, 0.83777)));
+    // Both halves of the fraction are sixteen times what they are in the book, so that the darkest shades do not drown in a short number.
+    c = (c * (16.0 * c + 0.3932576) - 0.001448592) / (c * (15.739664 * c + 6.927216) + 3.809296);
+    c = half3(dot(c, half3(1.60475, -0.53108, -0.07367)), dot(c, half3(-0.10208, 1.10813, -0.00605)), dot(c, half3(-0.00327, -0.07276, 1.07602)));
     return saturate(c);
 }
 
 /// Fog, tone curve and a touch of noise so dark gradients do not band.
-half4 Finish(float3 c, half alpha, float3 positionWS, float4 positionCS)
+half4 Finish(half3 c, half alpha, float3 positionWS, float4 positionCS)
 {
     c = AddFog(c, positionWS);
     if (_ProbeCapture > 0.5) return half4(c, alpha);
     c = Film(c);
-    c += (Hash12(positionCS.xy + frac(_Time.y) * 61.0) - 0.5) / 255.0 * saturate(0.15 + sqrt(max(c, 0)) * 2.0);
-    return half4(max(c, 0), alpha);
+    c += half((Hash12(positionCS.xy + frac(_Time.y) * 61.0) - 0.5) / 255.0) * saturate(0.15 + sqrt(c) * 2.0);
+    return half4(max(c, 0.0), alpha);
 }
 
-struct Beam { float3 light; half3 dir; };
+struct Beam { half3 light; half3 dir; };
 int BeamCount()
 {
 #if defined(_ADDITIONAL_LIGHTS)
@@ -76,29 +81,30 @@ Beam GetBeam(uint i, float3 positionWS, float3 normalWS)
     float3 d = at.xyz - positionWS * at.w; float dd = dot(d, d); float3 L = d * rsqrt(max(dd, 1e-6)); b.dir = half3(L);
     float reach = saturate(1.0 - dd * att.x);
     if (reach <= 0.0) return b;
-    float shape = 1.0;
+    half shape = 1.0;
     if (att.z > 0.0)
     {
-        float outer = -att.w / att.z, inner = outer + 1.0 / att.z, c = dot(L, spot), edge = smoothstep(outer, inner, c);
+        float outer = -att.w / att.z, inner = outer + 1.0 / att.z, c = dot(L, spot); half edge = half(smoothstep(outer, inner, c));
         if (edge <= 0.0) return b;
-        float a = 1.0 - smoothstep(inner, 1.0, c), ring = (a - 0.62) * 9.0;
+        half a = 1.0 - half(smoothstep(inner, 1.0, c)), ring = (a - 0.62) * 9.0;
         shape = edge * (0.55 + 0.75 * exp(-a * a * 7.0) + 0.14 * exp(-ring * ring));
     }
-    b.light = color * (shape * reach * reach / (1.05 + dd * 0.19)) * AdditionalLightRealtimeShadow(index, positionWS + normalWS * 0.02, b.dir);
+    b.light = half3(color * (reach * reach / (1.05 + dd * 0.19))) * (shape * AdditionalLightRealtimeShadow(index, positionWS + normalWS * 0.02, b.dir));
 #endif
     return b;
 }
 
-float3 Reflection(float3 R, float roughness)
+half3 Reflection(float3 R, half roughness)
 {
     if (_ProbeCapture > 0.5) return 0;
     half4 e = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, R, roughness * 6.0);
-    return DecodeHDREnvironment(e, unity_SpecCube0_HDR);
+    return half3(DecodeHDREnvironment(e, unity_SpecCube0_HDR));
 }
-float3 Fresnel(float3 f0, float vh) { return f0 + (1.0 - f0) * exp2((-5.55473 * vh - 6.98316) * vh); }
-float Ggx(float a2, float nl, float nv, float nh) { float d = nh * nh * (a2 - 1.0) + 1.0; float k = 0.5 / max(lerp(2.0 * nl * nv, nl + nv, sqrt(a2)), 1e-3); return a2 / (PI * d * d) * k; }
+half3 Fresnel(half3 f0, half vh) { return f0 + (1.0 - f0) * exp2((-5.55473 * vh - 6.98316) * vh); }
+/// How strongly a rough surface shines at the viewer. 1 - (n.h)^2 is taken from the cross product, which stays exact in short numbers where the difference would be all rounding error.
+half Ggx(half a2, half nl, half nv, half3 n, half3 h) { half3 x = cross(n, h); half nh = saturate(dot(n, h)), a = sqrt(a2), d = a / (dot(x, x) + nh * nh * a2), k = 0.5 / max(lerp(2.0 * nl * nv, nl + nv, a), 1e-3); return min(d * d * 0.318310, 2000.0) * k; }
 
-struct Surf { float3 albedo; float metal; float rough; float ao; float3 emission; float3 N; float3 n; float3 V; float rim; };
+struct Surf { half3 albedo; half metal; half rough; half ao; half3 emission; half3 N; half3 n; half3 V; half rim; };
 // How far it is to the nearest wall, for every spot in the map (see WaterMirror.cs), and where the picture of the surroundings was taken.
 TEXTURE3D(_EchoMap); SAMPLER(sampler_EchoMap); float4 _EchoLow, _EchoSize, _EchoCount, _ShineAt;
 /// Which way to look in the picture of the surroundings for what a puddle shows: follow the ray to the wall it meets, then look at that spot from where the picture was taken.
@@ -114,35 +120,48 @@ float3 Bent(float3 o, float3 d)
     return o + d * t - _ShineAt.xyz;
 }
 /// Baked light from one dominant direction, room reflections and torches on one surface. `look` is where its reflection comes from, `still` how much of it is standing water.
-float3 ShadeWith(Surf s, float3 irr, float3 bakedDir, float directional, float3 positionWS, float3 look, float still)
+half3 ShadeWith(Surf s, half3 irr, half3 bakedDir, half directional, float3 positionWS, float3 look, half still)
 {
-    float lum = dot(irr, float3(0.3, 0.59, 0.11)); float3 dif = s.albedo * (1.0 - s.metal), f0 = lerp(0.04, s.albedo, s.metal); float nv = max(dot(s.n, s.V), 1e-3), a = s.rough * s.rough, a2 = max(a * a, 1e-3);
+    const half3 eye = half3(0.3, 0.59, 0.11); half lum = dot(irr, eye); half3 dif = s.albedo * (1.0 - s.metal), f0 = lerp(half3(0.04, 0.04, 0.04), s.albedo, s.metal); half nv = max(dot(s.n, s.V), 1e-3), a = s.rough * s.rough, a2 = max(a * a, 1e-3);
     // Widen highlights where the normal map changes faster than the pixels: no sparkle on wet floors.
-    float3 nx = ddx(s.n), ny = ddy(s.n); a2 = min(1.0, a2 + min(0.5 * (dot(nx, nx) + dot(ny, ny)), 0.18));
-    float3 c = dif * irr * s.ao;
-    float3 H = normalize(bakedDir + s.V); float nl = saturate(dot(s.n, bakedDir)), nh = saturate(dot(s.n, H)), vh = saturate(dot(s.V, H));
-    c += irr * directional * min(Ggx(max(a2, 0.02), nl, nv, nh), 12.0) * nl * Fresnel(f0, vh) * 1.6 * s.ao;
+    half3 nx = ddx(s.n), ny = ddy(s.n); a2 = min(1.0, a2 + min(0.5 * (dot(nx, nx) + dot(ny, ny)), 0.18));
+    half3 H = SafeNormalize(bakedDir + s.V); half nl = saturate(dot(s.n, bakedDir)), vh = saturate(dot(s.V, H));
+    half3 c = irr * (dif + (directional * min(Ggx(max(a2, 0.02), nl, nv, s.n, H), 12.0) * nl * 1.6) * Fresnel(f0, vh));
     // The picture of the surroundings was taken once, from one place, so a lamp in it is not a lamp in this room: keep the glow, lose the glare.
-    float3 mirror = Reflection(look, s.rough); mirror /= 1.0 + lerp(3.2, 0.5, still) * dot(mirror, float3(0.3, 0.59, 0.11));
-    c += mirror * Fresnel(f0, nv) * (1.0 - s.rough * 0.75) * lerp(clamp(lum * 1.6, 0.0, 1.4), clamp(0.35 + lum * 1.6, 0.0, 1.6), still) * s.ao;
+    half3 mirror = Reflection(look, s.rough); mirror /= 1.0 + lerp(3.2, 0.5, still) * dot(mirror, eye);
+    c = (c + mirror * Fresnel(f0, nv) * ((1.0 - s.rough * 0.75) * lerp(min(lum * 1.6, 1.4), min(0.35 + lum * 1.6, 1.6), still))) * s.ao;
     int count = BeamCount();
     for (int i = 0; i < count; i++)
     {
         Beam b = GetBeam(i, positionWS, s.N);
         if (b.light.r + b.light.g + b.light.b < 1e-4) continue;
-        float l = saturate(dot(s.n, b.dir)); float3 h = normalize(b.dir + s.V);
-        c += b.light * l * (dif + min(Ggx(a2, l, nv, saturate(dot(s.n, h))), 8.0) * Fresnel(f0, saturate(dot(s.V, h))) * PI);
+        half l = saturate(dot(s.n, b.dir)); half3 h = SafeNormalize(b.dir + s.V);
+        c += b.light * l * (dif + (min(Ggx(a2, l, nv, s.n, h), 8.0) * 3.14159) * Fresnel(f0, saturate(dot(s.V, h))));
     }
-    c += s.rim * irr * pow(1.0 - nv, 3.0) * (0.5 + 0.5 * s.albedo);
+    half edge = 1.0 - nv; c += irr * ((s.rim * edge * edge * edge) * (0.5 + 0.5 * s.albedo));
     return c + s.emission;
 }
-float3 Shade(Surf s, float3 irr, float3 bakedDir, float directional, float3 positionWS) { return ShadeWith(s, irr, bakedDir, directional, positionWS, reflect(-s.V, s.n), 0.0); }
+half3 Shade(Surf s, half3 irr, half3 bakedDir, half directional, float3 positionWS) { return ShadeWith(s, irr, bakedDir, directional, positionWS, reflect(-s.V, s.n), 0.0); }
 
-/// Tangent frame from screen derivatives, so meshes need no tangents.
-void Frame(float3 positionWS, float2 uv, float3 N, out float3 T, out float3 B, out bool ok)
+/// Tangent frame from screen derivatives, so meshes need no tangents. The tiny differences are long numbers; as soon as they have been brought to length one they are short.
+void Frame(float3 positionWS, float2 uv, half3 N, out half3 T, out half3 B, out bool ok)
 {
     float3 dx = ddx(positionWS), dy = ddy(positionWS); float2 ux = ddx(uv), uy = ddy(uv); float s = ux.x * uy.y - uy.x * ux.y >= 0 ? 1.0 : -1.0;
-    T = (dx * uy.y - dy * ux.y) * s; B = (dy * ux.x - dx * uy.x) * s; T -= N * dot(N, T); B -= N * dot(N, B); float lt = dot(T, T), lb = dot(B, B);
-    ok = lt > 1e-18 && lb > 1e-18; T *= rsqrt(max(lt, 1e-20)); B *= rsqrt(max(lb, 1e-20));
+    float3 t = dx * uy.y - dy * ux.y, b = dy * ux.x - dx * uy.x; float lt = dot(t, t), lb = dot(b, b); ok = lt > 1e-18 && lb > 1e-18;
+    T = half3(t * (s * rsqrt(max(lt, 1e-20)))); B = half3(b * (s * rsqrt(max(lb, 1e-20)))); T = SafeNormalize(T - N * dot(N, T)); B = SafeNormalize(B - N * dot(N, B));
+}
+/// The light round something that moves, from six sides: what falls on it, and where most of it comes from.
+half3 Around(half3 n, half3 xp, half3 xn, half3 yp, half3 yn, half3 zp, half3 zn, out half3 dir, out half directional)
+{
+    const half3 lw = half3(0.3, 0.6, 0.1); half3 nn = n * n, a = half3(dot(xp, lw), dot(yp, lw), dot(zp, lw)), b = half3(dot(xn, lw), dot(yn, lw), dot(zn, lw)); dir = a - b; half len = length(dir); a += b;
+    directional = saturate(len / max((a.x + a.y + a.z) * 0.5, 1e-3)); dir = len > 1e-3 ? dir / len : half3(0.0, 1.0, 0.0);
+    return nn.x * (n.x > 0.0 ? xp : xn) + nn.y * (n.y > 0.0 ? yp : yn) + nn.z * (n.z > 0.0 ? zp : zn);
+}
+/// The light that was baked, from the three directions it came from: what falls on a bump, and where most of it came from. `dir` is in the frame of the surface.
+half3 Baked(half3 light, half3 r, half3 tn, out half3 dir, out half directional)
+{
+    const half3 B0 = half3(0.8164966, 0.0, 0.5773503), B1 = half3(-0.4082483, 0.7071068, 0.5773503), B2 = half3(-0.4082483, -0.7071068, 0.5773503);
+    half mean = max((r.x + r.y + r.z) / 3.0, 0.02); half3 w = max(half3(dot(tn, B0), dot(tn, B1), dot(tn, B2)), 0.0); w *= w; w /= max(w.x + w.y + w.z, 1e-3);
+    directional = saturate((max(r.x, max(r.y, r.z)) - min(r.x, min(r.y, r.z))) / (mean * 1.6)); dir = normalize(B0 * r.x + B1 * r.y + B2 * r.z + half3(0.0, 0.0, 0.02)); return light * min(dot(r, w) / mean, 2.4);
 }
 #endif

@@ -55,16 +55,16 @@ Shader "Beyond Ape/Cut"
                 float skin = near.r * 0.064 - 0.012, bone = near.g * 0.032 - 0.012, organ = near.b * 0.032 - 0.012, hollow = near.a * 0.032 - 0.012, w = max(0.0007, fwidth(skin) * 0.7);
 
                 // Muscle: fibres in bundles, with pale sheets between them. A cut across shows their ends, a cut along them shows streaks.
-                half sheet = 1.0 - smoothstep(0.0, 0.050, abs(wide - 0.5)), deep = smoothstep(0.006, 0.020, skin); float3 c = lerp(float3(0.205, 0.0072, 0.0092), float3(0.42, 0.040, 0.034), saturate(grain * 1.5 - 0.25)); c = lerp(c, float3(0.62, 0.34, 0.26), sheet * 0.55); half rough = 0.42, ao = 1.0; float high = grain * 0.0007 - sheet * 0.0006;
+                half sheet = 1.0 - smoothstep(0.0, 0.050, abs(wide - 0.5)), deep = smoothstep(0.006, 0.020, skin); half3 c = lerp(half3(0.205, 0.0072, 0.0092), half3(0.42, 0.040, 0.034), saturate(grain * 1.5 - 0.25)); c = lerp(c, half3(0.62, 0.34, 0.26), sheet * 0.55); half rough = 0.42, ao = 1.0; float high = grain * 0.0007 - sheet * 0.0006;
                 // Fat under the skin, and the skin itself.
                 float d = skin + (fine - 0.5) * 0.0026; half fat = 1.0 - smoothstep(0.0072 - w, 0.0072 + w, d), hide = 1.0 - smoothstep(0.0036 - w, 0.0036 + w, d);
-                c = lerp(c, float3(0.74, 0.47, 0.17) * (0.72 + 0.5 * fine), fat); c = lerp(c, float3(0.37, 0.155, 0.110), hide); c = lerp(c, float3(0.040, 0.019, 0.013), 1.0 - smoothstep(0.0008, 0.0024, d)); rough = lerp(rough, 0.36, fat); high += fat * (0.0010 + fine * 0.0009);
+                c = lerp(c, half3(0.74, 0.47, 0.17) * (0.72 + 0.5 * fine), fat); c = lerp(c, half3(0.37, 0.155, 0.110), hide); c = lerp(c, half3(0.040, 0.019, 0.013), 1.0 - smoothstep(0.0008, 0.0024, d)); rough = lerp(rough, 0.36, fat); high += fat * (0.0010 + fine * 0.0009);
                 // The hollows of the chest and the belly, and what lies in them.
-                half gap = 1.0 - smoothstep(-w, w, hollow); c = lerp(c, float3(0.022, 0.0020, 0.0024), gap); ao = lerp(ao, 0.55, gap); high -= gap * min(0.012, -hollow * 0.8);
-                half folds = (1.0 - smoothstep(0.015, 0.085, abs(fine - 0.5))) * broadShow; half in_ = 1.0 - smoothstep(-w, w, organ); float3 t = tone.rgb * tone.rgb; t *= lerp(1.0, 0.40, folds * saturate(tone.a * 1.3)) * (0.88 + 0.24 * grain) * lerp(1.0, 0.80 + 0.4 * fine, tone.a);
-                c *= 1.0 - 0.75 * (1.0 - smoothstep(0.0002, 0.0026, organ)); c = lerp(c, t, in_); c = lerp(c, t * float3(0.62, 0.34, 0.36), in_ * smoothstep(-0.0024, -0.0004, organ)); rough = lerp(rough, 0.30, in_); ao = lerp(ao, 1.0, in_); high += in_ * (min(0.008, -organ) * 0.45 + 0.004 - folds * tone.a * 0.0016);
+                half gap = 1.0 - smoothstep(-w, w, hollow); c = lerp(c, half3(0.022, 0.0020, 0.0024), gap); ao = lerp(ao, 0.55, gap); high -= gap * min(0.012, -hollow * 0.8);
+                half folds = (1.0 - smoothstep(0.015, 0.085, abs(fine - 0.5))) * broadShow; half in_ = 1.0 - smoothstep(-w, w, organ); half3 t = tone.rgb * tone.rgb; t *= lerp(1.0, 0.40, folds * saturate(tone.a * 1.3)) * (0.88 + 0.24 * grain) * lerp(1.0, 0.80 + 0.4 * fine, tone.a);
+                c *= 1.0 - 0.75 * (1.0 - smoothstep(0.0002, 0.0026, organ)); c = lerp(c, t, in_); c = lerp(c, t * half3(0.62, 0.34, 0.36), in_ * smoothstep(-0.0024, -0.0004, organ)); rough = lerp(rough, 0.30, in_); ao = lerp(ao, 1.0, in_); high += in_ * (min(0.008, -organ) * 0.45 + 0.004 - folds * tone.a * 0.0016);
                 // Bone: a hard shell, and red sponge inside it.
-                half hard = 1.0 - smoothstep(-w * 0.8, w * 0.8, bone), core = smoothstep(0.0026, 0.0046, -bone); c *= 1.0 - 0.72 * (1.0 - smoothstep(0.0004, 0.0030, bone)); float3 k = lerp(float3(0.80, 0.70, 0.50) * (0.92 + 0.12 * grain), float3(0.33, 0.040, 0.030) * (0.55 + 1.1 * fine), core); c = lerp(c, k, hard); rough = lerp(rough, lerp(0.34, 0.55, core), hard); ao = lerp(ao, 1.0, hard); high += hard * 0.0016 * (1.0 - core * (0.55 + fine * 0.5));
+                half hard = 1.0 - smoothstep(-w * 0.8, w * 0.8, bone), core = smoothstep(0.0026, 0.0046, -bone); c *= 1.0 - 0.72 * (1.0 - smoothstep(0.0004, 0.0030, bone)); half3 k = lerp(half3(0.80, 0.70, 0.50) * (0.92 + 0.12 * grain), half3(0.33, 0.040, 0.030) * (0.55 + 1.1 * fine), core); c = lerp(c, k, hard); rough = lerp(rough, lerp(0.34, 0.55, core), hard); ao = lerp(ao, 1.0, hard); high += hard * 0.0016 * (1.0 - core * (0.55 + fine * 0.5));
 
                 // What stands out catches the light.
                 Surf s; float3 px = ddx(W), py = ddy(W), r1 = cross(py, N), r2 = cross(N, px); float det = dot(px, r1); float3 lean3 = (ddx(high) * r1 + ddy(high) * r2) * (det < 0.0 ? -1.0 : 1.0); float3 bent = abs(det) * N - lean3; float size = length(bent); s.N = N; s.n = size > 1e-12 ? normalize(lerp(N, bent / size, 0.85)) : N; s.V = normalize(GetCameraPositionWS() - W); s.albedo = c; s.rough = rough; s.metal = 0.0; s.ao = ao; s.rim = 0.0; s.emission = 0.0;
@@ -78,9 +78,7 @@ Shader "Beyond Ape/Cut"
                     s.n = normalize(s.n * (1.0 - 0.45 * wet) + s.N * 0.45 * wet - (sd * lean.x + dn * lean.y) * wet * 0.6); s.rough = lerp(s.rough * 0.62, 0.13, wet); s.ao = lerp(s.ao, 1.0, thick * 0.6);
                     s.albedo = lerp(s.albedo, half3(0.105, 0.0070, 0.0058) * (0.75 + 0.5 * tall), hidden); s.n = normalize(lerp(s.n, s.N, hidden * 0.7)); s.rough = lerp(s.rough, 0.34, hidden);
                 }
-                float3 nn = s.n * s.n, irr = nn.x * (s.n.x > 0 ? _AmbientXP.rgb : _AmbientXN.rgb) + nn.y * (s.n.y > 0 ? _AmbientYP.rgb : _AmbientYN.rgb) + nn.z * (s.n.z > 0 ? _AmbientZP.rgb : _AmbientZN.rgb);
-                const float3 lw = float3(0.3, 0.6, 0.1); float3 D = float3(dot(_AmbientXP.rgb - _AmbientXN.rgb, lw), dot(_AmbientYP.rgb - _AmbientYN.rgb, lw), dot(_AmbientZP.rgb - _AmbientZN.rgb, lw)); float dl = length(D), sum = dot(_AmbientXP.rgb + _AmbientXN.rgb + _AmbientYP.rgb + _AmbientYN.rgb + _AmbientZP.rgb + _AmbientZN.rgb, lw) / 6.0;
-                float directional = saturate(dl / max(sum * 3.0, 1e-3)); D = dl > 1e-4 ? D / dl : float3(0, 1, 0);
+                half3 D; half directional; half3 irr = Around(s.n, half3(_AmbientXP.rgb), half3(_AmbientXN.rgb), half3(_AmbientYP.rgb), half3(_AmbientYN.rgb), half3(_AmbientZP.rgb), half3(_AmbientZN.rgb), D, directional);
                 return Finish(Shade(s, irr, D, directional, W), 1.0, W, i.positionCS);
             }
             ENDHLSL

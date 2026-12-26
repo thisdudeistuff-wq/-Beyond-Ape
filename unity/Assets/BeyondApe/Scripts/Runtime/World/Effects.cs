@@ -35,12 +35,12 @@ namespace BeyondApe
 
         public static Color DustOf(Surface s) { uint c = DustColors[(int)s]; return new Color(((c >> 16) & 255) / 255f, ((c >> 8) & 255) / 255f, (c & 255) / 255f).linear; }
         public void Dust(Vector3 p, Vector3 n, float s, Color c) { int k = Mathf.Min(9, 2 + Mathf.RoundToInt(s * 1.6f)); float r = 0.5f + s * 0.14f; c.a = 0.16f + s * 0.02f; for (int i = 0; i < k; i++) { float life = 0.5f + Random.value * 0.5f; Put(dust, p, n * 0.3f + new Vector3(R(r), R(r) * 0.6f + 0.08f, R(r)), 0.05f + Random.value * 0.05f + 0.22f * life, life, c); } }
-        public void Sparks(Vector3 p, int n, bool warm = true) { for (int i = 0; i < n; i++) Put(sparks, p, new Vector3(R(4), R(4) + 1.4f, R(4)), 0.035f, 0.25f + Random.value * 0.5f, warm ? new Color(1, 0.58f, 0.18f, 1) : new Color(0.75f, 0.88f, 1, 1)); }
+        public void Sparks(Vector3 p, int n, bool warm = true) { n = Quality.Some(n); for (int i = 0; i < n; i++) Put(sparks, p, new Vector3(R(4), R(4) + 1.4f, R(4)), 0.035f, 0.25f + Random.value * 0.5f, warm ? new Color(1, 0.58f, 0.18f, 1) : new Color(0.75f, 0.88f, 1, 1)); }
         public void Steam(Vector3 p, Vector3 d, float k, float lit) { float life = 0.9f + Random.value * 0.9f, r = 0.5f * k; Put(steam, p, new Vector3(d.x * (0.4f + k) + R(r), d.y * (0.5f + k) + R(r) + 0.15f, d.z * (0.4f + k) + R(r)), 0.05f + 0.1f * k + (0.55f + k * 0.5f) * life, life, new Color(lit, lit, lit * 1.03f, 0.15f + 0.14f * k)); }
         public void Haze(Vector3 p, float lit) => Put(haze, p, new Vector3(R(0.2f), 0.12f, R(0.2f)), 1.9f, 4, new Color(lit, lit * 1.05f, lit * 1.08f, 0.09f));
         public void Shatter(Vector3 p) { for (int i = 0; i < 18; i++) Put(chips, p + Vector3.up * 0.05f, new Vector3(R(3.4f), 1 + Random.value * 2, R(3.4f)), 0.018f + Random.value * 0.03f, 0.7f + Random.value * 0.4f, new Color(0.18f, 0.5f, 0.3f, 0.9f)); }
         public void Splash(Vector3 p, float s) { float r = 1 + s * 0.6f; for (int i = 0; i < 6 + s * 5; i++) Put(drops, p, new Vector3(R(r), 0.8f + Random.value * r, R(r)), 0.012f + Random.value * 0.02f, 0.6f, new Color(0.5f, 0.72f, 0.72f, 0.6f)); }
-        public void Sparkle(Vector3 p, Color c, int n = 14) { c.a = 0.9f; for (int i = 0; i < n; i++) Put(sparkle, p, new Vector3(R(1.5f), R(1.5f) + 0.7f, R(1.5f)), 0.012f + Random.value * 0.02f, 0.5f + Random.value * 0.5f, c); }
+        public void Sparkle(Vector3 p, Color c, int n = 14) { n = Quality.Some(n); c.a = 0.9f; for (int i = 0; i < n; i++) Put(sparkle, p, new Vector3(R(1.5f), R(1.5f) + 0.7f, R(1.5f)), 0.012f + Random.value * 0.02f, 0.5f + Random.value * 0.5f, c); }
         /// <summary>How bright a thing would look here. Particles are light, so whatever is not a lamp has to be told.</summary>
         public static float Lit(Vector3 p)
         {
@@ -65,7 +65,7 @@ namespace BeyondApe
         private static readonly Color Grey = new Color(0.34f, 0.32f, 0.29f), Plank = new Color(0.36f, 0.21f, 0.10f), Glaze = new Color(0.55f, 0.72f, 0.72f), Leaf = new Color(0.10f, 0.20f, 0.05f), Rust = new Color(0.22f, 0.10f, 0.05f);
         public void Bits(Vector3 p, Vector3 n, int count, Color c, float size, float thin, float speed)
         {
-            float k = Lit(p); c = new Color(c.r * k, c.g * k, c.b * k, 1); for (int i = 0; i < count; i++) { float s = size * (0.5f + Random.value), t = 0.75f + Random.value * 0.5f; var e = new ParticleSystem.EmitParams { position = p + n * 0.02f, velocity = n * (speed * (0.4f + Random.value * 0.8f)) + new Vector3(R(speed * 1.3f), R(speed * 0.6f), R(speed * 1.3f)), startSize3D = new Vector3(s * thin, s, s), startLifetime = 0.45f + Random.value * 0.5f, startColor = new Color(c.r * t, c.g * t, c.b * t, 1), rotation = Random.value * 360 }; bits.Emit(e, 1); }
+            float k = Lit(p); count = Quality.Some(count); c = new Color(c.r * k, c.g * k, c.b * k, 1); for (int i = 0; i < count; i++) { float s = size * (0.5f + Random.value), t = 0.75f + Random.value * 0.5f; var e = new ParticleSystem.EmitParams { position = p + n * 0.02f, velocity = n * (speed * (0.4f + Random.value * 0.8f)) + new Vector3(R(speed * 1.3f), R(speed * 0.6f), R(speed * 1.3f)), startSize3D = new Vector3(s * thin, s, s), startLifetime = 0.45f + Random.value * 0.5f, startColor = new Color(c.r * t, c.g * t, c.b * t, 1), rotation = Random.value * 360 }; bits.Emit(e, 1); }
         }
         /// <summary>Something heavy has hit something solid. Every kind of surface answers in its own way.</summary>
         /// <param name="k">How hard, from 0 to 1.</param>
@@ -86,7 +86,7 @@ namespace BeyondApe
         /// <summary>Something has hit a body: tufts of fur, and a little blood that goes the way it was hit.</summary>
         public void Flesh(Vector3 p, Vector3 way, float k) { Bits(p, way * 0.5f + Vector3.up * 0.3f, 4 + (int)(k * 6), new Color(0.11f, 0.065f, 0.04f), 0.030f, 0.22f, 1.1f); Dust(p, way, 1.5f, new Color(0.10f, 0.07f, 0.05f)); if (BeyondApe.Blood.Instance) BeyondApe.Blood.Instance.Burst(p, way * 1.5f + Vector3.up * 0.6f, 3 + (int)(k * 6), 0.8f); }
         /// <summary>Black smoke that comes off something changing its shape.</summary>
-        public void Smoke(Vector3 p, int n, float wide) { for (int i = 0; i < n; i++) Put(haze, p + new Vector3(R(0.5f), R(0.7f), R(0.5f)), new Vector3(R(wide), 0.25f + Random.value * 0.4f, R(wide)), 0.45f + Random.value * 0.6f, 0.8f + Random.value * 1.1f, new Color(0.006f, 0.005f, 0.006f, 0.42f)); }
+        public void Smoke(Vector3 p, int n, float wide) { n = Quality.Some(n); for (int i = 0; i < n; i++) Put(haze, p + new Vector3(R(0.5f), R(0.7f), R(0.5f)), new Vector3(R(wide), 0.25f + Random.value * 0.4f, R(wide)), 0.45f + Random.value * 0.6f, 0.8f + Random.value * 1.1f, new Color(0.006f, 0.005f, 0.006f, 0.42f)); }
         /// <summary>A glowing speck drifting out of a doorway.</summary>
         public void Ember(Vector3 p, Vector3 v, Color c) { c.a = 0.7f; Put(embers, p, v, 0.012f, 1.6f, c); }
         /// <summary>One speck of dust hanging in the air near the player.</summary>

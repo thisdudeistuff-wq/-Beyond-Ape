@@ -133,10 +133,14 @@ namespace BeyondApe
             Backs();
         }
 
+        /// <summary>Fingers, face and the shadows underneath move every how many frames, and which of those frames is this one's.</summary>
+        [NonSerialized] public int every = 1, who; private float owed;
+        /// <summary>Is any part of it in anybody's view on this device, a mirror's included?</summary>
+        public bool Watched { get { foreach (Renderer r in fur) if (r && r.isVisible) return true; return false; } }
         private void LateUpdate()
         {
-            float dt = Time.deltaTime; clock += dt; Recoil(Mathf.Min(dt, 0.04f)); Torso(dt); for (int i = 0; i < 2; i++) Arm(i); Face(dt);
-            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); Shadows(); Stained(dt); Bleeding(dt); Burn(); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
+            float dt = Time.deltaTime; clock += dt; owed += dt; bool fine = own || fresh || Turns.Mine(Time.frameCount, who, every); Recoil(Mathf.Min(dt, 0.04f)); Torso(dt); for (int i = 0; i < 2; i++) Arm(i, fine); if (fine) Face(owed);
+            lighting.At(new Vector3(chest.position.x, headPos.y - 0.1f, chest.position.z)); Lamp(); Watch(); if (fine) { Shadows(); owed = 0; } Stained(dt); Bleeding(dt); Burn(); hang = Mathf.MoveTowards(hang, 0, dt * 6); float ease = Turn.Ease(dt, 18); headPull = Vector3.Lerp(headPull, Vector3.zero, ease); waistPull = Vector3.Lerp(waistPull, Vector3.zero, ease); wide = Mathf.Lerp(wide, 0, ease);
         }
 
         // ---- burning
@@ -188,10 +192,10 @@ namespace BeyondApe
             float trail = Mathf.Clamp((Quaternion.Inverse(chestQ) * velocity).z * 0.16f + Mathf.Max(0, -velocity.y) * 0.08f, -0.9f, 1.1f); swayV = (swayV + (trail - sway) * 60 * dt) * Mathf.Exp(-7 * dt); sway += swayV * dt; belly.localRotation = Quaternion.Inverse(chestQ) * Tip(hitHip * -1, 0.9f) * chestQ * Turn.X(sway * 0.26f); belly.localPosition = bellyAt + Quaternion.Inverse(chestQ) * waistPull;
         }
 
-        private void Arm(int i)
+        private void Arm(int i, bool fine)
         {
             float s = i == 1 ? 1 : -1; Grip b = bind[i]; Vector3 f = handRots[i] * Vector3.forward, th = handRots[i] * Vector3.up;
-            Vector3 pole = chest.rotation * new Vector3(s * 0.75f, -0.25f, -0.65f) - th * 0.25f - f * 0.15f; limb[i].Reach(hands[i] + hitArm[i] * 0.22f - f * (0.05f * size), pole); arms[i * 3 + 2].rotation = Limb.Between(b.f, b.t, f, th);
+            Vector3 pole = chest.rotation * new Vector3(s * 0.75f, -0.25f, -0.65f) - th * 0.25f - f * 0.15f; limb[i].Reach(hands[i] + hitArm[i] * 0.22f - f * (0.05f * size), pole); arms[i * 3 + 2].rotation = Limb.Between(b.f, b.t, f, th); if (!fine) return;
             bool touch = (flags & (i == 1 ? PoseFlags.TouchR : PoseFlags.TouchL)) != 0, latch = (flags & (i == 1 ? PoseFlags.LatchR : PoseFlags.LatchL)) != 0;
             float ci = latch ? 0.75f : touch ? Mathf.Min(0.06f, curl[i * 2]) : curl[i * 2], cr = latch ? 0.85f : touch ? Mathf.Min(0.06f, curl[i * 2 + 1]) : curl[i * 2 + 1];
             for (int j = 0; j < 4; j++)
@@ -217,11 +221,12 @@ namespace BeyondApe
             Quaternion q = Quaternion.Euler(gaze * Mathf.Rad2Deg); eyeL.localRotation = Quaternion.Slerp(eyeL.localRotation, q, Turn.Ease(dt, 26)); eyeR.localRotation = Quaternion.Slerp(eyeR.localRotation, q, Turn.Ease(dt, 26));
         }
 
+        private Material[] glass; private bool glows;
         /// <summary>A lamp clipped to the chest strap keeps both hands free for climbing.</summary>
         private void Lamp()
         {
-            bool on = (flags & PoseFlags.Torch) != 0 && shown; foreach (Material m in lens ? lens.sharedMaterials : System.Array.Empty<Material>()) m.SetColor(Emission, on ? new Color(6, 5.4f, 4.2f) : Color.black);
-            if (!beam) return; bool lit = on && beamAllowed; if (beam.enabled != lit) beam.enabled = lit; if (!lit) return;
+            bool on = (flags & PoseFlags.Torch) != 0 && shown; if (lens && (glass == null || on != glows)) { glows = on; glass ??= lens.sharedMaterials; foreach (Material m in glass) if (m) m.SetColor(Emission, on ? new Color(6, 5.4f, 4.2f) : Color.black); }
+            if (!beam) return; bool lit = on && beamAllowed; if (beam.enabled != lit) beam.enabled = lit; if (!lit) return; LightShadows cast = Quality.Shadows > (own ? 0 : 1) ? LightShadows.Hard : LightShadows.None; if (beam.shadows != cast) beam.shadows = cast;
             beam.transform.SetPositionAndRotation(lamp.position + aim * 0.05f, Quaternion.LookRotation(aim)); beam.intensity = 4.4f * (1 + Mathf.Sin(Time.time * 41) * 0.012f);
         }
 

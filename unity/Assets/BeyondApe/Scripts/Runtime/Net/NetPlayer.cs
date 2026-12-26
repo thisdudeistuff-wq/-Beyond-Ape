@@ -55,7 +55,7 @@ namespace BeyondApe
 
         private void Refresh()
         {
-            if (!RoomState.Instance || !RoomState.Instance.Find(Client, out PlayerRow r)) return; Row = r; Seat = r.seat; ghost = r.status is Status.Out or Status.Dead; mouth.Off = r.silenced;
+            if (!RoomState.Instance || !RoomState.Instance.Find(Client, out PlayerRow r)) return; Row = r; Seat = r.seat; if (!r.id.Equals(idOf)) { idOf = r.id; id = r.id.ToString(); } ghost = r.status is Status.Out or Status.Dead; mouth.Off = r.silenced;
             // A monster in disguise borrows somebody's name and fur along with their shape.
             PlayerRow face = r.masked && RoomState.Instance.Seat(r.face, out PlayerRow f) ? f : r; tag.Set(face); string look = Local && Preview != null ? Preview : face.look.ToString(); if (look != dressed) { dressed = look; ape.Dress(Look.Unpack(look)); if (big) body.Dress(Look.Unpack(r.look.ToString())); }
             if (!Right(r) && !turning) { turning = true; turnAt = Time.time; Vector3 at = Local && PlayerRig.Instance ? PlayerRig.Instance.Head : Shown.head; if (r.Shows && HasShown) Sound.Play("turn", at, startled ? 0.7f : 1, startled ? 1.4f : 1, 2, 40); }
@@ -131,12 +131,13 @@ namespace BeyondApe
         /// <summary>Something else decides where this body is right now. What the network said stays as it was.</summary>
         public void Repose(in BodyPose p) => Apply(p, 0);
 
+        private Unity.Collections.FixedString64Bytes idOf; private string id = "";
         private void Friend(float dt)
         {
             bool on = Track.Sample(Time.realtimeSinceStartupAsDouble * 1000, out BodyPose p) && !ghost && !Killing.Gone(Seat); Seen = HasShown = on; body.Shown = on; tag.gameObject.SetActive(on && Settings.Data.names && !Row.Shows); steps.Tick(p, handSpeed, Form, on, dt, body); if (!on) return;
-            PlayerRig rig = PlayerRig.Instance; Vector3 me = rig ? rig.Head : p.head; p.voice = mouth.Place(p.head + p.headRot * new Vector3(0, -0.05f, 0.12f), Profile.Muted(Row.id.ToString()), dt);
+            PlayerRig rig = PlayerRig.Instance; Vector3 me = rig ? rig.Head : p.head; p.voice = mouth.Place(p.head + p.headRot * new Vector3(0, -0.05f, 0.12f), Profile.Muted(id), dt);
             for (int i = 0; i < 2; i++) { Vector3 h = i == 0 ? p.left : p.right; if (dt > 0) handSpeed[i] = Mathf.Lerp(handSpeed[i], (h - lastHand[i]).magnitude / dt, 0.4f); lastHand[i] = h; }
-            body.lookAt = (me - p.head).sqrMagnitude < 36 ? me : (Vector3?)null; Apply(p, dt); body.aim = (p.headRot * Vector3.forward + Vector3.down * 0.06f).normalized; body.beamAllowed = BeamBudget.Allows(this, me); tag.Follow(p.head, me, mouth.Live, Profile.Muted(Row.id.ToString()));
+            body.lookAt = (me - p.head).sqrMagnitude < 36 ? me : (Vector3?)null; Apply(p, dt); body.aim = (p.headRot * Vector3.forward + Vector3.down * 0.06f).normalized; body.beamAllowed = BeamBudget.Allows(this, me); tag.Follow(p.head, me, mouth.Live, Profile.Muted(id)); body.who = Seat; body.every = Turns.Every((p.head - me).magnitude / Size, body.Watched, Quality.Strain);
         }
 
         private void Apply(in BodyPose p, float dt)
@@ -144,12 +145,16 @@ namespace BeyondApe
             Shown = p; body.headPos = p.head; body.headRot = p.headRot; body.hands[0] = p.left; body.hands[1] = p.right; body.handRots[0] = p.leftRot; body.handRots[1] = Bladed ? Blade.Rest(p.right, p.rightRot, Size) : p.rightRot; body.velocity = p.velocity; body.flags = p.flags; body.voice = p.voice; body.lips = Local ? MicCapture.Instance ? MicCapture.Instance.Lips : null : mouth.Lips; body.curl[0] = p.c0; body.curl[1] = p.c1; body.curl[2] = p.c2; body.curl[3] = p.c3;
         }
 
+        private const int Voices = 6; private float spokeAt = -9;
+        /// <summary>Host only: how many others who are talking right now are nearer to this listener than this one is.</summary>
+        private int Nearer(NetPlayer o) { float d = (o.Latest.head - Latest.head).sqrMagnitude; int n = 0; foreach (NetPlayer t in All) if (t != this && t != o && Time.time - t.spokeAt < 0.3f && (t.Latest.head - o.Latest.head).sqrMagnitude < d) n++; return n; }
         // ---- voice travels through the player it belongs to; the host passes it on to those close enough to hear
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Owner)]
         public void SpeakRpc(byte seq, byte[] frame, RpcParams q = default)
         {
             if (q.Receive.SenderClientId != OwnerClientId || frame == null || frame.Length > 420 || Row.silenced || !HasPose || !RoomState.Instance.guard.Fair(OwnerClientId, Guard.Kind.Voice, Time.time)) return; bool Gone(NetPlayer p) => p.Row.status is Status.Dead or Status.Out; bool quiet = RoomState.Instance.Info.Hunt && RoomState.Instance.Info.mode != GameMode.Sandbox && Gone(this); // in a hunt the dead only have each other to talk to
-            foreach (NetPlayer o in All) if (o != this && !o.IsStray && o.HasPose && (!quiet || Gone(o)) && (o.Latest.head - Latest.head).sqrMagnitude < 26 * 26) HearRpc(seq, frame, RpcTarget.Single(o.OwnerClientId, RpcTargetUse.Temp));
+            // Nobody can follow more than a few voices at once, so each player gets the nearest ones. It keeps a full, loud lobby from choking the host's connection.
+            spokeAt = Time.time; foreach (NetPlayer o in All) if (o != this && !o.IsStray && o.HasPose && (!quiet || Gone(o)) && (o.Latest.head - Latest.head).sqrMagnitude < 26 * 26 && Nearer(o) < Voices) HearRpc(seq, frame, RpcTarget.Single(o.OwnerClientId, RpcTargetUse.Temp));
         }
         [Rpc(SendTo.SpecifiedInParams, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)] private void HearRpc(byte seq, byte[] frame, RpcParams to = default) => mouth.Receive(seq, frame);
 
@@ -159,10 +164,10 @@ namespace BeyondApe
     /// <summary>Only the nearest few friends' lamps cast real light, so a full lobby in the dark stays smooth.</summary>
     public static class BeamBudget
     {
-        public static int Max = 3; private static readonly List<(float d, NetPlayer p)> lit = new List<(float, NetPlayer)>(); private static int frame = -1;
+        public static int Max = 3; private static readonly List<(float d, NetPlayer p)> lit = new List<(float, NetPlayer)>(); private static int frame = -1; private static readonly System.Comparison<(float d, NetPlayer p)> Nearest = (a, b) => a.d.CompareTo(b.d);
         public static bool Allows(NetPlayer who, Vector3 me)
         {
-            if (frame != Time.frameCount) { frame = Time.frameCount; lit.Clear(); foreach (NetPlayer p in NetPlayer.All) if (!p.Local && p.Seen && (p.Shown.flags & PoseFlags.Torch) != 0) { float d = (p.Shown.head - me).sqrMagnitude; if (d < 22 * 22) lit.Add((d, p)); } lit.Sort((a, b) => a.d.CompareTo(b.d)); }
+            if (frame != Time.frameCount) { frame = Time.frameCount; lit.Clear(); foreach (NetPlayer p in NetPlayer.All) if (!p.Local && p.Seen && (p.Shown.flags & PoseFlags.Torch) != 0) { float d = (p.Shown.head - me).sqrMagnitude; if (d < 22 * 22) lit.Add((d, p)); } if (lit.Count > 1) lit.Sort(Nearest); int near = 0; foreach (NetPlayer p in NetPlayer.All) if (!p.Local && p.Seen && (p.Shown.head - me).sqrMagnitude < 81) near++; foreach (MonsterActor m in MonsterActor.All) if (m && (m.transform.position - me).sqrMagnitude < 81) near++; Quality.Crowd(near); }
             for (int i = 0; i < lit.Count && i < Max; i++) if (lit[i].p == who) return true; return false;
         }
     }

@@ -26,6 +26,8 @@ namespace BeyondApe
             if (pictureBy == null) { pictureBy = new Dictionary<string, Sprite>(); foreach (Picture p in pictures) pictureBy[p.id] = p.sprite; }
             return id != null && pictureBy.TryGetValue(id, out Sprite s) ? s : null;
         }
+        /// <summary>Everything in it.</summary>
+        public IEnumerable<GameObject> All { get { foreach (Entry e in wear) yield return e.prefab; foreach (Entry e in props) yield return e.prefab; } }
         private static Dictionary<string, GameObject> Index(Entry[] l) { var d = new Dictionary<string, GameObject>(); foreach (Entry e in l) d[e.id] = e.prefab; return d; }
         private void OnDisable() { wearBy = propBy = null; pictureBy = null; }
     }

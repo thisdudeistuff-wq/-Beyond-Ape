@@ -37,7 +37,7 @@ Shader "Beyond Ape/Shaft"
                 float dust = 0.80 + 0.12 * sin(W.y * 2.6 - _Time.y * 0.33 + W.x * 1.7) + 0.08 * sin(W.x * 4.1 + W.z * 3.3 + _Time.y * 0.21);
                 // Soft at the edges of the cone, gone at the floor and when the eye is inside it.
                 float a = f * f * fall * sqrt(fall) * dust * smoothstep(0.15, 1.5, d) * exp(-d * _AirColor.a * 0.6) * 0.085;
-                float3 c = Film(i.light * a * Gloom(W)); c += (Hash12(i.positionCS.xy + frac(_Time.y) * 61.0) - 0.5) / 255.0 * saturate(dot(c, 8.0));
+                half3 c = Film(i.light * a * Gloom(W)); c += half((Hash12(i.positionCS.xy + frac(_Time.y) * 61.0) - 0.5) / 255.0) * saturate((c.r + c.g + c.b) * 8.0);
                 return half4(max(c, 0), 0);
             }
             ENDHLSL
