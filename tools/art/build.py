@@ -104,18 +104,23 @@ class Builder:
         sc.render.bake.use_clear = True; sc.render.bake.margin = 2; sc.render.bake.margin_type = 'EXTEND'
         w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (*s.meta.get('sky', (0, 0, 0)), 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1
         img = bpy.data.images.new('lm', s.W, s.W, float_buffer=True); img.colorspace_settings.name = 'Non-Color'
-        def material(name, tilt):
+        def material(name, tilt, leaf=None):
             m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); o = t.nodes.new('ShaderNodeOutputMaterial'); d = t.nodes.new('ShaderNodeBsdfDiffuse'); a = t.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'alb'
             t.links.new(a.outputs['Color'], d.inputs['Color']); t.links.new(d.outputs[0], o.inputs[0]); i = t.nodes.new('ShaderNodeTexImage'); i.image = img; t.nodes.active = i
+            if leaf is not None:      # light goes through the gaps between leaves, and does not stop at the edges of the card they are painted on
+                h = t.nodes.new('ShaderNodeTexImage'); h.image = leaf; u = t.nodes.new('ShaderNodeUVMap'); u.uv_map = 'atlas'; t.links.new(u.outputs[0], h.inputs[0]); th = t.nodes.new('ShaderNodeMath'); th.operation = 'GREATER_THAN'; th.inputs[1].default_value = .5; t.links.new(h.outputs['Color'], th.inputs[0])
+                clear = t.nodes.new('ShaderNodeBsdfTransparent'); mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(th.outputs[0], mx.inputs[0]); t.links.new(clear.outputs[0], mx.inputs[1]); t.links.new(d.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0]); t.nodes.active = i
             if tilt: b = t.nodes.new('ShaderNodeAttribute'); b.attribute_name = 'nb'; t.links.new(b.outputs['Vector'], d.inputs['Normal'])
             return m
-        def mesh(name, G, tilt=False, uv=None):
+        def mesh(name, G, tilt=False, uv=None, leaf=None):
             me = bpy.data.meshes.new(name); nV, nF = len(G['P']), len(G['I']); me.vertices.add(nV); me.vertices.foreach_set('co', G['P'].astype('f4').ravel()); me.loops.add(nF * 3); me.loops.foreach_set('vertex_index', G['I'].astype('i4').ravel()); me.polygons.add(nF); me.polygons.foreach_set('loop_start', np.arange(nF, dtype='i4') * 3)
             me.polygons.foreach_set('use_smooth', np.ones(nF, bool))
             if uv is not None: l = me.uv_layers.new(name='lm'); l.data.foreach_set('uv', uv[G['I'].ravel()].astype('f4').ravel())
             a = me.attributes.new('alb', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[G['A'], np.ones(nV)].astype('f4').ravel())
             if tilt: me.attributes.new('nb', 'FLOAT_VECTOR', 'POINT')
-            me.update(); me.validate(); me.normals_split_custom_set_from_vertices(G['N'].astype('f4').tolist()); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(material(name, tilt)); return o
+            me.update(); me.validate(); me.normals_split_custom_set_from_vertices(G['N'].astype('f4').tolist()); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(material(name, tilt))
+            if leaf is not None: l = me.uv_layers.new(name='atlas'); w = G['UV'][G['I'].ravel()].astype('f4'); w[:, 1] = 1 - w[:, 1]; l.data.foreach_set('uv', w.ravel()); me.materials.append(material(name + ' leaves', tilt, leaf)); me.polygons.foreach_set('material_index', (G['G'] == 'propsA').astype('i4'))
+            return o
         uv = s.lm['LM'].copy(); arch = mesh('arch', s.lm, False, uv)
         def run(o, samples, target='IMAGE_TEXTURES'):
             for x in sc.objects: x.select_set(False)
@@ -123,7 +128,9 @@ class Builder:
         def colors(o):
             a = o.data.color_attributes['bake']; b = np.empty(len(o.data.vertices) * 4, 'f4'); a.data.foreach_get('color', b); return b.reshape(-1, 4)[:, :3]
         def vcol(o): a = o.data.color_attributes.new('bake', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a
-        if s.vc: vo = mesh('props', s.vc); vcol(vo)
+        a = PR.HOLES.get(f'{s.L.name}_props'); leaf = None
+        if a is not None: leaf = bpy.data.images.new('leaves', a.shape[1], a.shape[0], float_buffer=True); leaf.colorspace_settings.name = 'Non-Color'; leaf.pixels.foreach_set(np.repeat(a[::-1, :, None], 4, 2).astype('f4').ravel())
+        if s.vc: vo = mesh('props', s.vc, leaf=leaf); vcol(vo)
         for k, l in enumerate(s.L.lights):
             if l['kind'] == 'sun': d = bpy.data.lights.new(f'l{k}', 'SUN'); d.angle = l['size'][0]
             elif l['kind'] == 'spot': d = bpy.data.lights.new(f'l{k}', 'SPOT'); d.spot_size = l['angle'] or 1.6; d.spot_blend = .7; d.shadow_soft_size = l['size'][0]
@@ -328,7 +335,11 @@ class Builder:
     def export_decals(s, emit):
         """Decals borrow the lightmap coordinates of the wall or floor they lie on."""
         if not s.L.decals: return
-        Q = [(i, p) for i, p in enumerate(s.Q) if len(p.P) == 4]; O = np.array([p.P[0] for _, p in Q]); U = np.array([p.P[1] - p.P[0] for _, p in Q]); Vv = np.array([p.P[3] - p.P[0] for _, p in Q]); N = np.array([p.N[0] for _, p in Q]); uu, vv = (U ** 2).sum(1), (Vv ** 2).sum(1)
+        def flat(p):      # its corner and two sides, if it is level and evenly unwrapped: a rectangle, or a round slab
+            if len(p.P) == 4: return p.P[0], p.P[1] - p.P[0], p.P[3] - p.P[0]
+            if len(p.P) < 12 or np.abs(np.asarray(p.N) - p.N[0]).max() > 1e-6: return None
+            X, d, *_ = np.linalg.lstsq(np.c_[np.ones(len(p.P)), np.asarray(p.L, 'f8')], np.asarray(p.P, 'f8'), rcond=None); return X if len(d) and d.max() < 1e-6 else None
+        Q = [(i, p, f) for i, p in enumerate(s.Q) for f in [flat(p)] if f is not None]; O, U, Vv = (np.array([f[k] for _, _, f in Q]) for k in range(3)); Q = [q[:2] for q in Q]; N = np.array([p.N[0] for _, p in Q]); uu, vv = (U ** 2).sum(1), (Vv ** 2).sum(1)
         PP, NN, UV, LM, Z, C, I, miss = [], [], [], [], [], [], [], 0
         for d in s.L.decals:
             n = norm(np.cross(d['u'], d['v'])); c = d['o'] + d['u'] / 2 + d['v'] / 2; r = c - O; a, b = (r * U).sum(1) / uu, (r * Vv).sum(1) / vv

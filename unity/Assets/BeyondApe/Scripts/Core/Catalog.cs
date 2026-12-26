@@ -91,13 +91,25 @@ namespace BeyondApe.Core
         public static readonly MapInfo Park = new MapInfo("The Sanctuary", "They were safe here once. Slam the doors, cut the lights, and listen to the trees.", "You", "Sanctuary", 0);
         /// <summary>The other lobby: people meet there to vote for a party game, and come back to it afterwards.</summary>
         public static readonly MapInfo Hall = new MapInfo("The Party Room", "Somebody booked it for a birthday. Nobody ever came to clear it away.", "Simon", "PartyRoom", 0);
+        /// <summary>Every party game has a place of its own, made for it and used for nothing else. In the order of <see cref="PartyGames"/>.</summary>
+        public static readonly MapInfo[] Arenas =
+        {
+            new MapInfo("Studio Nine", "A quiz show that never went off the air. The audience is very quiet.", "Simon", "SimonSays", 0),
+            new MapInfo("Crossing Street", "Children learnt to cross the road here. The lights still work. So does she.", "The Bather", "RedLight", 0),
+            new MapInfo("The Crater", "Stairs of stone around a floor that will not stay down.", "The floor", "FloorIsLava", 0),
+            new MapInfo("The Hot Potato Diner", "Open all night. Mind what is on the menu.", "Whoever has it", "HotPotato", 0),
+        };
+        /// <summary>The place a party game is played in.</summary>
+        public static MapId ArenaOf(GameMode g) => (MapId)((int)MapId.Simon + Mathf.Clamp(g - GameMode.SimonSays, 0, Arenas.Length - 1));
+        /// <summary>Which party game a scene belongs to, or -1.</summary>
+        public static int ArenaAt(string scene) => Array.FindIndex(Arenas, a => a.scene == scene);
         /// <summary>Where a hunt can be, the one that was made for it first.</summary>
         public static readonly MapId[] Hunts = { MapId.Sanctuary, MapId.Yellow, MapId.Pipes, MapId.Baths };
         /// <summary>Any place a round can be in.</summary>
-        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : m == MapId.Sanctuary ? Park : m == MapId.Party ? Hall : Ground;
-        /// <summary>Does this kind of round go with this place? Nobody explores the Sanctuary, and the sandbox is only a sandbox.</summary>
-        public static bool Fits(GameMode g, MapId m) => g == GameMode.PartyRoom ? m == MapId.Party : g == GameMode.Sandbox || Party(g) ? m == MapId.Sandbox : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
-        /// <summary>One of the party games: played for fun in the Proving Ground, with a winner at the end.</summary>
+        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : m == MapId.Sanctuary ? Park : m == MapId.Party ? Hall : m >= MapId.Simon && (int)m - (int)MapId.Simon < Arenas.Length ? Arenas[(int)m - (int)MapId.Simon] : Ground;
+        /// <summary>Does this kind of round go with this place? Nobody explores the Sanctuary, the sandbox is only a sandbox, and every party game has its own.</summary>
+        public static bool Fits(GameMode g, MapId m) => g == GameMode.PartyRoom ? m == MapId.Party : g == GameMode.Sandbox ? m == MapId.Sandbox : Party(g) ? m == ArenaOf(g) : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
+        /// <summary>One of the party games: played for fun, each in its own place, with a winner at the end.</summary>
         public static bool Party(GameMode g) => g >= GameMode.SimonSays && g <= GameMode.HotPotato;
         /// <summary>The two kinds of lobby, where nothing is being played yet: the Canopy, and the Party Room.</summary>
         public static bool Resting(GameMode g) => g == GameMode.Expedition || g == GameMode.PartyRoom;
@@ -119,7 +131,7 @@ namespace BeyondApe.Core
             new ModeInfo("Sandbox", "Nobody keeps score.", 0, 0, 0),
             new ModeInfo("Simon Says", "Do what Simon says. Only when Simon says it.", 6, 0, 6, "He tells you what to do", "Never move unless he says \u201cSimon says\u201d", "Three mistakes and he comes over"),
             new ModeInfo("Red Light, Green Light", "Go when her back is turned. Stop before she looks.", 4, 0, 8, "On green, swing to the far line and back", "On red, do not move at all", "Get caught three times and she takes you"),
-            new ModeInfo("The Floor Is Lava", "Climb. It gets higher every time.", 6, 0, 6, "Get off the floor before it rises", "Come down to the ring in between", "In the end only the tower is left"),
+            new ModeInfo("The Floor Is Lava", "Climb. It gets higher every time.", 6, 0, 6, "Get off the floor before it rises", "Come down to the ring in between", "In the end only the tallest pillars are left"),
             new ModeInfo("Hot Potato", "It is ticking. Give it to somebody else.", 6, 0, 6, "Touch somebody to pass it on", "It cannot come straight back", "Do not be holding it when it goes off"),
             new ModeInfo("Party Room", "Everybody votes. Then everybody plays.", 0, 0, 0),
         };

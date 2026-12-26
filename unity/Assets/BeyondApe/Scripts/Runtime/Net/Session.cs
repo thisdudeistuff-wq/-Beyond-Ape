@@ -26,7 +26,7 @@ namespace BeyondApe
         public static Session Instance { get; private set; }
 
         [Tooltip("Spawned by the host: the player list, leader controls and match flow.")] public NetworkObject roomPrefab;
-        public const string Version = "8";
+        public const string Version = "9";
         /// <summary>This player would like to be the monster in the hunt they are going to.</summary>
         public static bool WantsBeast { get; set; }
 

@@ -190,7 +190,7 @@ namespace BeyondApe.Core
             for (int i = 0; i < power.Length; i++) power[i] = 1;
             foreach (Zone z in zones) if (z.dark && z.id >= 0 && z.id < power.Length) { darkZones.Add(z.id); power[z.id] = map == MapId.Yellow ? 0.03f : 0.06f; }
 
-            if (Sandbox) { StartSandbox(zones); return; } if (Contest) { StartContest(zones); return; }
+            if (Sandbox) { StartSandbox(zones); return; } if (Contest) { StartContest(); return; }
             Put(EntityKind.Exit, All("exit")[0]);
             foreach (Marker m in All("shard")) Put(EntityKind.Shard, m);
             var ids = new List<int>(); for (int i = 0; i < Catalog.Tapes.Length; i++) if (Catalog.Tapes[i].map == map) ids.Add(i);

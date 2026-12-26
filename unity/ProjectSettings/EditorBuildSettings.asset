@@ -29,6 +29,18 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/BeyondApe/Scenes/PartyRoom.unity
     guid: 994cb8245fc10dfb77abf997e8c0606b
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/SimonSays.unity
+    guid: 6f0eefa4026b099a493cc0d7b506e11b
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/RedLight.unity
+    guid: 9bcf109ae0ed249b4fb5d2d9642722c7
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/FloorIsLava.unity
+    guid: 5adf6492a1570ab0365db427cd58b3fb
+  - enabled: 1
+    path: Assets/BeyondApe/Scenes/HotPotato.unity
+    guid: f2e3c693c040ae3ae6b39eb82df07bed
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e3aee76b9372917449aef639e2f74814, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 87b413c5a910b15498a98200731b1754, type: 2}

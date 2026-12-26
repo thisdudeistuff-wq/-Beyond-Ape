@@ -30,7 +30,7 @@ namespace BeyondApe.Tests
         }
 
         [Test]
-        public void EverySpawnPointIsOnTheGround([Values("Lobby", "YellowHalls", "Pipeworks", "DrownedBaths", "PartyRoom")] string scene)
+        public void EverySpawnPointIsOnTheGround([Values("Lobby", "YellowHalls", "Pipeworks", "DrownedBaths", "PartyRoom", "SimonSays", "RedLight", "FloorIsLava", "HotPotato")] string scene)
         {
             Level l = TestLevels.OpenScene(scene); int n = 0;
             foreach (LevelMarker m in l.markerRoot.GetComponentsInChildren<LevelMarker>(true))
@@ -43,7 +43,7 @@ namespace BeyondApe.Tests
 
         /// <summary>The game's own copy of the floors and walls has to say the same as Unity's physics, or movement would change when it takes over.</summary>
         [Test]
-        public void OurOwnFloorsMatchUnitys([Values("Lobby", "YellowHalls", "Pipeworks", "DrownedBaths", "PartyRoom")] string scene)
+        public void OurOwnFloorsMatchUnitys([Values("Lobby", "YellowHalls", "Pipeworks", "DrownedBaths", "PartyRoom", "SimonSays", "RedLight", "FloorIsLava", "HotPotato")] string scene)
         {
             Level l = TestLevels.OpenScene(scene); Physics.SyncTransforms(); PhysicsWorld.Learn(l); Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => PhysicsWorld.Ready, 20000), "the copy was never made");
             PhysicsWorld.Judge(l.One("spawn").transform.position + Vector3.up * 0.75f, l.Nav); Assert.IsFalse(PhysicsWorld.Backup, PhysicsWorld.Verdict); StringAssert.Contains("answers right", PhysicsWorld.Verdict);

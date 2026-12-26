@@ -13,7 +13,7 @@ namespace BeyondApe.Tests
         // ================================================================================================ the Party Room
         [Test] public void PartyGamesComeFromThePartyRoomAndGoBackThere()
         {
-            foreach (GameMode g in Catalog.PartyGames) { Assert.AreEqual(GameMode.PartyRoom, Catalog.Home(g), g.ToString()); Assert.AreEqual("PartyRoom", Catalog.HomeScene(g)); Assert.IsTrue(Catalog.Fits(g, MapId.Sandbox)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); Assert.IsFalse(Catalog.Resting(g)); }
+            foreach (GameMode g in Catalog.PartyGames) { Assert.AreEqual(GameMode.PartyRoom, Catalog.Home(g), g.ToString()); Assert.AreEqual("PartyRoom", Catalog.HomeScene(g)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); Assert.IsFalse(Catalog.Resting(g)); }
             foreach (GameMode g in new[] { GameMode.Expedition, GameMode.Sandbox, GameMode.OnePlayer }) { Assert.AreEqual(GameMode.Expedition, Catalog.Home(g), g.ToString()); Assert.AreEqual(Catalog.LobbyScene, Catalog.HomeScene(g)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); }
             Assert.AreEqual(GameMode.PartyRoom, Catalog.Home(GameMode.PartyRoom)); Assert.IsTrue(Catalog.Fits(GameMode.PartyRoom, MapId.Party)); Assert.IsFalse(Catalog.Fits(GameMode.PartyRoom, MapId.Sandbox)); Assert.IsFalse(Catalog.Party(GameMode.PartyRoom), "standing in the Party Room is not playing"); Assert.IsTrue(Catalog.IsHome("PartyRoom") && Catalog.IsHome(Catalog.LobbyScene) && !Catalog.IsHome("Sandbox")); Assert.AreEqual("PartyRoom", Catalog.Place(MapId.Party).scene);
         }
@@ -48,9 +48,9 @@ namespace BeyondApe.Tests
             public GamePlayer Me => g.players[1];
             public Round(GameMode mode, int people, int apes, int seed = 5, int difficulty = 1)
             {
-                level = TestLevels.Open(MapId.Sandbox); var who = new List<(int, string)>(); for (int i = 1; i <= people + apes; i++) who.Add((i, "P" + i)); for (int i = people + 1; i <= people + apes; i++) strays.Add(new Stray(i, level.nav, Arena.Middle, 0, seed * 31 + i));
+                level = TestLevels.Open(Catalog.ArenaOf(mode)); var who = new List<(int, string)>(); for (int i = 1; i <= people + apes; i++) who.Add((i, "P" + i)); for (int i = people + 1; i <= people + apes; i++) strays.Add(new Stray(i, level.nav, Arena.Middle, 0, seed * 31 + i));
                 host.put = (pid, h, yaw) => { foreach (Stray s in strays) if (s.pid == pid) s.Put(h + Vector3.down * 0.75f, yaw); if (pid == 1 && people > 0) { fwd = Angle.Forward(yaw); Stand(h); } };
-                g = new Game(MapId.Sandbox, difficulty, level.nav, level.markers, level.zones, host, seed, who.ToArray(), mode); foreach (Stray s in strays) s.game = g; Step(); // the first tick is when everybody is put in their place
+                g = new Game(Catalog.ArenaOf(mode), difficulty, level.nav, level.markers, level.zones, host, seed, who.ToArray(), mode); foreach (Stray s in strays) s.game = g; Step(); // the first tick is when everybody is put in their place
             }
             /// <summary>On both knuckles, like an ape stands.</summary>
             public void Stand(Vector3 h) { head = h; l = h + new Vector3(-0.25f, -0.62f, 0.1f); r = h + new Vector3(0.25f, -0.62f, 0.1f); }
@@ -76,22 +76,34 @@ namespace BeyondApe.Tests
 
         [Test] public void ThePartyGamesAreInTheCatalogue()
         {
-            Assert.AreEqual(Enum.GetValues(typeof(GameMode)).Length, Catalog.Modes.Length, "every mode has its page"); foreach (GameMode m in Catalog.PartyGames) { Assert.IsTrue(Catalog.Party(m)); Assert.IsFalse(Catalog.Hunting(m)); Assert.IsTrue(Catalog.Fits(m, MapId.Sandbox)); Assert.IsFalse(Catalog.Fits(m, MapId.Yellow)); Assert.AreEqual(3, Catalog.Modes[(int)m].rules.Length); }
+            Assert.AreEqual(Enum.GetValues(typeof(GameMode)).Length, Catalog.Modes.Length, "every mode has its page"); foreach (GameMode m in Catalog.PartyGames) { Assert.IsTrue(Catalog.Party(m)); Assert.IsFalse(Catalog.Hunting(m)); Assert.IsFalse(Catalog.Fits(m, MapId.Yellow)); Assert.AreEqual(3, Catalog.Modes[(int)m].rules.Length); }
             foreach (GameMode m in new[] { GameMode.Expedition, GameMode.Sandbox, GameMode.Infection }) Assert.IsFalse(Catalog.Party(m)); Assert.IsFalse(Catalog.Hunting(GameMode.Sandbox));
+        }
+        [Test] public void EveryPartyGameHasAPlaceOfItsOwn()
+        {
+            var scenes = new HashSet<string>(); foreach (GameMode m in Catalog.PartyGames)
+            {
+                MapId at = Catalog.ArenaOf(m); MapInfo i = Catalog.Place(at); Assert.IsTrue(scenes.Add(i.scene), i.scene + " is used twice"); Assert.IsFalse(Catalog.IsHome(i.scene)); Assert.AreNotEqual(Catalog.Ground.scene, i.scene); Assert.AreEqual(Array.IndexOf(Catalog.PartyGames, m), Catalog.ArenaAt(i.scene));
+                foreach (MapId other in (MapId[])Enum.GetValues(typeof(MapId))) Assert.AreEqual(other == at, Catalog.Fits(m, other), m + " in " + other); foreach (GameMode g in (GameMode[])Enum.GetValues(typeof(GameMode))) if (g != m) Assert.IsFalse(Catalog.Fits(g, at), g + " in the place of " + m);
+            }
+            Assert.AreEqual(-1, Catalog.ArenaAt("Sandbox")); Assert.AreEqual(Catalog.PartyGames.Length, Catalog.Arenas.Length); Assert.AreEqual("Sandbox", Catalog.Place(MapId.Sandbox).scene);
         }
         [Test] public void ThePlacesOfThePartyGamesAreReallyThere()
         {
-            TestLevel v = TestLevels.Open(MapId.Sandbox); foreach (Vector3 p in Arena.Perches)
+            TestLevel v = TestLevels.Open(MapId.Crater); Vector3[] tops = v.markers.Where(m => m.kind == "perch").Select(m => m.pos).ToArray(); foreach (Vector3 p in tops)
             {
                 Assert.IsTrue(v.world.Sweep(p + Vector3.up * 0.6f, 0.1f, Vector3.down * 1.2f, 0, out SweepHit h), "nothing to stand on at " + p); Assert.AreEqual(p.y, p.y + 0.5f - h.distance, 0.06f, "the top at " + p + " is somewhere else"); Assert.IsTrue(Arena.Inside(GameMode.Lava, p + Vector3.up * 0.6f), "perch outside: " + p);
             }
-            foreach (float y in Arena.Waves) Assert.GreaterOrEqual(Arena.Perches.Count(p => p.y > y + 0.05f), 3, "somewhere to go at " + y);
-            foreach (GameMode m in Catalog.PartyGames) for (int i = 0; i < 12; i++)
+            foreach (float y in Arena.Waves) Assert.GreaterOrEqual(tops.Count(p => p.y > y + 0.05f), 3, "somewhere to go at " + y);
+            foreach (GameMode m in Catalog.PartyGames)
             {
+              v = TestLevels.Open(Catalog.ArenaOf(m)); Assert.AreEqual(2, v.markers.Count(x => x.kind == "scoreboard"), m.ToString()); if (m == GameMode.SimonSays) Assert.AreEqual(Arena.Stage.y, v.nav.Height(Arena.Stage.x, Arena.Stage.z), 0.12f, "Simon stands on something"); if (m == GameMode.RedLight) Assert.AreEqual(Arena.Post.y, v.nav.Height(Arena.Post.x, Arena.Post.z), 0.12f, "she stands on something");
+              for (int i = 0; i < 12; i++)
+              {
                 (Vector3 at, float _) = Arena.Seat(m, i); Assert.IsTrue(Arena.Inside(m, at + Vector3.up * 0.7f), m + " seat " + i); float y = v.nav.Height(at.x, at.z); Assert.IsFalse(float.IsNaN(y), m + " seat " + i + " has no floor"); Assert.AreEqual(0, y, 0.12f, m + " seat " + i); Vector3 judge = (m == GameMode.RedLight ? Arena.Post : Arena.Stage) + Vector3.up * 2;
                 if (m == GameMode.SimonSays || m == GameMode.RedLight) Assert.IsTrue(v.nav.Sees(judge, at + Vector3.up * 0.7f), m + " seat " + i + " cannot see who is talking");
+              }
             }
-            Assert.IsFalse(float.IsNaN(v.nav.Height(Arena.Stage.x, Arena.Stage.z)), "Simon stands on something"); Assert.IsFalse(float.IsNaN(v.nav.Height(Arena.Post.x, Arena.Post.z)), "she stands on something");
         }
         [Test] public void EveryPartyGamePlaysToItsEnd()
         {
@@ -122,8 +134,8 @@ namespace BeyondApe.Tests
         [Test] public void TheFloorIsLava()
         {
             var q = new Round(GameMode.Lava, 1, 0, 3); q.Play(300); Assert.AreEqual(0, q.g.players[1].chances); CollectionAssert.AreEqual(new[] { 1 }, q.host.torn); CollectionAssert.IsEmpty(q.host.held, "nobody comes for them");
-            q = new Round(GameMode.Lava, 1, 0, 3); float top = -1; q.Play(300, () => { top = Mathf.Max(top, q.g.LavaAt); if (q.g.Doing == Act.Calm) q.Stand(Arena.Middle + Vector3.up * 0.7f); else if (q.g.Doing == Act.Warn) { Vector3 p = Arena.Perches.First(k => k.y > q.g.LavaNext + 0.05f); q.Stand(p + Vector3.up * 0.7f); } }); Assert.AreEqual(3, q.Me.chances, string.Join(",", q.host.cues.Where(c => c.k == Fx.Wrong).Select(c => (Slip)c.zone))); Assert.IsTrue(q.host.win); Assert.AreEqual(Arena.Waves.Length, q.g.Wave); Assert.AreEqual(Arena.Waves.Last(), top, 0.01f);
-            q = new Round(GameMode.Lava, 1, 0, 3); q.Play(200, () => q.Stand(new Vector3(35, 7.1f, 31))); Assert.AreEqual(0, q.g.players[1].chances, "whoever stays on the tower loses as well"); Assert.IsTrue(q.host.cues.Where(c => c.k == Fx.Wrong).All(c => c.zone == (int)Slip.StayedUp));
+            q = new Round(GameMode.Lava, 1, 0, 3); float top = -1; q.Play(300, () => { top = Mathf.Max(top, q.g.LavaAt); if (q.g.Doing == Act.Calm) q.Stand(Arena.Middle + Vector3.up * 0.7f); else if (q.g.Doing == Act.Warn) { Vector3 p = q.g.Perches.First(k => k.y > q.g.LavaNext + 0.05f); q.Stand(p + Vector3.up * 0.7f); } }); Assert.AreEqual(3, q.Me.chances, string.Join(",", q.host.cues.Where(c => c.k == Fx.Wrong).Select(c => (Slip)c.zone))); Assert.IsTrue(q.host.win); Assert.AreEqual(Arena.Waves.Length, q.g.Wave); Assert.AreEqual(Arena.Waves.Last(), top, 0.01f);
+            q = new Round(GameMode.Lava, 1, 0, 3); q.Play(200, () => q.Stand(q.g.Perches.OrderByDescending(k => k.y).First() + Vector3.up * 0.7f)); Assert.AreEqual(0, q.g.players[1].chances, "whoever stays on the tallest pillar loses as well"); Assert.IsTrue(q.host.cues.Where(c => c.k == Fx.Wrong).All(c => c.zone == (int)Slip.StayedUp));
         }
         [Test] public void ThePotatoGoesFromHandToHand()
         {
@@ -135,7 +147,7 @@ namespace BeyondApe.Tests
         [Test] public void PeopleMayComeAndGo()
         {
             foreach (GameMode m in Catalog.PartyGames) { var q = new Round(m, 0, 6, 77); q.Play(14); q.g.Join(9, "Late"); Assert.AreEqual(1, q.g.players[9].chances, "one chance for whoever is late"); Assert.IsTrue(q.host.placed.Any(p => p.pid == 9)); q.strays.Add(new Stray(9, q.level.nav, Arena.Seat(m, 7).at, 0, 5) { game = q.g }); q.Play(5); int h = q.g.Holder; q.g.Leave(h > 0 ? h : 2); if (m == GameMode.HotPotato && q.g.Doing == Act.Potato) { Assert.AreNotEqual(h, q.g.Holder); Assert.Greater(q.g.Holder, 0, "somebody else has it now"); } q.g.Leave(3); q.Play(500); Assert.IsNotNull(q.host.rows, m + " never ended"); }
-            var w = new Round(GameMode.HotPotato, 1, 3, 8); int back = w.host.placed.Count; w.Play(5, () => { if (w.g.Time > 0.5f && w.host.placed.Count == back) w.Stand(new Vector3(10, 0.7f, 20)); }); Assert.AreEqual(back + 1, w.host.placed.Count, "whoever wanders off is brought back"); Assert.IsTrue(w.host.cues.Any(c => c.k == Fx.Stray));
+            var w = new Round(GameMode.HotPotato, 1, 3, 8); int back = w.host.placed.Count; w.Play(5, () => { if (w.g.Time > 0.5f && w.host.placed.Count == back) w.Stand(new Vector3(31, 0.7f, 20)); }); Assert.AreEqual(back + 1, w.host.placed.Count, "whoever wanders off is brought back"); Assert.IsTrue(w.host.cues.Any(c => c.k == Fx.Stray));
             var all = new Round(GameMode.SimonSays, 2, 3, 8); all.Play(9); all.g.Leave(1); all.g.Leave(2); all.Play(200); Assert.IsNotNull(all.host.rows);
         }
         [Test] public void NobodyFightsTheOneInCharge()

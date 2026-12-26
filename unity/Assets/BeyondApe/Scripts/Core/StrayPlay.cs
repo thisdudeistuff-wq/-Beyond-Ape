@@ -33,17 +33,17 @@ namespace BeyondApe.Core
         {
             if (me.finished) { if (!spot.HasValue) spot = Inside(pos, 0.5f, 3); if (!spot.HasValue || Near(spot.Value, 0.5f)) { gesture = Order.HandsUp; return 0; } goal = spot.Value; return 1.2f; }
             if (game.Doing == Act.Red) return game.Time - game.ActAt < 0.75f && (!willing || fooled && pid % 2 == 0) ? 2 : 0; /* could not stop in time */ if (game.Doing == Act.Turning) return react > 0 && !fooled ? 0 : willing && game.ActEnds - game.Time < 0.35f ? 0 : 2.4f; if (game.Doing != Act.Green || react > 0.6f) return 0;
-            goal = new Vector3(me.turned ? Arena.Start - 1.5f : Arena.Finish + 0.7f, 0, 33.2f + (pid * 7 % 12) * 0.72f); return 2.4f + skill * 1.6f;
+            goal = new Vector3(me.turned ? Arena.Start - 1.5f : Arena.Finish + 0.7f, 0, Arena.Lane(pid)); return 2.4f + skill * 1.6f;
         }
 
         // ---- climbing --------------------------------------------------------------------------------------------------------
         private float Scramble(GamePlayer me, float dt)
         {
             if (leapt < 1) return Climb(dt); if (game.Doing == Act.Ready || react > 0 || fooled && game.Doing == Act.Warn && game.ActEnds - game.Time > 0.8f + skill * 2) return 0; float up = game.LavaNext;
-            if (game.Doing == Act.Calm) { if (high && game.LavaAt < 0) { Leap(Ground(pos)); return Climb(dt); } if (high || me.did) return 0; if (!spot.HasValue) spot = Inside(Arena.Middle, 0.4f, 2.8f); if (spot.HasValue) goal = spot.Value; return 3.8f; }
+            if (game.Doing == Act.Calm) { if (high && game.LavaAt < 0) { Vector3 way = pos - Arena.Middle; way.y = 0; Leap(Ground(Arena.Middle + Vector3.ClampMagnitude(way, 4.4f))); high = false; return Climb(dt); } if (high || me.did) return 0; if (!spot.HasValue) spot = Inside(Arena.Middle, 0.4f, 2.8f); if (spot.HasValue) goal = spot.Value; return 3.8f; }
             if (game.Doing == Act.Rest) return 0; if (high && pos.y > up + 0.05f) return 0;
-            if (!perch.HasValue || perch.Value.y < up + 0.05f || Taken(perch.Value)) { perch = null; float best = 1e9f; foreach (Vector3 p in Arena.Perches) { if (p.y < up + 0.05f || Taken(p)) continue; float d = Angle.Flat(p, pos) + p.y * 1.5f + rand.Next() * 2; if (d < best) { best = d; perch = p; } } if (!perch.HasValue) return 0; }
-            Vector3 to = perch.Value; if (to.y > pos.y + 2.6f) foreach (Vector3 p in Arena.Perches) if (p.y > pos.y + 1 && p.y <= pos.y + 2.6f && p.y > 2) { to = p; if (!Taken(p)) break; }
+            if (!perch.HasValue || perch.Value.y < up + 0.05f || Taken(perch.Value)) { perch = null; float best = 1e9f; foreach (Vector3 p in game.Perches) { if (p.y < up + 0.05f || Taken(p)) continue; float d = Angle.Flat(p, pos) + Mathf.Abs(p.y - up - 0.6f) * 1.5f + rand.Next() * 2; if (d < best) { best = d; perch = p; } } if (!perch.HasValue) return 0; }
+            Vector3 to = perch.Value; if (to.y > pos.y + 2.2f || high && Angle.Flat(to, pos) > 3.2f) { float best = 1e9f; Vector3 end = to; foreach (Vector3 p in game.Perches) { float rise = p.y - pos.y, far = Angle.Flat(p, pos); if (rise < (high ? 0.1f : 0.7f) || rise > 2.2f || high && far > 3.2f || Taken(p)) continue; float d = Angle.Flat(p, end) + (high ? 0 : far) - rise * 1.5f; if (d < best) { best = d; to = p; } } }
             if (high) { Leap(to); return Climb(dt); } int c = nav.Nearest(to.x, to.z, 3.5f); if (c < 0) { perch = null; return 0; } goal = nav.CellPos(c); if (Angle.Flat(pos, to) < 2.6f || Near(goal, 0.4f)) { Leap(to); return Climb(dt); } return 4.2f;
         }
         private Vector3 Ground(Vector3 p) { int c = nav.Nearest(p.x, p.z, 4); return c >= 0 ? nav.CellPos(c) : new Vector3(p.x, 0, p.z); }

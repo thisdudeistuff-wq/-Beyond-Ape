@@ -5,7 +5,7 @@ using UnityEngine;
 namespace BeyondApe
 {
     /// <summary>
-    /// A party game as this device shows it: Simon's voice, the lights, the lava, the potato, and the words in front of your eyes.
+    /// A party game as this device shows it: Simon's voice and his wheel, the traffic lights, the lava, the potato, and the words in front of your eyes. Every game has a scene of its own, and only the pieces it needs.
     /// Nothing is decided here. The host says what is going on (<see cref="ContestNet"/>), and every device works out the same picture from it.
     /// </summary>
     [DefaultExecutionOrder(62)]
@@ -15,8 +15,9 @@ namespace BeyondApe
         [Tooltip("The sheet of lava. It lies under the floor until it is needed.")] public Transform lava; public Renderer lavaSheet; public Light heat;
         [Tooltip("The thing that is ticking, and its burning end.")] public Transform bomb, spark; public Light fuse;
         [Tooltip("The painted ring, lit up while everybody has to be in it.")] public Renderer ring;
-        [Tooltip("The boards of the sandbox that make room for a scoreboard, and the scoreboards.")] public GameObject[] boards = new GameObject[0], scores = new GameObject[0];
-        private MaterialPropertyBlock block; private static readonly int Tint = Shader.PropertyToID("_EmissionColor"); private Color ringLit; private float heatFull, fuseFull, bombAt, tick, seenLava; private int serial = -1, holder; private Loop tune, boil, hiss; private GameDirector d; private bool shows; private Vector3 bombPos;
+        [Tooltip("The four glasses of Simon's wheel, lit from behind one at a time.")] public Renderer[] panes = new Renderer[0];
+        [Tooltip("Every red glass of the street, every amber one and every green one, and the light that falls on the road.")] public Renderer[] lamps = new Renderer[0]; public Light signal; public Color[] colours = new Color[0];
+        private MaterialPropertyBlock block; private static readonly int Tint = Shader.PropertyToID("_EmissionColor"); private Color ringLit; private float heatFull, fuseFull, bombAt, tick, seenLava; private int serial = -1, holder, pane = -1; private float signalFull; private Loop tune, boil, hiss; private GameDirector d; private Vector3 bombPos;
         private static PlayerRig P => PlayerRig.Instance; private static RoomState R => RoomState.Instance;
 
         /// <summary>A party game is being played here, or is about to be.</summary>
@@ -25,7 +26,7 @@ namespace BeyondApe
         public static bool Running => Here;
         public static ContestNet News => Here ? Here.Contest : default;
 
-        private void Awake() { Instance = this; block = new MaterialPropertyBlock(); if (ring) { ringLit = ring.sharedMaterial.GetColor(Tint); ring.enabled = false; } heatFull = heat.intensity; fuseFull = fuse.intensity; heat.enabled = fuse.enabled = false; bomb.gameObject.SetActive(false); lavaSheet.enabled = false; foreach (GameObject s in scores) s.SetActive(false); }
+        private void Awake() { Instance = this; block = new MaterialPropertyBlock(); if (ring) { ringLit = ring.sharedMaterial.GetColor(Tint); ring.enabled = false; } if (heat) { heatFull = heat.intensity; heat.enabled = lavaSheet.enabled = false; } if (fuse) { fuseFull = fuse.intensity; fuse.enabled = false; bomb.gameObject.SetActive(false); } if (signal) signalFull = signal.intensity; foreach (Renderer r in panes) r.enabled = false; Glow(0); }
         private void OnDestroy() { if (Instance == this) Instance = null; Hook(null); Quiet(); }
         private void Quiet() { tune?.Stop(0.05f); boil?.Stop(0.4f); hiss?.Stop(0.05f); tune = boil = hiss = null; }
         private void Hook(GameDirector g) { if (d == g) return; if (d) d.Cued -= Cue; d = g; serial = -1; if (d) d.Cued += Cue; }
@@ -61,9 +62,8 @@ namespace BeyondApe
         // ---- the clock ---------------------------------------------------------------------------------------------------------
         private void LateUpdate()
         {
-            bool on = On; if (on != shows) { shows = on; foreach (GameObject b in boards) b.SetActive(!on); foreach (GameObject s in scores) s.SetActive(on); }
-            GameDirector g = Here; Hook(g); if (!g || !P) { if (lavaSheet.enabled) { lavaSheet.enabled = heat.enabled = false; } if (bomb.gameObject.activeSelf) { bomb.gameObject.SetActive(false); fuse.enabled = false; } if (ring) ring.enabled = false; Quiet(); return; }
-            ContestNet n = g.Contest; if (n.serial != serial && App.Instance.There) { bool first = serial < 0; serial = n.serial; Enter(g, n, first); } Lava(g, n); Potato(n); bool lit = n.act == Act.Calm || n.act == Act.Order && n.order is Order.Ring or Order.OutOfRing; if (ring) { ring.enabled = lit; if (lit) { block.SetColor(Tint, ringLit * (0.7f + 0.5f * Mathf.Sin(Time.time * 6))); ring.SetPropertyBlock(block); } }
+            GameDirector g = Here; Hook(g); if (!g || !P) { if (heat && lavaSheet.enabled) lavaSheet.enabled = heat.enabled = false; if (bomb && bomb.gameObject.activeSelf) { bomb.gameObject.SetActive(false); fuse.enabled = false; } if (ring) ring.enabled = false; Wheel(default); Glow(0); Quiet(); return; }
+            ContestNet n = g.Contest; if (n.serial != serial && App.Instance.There) { bool first = serial < 0; serial = n.serial; Enter(g, n, first); } if (heat) Lava(g, n); if (bomb) Potato(n); Wheel(n); if (lamps.Length > 2) Glow(n.act == Act.Green || n.act == Act.Crown ? 2 : n.act == Act.Turning ? 1 : 0); bool lit = n.act == Act.Calm || n.act == Act.Order && n.order is Order.Ring or Order.OutOfRing; if (ring) { ring.enabled = lit; if (lit) { block.SetColor(Tint, ringLit * (0.7f + 0.5f * Mathf.Sin(Time.time * 6))); ring.SetPropertyBlock(block); } }
             if (tune != null) tune.pos = Voice(g.Mode); Level l = Level.Current; if (l) { l.Mood(g.Mode == GameMode.Lava && n.act == Act.Lava ? 0.55f : g.Mode == GameMode.SimonSays ? 0.8f : 1); l.Alarm(n.act == Act.Red || n.act == Act.Warn); }
         }
         /// <summary>Something new begins.</summary>
@@ -82,13 +82,25 @@ namespace BeyondApe
                 case Act.Crown: { string who = n.seat == 0 ? Won(n) > 1 ? "A draw" : "Nobody wins" : Me(n.seat) ? "You win!" : R.NameOf(n.seat) + " wins!"; App.Title(who, Catalog.Modes[(int)g.Mode].title, 4.5f); break; }
             }
         }
+        /// <summary>Simon's wheel runs round and stops, one glass for every order. It runs the same whether he said so or not: it gives nothing away.</summary>
+        private void Wheel(ContestNet n)
+        {
+            if (panes.Length == 0) return; int k = -1; if (n.act == Act.Order) { float t = n.Into; int stop = n.serial * 7 % 4; k = t < 0.6f ? (int)(t / 0.075f) % 4 : t < 1.6f ? (Mathf.Repeat(t, 0.2f) < 0.14f ? stop : -1) : stop; } else if (n.act == Act.Crown) k = (int)(Time.time * 7) % 4; else if (n.act == Act.Ready) k = (int)(Time.time * 2) % 4;
+            if (k == pane) return; pane = k; for (int i = 0; i < panes.Length; i++) panes[i].enabled = i == k;
+        }
+        private int shown = -1;
+        /// <summary>Red, amber or green, on every traffic light of the street at once.</summary>
+        private void Glow(int k)
+        {
+            if (shown == k || lamps.Length < 3) return; shown = k; for (int i = 0; i < 3; i++) lamps[i].enabled = i == k; if (signal) { signal.color = colours[k]; signal.intensity = signalFull * (k == 1 ? 0.6f : 1); }
+        }
         private static int Won(ContestNet n) { int k = 0; for (int s = 1; s < 15; s++) if (n.Chances(s) > 0) k++; return k; }
 
         private void Lava(GameDirector g, ContestNet n)
         {
             float y = g.Mode == GameMode.Lava ? Arena.Lava(n.act, n.Into, n.level) : Arena.Below; bool up = y > Arena.Below + 0.01f; lavaSheet.enabled = heat.enabled = up; if (!up) { boil?.Stop(0.5f); boil = null; return; }
             lava.position = new Vector3(Arena.Middle.x, y, Arena.Middle.z); float k = Mathf.Clamp01((y + 0.25f) / 0.5f); heat.transform.position = new Vector3(Arena.Middle.x, y + 1.6f, Arena.Middle.z); heat.intensity = heatFull * k * (0.88f + 0.12f * Mathf.PerlinNoise(Time.time * 3, 0)); boil ??= Sound.Loop("lava_boil", Arena.Middle, 0, 8, 60, 0.4f); boil.gain = k; boil.pos = new Vector3(P.Head.x, y, P.Head.z);
-            if (Effects.Instance && Time.time > seenLava) { seenLava = Time.time + 0.11f; Vector3 p = new Vector3(Arena.Middle.x + Random.Range(-10f, 10f), y + 0.05f, Arena.Middle.z + Random.Range(-8f, 8f)); Effects.Instance.Sparks(p, 1); }
+            if (Effects.Instance && Time.time > seenLava) { seenLava = Time.time + 0.11f; Vector3 p = Arena.Middle + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1f, 11.5f) + Vector3.up * (y + 0.05f); Effects.Instance.Sparks(p, 1); }
         }
         private void Potato(ContestNet n)
         {

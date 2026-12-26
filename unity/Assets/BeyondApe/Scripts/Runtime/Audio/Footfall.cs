@@ -13,7 +13,7 @@ namespace BeyondApe
         private static readonly string[] On = { "wall", "carpet", "wall", "concrete", "metal", "tile", "wood", "wet", "wet", "metal", "bounce", "carpet", "glass", "leaf" };
         public static string Name(Surface s) => s == Surface.Concrete && Rough ? "rock" : On[Mathf.Min((int)s, On.Length - 1)];
         /// <summary>Down in the caves what is as hard as concrete is loose stone.</summary>
-        private static bool Rough => Level.Current && (Level.Current.Here.ambience == "mine" || Level.Current.Here.ambience == "drip");
+        private static bool Rough => Level.Current && (Level.Current.Here.ambience == "mine" || Level.Current.Here.ambience == "drip" || Level.Current.Here.ambience == "crater");
         /// <summary>Faster than this the body is running, in metres a second.</summary>
         public const float Run = 3.1f;
 

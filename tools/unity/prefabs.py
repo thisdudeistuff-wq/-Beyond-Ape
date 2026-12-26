@@ -372,11 +372,18 @@ def partygate():
 def partystand(i):
     """One of the four in the Party Room. No lamp of its own: that room is lit for them."""
     n = ('Simon Says', 'Red Light Green Light', 'The Floor Is Lava', 'Hot Potato')[i]; r, parts, B = cabinet(n + ' Machine', *A.cm['stand'][i]); s = File.all[f'{UI.FOLDER}/Contest Stand Screen.prefab']; u = r.put(Instance(s, pos=(0, 1.525, -.432))); u.set(s.root.get('BeyondApe.ContestStand'), slot=i, bulbs=B); shadow(r, 'Floor Shadow', 0, (0, .012, -.45), 'deskshadow', (3.3, 1, 1.3)); lit(r, (0, 1.3, -1.3), gain=1.1, lift=.04, renderers=[p.r for p in parts]); return r
-def partystage():
-    """In the Proving Ground: what only shows itself while a party game is on."""
-    m, q = A.cn, A.cm; r = Node('Party Games'); l = solid(r, 'Lava', m['lava'], q['lava'], (30, -.25, 22), shadow=0); heat = lamp(r, 'Lava Light', (30, 1.4, 22), (1, .36, .08), 19, 7); k = solid(r, 'Lit Ring', m['ring'], q['ring'], (30, 0, 22), shadow=0)
-    b = r.node('Potato', pos=(30, 1, 22)); P = [solid(b, 'Skin', m['potato'], q['potato']), solid(b, 'Straps', m['strap'], MC.Q['dark']), solid(b, 'Fuse', m['fuse'], MC.Q['grey'])]; solid(b, 'Dial', m['dial'], MC.Q['button'], shadow=0); s = solid(b, 'Spark', m['spark'], q['spark'], m['tip'], shadow=0); f = lamp(b, 'Fuse Light', (0, .26, 0), (1, .62, .22), 2.6, 2.2); lit(b, (0, .1, -.1), every=.2, renderers=[p.r for p in P])
-    r.stage = dict(lava=l, lavaSheet=l.r, heat=heat, bomb=b, spark=s, fuse=f, ring=k.r); return r
+def partystage(game, L):
+    """What a party game needs besides its map: the pieces that move and light up. Every game has a scene of its own, so each gets only what is its own."""
+    m, q = A.cn, A.cm; r = Node('Party Game'); o = {}; M = L.h['markers']; mid = (16, 0, 16)
+    if game in ('simon', 'lava'): o['ring'] = solid(r, 'Lit Ring', m['ring'], q['ring'], mid, shadow=0).r
+    if game == 'simon': w = r.node('Wheel', pos=m['wheel'], rot=tuple(yaw(np.pi))); o['panes'] = [solid(w, f'Glass {k + 1}', m['pane', k], q['pane', k], shadow=0).r for k in range(4)]; [x.set(m_Enabled=0) for x in o['panes'][1:]]
+    if game == 'street':
+        w = r.node('Traffic Lights'); o['lamps'] = [solid(w, f'{n} Glasses', m['lamp', k], q['lamp', k], shadow=0).r for k, n in enumerate(('Red', 'Amber', 'Green'))]; [x.set(m_Enabled=0) for x in o['lamps'][1:]]; o['colours'] = [(1, .10, .05, 1), (1, .55, .12, 1), (.16, 1, .42, 1)]; big = max(M['signal'], key=lambda v: v['r'] * 10 + (v['lamp'] == 1)); p = L.pos(big['pos']); o['signal'] = lamp(r, 'Signal Light', (p[0] - 4.5, p[1] - .6, p[2]), (1, .10, .05), 20, 9)
+    if game == 'lava':
+        l = solid(r, 'Lava', m['lava'], q['lava'], (16, -.25, 16), shadow=0); o.update(lava=l, lavaSheet=l.r, heat=lamp(r, 'Lava Light', (16, 1.4, 16), (1, .36, .08), 19, 7)); w = r.node('Lava Falls'); [solid(w, f'Lava Fall {i + 1}', m['fall'], q['lava'], scale=(v['w'], v['h'], 1), shadow=0, pos=L.pos(v['pos']), rot=tuple(yaw(-v['yaw']))) for i, v in enumerate(M['lavafall'])]
+    if game == 'kitchen':
+        b = r.node('Potato', pos=(16, 1, 16)); P = [solid(b, 'Skin', m['potato'], q['potato']), solid(b, 'Straps', m['strap'], MC.Q['dark']), solid(b, 'Fuse', m['fuse'], MC.Q['grey'])]; solid(b, 'Dial', m['dial'], MC.Q['button'], shadow=0); s = solid(b, 'Spark', m['spark'], q['spark'], m['tip'], shadow=0); lit(b, (0, .1, -.1), every=.2, renderers=[p.r for p in P]); o.update(bomb=b, spark=s, fuse=lamp(b, 'Fuse Light', (0, .26, 0), (1, .62, .22), 2.6, 2.2))
+    r.comp('ContestStage', **o); return r
 # ================================================================================================ the player's rig
 # ================================================================================================ the Night Market and the mine
 def screen_on(r, name, pos, y=0, foot=None):

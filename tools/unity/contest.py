@@ -49,9 +49,24 @@ def build():
     # ---- the ring: a thin line of light just over the painted one
     a = np.linspace(0, 2 * np.pi, 97); P = np.concatenate([np.stack([np.sin(a) * R, np.full(97, .016), np.cos(a) * R], -1) for R in (4.00, 4.16)]); r['ring'] = PC.flat(F, 'Lit Ring', P, np.tile([0, 1., 0], (len(P), 1)), np.stack([np.tile(a, 2), np.repeat([0, 1.], 97)], -1), [v for i in range(96) for v in (i, i + 97, i + 1, i + 1, i + 97, i + 98)])
     # ---- the lava: a sheet that can move, and four sides, so that it looks full from the next room
-    w, d, n, m = 24., 20., 48, 40; x, z = np.meshgrid(np.linspace(-w / 2, w / 2, n + 1), np.linspace(-d / 2, d / 2, m + 1)); P = np.stack([x, 0 * x, z], -1).reshape(-1, 3); N = np.tile([0, 1., 0], (len(P), 1)); I = [v for j in range(m) for i in range(n) for a_ in (j * (n + 1) + i,) for v in (a_, a_ + n + 1, a_ + 1, a_ + 1, a_ + n + 1, a_ + n + 2)]; P, N = P.tolist(), N.tolist()
+    w, d, n, m = 28., 28., 44, 44; x, z = np.meshgrid(np.linspace(-w / 2, w / 2, n + 1), np.linspace(-d / 2, d / 2, m + 1)); P = np.stack([x, 0 * x, z], -1).reshape(-1, 3); N = np.tile([0, 1., 0], (len(P), 1)); I = [v for j in range(m) for i in range(n) for a_ in (j * (n + 1) + i,) for v in (a_, a_ + n + 1, a_ + 1, a_ + 1, a_ + n + 1, a_ + n + 2)]; P, N = P.tolist(), N.tolist()
     for (x0, z0), (x1, z1) in (((-w / 2, -d / 2), (w / 2, -d / 2)), ((w / 2, -d / 2), (w / 2, d / 2)), ((w / 2, d / 2), (-w / 2, d / 2)), ((-w / 2, d / 2), (-w / 2, -d / 2))): o = len(P); g = np.array((z1 - z0, 0, x0 - x1)); g = g / np.linalg.norm(g); P += [[x0, 0, z0], [x1, 0, z1], [x0, -6.2, z0], [x1, -6.2, z1]]; N += [g.tolist()] * 4; I += [o, o + 1, o + 2, o + 1, o + 3, o + 2]
-    r['lava'] = PC.flat(F, 'Lava', P, N, np.array(P)[:, [0, 2]], I); F.save(); return r, q
+    r['lava'] = PC.flat(F, 'Lava', P, N, np.array(P)[:, [0, 2]], I); 
+    # ---- it also comes down the walls of the crater, without end
+    n = 12; P = [[(k % 2 - .5), .5 - k // 2 / n, -.045 * np.cos((k // 2) * 1.3)] for k in range(2 * n + 2)]; P = [[x_ * (1 + .10 * np.sin(y_ * 17)), y_, z_] for x_, y_, z_ in P]; r['fall'] = PC.flat(F, 'Lava Fall', P, [[0, 0, -1.]] * len(P), [[p[0], p[1]] for p in P], [v for k in range(n) for v in (2 * k, 2 * k + 1, 2 * k + 2, 2 * k + 1, 2 * k + 3, 2 * k + 2)])
+    # ---- one glass of Simon's wheel, a bit in front of the one that is painted into the map
+    def pane(a0, a1, r0, r1): a = np.linspace(a0, a1, 15); P = [[-np.cos(t) * R_, np.sin(t) * R_, -.057] for R_ in (r0, r1) for t in a]; return P, [v for i in range(14) for v in (i, i + 15, i + 1, i + 1, i + 15, i + 16)]
+    from levels import Lvl; S = Lvl('simon'); m = S.h['markers']; W = np.array(S.pos(m['wheel'][0]['pos'])); PANE = ((.10, 1.0, .22), (1.0, .06, .04), (1.0, .72, .06), (.10, .30, 1.0)); r['wheel'] = tuple(W)
+    for v in m['pane']: P, I = pane(v['a0'], v['a1'], v['r0'], v['r1']); k = v['slot']; r['pane', k] = PC.flat(F, f'Wheel Glass {k + 1}', P, [[0, 0, -1.]] * len(P), [[0, 0]] * len(P), I); q['pane', k] = c(f'Wheel Glass {k + 1}', {}, tuple(.6 * u for u in PANE[k]), 0, 0, tuple(1.5 * u for u in PANE[k]))
+    # ---- all the red glasses of the street in one piece, and the amber ones, and the green ones
+    S = Lvl('street')
+    for k, (n_, col) in enumerate((('Red', (1.0, .035, .02)), ('Amber', (1.0, .46, .03)), ('Green', (.06, 1.0, .30)))):
+        P, N, U, I = [], [], [], []
+        for v in S.h['markers']['signal']:
+            if v['lamp'] != k: continue
+            o = np.array(S.pos(v['pos'])); t = -v.get('yaw', 0); R_ = np.array([qrot(yaw(t), e) for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]); a = np.linspace(0, 2 * np.pi, 19)[:-1]; b = len(P); ring_ = [o + (R_[0] * np.cos(u) + R_[1] * np.sin(u)) * v['r'] for u in a]; P += [o - R_[2] * v['r'] * .22] + [p.tolist() for p in ring_]; N += [(-R_[2]).tolist()] * 19; U += [[0, 0]] * 19; I += [w_ for i in range(18) for w_ in (b, b + 1 + (i + 1) % 18, b + 1 + i)]
+        r['lamp', k] = PC.flat(F, f'{n_} Glasses', P, N, U, I); q['lamp', k] = c(f'{n_} Glass', {}, tuple(.6 * u for u in col), 0, 0, tuple(1.15 * u for u in col))
+    F.save(); return r, q
 def ball(rad, n, m, squeeze=lumpy):
     """A round thing with one whole picture wrapped around it."""
     f = MC.Form(1.); a, b = np.meshgrid(np.linspace(0, 2 * np.pi, n + 1), np.linspace(0, np.pi, m + 1)); s = np.stack([np.sin(b) * np.cos(a), -np.cos(b), np.sin(b) * np.sin(a)], -1); P = s * np.asarray(rad); P = squeeze(P) if squeeze else P

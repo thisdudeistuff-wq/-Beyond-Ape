@@ -37,31 +37,27 @@ namespace BeyondApe.Core
         public readonly bool Home(int s) => s > 0 && s < 31 && (home >> s & 1) != 0;
     }
 
-    /// <summary>Where the party games are played. They borrow two rooms of the Proving Ground, which does not change, so these places are written down here.</summary>
+    /// <summary>Where things are in the four places the party games are played in. The maps are built around these numbers (tools/art/level_simon.py and its neighbours), and a test compares the two.</summary>
     public static class Arena
     {
-        /// <summary>The painted ring in the middle of the Test Floor, and where Simon stands to see everybody in it.</summary>
-        public static readonly Vector3 Middle = new Vector3(30, 0, 22), Stage = new Vector3(30, 0, 16.2f);
+        /// <summary>The ring in the middle of the studio and of the crater. The diner has its big potato there. And where Simon stands to see everybody in it.</summary>
+        public static readonly Vector3 Middle = new Vector3(16, 0, 16), Stage = new Vector3(16, 0.49f, 7.7f);
         public const float Ring = 4.1f;
-        /// <summary>The Range is long and straight. The one who watches stands behind the finish.</summary>
-        public static readonly Vector3 Post = new Vector3(52.0f, 0, 36.8f); public const float Start = 16, Finish = 46;
-        /// <summary>Tops to stand on when the floor cannot be touched, lowest first. Those of the tower are far apart enough for three.</summary>
-        public static readonly Vector3[] Perches =
-        {
-            new Vector3(39.0f, 0.55f, 20.0f), new Vector3(40.2f, 0.55f, 21.6f), new Vector3(33.6f, 0.7f, 15.2f), new Vector3(21.6f, 0.9f, 23), new Vector3(26.4f, 1, 14.8f), new Vector3(32.2f, 1.2f, 14.4f), new Vector3(21.4f, 1.6f, 21.2f), new Vector3(27.9f, 1.8f, 14.1f),
-            new Vector3(34.4f, 2.2f, 30.7f), new Vector3(35.4f, 2.2f, 30.7f), new Vector3(36.0f, 2.2f, 30.2f), new Vector3(38.2f, 4.4f, 30.9f), new Vector3(39.5f, 4.4f, 30.9f), new Vector3(40.8f, 4.4f, 30.9f), new Vector3(33.8f, 6.4f, 31.0f), new Vector3(35.0f, 6.4f, 31.0f), new Vector3(36.2f, 6.4f, 31.0f),
-        };
-        /// <summary>How high the lava comes, wave by wave. The last ones leave only the top of the tower, and whatever you can hang on to.</summary>
+        /// <summary>The street is long and straight. The one who watches stands behind the finish, on an island in the middle of the road.</summary>
+        public static readonly Vector3 Post = new Vector3(52.2f, 0.16f, 14); public const float Start = 16, Finish = 46;
+        /// <summary>How high the lava comes, wave by wave. The last ones leave only the tallest pillars, and whatever you can hang on to.</summary>
         public static readonly float[] Waves = { 0.35f, 0.35f, 0.8f, 1.4f, 1.9f, 3.2f, 4.1f, 5.7f };
         public static bool Range(GameMode g) => g == GameMode.RedLight;
-        /// <summary>Is this inside the room the game is in?</summary>
-        public static bool Inside(GameMode g, Vector3 p) => Range(g) ? p.x > 5.6f && p.x < 54.4f && p.z > 31.7f && p.z < 42.3f : p.x > 17.7f && p.x < 42.3f && p.z > 11.7f && p.z < 32.3f;
+        /// <summary>Is this somewhere a player may be?</summary>
+        public static bool Inside(GameMode g, Vector3 p) => Range(g) ? p.x > 2.3f && p.x < 55.5f && p.z > 2.3f && p.z < 25.7f : p.x > 2 && p.x < 30 && p.z > 2 && p.z < 30;
         /// <summary>Where somebody starts, and which way they look.</summary>
         public static (Vector3 at, float yaw) Seat(GameMode g, int n)
         {
-            n = Mathf.Max(0, n) % 12; if (Range(g)) return (new Vector3(n % 2 == 0 ? 15.0f : 13.9f, 0, 33.1f + n / 2 * 1.45f + (n / 2 > 2 ? 0.75f : 0)), Mathf.PI / 2);
+            n = Mathf.Max(0, n) % 12; if (Range(g)) return (new Vector3(n % 2 == 0 ? 15.0f : 13.9f, 0, 9.9f + n / 2 * 1.64f), Mathf.PI / 2);
             float a = n * Mathf.PI * 2 / 12; Vector3 p = Middle + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 3.05f; return (p, Angle.Towards(p, g == GameMode.SimonSays ? Stage : Middle));
         }
+        /// <summary>The part of the road somebody keeps to on the way over, so that nobody runs in single file.</summary>
+        public static float Lane(int n) => 9.2f + n * 7 % 12 * 0.87f;
 
         /// <summary>Where the lava stands, so many seconds into an act. The host and everybody watching work it out alike.</summary>
         public static float Lava(Act act, float into, float level) => act == Act.Lava ? Mathf.Lerp(Below, level, Mathf.SmoothStep(0, 1, into / Rises)) : act == Act.Calm || act == Act.Rest || act == Act.Crown ? Mathf.Lerp(level, Below, Mathf.SmoothStep(0, 1, into / Drains)) : act == Act.Warn ? Mathf.Lerp(Below, 0.02f, Mathf.Clamp01(into - 1)) : Below;
@@ -167,9 +163,12 @@ namespace BeyondApe.Core
         public static bool Playing(GamePlayer p) => p.chances > 0 && !p.finished && p.status == PlayerState.Alive;
         private int StillIn { get { int n = 0; foreach (GamePlayer p in players.Values) if (p.chances > 0 && p.status <= PlayerState.Held) n++; return n; } }
 
-        private void StartContest(IEnumerable<Zone> zones)
+        private readonly List<Vector3> perches = new List<Vector3>();
+        /// <summary>Tops to stand on when the floor cannot be touched.</summary>
+        public IReadOnlyList<Vector3> Perches => perches;
+        private void StartContest()
         {
-            loose = true; int hall = Nav.ZoneAt(Arena.Range(mode) ? new Vector3(30, 1, 37) : Arena.Middle + Vector3.up); foreach (Zone z in zones) if (z.id > 0 && z.id < power.Length && z.id != hall) power[z.id] = 0.05f;
+            loose = true; perches.Clear(); if (mode == GameMode.Lava) foreach (Marker m in All("perch")) perches.Add(m.pos);
             int each = mode == GameMode.HotPotato ? players.Count > 6 ? 1 : 2 : 3, n = 0; foreach (GamePlayer p in players.Values) { p.chances = each; seats[p.pid] = n++; }
             if (mode == GameMode.SimonSays) Chief = new Master(0, this, MonsterKind.Lank, Arena.Stage, 0); else if (mode == GameMode.RedLight) Chief = new Master(0, this, MonsterKind.Bather, Arena.Post, -Mathf.PI / 2);
             if (Chief != null) { monsters.Add(Chief); host.MonsterAppeared(Chief); } Goal();

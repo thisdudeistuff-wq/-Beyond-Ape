@@ -135,6 +135,10 @@ def parquet(): return scan('herringbone_parquet', (.42, .275, .155), .8, 1.15, 0
 @mat
 def linoleum(): return scan('old_linoleum_flooring_01', (.56, .45, .29), .5, .9, 0, .6)
 @mat
+def checker():
+    """Black and cream floor tiles, half a metre each, two by two to a repeat. Walked on for forty years."""
+    c0, n, a = _tile(256, 2.2, (.80, .76, .66), (.20, .18, .15), 71, .06, .26, chip=.55); x, y = (np.arange(N) // 256)[None, :], (np.arange(N) // 256)[:, None]; k = ((x + y) % 2).astype('f4').repeat(1, 0); k = np.broadcast_to(k, (N, N)); v = noise(N, 200, 72, 2); worn = smooth(.55, .78, noise(N, 9, 73, 4)); c = mix(c0, c0 * rgb(.075, .080, .085) * (1 + .5 * (v - .5))[..., None] + rgb(.012, .012, .013), k); c = c * (1 - .30 * worn)[..., None] + (rgb(.12, .10, .075) * .30) * worn[..., None]; a = a.copy(); a[..., 1] = np.clip(a[..., 1] + .26 * worn, 0, 1); return c, n, a
+@mat
 def woodslat():
     w = tex('wood_cabinet_worn_long', 'diff'); c = recolor(w, (.40, .245, .135), .5, 1.0); P = 64; x, _ = grid(P)
     e = np.minimum(x, P - 1 - x); gap = smooth(9, 6, e); rng = np.random.default_rng(5).random(N // P)[np.arange(N) // P][None, :].repeat(N, 0)

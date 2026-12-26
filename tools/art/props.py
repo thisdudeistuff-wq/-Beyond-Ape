@@ -132,6 +132,7 @@ def load_prop(name):
     r['lo'], r['hi'] = r['P'].min(0), r['P'].max(0); _cache[name] = r
     return r
 
+HOLES = {}      # name of an atlas -> where its leaves have holes, for the light that falls through them
 def atlas(names, enc, out, extra=()):
     """Pack every material of the named props into one atlas. Returns {(name, matIndex): (u, v, su, sv, mean albedo, alpha)}."""
     tiles, same, alias = [], {}, []
@@ -157,7 +158,7 @@ def atlas(names, enc, out, extra=()):
         if arm: R[Y:Y + px, X:X + px] = load(arm, px)
         w = c[..., 3:] ; mean = (srgb2lin(c[..., :3]) * w).sum((0, 1)) / max(w.sum(), 1); place[(n, i)] = (X, Y, px, mean, al)
     for k, o in alias: place[k] = place[o]
-    H = 2 ** int(np.ceil(np.log2(max(top, 256)))) if top <= 4096 else -(-top // 512) * 512; C, Nn, R = C[:H], Nn[:H], R[:H]; print(f'atlas {W}x{H}, {len(tiles)} tiles, used to {top}', flush=True); hasA = C[..., 3].min() < .5
+    H = 2 ** int(np.ceil(np.log2(max(top, 256)))) if top <= 4096 else -(-top // 512) * 512; C, Nn, R = C[:H], Nn[:H], R[:H]; print(f'atlas {W}x{H}, {len(tiles)} tiles, used to {top}', flush=True); hasA = C[..., 3].min() < .5; HOLES[os.path.basename(out)] = C[..., 3].copy() if hasA else None
     enc.add(f'{out}_c.ktx2', C if hasA else C[..., :3], quality=215); enc.add(f'{out}_n.ktx2', Nn, mode='uastc', srgb=False, normal=True, rdo=2); enc.add(f'{out}_r.ktx2', R, srgb=False, quality=150)
     return {k: (X / W, Y / H, px / W, px / H, mean, al, px) for k, (X, Y, px, mean, al) in place.items()}
 def map_uv(uv, tile):

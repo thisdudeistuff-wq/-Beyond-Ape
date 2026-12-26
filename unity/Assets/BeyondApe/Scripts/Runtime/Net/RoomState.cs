@@ -78,7 +78,7 @@ namespace BeyondApe
         public void Open(string code, bool open, HuntPlan? hunt = null)
         {
             var i = new RoomInfo { code = new FixedString32Bytes(code), open = open, count = -1, leader = NetworkManager.ServerClientId };
-            if (hunt.HasValue) { i.mode = hunt.Value.mode; i.map = Catalog.Fits(i.mode, hunt.Value.map) ? hunt.Value.map : i.Hall ? MapId.Party : i.mode == GameMode.Sandbox || i.Party ? MapId.Sandbox : MapId.Sanctuary; i.difficulty = hunt.Value.difficulty; if (!i.Hall) { i.phase = Phase.Gather; i.count = i.mode == GameMode.Sandbox ? (sbyte)1 : i.Party ? (sbyte)PartyFor : (sbyte)GatherFor; } } info.Value = i;
+            if (hunt.HasValue) { i.mode = hunt.Value.mode; i.map = Catalog.Fits(i.mode, hunt.Value.map) ? hunt.Value.map : i.Hall ? MapId.Party : i.mode == GameMode.Sandbox ? MapId.Sandbox : i.Party ? Catalog.ArenaOf(i.mode) : MapId.Sanctuary; i.difficulty = hunt.Value.difficulty; if (!i.Hall) { i.phase = Phase.Gather; i.count = i.mode == GameMode.Sandbox ? (sbyte)1 : i.Party ? (sbyte)PartyFor : (sbyte)GatherFor; } } info.Value = i;
         }
         /// <summary>How long a hunt waits for others to join before it begins, and how long everybody gets to look around before a party game does.</summary>
         public const int GatherFor = 25, PartyFor = 10;
@@ -272,7 +272,7 @@ namespace BeyondApe
         private void Close()
         {
             Tally(); Verdict m = Ballot.Decide(mapVotes, luck), l = Ballot.Decide(levelVotes, luck); if (m.choice < 0 && l.choice < 0) { Stop(); Announce("Nobody voted, so everyone stays here.", Tone.Dim); return; }
-            int pick = m.choice < 0 ? luck.Range(Choices) : m.choice; bool hall = info.Value.Hall; GameMode mode = hall ? Catalog.PartyGames[pick] : info.Value.mode; MapId map = hall ? MapId.Sandbox : (MapId)pick; byte level = l.choice < 0 ? info.Value.difficulty : (byte)l.choice;
+            int pick = m.choice < 0 ? luck.Range(Choices) : m.choice; bool hall = info.Value.Hall; GameMode mode = hall ? Catalog.PartyGames[pick] : info.Value.mode; MapId map = hall ? Catalog.ArenaOf(mode) : (MapId)pick; byte level = l.choice < 0 ? info.Value.difficulty : (byte)l.choice;
             countAt = Time.time; Room(v => { v.mode = mode; v.map = map; v.difficulty = level; v.phase = Phase.Countdown; v.count = 5; return v; }); DecidedRpc(mode, map, level, (byte)m.votes, (byte)m.cast, m.tie);
         }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void DecidedRpc(GameMode mode, MapId map, byte level, byte votes, byte cast, bool tie) => App.Title(Catalog.Party(mode) ? Catalog.Modes[(int)mode].title : Catalog.Place(map).title, $"{Catalog.Difficulty[level]}. {Ballot.Why(votes, cast, tie, Catalog.Party(mode) ? "game" : "map")}".Trim(), 2.6f);

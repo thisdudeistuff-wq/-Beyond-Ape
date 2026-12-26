@@ -10,7 +10,7 @@ namespace BeyondApe
     /// <summary>One player on the scoreboard: who, what they are up to, and the chances they have left.</summary>
     [Serializable] public sealed class ContestLine { public GameObject row; public Image back; public TMP_Text name, state; public Image[] pips = new Image[3]; }
 
-    /// <summary>The scoreboard of a party game, on the wall where the sandbox has its buttons.</summary>
+    /// <summary>The scoreboard of a party game. Two of them hang in every place one is played in.</summary>
     public sealed class ContestBoard : Panel
     {
         public TMP_Text title, now, clock, rules; public ContestLine[] lines = new ContestLine[12]; private readonly List<PlayerRow> l = new List<PlayerRow>();
