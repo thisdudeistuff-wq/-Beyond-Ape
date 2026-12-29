@@ -135,7 +135,7 @@ MonoBehaviour:
   map: 3
   grids: {fileID: 4900000, guid: 2943cbcc11fee6bd5e81e268869378c3, type: 3}
   night: {r: 0, g: 0, b: 0, a: 0}
-  lightScale: 4.919222
+  lightScale: 4.919586
   mist: 0
   zones:
   - id: 1
@@ -198,7 +198,7 @@ MonoBehaviour:
     name: The Canopy
     fog: 0.01
     fogColor: {r: 0.17, g: 0.23, b: 0.19, a: 1}
-    ambience: park
+    ambience: jungle
     reverb: vast
     dark: 0
   - id: 10

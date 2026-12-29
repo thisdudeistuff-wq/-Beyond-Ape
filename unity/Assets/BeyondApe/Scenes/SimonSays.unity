@@ -133,7 +133,7 @@ MonoBehaviour:
   map: 6
   grids: {fileID: 4900000, guid: 621784059d1676337d9581bc769d3d80, type: 3}
   night: {r: 0, g: 0, b: 0, a: 0}
-  lightScale: 2.746719
+  lightScale: 2.746739
   mist: 0
   zones:
   - id: 1

@@ -69,7 +69,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _LightScale: 4.919222
+    - _LightScale: 4.919586
     - _RockScale: 0.29
     - _UVScale: 63.99902
     - _Wet: 0.8

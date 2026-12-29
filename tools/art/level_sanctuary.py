@@ -341,6 +341,7 @@ def make():
     # ivy on the houses
     for x0, z0, x1, z1, n, top, k in ((32, 24.17, 64, 24.17, 0, 7.5, 22), (31.83, 4, 31.83, 24, -math.pi / 2, 7.5, 12), (36, 73.83, 60, 73.83, math.pi, 4.9, 14), (35.83, 74, 35.83, 92, -math.pi / 2, 4.9, 10), (72, 24.17, 94, 24.17, 0, 3.8, 10), (18.17, 32, 18.17, 52, math.pi / 2, 5.9, 6)):
         for _ in range(k): t = rng.uniform(0, 1); x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t; hang_(x + math.sin(n) * .03, z + math.cos(n) * .03, top - rng.uniform(-.1, .5), n, rng.uniform(1.2, 2.2)) if not any(abs(x - g_[0][0]) + abs(z - g_[0][2]) < 2.4 and top < 4 for g_ in gates) else None
+    L.props[:] = [p for p in L.props if not (p['name'] == 'ivy_hang' and abs(p['pos'][2] - 24.2) < .1 and abs(p['pos'][0] - 47) < 3.4 and p['pos'][1] - 1.3 * p['M'][1, 1] < 6.0)]      # nothing grows over the name of the ape house
     for p in L.props:
         if p['name'] in ('Shelf_01', 'medical_box') and p['pos'][1] > 1: p['fixed'] = True      # screwed to the wall
     tidy(L); last = dying(L, hr, 8, (NIGHT, LAB, ROOMS, VIS, CAFE), 8); shafts(L, [l for l in L.lights if l['zone'] == APE and l['pos'][1] > 6], 1.0, 1.15); shafts(L, last, 1.0, 1.5)

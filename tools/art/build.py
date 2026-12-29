@@ -109,7 +109,8 @@ class Builder:
             t.links.new(a.outputs['Color'], d.inputs['Color']); t.links.new(d.outputs[0], o.inputs[0]); i = t.nodes.new('ShaderNodeTexImage'); i.image = img; t.nodes.active = i
             if leaf is not None:      # light goes through the gaps between leaves, and does not stop at the edges of the card they are painted on
                 h = t.nodes.new('ShaderNodeTexImage'); h.image = leaf; u = t.nodes.new('ShaderNodeUVMap'); u.uv_map = 'atlas'; t.links.new(u.outputs[0], h.inputs[0]); th = t.nodes.new('ShaderNodeMath'); th.operation = 'GREATER_THAN'; th.inputs[1].default_value = .5; t.links.new(h.outputs['Color'], th.inputs[0])
-                clear = t.nodes.new('ShaderNodeBsdfTransparent'); mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(th.outputs[0], mx.inputs[0]); t.links.new(clear.outputs[0], mx.inputs[1]); t.links.new(d.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0]); t.nodes.active = i
+                lp = t.nodes.new('ShaderNodeLightPath'); hit = t.nodes.new('ShaderNodeMath'); hit.operation = 'MAXIMUM'; t.links.new(th.outputs[0], hit.inputs[0]); t.links.new(lp.outputs['Is Camera Ray'], hit.inputs[1])      # the point being measured always counts as leaf: the corners of a card lie in the gaps, and would come out black
+                clear = t.nodes.new('ShaderNodeBsdfTransparent'); mx = t.nodes.new('ShaderNodeMixShader'); t.links.new(hit.outputs[0], mx.inputs[0]); t.links.new(clear.outputs[0], mx.inputs[1]); t.links.new(d.outputs[0], mx.inputs[2]); t.links.new(mx.outputs[0], o.inputs[0]); t.nodes.active = i
             if tilt: b = t.nodes.new('ShaderNodeAttribute'); b.attribute_name = 'nb'; t.links.new(b.outputs['Vector'], d.inputs['Normal'])
             return m
         def mesh(name, G, tilt=False, uv=None, leaf=None):
@@ -118,8 +119,12 @@ class Builder:
             if uv is not None: l = me.uv_layers.new(name='lm'); l.data.foreach_set('uv', uv[G['I'].ravel()].astype('f4').ravel())
             a = me.attributes.new('alb', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[G['A'], np.ones(nV)].astype('f4').ravel())
             if tilt: me.attributes.new('nb', 'FLOAT_VECTOR', 'POINT')
-            me.update(); me.validate(); me.normals_split_custom_set_from_vertices(G['N'].astype('f4').tolist()); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(material(name, tilt))
-            if leaf is not None: l = me.uv_layers.new(name='atlas'); w = G['UV'][G['I'].ravel()].astype('f4'); w[:, 1] = 1 - w[:, 1]; l.data.foreach_set('uv', w.ravel()); me.materials.append(material(name + ' leaves', tilt, leaf)); me.polygons.foreach_set('material_index', (G['G'] == 'propsA').astype('i4'))
+            me.materials.append(material(name, tilt))
+            if leaf is not None:      # before the check below: it takes out broken triangles, and what is set per triangle has to go with them
+                l = me.uv_layers.new(name='atlas'); w = G['UV'][G['I'].ravel()].astype('f4'); w[:, 1] = 1 - w[:, 1]; l.data.foreach_set('uv', w.ravel()); me.materials.append(material(name + ' leaves', tilt, leaf)); al = G['G'] == 'propsA'; me.polygons.foreach_set('material_index', al.astype('i4'))
+            me.update(); me.validate(); me.normals_split_custom_set_from_vertices(G['N'].astype('f4').tolist()); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o)
+            if leaf is not None:      # every triangle still called a leaf has to be one
+                m = np.empty(len(me.polygons), 'i4'); me.polygons.foreach_get('material_index', m); v = np.empty(len(me.loops), 'i4'); me.loops.foreach_get('vertex_index', v); own = np.zeros(nV, bool); own[G['I'][al].ravel()] = True; assert (own[v.reshape(-1, 3)[:, 0]] == (m == 1)).all(), 'leaf labels slipped'; log(f'{(m == 1).sum()} leaf triangles, {nF - len(m)} broken ones left out')
             return o
         uv = s.lm['LM'].copy(); arch = mesh('arch', s.lm, False, uv)
         def run(o, samples, target='IMAGE_TEXTURES'):

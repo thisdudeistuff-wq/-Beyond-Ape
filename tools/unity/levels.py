@@ -13,7 +13,7 @@ def shader(n): return SHADER + n + '.shader'
 class Lvl:
     """Reads one map and turns it into Unity's axes: z' = depth - z, triangles reversed."""
     def __init__(s, name):
-        b = open(f'{OWN if os.path.exists(f"{OWN}/{name}.lvl") else SRC}/{name}.lvl', 'rb').read(); assert b[:4] == b'BAL1'; n = struct.unpack('<I', b[4:8])[0]; s.h = json.loads(b[8:8 + n]); s.b, s.o, s.name = b, 8 + n, name; s.W, s.D = s.h['size']
+        b = open(f'{OWN if os.path.exists(f"{OWN}/{name}.lvl") else SRC}/{name}.lvl', 'rb').read(); assert b[:4] == b'BAL1'; n = struct.unpack('<I', b[4:8])[0]; s.h = json.loads(b[8:8 + n]); s.b, s.o, s.name = b, 8 + n, name; s.W, s.D = s.h['size']; assert not (name == 'lobby' and s.h['markers'].get('console')), 'this lobby still has the desk for choosing a level: build it with NO_DESK=1'
     def a(s, off, t, n): return np.frombuffer(s.b, t, n, s.o + off)
     def grid(s, k): g = s.h[k]; return s.a(g['o'], 'u1', g['nx'] * g['nz']).reshape(g['nz'], g['nx'])[::-1].copy()
     def flip(s, P): P = np.array(P, 'f8'); P[..., 2] = s.D - P[..., 2]; return P
