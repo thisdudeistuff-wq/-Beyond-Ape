@@ -30,6 +30,7 @@ namespace BeyondApe.EditorTools
         private static bool FromMenu(BuildTarget target, string path, BuildOptions options, bool show = true)
         {
             string wrong = Missing(target); if (wrong != null) { EditorUtility.DisplayDialog("Beyond Ape", wrong, "OK"); return false; }
+            if (target == BuildTarget.Android && !ShortPath.Fine()) return false;
             OnlinePlay.FromThisComputer(); bool online = true; if (OnlinePlay.Problem(true) is string lacks) { int go = EditorUtility.DisplayDialogComplex("Beyond Ape", "Online play isn't ready, so in this build codes would only work on one Wi-Fi.\n\n" + lacks, "Set It Up", "Cancel", "Build Anyway"); if (go == 0) OnlinePlay.Open(); if (go != 2) return false; online = false; }
             if (target == BuildTarget.Android && MoneyShop.Wanted && MoneyShop.Problem() is string shop) { int go = EditorUtility.DisplayDialogComplex("Beyond Ape", "Coins for real money aren't ready, so in this build nothing can be bought.\n\n" + shop, "Set It Up", "Cancel", "Build Anyway"); if (go == 0) MoneyShop.Open(); if (go != 2) return false; }
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
