@@ -150,6 +150,11 @@ namespace BeyondApe.Tests
             var w = new Round(GameMode.HotPotato, 1, 3, 8); int back = w.host.placed.Count; w.Play(5, () => { if (w.g.Time > 0.5f && w.host.placed.Count == back) w.Stand(new Vector3(31, 0.7f, 20)); }); Assert.AreEqual(back + 1, w.host.placed.Count, "whoever wanders off is brought back"); Assert.IsTrue(w.host.cues.Any(c => c.k == Fx.Stray));
             var all = new Round(GameMode.SimonSays, 2, 3, 8); all.Play(9); all.g.Leave(1); all.g.Leave(2); all.Play(200); Assert.IsNotNull(all.host.rows);
         }
+        [Test] public void NoApeHasLongerArmsThanAPlayer()
+        {
+            float worst = 0; string where = "", all = ""; foreach (GameMode m in Catalog.PartyGames) { var q = new Round(m, 0, 8, 21); var seen = new List<float>(); q.Play(240, () => { foreach (Stray s in q.strays) for (int i = 0; i < 2; i++) { float far = (s.hands[i] - s.head).magnitude; seen.Add(far); if (far > worst) { worst = far; where = $"{m} at {q.g.Time:0.0} s"; } } }); seen.Sort(); all += ($"\n{m}: half the time {seen[seen.Count / 2]:0.00} m, 99 of 100 {seen[seen.Count * 99 / 100]:0.00} m, longest {seen[seen.Count - 1]:0.00} m"); }
+            Assert.LessOrEqual(worst, Stray.Longest + 0.001f, "a hand was left behind in " + where + all);
+        }
         [Test] public void NobodyFightsTheOneInCharge()
         {
             var q = new Round(GameMode.SimonSays, 1, 3, 12); q.Play(3); Vector3 at = q.g.Chief.pos + new Vector3(0, 1.2f, 0.4f); q.Play(1, () => { q.Stand(at); q.g.Hit(1, q.g.Chief.id, 6); }); Assert.AreNotEqual(MonsterState.Stunned, q.g.Chief.state); Assert.IsFalse(q.g.Hunt); Assert.IsTrue(q.g.Contest); Assert.AreEqual("Simon Says", q.host.goal.title);

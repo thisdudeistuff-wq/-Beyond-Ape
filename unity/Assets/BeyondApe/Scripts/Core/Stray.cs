@@ -196,6 +196,8 @@ namespace BeyondApe.Core
             Vector3 n = path.Count > 0 ? path[0] : pos + Angle.Forward(yaw); float d = Angle.Wrap(Angle.Towards(pos, n) - yaw); yaw = Angle.Wrap(yaw + Mathf.Sign(d) * Mathf.Min(Mathf.Abs(d), 6.5f * dt)); speed += (want * Mathf.Max(0.2f, Mathf.Cos(d)) - speed) * Mathf.Min(1, dt * 4);
             float l = Mathf.Max(Angle.Flat(n, pos), 1e-4f), s = Mathf.Min(l, speed * dt); pos.x += (n.x - pos.x) / l * s; pos.z += (n.z - pos.z) / l * s; float y = nav.Height(pos.x, pos.z); if (!float.IsNaN(y)) pos.y += (y - pos.y) * Mathf.Min(1, dt * 10);
         }
+        /// <summary>How far a hand may be from the head: a little less than the longest reach a player has, because the jumps of the network come on top.</summary>
+        public const float Longest = 1.2f;
         /// <summary>Plant a hand, pull past it, lift it and reach ahead again: the same gait a player has.</summary>
         private void Pose(float dt, Vector3 was)
         {
@@ -207,7 +209,9 @@ namespace BeyondApe.Core
                 down[i] = lift[i] >= 1;
             }
             float up = down[0] && down[1] ? 0 : 1; bob += (up * Mathf.Min(0.12f, speed * 0.03f) - bob) * Mathf.Min(1, dt * 9); float look = Mathf.Sin(clock * 0.8f + pid) * 0.35f * Mathf.Clamp01(1 - speed / 2); fwd = (Angle.Forward(yaw + look) + Vector3.down * 0.08f).normalized;
-            Vector3 at = pos + Vector3.up * ((clock < low ? 0.36f : 0.66f + bob + Mathf.Sin(clock * 1.6f) * 0.008f) * size + Hopping()) + Angle.Forward(yaw) * (0.05f * size); head = dt > 0 && (head - at).sqrMagnitude < 4 ? Vector3.Lerp(head, at, Mathf.Min(1, dt * 14)) : at; Gesture(dt); Tell(dt);
+            Vector3 at = pos + Vector3.up * ((clock < low ? 0.36f : 0.66f + bob + Mathf.Sin(clock * 1.6f) * 0.008f) * size + Hopping()) + Angle.Forward(yaw) * (0.05f * size); head = dt > 0 && (head - at).sqrMagnitude < 4 ? Vector3.Lerp(head, at, Mathf.Min(1, dt * 14)) : at;
+            for (int i = 0; i < 2; i++) { Vector3 arm = hands[i] - head; float far = Longest * size; if (arm.sqrMagnitude <= far * far) continue; hands[i] = from[i] = head + arm.normalized * far; down[i] = false; if (lift[i] >= 1) lift[i] = 0; } // what it can no longer reach it lets go of
+            Gesture(dt); Tell(dt);
         }
         /// <summary>Let the rules know where this one is. The same news arrives over the network for real players.</summary>
         private void Tell(float dt) => game?.Pose(pid, head, fwd, vel, hands[0], hands[1], 0, torch);
