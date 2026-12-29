@@ -43,9 +43,13 @@ namespace BeyondApe.Epic
         // ================================================================================================ starting and signing in
         private string Start()
         {
+            try { return StartUp(); }
+            catch (Exception e) when (e is AndroidJavaException || e is DllNotFoundException || e is EntryPointNotFoundException || e is BadImageFormatException || e is TypeInitializationException) { Debug.LogWarning("Epic's library could not be used: " + e); return "Epic\u2019s files are missing or don\u2019t fit this device."; }
+        }
+        private string StartUp()
+        {
             if (platform != null) return null; if (closed) return "The game is closing.";
-            try { string no = EpicLibrary.Load(); if (no != null) return no; }
-            catch (Exception e) when (e is AndroidJavaException || e is DllNotFoundException || e is EntryPointNotFoundException) { Debug.LogWarning("Epic's library could not be loaded: " + e.Message); return "Epic\u2019s files are missing or don\u2019t fit this device."; }
+            string no = EpicLibrary.Load(); if (no != null) return no;
 #if UNITY_ANDROID && !UNITY_EDITOR
             var o = new AndroidInitializeOptions { ProductName = "Beyond Ape", ProductVersion = Application.version, SystemInitializeOptions = new AndroidInitializeOptionsSystemInitializeOptions() };
 #else

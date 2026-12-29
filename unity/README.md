@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 4.3". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 4.4". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -306,7 +306,7 @@ The store itself is something else: Meta reviews every game there, and its conte
 
 ## 4. Turn on internet play
 
-Without this step, lobby codes only work between headsets on the same Wi-Fi. The player board and the lobby computer say "Wi-Fi only" while this is the case.
+Without this step, lobby codes only work between headsets on the same Wi-Fi. The player board and the lobby computer say "Wi-Fi only" while this is the case, and why.
 
 The game plays over the internet with **Epic Online Services**. It is free, there is no server to rent, and players don't need an Epic account. You set it up once, on a Windows PC.
 
@@ -329,6 +329,20 @@ The game plays over the internet with **Epic Online Services**. It is free, ther
 
 Unity remembers the files and the keys on this computer, so the next version of the game has them right away. Both are left out of the project's Git history on purpose: Epic's terms don't allow passing its files on by themselves, and the keys are yours. Don't post them in public.
 
+**It still says "Wi-Fi only"?** The words next to it say what is missing. **Beyond Ape > Online Play** says the same in the box at the top.
+
+| The board says | What to do |
+|---|---|
+| This copy was made without Epic's files | In Unity: Online Play, **Get Epic's Files**. Then build again. |
+| This copy was made without the online keys | In Unity: Online Play, fill in the five values, **Save Keys**. Then build again. |
+| "Play On This Wi-Fi Only" is ticked in Unity | Open Online Play and press **Turn Online Play Back On**, or untick it in the Beyond Ape menu. |
+| Epic doesn't accept the online keys | One of the five values is wrong. Compare them with Epic's site, save, and press **Test**. |
+| The online keys may not open lobbies | On Epic's site, the client needs a policy of the type **Peer2Peer**. |
+| Epic's files are missing or don't fit this device | In Unity: Online Play, **Get Epic's Files** again. Then build again. |
+| Can't reach the internet | The device is offline, or its network blocks Epic. The game keeps trying by itself. |
+
+Quest builds made before version 4.4 stay Wi-Fi only, whatever the keys are. A finished build only has what was in Unity when it was made. After every change here, **build again** and give your friends the new build.
+
 **Two copies on one computer** are the same player to Epic, so they can't meet over the internet. A Quest and the PC next to it can.
 
 One player's headset runs each lobby. If that player leaves, the others meet in a new lobby by themselves.
@@ -339,7 +353,7 @@ One player's headset runs each lobby. If that player leaves, the others meet in 
 
 **Player reports** are saved on the reporter's and the host's devices. To collect them yourself, put the address of a web service that accepts JSON into **Moderation Url** on the `App` prefab.
 
-**Two players on one computer:** tick **Beyond Ape > Play On This Wi-Fi Only**, then Window > Multiplayer > Multiplayer Play Mode, tick a second player, press Play, and type one player's code on the other's lobby computer.
+**Two players on one computer:** tick **Beyond Ape > Play On This Wi-Fi Only** (it unticks itself when you close Unity), then Window > Multiplayer > Multiplayer Play Mode, tick a second player, press Play, and type one player's code on the other's lobby computer.
 
 ### If a connection breaks
 

@@ -36,6 +36,8 @@ namespace BeyondApe
         public bool Everywhere => distant;
         /// <summary>Why there is no internet play, in words a player can use.</summary>
         public string OfflineReason { get; private set; } = "";
+        /// <summary>The same in a few words, for a small sign. Empty while nothing is wrong.</summary>
+        public string Trouble { get; private set; } = "";
         public string Code { get; private set; } = "";
         public bool Busy { get; private set; }
         public bool InRoom => net && net.IsListening && (net.IsServer || net.IsConnectedClient);
@@ -71,7 +73,13 @@ namespace BeyondApe
         public async Task Begin()
         {
             net.ConnectionApprovalCallback = Approve; net.OnClientDisconnectCallback += Gone; net.OnTransportFailure += Broken; Task accounts = Accounts();
-            await Reach(9); await accounts; lan.Listen(); await Go(Words.NewCode(rng), false, false);
+            await Reach(9); await accounts; lan.Listen(); await Go(Words.NewCode(rng), false, false); Warn();
+        }
+        /// <summary>The game starts without the internet. That has to be said out loud: otherwise a friend somewhere else types the code and nobody knows why they don't meet.</summary>
+        private async void Warn()
+        {
+            if (!await Wait(() => !this || quitting || App.Instance && App.Instance.There, 90)) return; await Task.Delay(2500); if (!this || quitting || Everywhere || Trouble.Length == 0) return;
+            App.Say("Only people on your Wi-Fi can join. " + Trouble + (service != null ? "" : Application.isEditor ? " In Unity: Beyond Ape > Online Play." : " It has to be built again."), Tone.Bad);
         }
         /// <summary>The account server is there when the project is linked to Unity Cloud.</summary>
         private static async Task Accounts()
@@ -90,8 +98,11 @@ namespace BeyondApe
         /// <summary>Sign in to the online service, unless that is done already or was tried a moment ago. Without it there is still this Wi-Fi.</summary>
         private async Task<bool> Reach(float patience)
         {
-            if (service == null) { OfflineReason = (OnlineService.Off ? "Internet play is switched off." : "Internet play isn\u2019t set up.") + Near; return false; } if (service.SignedIn) return true; if (Time.realtimeSinceStartup < reachAt) return false;
-            Task<string> t = service.SignIn(Profile.Data.name); string why = await Task.WhenAny(t, Task.Delay((int)(patience * 1000))) == t ? await t : "The internet is slow to answer."; reachAt = Time.realtimeSinceStartup + 20; OfflineReason = why == null ? "" : why + Near; Changed?.Invoke(); return why == null;
+            if (service == null) { Trouble = OnlineService.Lacks ?? "The game has to be started again."; string all = (OnlineService.Off ? "Internet play is switched off." : "Internet play isn\u2019t set up. " + Trouble) + Near; if (OfflineReason != all) Debug.LogWarning("Beyond Ape: " + all + " In Unity, Beyond Ape > Online Play shows what to do. A finished build has to be built again after that."); OfflineReason = all; return false; }
+            if (service.SignedIn) { Trouble = ""; return true; } if (Time.realtimeSinceStartup < reachAt) return false; string why;
+            try { Task<string> t = service.SignIn(Profile.Data.name); why = await Task.WhenAny(t, Task.Delay((int)(patience * 1000))) == t ? await t : "The internet is slow to answer."; }
+            catch (Exception e) { Debug.LogException(e); why = "Epic\u2019s files don\u2019t work on this device."; } // whatever goes wrong in there, there is still a game to play
+            if (why != null && why != Trouble) Debug.LogWarning("Beyond Ape: no internet play. " + why + " The game keeps trying."); reachAt = Time.realtimeSinceStartup + 20; Trouble = why ?? ""; OfflineReason = why == null ? "" : why + Near; Changed?.Invoke(); return why == null;
         }
 
         // ================================================================================================ going places

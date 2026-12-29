@@ -43,6 +43,8 @@ namespace BeyondApe
 #endif
         /// <summary>Makes the service for these keys. Null while its files are not in the project.</summary>
         public static Func<OnlineKeys, OnlineService> Maker { get; set; }
+        /// <summary>What this copy of the game lacks for internet play, in a few words, or null when it has everything.</summary>
+        public static string Lacks => Off ? "\u201CPlay On This Wi-Fi Only\u201D is ticked in Unity." : Maker == null ? "This copy was made without Epic\u2019s files." : OnlineKeys.Load() == null ? "This copy was made without the online keys." : null;
 
         public abstract bool SignedIn { get; }
         /// <summary>This player's name at the service. The same one every time on this device.</summary>

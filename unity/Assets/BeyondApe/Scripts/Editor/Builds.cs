@@ -30,11 +30,12 @@ namespace BeyondApe.EditorTools
         private static bool FromMenu(BuildTarget target, string path, BuildOptions options, bool show = true)
         {
             string wrong = Missing(target); if (wrong != null) { EditorUtility.DisplayDialog("Beyond Ape", wrong, "OK"); return false; }
-            if (!OnlinePlay.HasFiles || !OnlinePlay.HasKeys) { int go = EditorUtility.DisplayDialogComplex("Beyond Ape", "Online play isn't set up yet, so in this build codes only work on one Wi-Fi.", "Set It Up", "Cancel", "Build Anyway"); if (go == 0) OnlinePlay.Open(); if (go != 2) return false; }
+            OnlinePlay.FromThisComputer(); bool online = true; if (OnlinePlay.Problem(true) is string lacks) { int go = EditorUtility.DisplayDialogComplex("Beyond Ape", "Online play isn't ready, so in this build codes would only work on one Wi-Fi.\n\n" + lacks, "Set It Up", "Cancel", "Build Anyway"); if (go == 0) OnlinePlay.Open(); if (go != 2) return false; online = false; }
             if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
             if (EditorUserBuildSettings.development) options |= BuildOptions.Development;
             BuildReport r = Make(target, path, options);
-            bool made = r.summary.result == BuildResult.Succeeded; if (made && show && (options & BuildOptions.AutoRunPlayer) == 0) EditorUtility.RevealInFinder(path);
+            bool made = r.summary.result == BuildResult.Succeeded; if (made && online) { if (HasEpic(target, path)) Debug.Log("Beyond Ape: online play is in this build."); else EditorUtility.DisplayDialog("Beyond Ape", "The build is done, but Epic's library is not in it, so codes will only work on one Wi-Fi.\n\nOpen Beyond Ape > Online Play, press Test, and build again.", "OK"); }
+            if (made && show && (options & BuildOptions.AutoRunPlayer) == 0) EditorUtility.RevealInFinder(path);
             else if (r.summary.result == BuildResult.Failed) EditorUtility.DisplayDialog("Beyond Ape", "The build failed. The Console window says why.", "OK"); return made;
         }
 
@@ -47,6 +48,17 @@ namespace BeyondApe.EditorTools
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget; string wrong = Missing(target); if (wrong != null) { Debug.LogError(wrong); EditorApplication.Exit(1); return; }
             BuildOptions options = a.Contains("-development") ? BuildOptions.Development : BuildOptions.None;
             BuildReport r = Make(target, Arg("-customBuildPath") ?? (target == BuildTarget.Android ? QuestPath : PcPath), options); EditorApplication.Exit(r.summary.result == BuildResult.Succeeded ? 0 : 1);
+        }
+
+        /// <summary>Looks inside the finished build for Epic's library.</summary>
+        private static bool HasEpic(BuildTarget t, string path)
+        {
+            try
+            {
+                if (t != BuildTarget.Android) return Directory.GetFiles(Path.GetDirectoryName(Path.GetFullPath(path)), "EOSSDK-Win64-Shipping.dll", SearchOption.AllDirectories).Length > 0;
+                using System.IO.Compression.ZipArchive z = System.IO.Compression.ZipFile.OpenRead(path); return z.GetEntry("lib/arm64-v8a/libEOSSDK.so") != null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException) { Debug.LogWarning("The build could not be looked into: " + e.Message); return true; }
         }
 
         private static string Missing(BuildTarget t)

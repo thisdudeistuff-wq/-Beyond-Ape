@@ -22,6 +22,16 @@ namespace BeyondApe.EditorTools
         public static bool HasFiles => EpicFiles.In(EpicFiles.Folder);
         public static bool HasKeys => Saved().Complete;
 
+        private static bool imported; // one try each time Unity loads the scripts, because the window asks on every redraw
+        /// <summary>What still stands between this project and playing from anywhere, or null when nothing does. A finished build doesn't have the Wi-Fi switch.</summary>
+        public static string Problem(bool forBuild)
+        {
+            if (!HasFiles) return "Epic's files aren't in this copy of the game yet (step 1)."; if (!HasKeys) return "The five keys aren't filled in yet (step 2).";
+            if (OnlineService.Maker == null) return EditorApplication.isCompiling || EditorApplication.isUpdating ? "Unity is still getting Epic's files ready. Wait a moment." : "Unity couldn't get Epic's files ready. The red lines in the Console window say why.";
+            if (OnlineKeys.Load() == null) { if (!imported) { imported = true; AssetDatabase.ImportAsset(Path.GetDirectoryName(Resource).Replace('\\', '/'), ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate); } if (OnlineKeys.Load() == null) return "Unity doesn't see the saved keys. Press Save Keys again (step 2)."; }
+            return !forBuild && OnlineService.Off ? "\"Play On This Wi-Fi Only\" is ticked, so the game doesn't use the internet." : null;
+        }
+
         [MenuItem("Beyond Ape/Online Play", priority = 2)] public static void Open() { OnlinePlay w = GetWindow<OnlinePlay>(true, "Online Play"); w.minSize = new Vector2(500, 610); w.Show(); }
 
         [InitializeOnLoadMethod]
@@ -29,10 +39,14 @@ namespace BeyondApe.EditorTools
         /// <summary>A new version of the game was unpacked: give it what this computer already has. The first time ever, show where to start.</summary>
         private static void Restore()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode) return; SessionState.SetBool("BeyondApe.OnlineLooked", true);
-            if (!File.Exists(Resource) && Parse(EditorPrefs.GetString(KeysPref, "")) is OnlineKeys k && k.Complete) { Save(k); Debug.Log("Beyond Ape: the online keys of this computer are in place."); }
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return; SessionState.SetBool("BeyondApe.OnlineLooked", true); FromThisComputer();
+            string asked = AskedPref + Application.dataPath; if ((!HasFiles || !HasKeys) && !EditorPrefs.GetBool(asked, false)) { EditorPrefs.SetBool(asked, true); Open(); } // once in every new copy of the game
+        }
+        /// <summary>Put back whatever this computer remembers and this copy of the game lacks.</summary>
+        public static void FromThisComputer()
+        {
+            if (!HasKeys && Parse(EditorPrefs.GetString(KeysPref, "")) is OnlineKeys k && k.Complete) { Save(k); Debug.Log("Beyond Ape: the online keys of this computer are in place."); }
             if (!HasFiles && EpicFiles.In(Kept)) { try { Copy(Kept, EpicFiles.Folder); Debug.Log("Beyond Ape: Epic's files of this computer are in place."); UnityEditor.PackageManager.Client.Resolve(); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("Epic's files could not be copied: " + e.Message); } }
-            else if ((!HasFiles || !HasKeys) && !EditorPrefs.GetBool(AskedPref, false)) { EditorPrefs.SetBool(AskedPref, true); Open(); }
         }
 
         // ================================================================================================ keys
@@ -45,7 +59,7 @@ namespace BeyondApe.EditorTools
         }
 
         // ================================================================================================ the window
-        private OnlineKeys keys; private bool unsaved, show; private string say = ""; private MessageType tone; private Vector2 scroll; private UnityWebRequest web; private bool busy;
+        private OnlineKeys keys; private bool unsaved, show; private string say = "", problem; private MessageType tone; private Vector2 scroll; private UnityWebRequest web; private bool busy;
         private void OnEnable() { keys = Saved(); EditorApplication.update += Watch; }
         private void OnDisable() { EditorApplication.update -= Watch; if (web != null) { web.Abort(); web.Dispose(); web = null; } if (trial != null) { trial.Close(); trial = null; } }
         private void Say(string s, MessageType t) { say = s; tone = t; Repaint(); }
@@ -53,7 +67,9 @@ namespace BeyondApe.EditorTools
         private void OnGUI()
         {
             var big = new GUIStyle(EditorStyles.boldLabel) { fontSize = 14 }; var text = new GUIStyle(EditorStyles.wordWrappedLabel); scroll = EditorGUILayout.BeginScrollView(scroll); EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("Play with friends from anywhere, for free, through Epic Online Services. You set this up once. Without it, codes only work on one Wi-Fi.", text); EditorGUILayout.Space(10);
+            EditorGUILayout.LabelField("Play with friends from anywhere, for free, through Epic Online Services. You set this up once. Without it, codes only work on one Wi-Fi.", text); EditorGUILayout.Space(6);
+            if (Event.current.type == EventType.Layout) problem = Problem(false); EditorGUILayout.HelpBox(problem == null ? "Ready. Codes work from anywhere when you press Play. For your headset and your friends, make a new build now: a build only has what was here when it was made." : "Not ready yet. " + problem, problem == null ? MessageType.Info : MessageType.Warning);
+            if (OnlineService.Off && GUILayout.Button("Turn Online Play Back On", GUILayout.Height(28))) EditorPrefs.DeleteKey(OnlineService.OffKey); EditorGUILayout.Space(10);
 
             EditorGUILayout.LabelField("1.  Epic's files", big); bool have = HasFiles;
             if (have) EditorGUILayout.LabelField("They are in the project.  \u2713", text);
@@ -136,7 +152,7 @@ namespace BeyondApe.EditorTools
             }
             catch (OnlineException e) { wrong = e.Message; }
             if (trial == null) return; trial.Close(); trial = null;
-            if (wrong == null) Say("It works. Signing in, opening a lobby and finding it all went well. Press Play, and your code works from anywhere.", MessageType.Info); else Say(wrong + (wrong.Contains("accept") ? " Compare all five with Epic's site. The client has to belong to the same product, and the deployment to the same sandbox." : wrong.Contains("may not") ? " On Epic's site the client needs a policy of the type Peer2Peer." : "") + " The Console window has the details.", MessageType.Error);
+            if (wrong == null && Problem(false) is string p) Say("Epic says yes, but the game can't use it yet. " + p, MessageType.Warning); else if (wrong == null) Say("It works. Signing in, opening a lobby and finding it all went well. Press Play, and your code works from anywhere. Then make a new build for your headset and your friends.", MessageType.Info); else Say(wrong + (wrong.Contains("accept") ? " Compare all five with Epic's site. The client has to belong to the same product, and the deployment to the same sandbox." : wrong.Contains("may not") ? " On Epic's site the client needs a policy of the type Peer2Peer." : "") + " The Console window has the details.", MessageType.Error);
         }
     }
 }

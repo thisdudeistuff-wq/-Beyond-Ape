@@ -42,8 +42,8 @@ def troop(u, x, y, w, h, compact):
 def board():
     u = Ui('Troop Board', (1480, 968), 3.7, 'TroopBoard')
     with u.group('Top', 0, 0, u.w, 112) as top:
-        u.text('Who\u2019s here', 44, 62, 66, kind='Head'); n = u.text('1 of 12', 420, 66, 40, DIM, max=240, name='Count'); code = u.text('APE123', u.w - 44, 60, 72, ACCENT, 'Head', 'right', space=8, max=420, fit=.6, name='Code'); kind = u.text('Private lobby', u.w - 490, 64, 32, DIM, align='right', max=430, name='Kind')
-    u.script.set(top=top, count=n, code=code, kind=kind, list=troop(u, 40, 112, u.w - 80, u.h - 142, False)); return u
+        u.text('Who\u2019s here', 44, 62, 66, kind='Head'); n = u.text('1 of 12', 420, 66, 40, DIM, max=240, name='Count'); code = u.text('APE123', u.w - 44, 60, 72, ACCENT, 'Head', 'right', space=8, max=420, fit=.6, name='Code'); kind = u.text('Private lobby', u.w - 490, 44, 32, DIM, align='right', max=430, name='Kind'); why = u.text('', u.w - 490, 86, 24, DIM, align='right', max=560, fit=.7, name='Why')
+    u.script.set(top=top, count=n, code=code, kind=kind, why=why, list=troop(u, 40, 112, u.w - 80, u.h - 142, False)); return u
 
 def vote():
     """Where to next and how scary: in front of every player while a vote runs."""

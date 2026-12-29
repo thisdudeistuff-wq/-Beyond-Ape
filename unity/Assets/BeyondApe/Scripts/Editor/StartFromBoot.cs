@@ -29,6 +29,12 @@ namespace BeyondApe.EditorTools
         [MenuItem(Flat, true)] private static bool TickFlat() { Menu.SetChecked(Flat, Headset.Skip); return true; }
 
         private const string Wifi = "Beyond Ape/Play On This Wi-Fi Only";
+        /// <summary>This switch is for trying things out with two copies on one computer. Left on by mistake it quietly turns internet play off, so it only lasts until Unity is closed.</summary>
+        [InitializeOnLoadMethod] private static void Forget()
+        {
+            if (SessionState.GetBool("BeyondApe.WifiLooked", false) || UnityEngine.Application.dataPath.Replace('\\', '/').Contains("/Library/VP/")) return; // the second player of Multiplayer Play Mode is a Unity of its own, and it has to see the switch
+            SessionState.SetBool("BeyondApe.WifiLooked", true); if (!OnlineService.Off) return; EditorPrefs.DeleteKey(OnlineService.OffKey); UnityEngine.Debug.Log("Beyond Ape: \"Play On This Wi-Fi Only\" was still ticked from last time. It is off now, so codes work from anywhere again.");
+        }
         [MenuItem(Wifi, priority = 3)] private static void ToggleWifi() => EditorPrefs.SetBool(OnlineService.OffKey, !OnlineService.Off);
         [MenuItem(Wifi, true)] private static bool TickWifi() { Menu.SetChecked(Wifi, OnlineService.Off); return !EditorApplication.isPlaying; }
 

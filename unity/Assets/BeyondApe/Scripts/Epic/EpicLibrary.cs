@@ -31,7 +31,11 @@ namespace BeyondApe.Epic
         public static string Load()
         {
             using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"); using AndroidJavaObject activity = player.GetStatic<AndroidJavaObject>("currentActivity"); if (activity == null) return "The headset isn't ready for internet play.";
-            using var epic = new AndroidJavaClass("com.epicgames.mobile.eossdk.EOSSDK"); epic.CallStatic("init", activity); return null;
+            // Java has to load the library itself. Epic's Java writes to Epic's log while it starts, that log lives in the library, and without this step the first line of it ends in an UnsatisfiedLinkError. It has to be done from the app's own Java, so the build brings a small piece of it along (see QuestManifest)
+            try { using var own = new AndroidJavaClass("com.beyondape.EpicLoader"); own.CallStatic("load"); } catch (AndroidJavaException e) { Debug.LogWarning("Epic's library was not loaded ahead of time: " + e.Message); }
+            using var epic = new AndroidJavaClass("com.epicgames.mobile.eossdk.EOSSDK");
+            try { epic.CallStatic("init", activity); } catch (AndroidJavaException e) { Debug.LogWarning("Epic's start on Android was cut short: " + e.Message); } // it takes the activity before anything can go wrong. If that wasn't enough, the next step says so
+            return null;
         }
 #else
         public static string Load() => null;
