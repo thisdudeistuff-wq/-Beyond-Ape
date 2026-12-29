@@ -8,30 +8,42 @@ such as "buy this hat". `Accounts/Accounts.cs` checks them with `Wares.cs` and `
 
 ## Setting it up
 
-1. In the Unity Editor open **Edit > Project Settings > Services** and link the project to a Unity Cloud project. Lobbies over the internet need this too.
-2. On your computer install the [.NET SDK](https://dotnet.microsoft.com/download), version 8 or newer, and the [Unity Gaming Services CLI](https://services.docs.unity.com/guides/ugs-cli/latest/general/get-started/install-the-cli).
-3. In the Unity Cloud dashboard make a **service account** (Administration > Service Accounts) that may edit Cloud Code. Then, in this folder:
+Everything is in one window: **Beyond Ape > Real Money Shop**, step 3.
 
-   ```
-   ugs login
-   ugs config set project-id YOUR_PROJECT_ID
-   ugs config set environment-name production
-   ugs deploy Accounts.sln
-   ```
+1. **Link This Project To Unity Cloud.** Sign in and pick or make a project. It is free to start with.
+2. **Get .NET 8 SDK.** Install it, then close Unity and open it again. Unity needs it to put the server together.
+3. **Get Unity's Upload Window.** When Unity is done, press the same button again. It now says **Open The Upload Window**.
+4. In that window tick **Accounts** and press **Deploy Selection**. It takes a minute or two.
+5. Back in the Real Money Shop window press **Test The Account Server**.
 
-4. Start the game. The **You** page of the wrist menu says "saved online" once it works, and "saved here" while the account is on the device. An account that was on the device so far moves to the server the first time. What
-   it brings along is limited (up to level 9 and 500 amber), because a file on a device can be edited.
+The **You** page of the wrist menu says "saved online" once it works, and "saved here" while the account is on the device. An account that was on the device so far moves to the server
+the first time. What it brings along is limited (up to level 9 and 500 amber, and no Coins), because a file on a device can be edited.
 
-## Selling Coins in the Meta store
+If you change prices or limits in `Wares.cs` or `Ledger.cs`, deploy again, or the server goes on with the old ones.
 
-The server side and the shop in the game (the Vault) are ready. What connects them to Meta is not: it needs the Meta XR Platform SDK and your own app ID, so it is not part of this project. **None of this has been tried with real money.**
+<details><summary>Without the Unity Editor</summary>
 
-1. In the Meta developer dashboard add four **consumable** add-ons with the SKUs `coins_250`, `coins_700`, `coins_1500` and `coins_4000`.
-2. In the Unity Cloud dashboard open **Secret Manager** and add `META_APP_ID` and `META_APP_SECRET`. They stay on the server and must never be put into the game or this repository.
+Install the .NET 8 SDK and the [Unity Gaming Services CLI](https://services.docs.unity.com/guides/ugs-cli/latest/general/get-started/install-the-cli), make a service account that may edit Cloud Code, and in this folder run:
 
-The server asks Meta who the player is and whether the pack was paid for, writes the bill down, uses the pack up, and only then hands out the Coins. If anything
-stops halfway, the next try carries on from there, so a purchase is never lost and never counted twice.
+```
+ugs login
+ugs config set project-id YOUR_PROJECT_ID
+ugs config set environment-name production
+ugs deploy Accounts.sln
+```
 
-3. Add the Meta XR Platform SDK to the project and write a class that implements `ICoinShop` (in `Scripts/Runtime/Net/CoinStore.cs`). `Price` returns what Meta charges. `Buy` opens Meta's checkout and then calls `Bank.Paid(userId, nonce, pack)`, which asks the server. Hand it over once at the start with `CoinStore.Connect(new YourShop())`.
+</details>
 
-Until a shop is connected, the packs say **Not for sale yet**, and players whose account is on their own device can take free test Coins. Test Coins, and whatever was bought with them, do not move to the account server.
+## Selling Coins in Meta's store
+
+Steps for the shop are in the [main guide](../README.md#selling-coins-for-real-money). The server needs two secrets, in Unity Cloud's **Secret Manager**: `META_APP_ID` and `META_APP_SECRET`. They stay on the server. **Never put the App Secret into the game,
+this repository or a chat.** Whoever has it can speak to Meta as if they were your game.
+
+How one purchase goes:
+
+1. Meta's own window takes the payment. The game never sees a card.
+2. The game asks this server for the Coins. The server asks Meta who the player is and whether the pack was really paid for. What the game says about it does not count.
+3. The server writes the bill into the account, tells Meta that the pack is used up, and hands out the Coins.
+
+If anything stops halfway, the open bill is finished the next time, also after the game was deleted and installed again. No answer from Meta never counts as a no. The same bill never pays out twice, and a pack
+with an open bill is not sold again. Meta gives the money back by itself when a pack is not used up within three days.

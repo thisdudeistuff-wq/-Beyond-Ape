@@ -1,0 +1,29 @@
+{
+    "name": "BeyondApe.Meta",
+    "rootNamespace": "BeyondApe.MetaStore",
+    "references": [
+        "BeyondApe.Core",
+        "BeyondApe",
+        "Oculus.Platform"
+    ],
+    "includePlatforms": [
+        "Android",
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "BEYOND_META"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.meta.xr.sdk.platform",
+            "expression": "200.0.0",
+            "define": "BEYOND_META"
+        }
+    ],
+    "noEngineReferences": false
+}

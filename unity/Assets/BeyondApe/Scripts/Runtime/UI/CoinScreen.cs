@@ -25,8 +25,8 @@ namespace BeyondApe
         protected override void Draw()
         {
             ICoinShop s = CoinStore.Current; bool open = s != null && Bank.Trusted; if (Time.time - askedAt > 6) asked = -1; Put(balance, Bank.Account.coins.ToString("N0"));
-            for (int i = 0; i < packs.Length; i++) { string p = s?.Price(Wares.CoinPacks[i].id); packs[i].cell.Usable = open && !waiting && p != null; packs[i].cell.Chosen = asked == i; Put(packs[i].price, s == null ? "Not for sale yet" : asked == i ? "Tap again to pay" : p ?? "Asking the shop"); }
-            bool free = s == null && Bank.Where == Bank.Place.Device; test.gameObject.SetActive(free); test.Usable = Bank.Account.coins < Bank.TestCoins; Put(notice, waiting ? "Waiting for the shop..." : free ? "No shop is connected to this copy of the game, so Coins cannot be bought. Test Coins are free, and stay on this device." : s == null ? "No shop is connected to this copy of the game, so Coins cannot be bought." : !Bank.Trusted ? "Coins can be bought once you are connected to the account server." : "Coins buy paint, special clothes and mod menus. They never make you stronger in a match.");
+            for (int i = 0; i < packs.Length; i++) { string p = s?.Price(Wares.CoinPacks[i].id); packs[i].cell.Usable = open && !waiting && p != null; packs[i].cell.Chosen = asked == i; Put(packs[i].price, s == null ? "Not for sale yet" : asked == i ? "Tap again to pay" : p ?? (s.Trouble != null ? "Not for sale now" : "Asking the shop")); }
+            bool free = s == null && Bank.Where == Bank.Place.Device; test.gameObject.SetActive(free); test.Usable = Bank.Account.coins < Bank.TestCoins; Put(notice, waiting ? "Waiting for the shop..." : free ? "No shop is connected to this copy of the game, so Coins cannot be bought. Test Coins are free, and stay on this device." : s == null ? "No shop is connected to this copy of the game, so Coins cannot be bought." : s.Trouble ?? (!Bank.Trusted ? "Coins can be bought once you are connected to the account server." : "Coins buy paint, special clothes and mod menus. They never make you stronger in a match."));
         }
     }
 }

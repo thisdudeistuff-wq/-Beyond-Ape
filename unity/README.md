@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 4.4". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 4.5". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -99,7 +99,7 @@ There are six pickaxes, five backpacks (12 to 90 lumps) and five paints. Rocks t
 
 Each includes the one before it, and going up only costs the difference. They work in the lobby and in the sandbox. In the horror maps and in Be the Monster they are switched off.
 
-**Coins** buy mod menus, some paints and some clothes. They can't be bought with real money until you connect a store (see [the account server](Cloud/README.md)). Until then **the Vault** hands out free test Coins, which stay on your device.
+**Coins** buy mod menus, some paints and some clothes. You can [sell them for real money](#selling-coins-for-real-money) in Meta's store. Until that is set up, **the Vault** hands out free test Coins, which stay on your device.
 
 **Your profile** is the **You** page of the wrist menu: player number, level, XP, amber, Coins, pickaxe, backpack, clothes and monsters.
 
@@ -303,6 +303,34 @@ The **Beyond Ape** menu at the top of the Editor:
 Always share from the same computer. The build is signed with a key that Unity keeps there (`.android\debug.keystore` in your user folder), and Meta refuses updates that are signed with another one. Copy that file along if you change computers. The link stops taking new people 90 days after your last upload; sharing a new build opens it again.
 
 The store itself is something else: Meta reviews every game there, and its content rules don't allow this much gore.
+
+### Selling Coins for real money
+
+The Vault in the Night Market sells four packs of Coins in Meta's store. **Until you finish these steps nobody can be charged**, and the Vault hands out free test Coins. Coins never make anybody stronger in a match.
+It works on Quest, in the copy of the game that comes from Meta (the private upload is enough). It does not work in the Unity Editor, in a build copied to the headset by hand, or on SteamVR.
+
+Everything is in **Beyond Ape > Real Money Shop**. The window says what is still missing.
+
+1. **Meta's dashboard.** Paste your **App ID** (API page) into the window and press **Save**. Then on Meta's site:
+   - **Monetization > Add-ons**: make four add-ons of the type **Consumable**. The SKUs have to be exact, and the window has a Copy button for each: `coins_250`, `coins_700`, `coins_1500`, `coins_4000`. Set your prices and publish them.
+   - **Requirements > Data Use Checkup**: ask for **User ID**, **User Profile** and **In-App Purchases**, and send it in.
+   - **Payout and tax details** of your organization, so that Meta can pay you. Meta keeps a share of every sale.
+2. **Get Meta's Shop Files.** Unity downloads them from its own package server.
+3. **The account server.** Link the project to Unity Cloud, add the two secrets there, and upload the server. [Click by click](Cloud/README.md#setting-it-up).
+4. **Test The Account Server.** It says if a secret is missing or wrong. Then build for Quest and upload the build to Meta.
+
+**Try it without paying:** make a **test user** on Meta's site, or give the store a test card, before you let anybody else buy.
+
+| The Vault says | What it means |
+|---|---|
+| Not for sale yet | This build has no shop: the App ID or Meta's files were missing when it was made. Also on PC. |
+| Coins can only be bought in the copy of the game that comes from Meta | The build was copied to the headset by hand. Install it from Meta. |
+| The store has no Coins on sale yet | The add-ons aren't published, or a SKU is spelled differently. |
+| Meta did not say who you are | The Data Use Checkup isn't approved yet. |
+| Coins can be bought once you are connected to the account server | The server isn't uploaded, or the player is offline. |
+| You paid, and the Coins are on their way | Meta took the payment and the server hasn't answered yet. The game goes on trying by itself, also after a restart, and never charges twice for the same pack. |
+
+Unity remembers the App ID and the Unity Cloud project on this computer, so the next version of the game has them right away. The **App Secret** belongs only in Unity Cloud's Secret Manager.
 
 ## 4. Turn on internet play
 

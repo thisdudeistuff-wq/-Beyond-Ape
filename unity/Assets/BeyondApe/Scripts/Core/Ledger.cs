@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 // Nothing in this file may use UnityEngine: the account server is built from the same file.
 namespace BeyondApe.Core
@@ -140,6 +141,10 @@ namespace BeyondApe.Core
         /// <summary>What can be shown around in a lobby instead of the pass itself.</summary>
         public static string Proof(string pass, string code) { using var h = System.Security.Cryptography.SHA256.Create(); return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(pass + "|" + code)), 0, 16).Replace("-", ""); }
 
+        /// <summary>The account server's answer when the store knows nothing of a purchase.</summary>
+        public const string NoBill = "Meta has no such purchase for you.";
+        /// <summary>Packs whose payment has begun and whose Coins are not there yet, as the account itself knows it. Until they are, the same pack must not be sold again.</summary>
+        public static List<string> Open(Account a) => a == null ? new List<string>() : a.bills.Where(b => b.StartsWith("?", StringComparison.Ordinal)).Select(b => b.Substring(1).Split('|')[0]).Distinct().ToList();
         /// <summary>Hand over Coins that a store has confirmed were paid for. Only the account server may call this. The same bill never counts twice.</summary>
         public static bool Paid(Account a, string pack, string bill, out string why)
         {
