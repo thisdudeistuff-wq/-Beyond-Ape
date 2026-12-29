@@ -135,13 +135,15 @@ namespace BeyondApe
             if (Effects.Instance) Effects.Instance.ClearAll(); rig.fade = 1; rig.fadeRate = 1.3f; rig.fadeTo = 0; There = true; arriving = false; stuck = 0; trip = null; Step("the sound of the place", () => { Sound.Space(l.Here.reverb); Sound.Moved(); }); if (phase == Phase.Vote) Step("opening the vote", Ask);
         }
 
+        /// <summary>The lobby is there and has a place for this player.</summary>
+        private static bool Seated => NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out _);
         private IEnumerator Arrive()
         {
             There = false; arriving = true; stuck = 0; Step("the loading room", () => { if (!loading.On) { rig.fade = rig.fadeTo = 1; loading.Open(RandomMap(), "Beyond Ape", Tip); } }); rig.Lift(); Step("forgetting the last place", NetPlayer.ForgetAll); Level l = Level.Current; loading.Progress(0.6f); yield return null;
-            float give = Time.realtimeSinceStartup + 20; while (!(NetPlayer.Mine && RoomState.Instance && RoomState.Instance.Me(out _))) { if (Time.realtimeSinceStartup > give) { Debug.LogWarning($"Beyond Ape: {l.name} opened but the lobby did not let you in within 20 seconds, so a new one is being made. {Progress()}"); session.Alone("That lobby didn't answer."); yield break; } yield return null; }
+            float give = Time.realtimeSinceStartup + 20; while (!Seated) { if (Time.realtimeSinceStartup > give) { Debug.LogWarning($"Beyond Ape: {l.name} opened but the lobby did not let you in within 20 seconds, so a new one is being made. {Progress()}"); session.Alone("That lobby didn't answer."); yield break; } yield return null; }
             Vector3 at = Spot(l).transform.position; Step("lighting the rooms", () => l.Jump(at)); Step("the reflections", () => { ReflectionCapture shine = l.probe ? l.probe.GetComponent<ReflectionCapture>() : null; if (shine) shine.Take(at + Vector3.up * 1.4f); WaterMirror pools = l.GetComponentInChildren<WaterMirror>(); if (pools) pools.Take(); }); loading.Progress(0.9f);
             for (float t = 0; t < 8 && !PhysicsWorld.Ready; t += Time.unscaledDeltaTime) yield return null; Step("checking the floor", () => PhysicsWorld.Judge(at + Vector3.up * 0.75f, l.Nav)); loading.Progress(0.95f); yield return Rehearsal.Play(l, rig.eyes.transform); if (!l) yield break; loading.Progress(1);
-            yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); while (!l) yield break; Stand(l); yield return loading.Close(); Enter(l);
+            yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); if (!l) yield break; if (!Seated) { trip = StartCoroutine(Arrive()); yield break; } /* the lobby closed in the meantime, or somebody else's took its place: wait for that one */ Stand(l); yield return loading.Close(); Enter(l);
             Debug.Log($"Beyond Ape: you are in {(l.lobby ? "the lobby" : l.map.ToString())}. " + (rig.InHeadset ? $"The headset moves you. Left controller {(rig.controls[0].tracked ? "on" : "not found")}, right controller {(rig.controls[1].tracked ? "on" : "not found")}." : DeskControls.Allowed ? "The keyboard moves you: click the game picture, then W A S D and Space." : "No headset found."));
             if (!l.lobby) yield return FirstSteps(); else if (!greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && !InHall && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
             if (InHall) yield return Hall(); else if (l.lobby) yield return News();
