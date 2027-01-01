@@ -289,3 +289,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   surface: 4
   moves: 1
+  still: 0

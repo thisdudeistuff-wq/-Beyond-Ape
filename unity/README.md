@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** It is at the bottom of the loading screen, for example "Version 5.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** It is at the bottom of the loading screen, for example "Version 5.1". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -71,7 +71,8 @@ The lobby has a second hall. Walk through the wide opening to the **Night Market
 **Earn amber:** dig, sell, buy something better, dig deeper.
 
 1. **Dig.** In the mine a pickaxe hangs on your back. Squeeze the grip in the air to take it, then swing it at a rock with something shiny in it. On a keyboard, look at a rock and hold the left mouse button.
-   - **Aim for the glowing mark.** A clean hit counts for more, the mark jumps somewhere else, and five clean hits in a row break rocks more than twice as fast.
+   - **Aim for the glowing mark.** A clean hit counts for more, the mark jumps somewhere else, and five clean hits in a row break rocks more than twice as fast. The mark stays on your side of the clump, where you can reach it.
+   - **Your pickaxe hand never pushes you away** while it is close to ore. Move with your other hand.
    - **Ore rush.** After a few minutes of digging the whole mine lights up for 40 seconds: everything that was used up is back, and every lump counts double.
 2. **Carry.** Every lump goes into your backpack. When it is full you can't collect any more.
 3. **Sell.** Take it to a **Crusher** and pull the lever. One stands next to the mine, a second one down in the Great Cavern. It pays amber and XP.
@@ -79,14 +80,27 @@ The lobby has a second hall. Walk through the wide opening to the **Night Market
 
 | Part of the mine | Ore | Opens for |
 |---|---|---|
-| The Upper Gallery | coal, copper, iron | everyone |
-| The Great Cavern | coal, copper, iron | everyone |
-| The Silver Drift | iron, silver, gold | 600 amber, level 5 |
-| The Heart and the Deep Heart | silver, gold, Nightglass, Heartstone | 3000 amber, level 14 |
+| The Upper Gallery | coal, copper | everyone |
+| The Great Cavern | coal, copper | everyone |
+| The Silver Drift | silver, gold, a little copper and coal | 600 amber, level 5 |
+| The Heart and the Deep Heart | sapphire, ruby, silver, gold | 3000 amber, level 14 |
 
-**The Great Cavern** is down the tunnel on the left, just inside the mine: a lake with a waterfall, a rope bridge, high rocks with ore on them, and glowing mushrooms that throw you into the air. The mine has 60 rocks with ore in it.
+**The Great Cavern** is down the tunnel on the left, just inside the mine: a lake with a waterfall, a rope bridge, high rocks with ore on them, and glowing mushrooms that throw you into the air. The mine has 60 places with ore.
 
-There are six pickaxes, five backpacks (20 to 160 lumps) and five paints. Whatever you can't have yet is chained up, with a padlock and a plate that says what it needs. Rocks that are used up grow back. The host decides what every blow does, so all players see the same ore, and digging faster than your pickaxe allows gives nothing extra.
+**The ores.** Every lump is small, medium or large, and the bigger one is worth more:
+
+| Ore | Small | Medium | Large | Pickaxe |
+| --- | --- | --- | --- | --- |
+| Coal | 30 | 41 | 51 | Rusty Pick |
+| Copper | 60 | 80 | 101 | Silver Pick |
+| Silver | 98 | 117 | 137 | Steel Pick |
+| Gold | 158 | 195 | 233 | Tungsten Pick |
+| Sapphire | 360 | 668 | 975 | Diamond Pick |
+| Ruby | 675 | 1065 | 1455 | Heartbreaker |
+
+**The clumps.** Small clumps grow on the walls and give 2 lumps: 85 of 100 are small, 10 medium and 5 large. Large clumps stand on the ground and give 5 lumps: 60 small, 30 medium and 10 large. A clump gets smaller with every lump and grows back after 20 seconds. Ruby only grows in large clumps and takes 3 minutes.
+
+There are six pickaxes, five backpacks (20 to 160 lumps) and five paints. Whatever you can't have yet is chained up, with a padlock and a plate that says what it needs. The host decides what every blow does, so all players see the same ore, and digging faster than your pickaxe allows gives nothing extra.
 
 **Chess.** Two tables, with the full rules. Take a chair on the screen next to the board, then pick a piece up with your hand and put it down; the squares it may go to light up. If nobody is around, press **Play the Caretaker** for a computer player.
 
@@ -102,7 +116,7 @@ There are six pickaxes, five backpacks (20 to 160 lumps) and five paints. Whatev
 | Fallen Star | 220 Coins |
 | Black Hole | 300 Coins |
 
-**Spawning ore and backpacks.** Open the wrist menu, go to **Mods**, then **Spawn**. It is free for everybody, no mod menu needed. Press an ore or a backpack and it drops in front of you; everybody in the room sees it and can pick it up and throw it.
+**Spawning ore and backpacks.** Open the wrist menu, go to **Mods**, then **Spawn**. It is free for everybody, no mod menu needed. Choose small, medium or large, then press an ore or a backpack and it drops in front of you; everybody in the room sees it and can pick it up and throw it.
 
 - **To wear a backpack**, grab it, hold it behind your shoulder until the controller buzzes, and let go. On a keyboard, clicking it on the page puts it straight on. It holds as much as the real one and is only borrowed: it is gone when you take it off or leave the room. The one you own stays yours.
 - **Spawned ore pays nothing.** The Crusher eats it, but only ore you dug gives amber and XP.
@@ -317,7 +331,7 @@ The **Beyond Ape** menu at the top of the Editor:
 
 - **Build And Run On Connected Quest:** needs developer mode on the headset (Meta Horizon phone app > your headset > Developer mode) and a USB cable.
 - **Build For Quest:** makes `Builds/Quest/BeyondApe.apk`, for Quest 2, 3 and 3S.
-- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-5.0`. Then press the build button again.
+- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-5.1`. Then press the build button again.
 - **Build For PC VR (Windows):** makes `Builds/PC/BeyondApe.exe`. Start SteamVR first, with SteamVR as the active OpenXR runtime.
 - **Share Quest Build With Friends:** builds for Quest, uploads the build to Meta and gives you a private link. See below.
 - **Check Project:** looks for missing scripts, broken references, shader errors and wrong settings, and lists what it finds in the Console.

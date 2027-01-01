@@ -158,6 +158,29 @@ def cavern(L, R, g):
     for x, z, p in ((58.2, 76.6, 150), (53.0, 73.2, 60), (48.0, 75.9, 34)): L.light((x, y(x, z) + 3.1, z), (.3,), p, (1.0, .52, .36), HRT, 'point')
     L.mark('refinery', (PAD[0], y(PAD[0], PAD[1]), PAD[1] + .9), math.pi); L.light((PAD[0], y(*PAD[:2]) + 3.9, PAD[1] - .9), (1.2, .4), 150, TUNG, GRT, dir=(0, -1, .35)); L.box((PAD[0] - 2.0, y(*PAD[:2]) - .2, PAD[1] - 1.3), (PAD[0] + 2.0, y(*PAD[:2]) + .012, PAD[1] + 1.75), 'steel_dark', 'metal', bevel=.01, skip='y-')
     for n_, x, z, a, k in (('wooden_crate_01', 53.9, 60.9, .5, 1), ('barrel_03', 54.2, 61.9, 0, 1), ('wooden_crate_02', 59.6, 61.8, 1.2, 1), ('portable_generator', 59.9, 60.5, -2.0, 1), ('ladder_sectioned_01', 51.9, 47.9, .8, 1), ('metal_jerrycan', 59.3, 60.3, .4, 1), ('wooden_crate_01', 65.4, 61.3, .9, 1), ('hand_truck', 50.2, 58.4, 1.1, 1), ('vintage_suitcase', 69.9, 51.0, 2, 1), ('Barrel_01', 54.0, 79.0, 0, 1), ('wooden_crate_02', 62.9, 79.0, .2, 1)): L.prop(n_, (x, y(x, z) + .01, z), a, k)
+def large(L, R, pool, want=(5, 4, 3, 5, 3)):
+    """Every third place has a large clump, on the ground in front of its wall. Runs last, so that it sees all that stands in the mine."""
+    V = L.markers['vein']; y = lambda x, z: float(floor(x, z)); g = np.random.default_rng(51); pts = np.concatenate([p.P for p in L.patches if p.mat not in ('cavefloor', 'cavestone')]); pts = pts[(pts[:, 2] > 57.5) | (pts[:, 0] > 45)]; stand = np.array([p['pos'] for p in L.props], 'f8'); done = [0] * 5; ring = [(math.cos(q), math.sin(q)) for q in np.linspace(0, 6.283, 12, endpoint=False)]
+    who = lambda v: 0 if v['area'] == 0 and v['pos'][0] < 46 else 1 if v['area'] == 1 else 2 if v['area'] == 2 and v['pos'][0] < 46 else 3 if v['area'] == 0 else 4; spot = []
+    def try_(v, k):
+        p = A(*v['pos']); m = A(math.sin(v['yaw']), 0, math.cos(v['yaw'])); side = A(-m[2], 0, m[0])
+        for s in g.uniform(1.12, 1.48) * np.array((1, .93, .87, .80)):      # as big as there is room for
+            for _ in range(60):
+                r = .62 * s; q = p + m * (r + g.uniform(-.05, .5)) + side * g.uniform(-.9, .9); x, z = q[0], q[2]; h = y(x, z); edge = [y(x + c * r * .8, z + e * r * .8) for c, e in ring]
+                if L.zone_at(x, z) != L.zone_at(p[0] + m[0] * .3, p[2] + m[2] * .3) or max(edge) - min(edge) > .30 * s or any(float(R.at(A(x, h + u * s, z))[0]) > -w * s for u, w in ((.62, .40), (.95, .46), (1.35, .20))): continue
+                if abs(x - 23) < 1.5 + r and z < 78.5 or abs(z - 60.55) < 1.5 + r and 23 < x < 55.5 or min(math.hypot(x - 16, z - 71), math.hypot(x - 30, z - 71.5)) < 2.9 + r or math.hypot(x - PAD[0], z - PAD[1]) < 3.0 + r or math.hypot(x - pool[0], z - pool[1]) < 4.5 + r or x > 45 and h < LAKE[3] + .25: continue
+                if any(float(np.hypot(c - x, e - z)) < 1.0 + r for c, _, e in spot) or any(u is not v and math.hypot(u['pos'][0] - x, u['pos'][2] - z) < r + .75 for u in V) or (np.hypot(stand[:, 0] - x, stand[:, 2] - z) < r + .55).any(): continue
+                d = pts[(np.abs(pts[:, 0] - x) < r + .12) & (np.abs(pts[:, 2] - z) < r + .12) & (pts[:, 1] > h - .1) & (pts[:, 1] < h + 1.5 * s)]
+                if len(d): continue
+                t = R.hit((x, h + .9, z), m)
+                if not t or np.linalg.norm(t[0] - A(x, h + .9, z)) < r + 1.5: continue      # there has to be a way past it
+                f = norm(A(y(x - .5, z) - y(x + .5, z), 1, y(x, z - .5) - y(x, z + .5))); w = norm(f * .7 + A(0, .3, 0) + m * .10); v.update(pos=[round(float(c), 3) for c in (x, min(edge + [h]) + .02, z)], yaw=round(math.atan2(w[0], w[2]), 4), tilt=round(float(-math.asin(w[1])), 4), large=round(float(s), 3)); spot.append((x, h, z)); return True
+    for k in range(5):
+        own = [v for v in V if who(v) == k]; own = [own[i] for i in g.permutation(len(own))]
+        for far in (4.5, 2.5, 0):
+            for v in own:
+                if done[k] < want[k] and not v['large'] and not any(math.hypot(v['pos'][0] - c, v['pos'][2] - e) < far for c, _, e in spot): done[k] += bool(try_(v, k))
+    print('large clumps', done, sorted(v['large'] for v in V if v['large'])); assert done == list(want), 'no room for a large clump'
 def mine(L):
     R = Rock().surface(L); g = np.random.default_rng(7); y = lambda x, z: floor(x, z); air = lambda *p: float(R.at(A(*p))[0])
     # ---- the mouth: dressed stone round the opening, timber behind it
@@ -203,7 +226,7 @@ def mine(L):
             p, m = t; f = p + m * .9
             if L.zone_at(p[0], p[2]) != zn or k < 3 and p[2] < 64.2 or min(math.hypot(p[0] - 16, p[2] - 71), math.hypot(p[0] - 30, p[2] - 71.5)) < 3.1 or air(f[0], y(f[0], f[2]) + .9, f[2]) > -.30 or not .45 < p[1] - y(f[0], f[2]) < 2.0: continue
             if k == 2 and math.hypot(f[0] - px, f[2] - pz) < 3.6 or k == 3 and (y(f[0], f[2]) < LAKE[3] + .1 or math.hypot(f[0] - PAD[0], f[2] - PAD[1]) < 2.6) or any(np.linalg.norm(p - A(*v['pos'])) < 1.9 for v in L.markers['vein']): continue
-            m = norm(m * [1, .6, 1]); L.mark('vein', p - m * .05, math.atan2(m[0], m[2]), area=a, tilt=round(float(-math.asin(m[1])), 4)); n[k] += 1
+            m = norm(m * [1, .6, 1]); L.mark('vein', p - m * .05, math.atan2(m[0], m[2]), area=a, tilt=round(float(-math.asin(m[1])), 4), large=0); n[k] += 1
     print('veins', n)
     # ---- what the miners left
     pr = L.prop
@@ -214,6 +237,7 @@ def mine(L):
         x, z = g2.uniform(5, 73), g2.uniform(43, 84)
         if not L.zone_at(x, z) or x < 47 and z < 64 or math.hypot(x - PAD[0], z - PAD[1]) < 2.8 or not -1.0 < air(x, y(x, z) + .5, z) < -.15 or abs(x - 23) < 1.3 or min(abs(x - 16), abs(x - 30)) < 2: continue
         pr(('rock_07', 'rock_09')[g2.integers(2)], (x, y(x, z) - .03, z), g2.uniform(0, 6), g2.uniform(.6, 1.5)); L.props[-1]['fixed'] = True
+    large(L, R, (px, pz))
     return R
 
 # ================================================================================================ the market

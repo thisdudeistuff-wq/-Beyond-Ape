@@ -14,7 +14,7 @@ def outfit():
         with u.inside(c.node): cells.append(dict(cell=c, picture=u.picture('Pick1', x + cw / 2 - 98, y + 14, 196, 196), name=u.text('Rusty Pick', x + cw / 2, y + 238, 32, kind='Head', align='center', max=cw - 24, fit=.6, name='Name'), amber=u.icon('amber', x + 34, y + 284, 30, AMBER, 'Amber'), tick=u.icon('check', x + 34, y + 284, 30, GOOD, 'Owned'), state=u.text('In use', x + cw / 2 + 8, y + 285, 30, DIM, align='center', max=cw - 90, fit=.7, name='State')))
     X, W = 970, u.w - 970 - 40; b = u.box(X, 116, W, u.h - 156, CARD, 18, LINE, name='Detail'); F, V, B = [], [], []
     with u.inside(b.node):
-        pic = u.picture('Pick2', X + W / 2 - 118, 126, 236, 236); t = u.text('Iron Pick', X + 30, 388, 50, kind='Head', max=W - 60, fit=.6, name='Title'); r = u.text('Common', X + 30, 430, 27, ACCENT, max=W - 60, fit=.7, name='Kind'); bl = u.wrap('A few words about it.', X + 30, 470, W - 60, 27, DIM, lines=2, name='Blurb')
+        pic = u.picture('Pick2', X + W / 2 - 118, 126, 236, 236); t = u.text('Silver Pick', X + 30, 388, 50, kind='Head', max=W - 60, fit=.6, name='Title'); r = u.text('Common', X + 30, 430, 27, ACCENT, max=W - 60, fit=.7, name='Kind'); bl = u.wrap('A few words about it.', X + 30, 470, W - 60, 27, DIM, lines=2, name='Blurb')
         for i in range(3): y = 556 + i * 48; F.append(u.text('Mining power', X + 30, y, 26, DIM, max=W * .5, name=f'Fact {i + 1}')); V.append(u.text('1.6', X + W - 30, y, 28, align='right', max=W * .5, fit=.7, name=f'Value {i + 1}')); B.append(u.bar(X + 30, y + 17, W - 60, 7, OFF, ACCENT, name=f'Bar {i + 1}'))
         with u.group('Cost', X + 30, 702, 230, 60) as cost: am = u.icon('amber', X + 50, 730, 40, AMBER, 'Amber'); co = u.picture('Coin', X + 29, 709, 42, 42, 'Coin'); pr = u.text('150', X + 82, 731, 46, ACCENT, 'Head', max=160, name='Price')
         ms = u.text('', X + W - 30, 731, 27, BAD, align='right', max=270, fit=.6, name='Missing'); buy = u.button('Buy', X + 30, 768, W - 60, 78, 'main', 40)
@@ -38,9 +38,11 @@ def modshop():
             co = u.picture('Coin', x + 28, y + 424, 46, 46, 'Coin'); p = u.text('400', x + 86, y + 448, 48, ACCENT, 'Head', max=170, name='Price'); s = u.text('', x + cw - 26, y + 449, 25, DIM, align='right', max=cw - 60, fit=.6, name='State'); C_.append(dict(coin=co, price=p, state=s, buy=u.button('Buy', x + 24, y + 502, cw - 48, 84, 'main', 38)))
     u.text('They work in the lobby and in the sandbox. Never in Be the Monster, and never on an expedition.', 40, u.h - 52, 28, DIM, max=u.w - 80, fit=.7); u.script.set(balance=money(u, u.w - 62, 62, False), cards=C_); return u
 
+ORES = ('Coal', 'Copper', 'Silver', 'Gold', 'Sapphire', 'Ruby')
 def crusher():
     u = Ui('Crusher Screen', (900, 640), 1.34, 'CrusherScreen', bg='13100a'); S = u.script; u.text('The Crusher', 34, 54, 50, kind='Head'); R = []; S.set(load=u.text('0 of 12', u.w - 34, 54, 44, align='right', max=300, fit=.7, name='Load'), fill=u.bar(34, 96, u.w - 68, 16, OFF, ACCENT, name='Backpack', at=.4))
-    for i, o in enumerate(('Coal', 'Copper', 'Iron', 'Silver', 'Gold', 'Nightglass', 'Heartstone')): y = 154 + i * 51; R.append(dict(dot=u.box(38, y - 13, 26, 26, 'c56a34', 5, name=o), name=u.text(o, 84, y, 34, max=260, name='Name'), count=u.text('0', 400, y, 36, align='right', max=90, name='Count')))
+    for j, s in enumerate(('Small', 'Medium', 'Large')): u.text(s, 254 + j * 74, 140, 20, DIM, align='center', max=72, name=s)
+    for i, o in enumerate(ORES): y = 184 + i * 56; R.append(dict(picture=u.picture(f'Ore{i + 1}', 32, y - 25, 50, 50, o), name=u.text(o, 92, y, 31, max=130, fit=.7, name='Name'), counts=[u.text('0', 254 + j * 74, y, 33, align='center', max=70, name='Count') for j in range(3)]))
     b = u.box(450, 132, u.w - 484, 364, CARD, 16, LINE, name='Pays'); x = 450 + (u.w - 484) / 2
     with u.inside(b.node): u.text('Worth', x, 180, 32, DIM, align='center'); u.icon('amber', x - 92, 270, 76, AMBER); w = u.text('0', x - 34, 272, 92, ACCENT, 'Head', max=210, fit=.5, name='Amber'); xp = u.text('and 0 XP', x, 362, 34, align='center', max=330, name='XP'); u.text('Everything in your backpack', x, 446, 25, DIM, align='center', max=360, fit=.7)
     with u.group('Working', 34, 512, u.w - 68, 40, active=False) as g: d = u.bar(34, 524, u.w - 68, 20, OFF, AMBER, name='Progress', at=.4)
@@ -88,14 +90,14 @@ def mods(u, X, Y, W, H):
             with u.inside(b.node): u.text(f'{k + 1}', x + 24, y + 40, 30, ARCH, max=40, name='Number'); u.text(TIERS[2][3][k], x + 60, y + 42, 42, kind='Head', max=w - 80, fit=.7, name='Name'); hp = u.text('', x + 24, y + 98, 27, 'a8d6ea', max=w - 40, fit=.7, name='Help'); lamp = u.box(x + 24, y + h - 40, w - 170, 12, OFF, 6, name='Lamp'); st = u.text('Off', x + w - 26, y + h - 34, 40, ARCH, 'Head', 'right', max=110, name='State')
             SW[8 + k] = dict(button=b, state=st, help=hp, lamp=lamp)
     with u.group('Spawn Look', active=False) as sp:          # free for everybody: every ore, every backpack
-        O, B = [], []; cw = (W - 6 * 10) / 7; y = y0 + 4; u.text('Ore', X, y + 20, 38, kind='Head', name='Ore Title'); u.text('Free for everyone', X + W, y + 20, 25, DIM, align='right', max=W * .5, name='Free')
-        for i, n in enumerate(('Coal', 'Copper', 'Iron', 'Silver', 'Gold', 'Nightglass', 'Heartstone')):
+        O, B = [], []; cw = (W - 5 * 10) / 6; y = y0 + 4; u.text('Ore', X, y + 20, 38, kind='Head', name='Ore Title'); sz = u.choice(('Small', 'Medium', 'Large'), X + 110, y - 5, 480, 46, 26); u.text('Free for everyone', X + W, y + 20, 25, DIM, align='right', max=W * .5, name='Free')
+        for i, n in enumerate(ORES):
             x = X + i * (cw + 10); b = u.button('', x, y + 46, cw, 178, 'card', name=n); O.append(b)
             with u.inside(b.node): u.picture(f'Ore{i + 1}', x + cw / 2 - 58, y + 54, 116, 116, 'Picture'); u.text(n, x + cw / 2, y + 196, 26, align='center', max=cw - 14, fit=.6, name='Name')
         y += 246; bw = (W - 4 * 10) / 5; u.text('Bookbags', X, y + 20, 38, kind='Head', name='Bag Title'); tip = u.text('Grab a bag, then let go behind your shoulder to wear it', X + W, y + 20, 25, DIM, align='right', max=W - 230, fit=.7, name='Tip')
-        for i, (n, h) in enumerate((('Small', 12), ('Medium', 24), ('Large', 40), ('Advanced', 62), ('Deep Miner\u2019s', 90))):
+        for i, (n, h) in enumerate((('Small', 20), ('Medium', 40), ('Large', 70), ('Advanced', 110), ('Deep Miner\u2019s', 160))):
             x = X + i * (bw + 10); b = u.button('', x, y + 46, bw, 212, 'card', name=f'{n} Bag'); B.append(b)
             with u.inside(b.node): u.picture(f'Pack{i + 1}', x + bw / 2 - 66, y + 50, 132, 132, 'Picture'); u.text(n, x + bw / 2, y + 200, 29, kind='Head', align='center', max=bw - 16, fit=.6, name='Name'); u.text(f'Holds {h}', x + bw / 2, y + 234, 23, DIM, align='center', max=bw - 16, name='Holds')
         y += 272; bare = u.button('Take bag off', X, y, 250, 68, size=30, name='Bag Off'); clear = u.button('Clear my things', X + 260, y, 280, 68, size=30, name='Clear'); more = u.wrap('More mods are sold at the mod shop in the Night Market.', X + 566, y + 20, W - 570, 24, DIM, 28, lines=2, name='More')
     with u.group('Off Here', active=False) as of: u.icon('lock', X + W / 2, Y + 220, 92, BAD); u.text('Switched off here', X + W / 2, Y + 324, 54, kind='Head', align='center'); why = u.text('Mod menus work in the lobby and in the sandbox', X + W / 2, Y + 390, 34, DIM, align='center', max=W - 40, fit=.7, name='Why')
-    v.set(looks=[a, b_, c_], switches=SW, spawn=sp, elsewhere=of, why=why, ores=O, bags=B, bare=bare, clear=clear, tip=tip, more=more)
+    v.set(looks=[a, b_, c_], switches=SW, spawn=sp, elsewhere=of, why=why, sizes=sz, ores=O, bags=B, bare=bare, clear=clear, tip=tip, more=more)

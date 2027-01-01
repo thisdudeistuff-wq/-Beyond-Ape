@@ -12,7 +12,7 @@ namespace BeyondApe
         public static Crusher By(Vector3 p) { Crusher c = null; float best = float.MaxValue; foreach (Crusher o in all) { float d = (o.transform.position - p).sqrMagnitude; if (d < best) { best = d; c = o; } } return c; }
         /// <summary>The one nearest to me.</summary>
         public static Crusher Instance => all.Count == 0 ? null : By(PlayerRig.Instance ? PlayerRig.Instance.Head : all[0].transform.position);
-        public HandSpot spot; public Transform lever; [Tooltip("Two toothed rolls that turn against each other.")] public Transform[] rolls = new Transform[2]; public Transform body, mouth, tray; public Renderer window; public Light glow; [Tooltip("Lumps that ride up and fall in.")] public Mesh lump; public Material[] ores = new Material[0]; [Tooltip("The heap that grows in the tray.")] public Transform heap;
+        public HandSpot spot; public Transform lever; [Tooltip("Two toothed rolls that turn against each other.")] public Transform[] rolls = new Transform[2]; public Transform body, mouth, tray; public Renderer window; public Light glow; [Tooltip("Lumps that ride up and fall in: each ore small, medium and large, and a material for every ore.")] public Mesh[] lumps = new Mesh[0]; public Material[] ores = new Material[0]; [Tooltip("The heap that grows in the tray.")] public Transform heap;
         private const float Takes = 4.6f; private float until, pulled, mineAt = -1, spin, fed, puff, piled; private int[] mine; private bool poor; private Loop hum; private Vector3 home; private Quaternion up; private Material lit; private static readonly int Emit = Shader.PropertyToID("_EmissionColor"); private Color hot;
         public bool Working => Time.time < until;
         /// <summary>How far my own load is, from 0 to 1, or -1 when none of mine is in it.</summary>
@@ -32,15 +32,15 @@ namespace BeyondApe
         private void Fed(int seat, int lumps)
         {
             if (seat >= 0) { NetPlayer n = NetPlayer.BySeat(seat); if (!n || n == NetPlayer.Mine || By(n.Latest.head) != this) return; }
-            until = Mathf.Max(until, Time.time + Takes); fed = Time.time; poor = false; puff = 0; Sound.Play("crush_start", mouth.position, 0.9f, 1, 2.5f, 36); for (int i = 0; i < Mathf.Min(6, lumps); i++) Splinters.Throw(lump, ores[Kind(i)], mouth.position + Vector3.up * (0.15f + 0.12f * i), Vector3.right * 0.25f, Vector3.forward * 0.15f, Vector3.down * 0.5f, 1);
+            until = Mathf.Max(until, Time.time + Takes); fed = Time.time; poor = false; puff = 0; Sound.Play("crush_start", mouth.position, 0.9f, 1, 2.5f, 36); for (int i = 0; i < Mathf.Min(6, lumps); i++) { int k = Kind(i); Splinters.Throw(this.lumps[k], ores[Wares.OreOf(k)], mouth.position + Vector3.up * (0.15f + 0.12f * i), Vector3.right * 0.25f, Vector3.forward * 0.15f, Vector3.down * 0.5f, 1); }
         }
         /// <summary>Something that was called up from the Mods page fell in. It is crushed like anything else, but no amber comes out.</summary>
         public void Swallow(ItemKind kind, int which)
         {
             if (!Working) { until = Time.time + 1.8f; poor = true; } puff = 0; Sound.Play("crush_start", mouth.position, 0.8f, 1.1f, 2.5f, 32); if (kind == ItemKind.Bag) { if (Effects.Instance) Effects.Instance.Dust(mouth.position, Vector3.up, 8, Effects.DustOf(Surface.Concrete)); return; }
-            Splinters.Throw(lump, ores[Mathf.Clamp(which, 0, ores.Length - 1)], mouth.position + Vector3.up * 0.1f, Vector3.right * 0.2f, Vector3.forward * 0.12f, Vector3.up * 1.6f, 6); if (Effects.Instance) Effects.Instance.Sparkle(mouth.position + Vector3.up * 0.2f, Palette.Hex(Wares.Ores[Mathf.Clamp(which, 0, ores.Length - 1)].tint).linear * 2, 12);
+            which = Mathf.Clamp(which, 0, lumps.Length - 1); Splinters.Throw(lumps[Wares.Lump(Wares.OreOf(which), 0)], ores[Wares.OreOf(which)], mouth.position + Vector3.up * 0.1f, Vector3.right * 0.2f, Vector3.forward * 0.12f, Vector3.up * 1.6f, 3 + 2 * Wares.SizeOf(which)); if (Effects.Instance) Effects.Instance.Sparkle(mouth.position + Vector3.up * 0.2f, Palette.Hex(Wares.Ores[Wares.OreOf(which)].tint).linear * 2, 12);
         }
-        private int Kind(int i) { if (mine != null) for (int k = 0, n = 0; k < mine.Length; k++) if ((n += mine[k]) > i) return Mathf.Min(k, ores.Length - 1); return i % 3; }
+        private int Kind(int i) { if (mine != null) for (int k = 0, n = 0; k < mine.Length; k++) if ((n += mine[k]) > i) return Mathf.Min(k, lumps.Length - 1); return Wares.Lump(i % 3, 0); }
 
         private void Update()
         {

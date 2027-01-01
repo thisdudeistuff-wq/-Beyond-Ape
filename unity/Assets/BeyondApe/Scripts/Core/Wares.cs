@@ -12,8 +12,8 @@ namespace BeyondApe.Core
         public Cosmetic(string id, Slot slot, string name, int price, int level, string blurb, int coins = 0) { this.id = id; this.slot = slot; this.name = name; this.price = price; this.level = level; this.blurb = blurb; this.coins = coins; }
     }
 
-    /// <summary>What a rock can hold. Power is the least a pickaxe needs to get it out, tough how many blows of power 1 it stands.</summary>
-    public sealed class Ore { public string name, line; public float power, tough; public int worth, xp, seconds, area; public uint tint; public float glow; }
+    /// <summary>What a clump can be made of. Power is the least a pickaxe needs to get it out, tough how many blows of power 1 one lump stands, worth the amber for a small, a medium and a large one.</summary>
+    public sealed class Ore { public string name, line; public float power, tough; public int[] worth; public int xp, seconds, area; public uint tint; public float glow; }
     /// <summary>A pickaxe. Gap is the shortest time between two blows that count.</summary>
     public sealed class Pick { public string name, rarity, line; public float power, gap; public int price, level; public uint head, trim; }
     /// <summary>A backpack for ore, and how many lumps fit into it.</summary>
@@ -53,26 +53,35 @@ namespace BeyondApe.Core
         };
         public static Cosmetic Find(string id) { foreach (Cosmetic c in Cosmetics) if (c.id == id) return c; return null; }
 
-        /// <summary>In the order of how deep they lie. Area is the gallery they first turn up in.</summary>
+        /// <summary>In the order of how deep they lie, and each needs the pickaxe of the same place in the list. Area is the gallery they first turn up in, seconds how long a clump takes to grow back.</summary>
         public static readonly Ore[] Ores =
         {
-            new Ore { name = "Coal", line = "It leaves marks on your hands.", power = 1, tough = 2, worth = 2, xp = 3, seconds = 12, area = 0, tint = 0x24242a },
-            new Ore { name = "Copper", line = "Green where the water got to it.", power = 1, tough = 3, worth = 4, xp = 5, seconds = 16, area = 0, tint = 0xc56a34 },
-            new Ore { name = "Iron", line = "It pulls at the nails in the props.", power = 1.6f, tough = 5, worth = 7, xp = 9, seconds = 20, area = 0, tint = 0x9a8478 },
-            new Ore { name = "Silver", line = "You can see your face in it. Mostly yours.", power = 2.4f, tough = 8, worth = 12, xp = 14, seconds = 26, area = 1, tint = 0xc9d2dc },
-            new Ore { name = "Gold", line = "Heavier than it has any right to be.", power = 3.4f, tough = 13, worth = 20, xp = 22, seconds = 34, area = 1, tint = 0xf2b630 },
-            new Ore { name = "Nightglass", line = "It is dark, and there is something behind it.", power = 4.8f, tough = 22, worth = 34, xp = 36, seconds = 45, area = 2, tint = 0x5b39d8, glow = 0.5f },
-            new Ore { name = "Heartstone", line = "Amber that is still warm. It beats.", power = 7, tough = 40, worth = 80, xp = 75, seconds = 80, area = 2, tint = 0xff5a1f, glow = 1 },
+            new Ore { name = "Coal", line = "It leaves marks on your hands.", power = 1, tough = 1.5f, worth = new[] { 30, 41, 51 }, xp = 3, seconds = 20, area = 0, tint = 0x3a3f4a },
+            new Ore { name = "Copper", line = "Green where the water got to it.", power = 1.7f, tough = 2.5f, worth = new[] { 60, 80, 101 }, xp = 5, seconds = 20, area = 0, tint = 0xe0641f },
+            new Ore { name = "Silver", line = "You can see your face in it. Mostly yours.", power = 2.5f, tough = 4, worth = new[] { 98, 117, 137 }, xp = 14, seconds = 20, area = 1, tint = 0xdfe4ea },
+            new Ore { name = "Gold", line = "Heavier than it has any right to be.", power = 3.6f, tough = 6, worth = new[] { 158, 195, 233 }, xp = 22, seconds = 20, area = 1, tint = 0xffae0a },
+            new Ore { name = "Sapphire", line = "Cold, however long you hold it.", power = 5, tough = 9, worth = new[] { 360, 668, 975 }, xp = 36, seconds = 20, area = 2, tint = 0x1f4fe0, glow = 0.24f },
+            new Ore { name = "Ruby", line = "It is warm, and it takes its time to grow back.", power = 7.5f, tough = 14, worth = new[] { 675, 1065, 1455 }, xp = 75, seconds = 180, area = 2, tint = 0xe0142e, glow = 0.26f },
         };
+        /// <summary>Every ore comes in three sizes. A lump is known by one number that says both: its ore and its size.</summary>
+        public const int Sizes = 3; public static readonly string[] SizeNames = { "Small", "Medium", "Large" };
+        public static int Lumps => Ores.Length * Sizes;
+        public static int Lump(int ore, int size) => ore * Sizes + size;
+        public static int OreOf(int lump) => lump / Sizes;
+        public static int SizeOf(int lump) => lump % Sizes;
+        public static int WorthOf(int lump) => Ores[lump / Sizes].worth[lump % Sizes];
+        public static string LumpName(int lump) => SizeNames[lump % Sizes] + " " + Ores[lump / Sizes].name.ToLowerInvariant();
+        /// <summary>How many lumps are in a small and in a large clump, and how likely each size is, out of a hundred. Every lump is drawn for itself.</summary>
+        public static readonly int[] ClumpHolds = { 2, 5 }; public static readonly int[][] ClumpOdds = { new[] { 85, 10, 5 }, new[] { 60, 30, 10 } };
         /// <summary>In the order they are bought. Everybody starts with the first.</summary>
         public static readonly Pick[] Picks =
         {
             new Pick { name = "Rusty Pick", rarity = "Common", line = "It was leaning against the wall, waiting.", power = 1, gap = 0.55f, price = 0, level = 1, head = 0x7a4a30, trim = 0x4a3a2c },
-            new Pick { name = "Iron Pick", rarity = "Common", line = "A proper edge, and a handle that stays on.", power = 1.6f, gap = 0.5f, price = 150, level = 1, head = 0x8d949c, trim = 0x6b4428 },
-            new Pick { name = "Steel Pick", rarity = "Uncommon", line = "Sharp enough for silver.", power = 2.4f, gap = 0.45f, price = 520, level = 4, head = 0xc3ccd6, trim = 0x2f4f86 },
-            new Pick { name = "Tungsten Pick", rarity = "Rare", line = "It does not ring. It thumps.", power = 3.4f, gap = 0.4f, price = 1500, level = 8, head = 0x59646e, trim = 0xd9882b },
-            new Pick { name = "Diamond Pick", rarity = "Epic", line = "Cuts what the others bounce off.", power = 4.8f, gap = 0.36f, price = 3800, level = 14, head = 0x7fe6ee, trim = 0x354a63 },
-            new Pick { name = "Heartbreaker", rarity = "Legendary", line = "The only thing that opens a Heartstone.", power = 7, gap = 0.3f, price = 9000, level = 20, head = 0xff7a2c, trim = 0x2a1410 },
+            new Pick { name = "Silver Pick", rarity = "Common", line = "A bright edge that goes through copper.", power = 1.7f, gap = 0.5f, price = 2000, level = 1, head = 0xdfe4ea, trim = 0x6b4428 },
+            new Pick { name = "Steel Pick", rarity = "Uncommon", line = "Sharp enough for silver.", power = 2.5f, gap = 0.45f, price = 7500, level = 4, head = 0x9aa6b4, trim = 0x2f4f86 },
+            new Pick { name = "Tungsten Pick", rarity = "Rare", line = "It does not ring. It thumps, and gold gives way.", power = 3.6f, gap = 0.4f, price = 25000, level = 8, head = 0x59646e, trim = 0xd9882b },
+            new Pick { name = "Diamond Pick", rarity = "Epic", line = "Cuts the sapphire the others bounce off.", power = 5, gap = 0.36f, price = 70000, level = 14, head = 0x7fe6ee, trim = 0x354a63 },
+            new Pick { name = "Heartbreaker", rarity = "Legendary", line = "The only thing that opens a ruby.", power = 7.5f, gap = 0.3f, price = 135000, level = 20, head = 0xff7a2c, trim = 0x2a1410 },
         };
         public static readonly Pack[] Packs =
         {
@@ -86,9 +95,9 @@ namespace BeyondApe.Core
         public static int MostLoad => Packs[Packs.Length - 1].holds;
         public static readonly Gallery[] Galleries =
         {
-            new Gallery { name = "The Upper Gallery", line = "Coal, copper and iron.", price = 0, level = 1 },
+            new Gallery { name = "The Upper Gallery", line = "Coal and copper.", price = 0, level = 1 },
             new Gallery { name = "The Silver Drift", line = "Silver and gold.", price = 600, level = 5 },
-            new Gallery { name = "The Heart", line = "Nightglass, and something that beats.", price = 3000, level = 14 },
+            new Gallery { name = "The Heart", line = "Sapphire, and the ruby that grows around the Heart.", price = 3000, level = 14 },
         };
         public static readonly Finish[] Finishes =
         {

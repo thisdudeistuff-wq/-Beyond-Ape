@@ -137,6 +137,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   surface: 4
   moves: 1
+  still: 0
 --- !u!54 &3742381323376389698
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -323,6 +324,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   surface: 4
   moves: 1
+  still: 0
 --- !u!54 &3561436406691474883
 Rigidbody:
   m_ObjectHideFlags: 0

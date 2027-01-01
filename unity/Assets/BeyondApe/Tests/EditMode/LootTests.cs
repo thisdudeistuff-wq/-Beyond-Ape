@@ -28,8 +28,8 @@ namespace BeyondApe.Tests
 
         [Test] public void AnybodyGetsAnyOreAndAnyBackpack()
         {
-            Begin(); foreach (ItemKind k in new[] { ItemKind.Lump, ItemKind.Bag }) { Assert.AreEqual(k == ItemKind.Lump ? Wares.Ores.Length : Wares.Packs.Length, Loot.Kinds(k)); for (int n = 0; n < Loot.Kinds(k); n++) { Item i = Make(4, k, n); Assert.IsNotNull(i, $"{k} {n}"); Assert.AreEqual(n, i.whose); Assert.AreEqual(ItemState.Air, i.state); Wait(3); Assert.AreEqual(ItemState.Rest, i.state); Assert.AreEqual(0, i.pos.y, 0.03f, "it does not lie on the floor"); Assert.Less((i.pos - Head).magnitude, 3.6f); foreach (Item q in loot.Items) if (q != i && q.state == ItemState.Rest) Assert.Greater((q.pos - i.pos).magnitude, 0.18f, "one lies inside another"); } }
-            Assert.AreEqual(Loot.Each, loot.Items.Count(i => i.state != ItemState.Used)); foreach (int bad in new[] { -1, 7, 99 }) Assert.IsNull(Make(4, ItemKind.Lump, bad)); Assert.IsNull(Make(4, ItemKind.Bag, 5)); Assert.IsNull(Make(4, ItemKind.Fuse, 0)); Assert.IsNull(Make(4, ItemKind.Body, 0));
+            Begin(); foreach (ItemKind k in new[] { ItemKind.Lump, ItemKind.Bag }) { Assert.AreEqual(k == ItemKind.Lump ? Wares.Lumps : Wares.Packs.Length, Loot.Kinds(k)); for (int n = 0; n < Loot.Kinds(k); n++) { Item i = Make(4, k, n); Assert.IsNotNull(i, $"{k} {n}"); Assert.AreEqual(n, i.whose); Assert.AreEqual(ItemState.Air, i.state); Wait(3); Assert.AreEqual(ItemState.Rest, i.state); Assert.AreEqual(0, i.pos.y, 0.03f, "it does not lie on the floor"); Assert.Less((i.pos - Head).magnitude, 3.6f); foreach (Item q in loot.Items) if (q != i && q.state == ItemState.Rest) Assert.Greater((q.pos - i.pos).magnitude, 0.18f, "one lies inside another"); } }
+            Assert.AreEqual(Loot.Each, loot.Items.Count(i => i.state != ItemState.Used)); foreach (int bad in new[] { -1, Wares.Lumps, 99 }) Assert.IsNull(Make(4, ItemKind.Lump, bad)); Assert.IsNull(Make(4, ItemKind.Bag, 5)); Assert.IsNull(Make(4, ItemKind.Fuse, 0)); Assert.IsNull(Make(4, ItemKind.Body, 0));
         }
         [Test] public void ThereIsNeverMoreThanTheHeadsetsCanTake()
         {

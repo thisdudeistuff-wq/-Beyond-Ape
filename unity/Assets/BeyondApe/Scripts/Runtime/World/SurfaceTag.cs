@@ -12,6 +12,7 @@ namespace BeyondApe
 
         public Surface surface;
         [Tooltip("Set on doors and other things that move, so a hand holding on goes with them.")] public bool moves;
+        [Tooltip("Set on things that never move at all. The movement code remembers where they are, so that many of them cost next to nothing.")] public bool still;
         private Collider own;
 
         private void OnEnable() { own = GetComponent<Collider>(); All[own] = this; if (own is BoxCollider b) SolidBox.All.Add(new SolidBox(b, this)); }

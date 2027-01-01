@@ -183,15 +183,15 @@ namespace BeyondApe
     {
         /// <summary>Every solid box that is switched on. Kept up to date by <see cref="SurfaceTag"/>.</summary>
         public static readonly List<SolidBox> All = new List<SolidBox>();
-        private readonly BoxCollider box; private readonly Transform at; private readonly SurfaceTag tag; private MeshWorld shape; private Vector3 scale; private float reach;
+        private readonly BoxCollider box; private readonly Transform at; private readonly SurfaceTag tag; private MeshWorld shape; private Vector3 scale, home; private float reach;
         public SolidBox(BoxCollider b, SurfaceTag t) { box = b; at = b.transform; tag = t; }
         public bool Is(Collider c) => ReferenceEquals(box, c);
         public bool Opaque => box.gameObject.layer == Layers.World;
 
         private bool Here(Vector3 p, float far)
         {
-            if (!box || !box.enabled || box.isTrigger || (1 << box.gameObject.layer & Layers.Solid) == 0) return false; Vector3 s = at.lossyScale;
-            if (shape == null || s != scale) { scale = s; Vector3 c = Vector3.Scale(box.center, s), e = Vector3.Scale(box.size, s); reach = c.magnitude + e.magnitude / 2; shape = new MeshWorld(new[] { MeshWorld.Box(c, new Vector3(Mathf.Abs(e.x), Mathf.Abs(e.y), Mathf.Abs(e.z)), tag.surface, true) }); }
+            if (shape != null && tag.still && (home - p).sqrMagnitude > (reach + far) * (reach + far)) return false; if (!box || !box.enabled || box.isTrigger || (1 << box.gameObject.layer & Layers.Solid) == 0) return false; Vector3 s = at.lossyScale;
+            if (shape == null || s != scale) { scale = s; home = at.position; Vector3 c = Vector3.Scale(box.center, s), e = Vector3.Scale(box.size, s); reach = c.magnitude + e.magnitude / 2; shape = new MeshWorld(new[] { MeshWorld.Box(c, new Vector3(Mathf.Abs(e.x), Mathf.Abs(e.y), Mathf.Abs(e.z)), tag.surface, true) }); }
             return (at.position - p).sqrMagnitude < (reach + far) * (reach + far);
         }
         private SweepHit Out(SweepHit h) { h.point = at.position + at.rotation * h.point; h.normal = at.rotation * h.normal; h.body = tag.moves ? tag.transform : null; return h; }

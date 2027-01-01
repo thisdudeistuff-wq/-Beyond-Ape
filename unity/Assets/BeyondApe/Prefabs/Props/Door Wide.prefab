@@ -402,6 +402,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   surface: 7
   moves: 1
+  still: 0
 --- !u!1 &4607292896581469069
 GameObject:
   m_ObjectHideFlags: 0
@@ -730,6 +731,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   surface: 7
   moves: 1
+  still: 0
 --- !u!1 &4312717376474742096
 GameObject:
   m_ObjectHideFlags: 0

@@ -7,12 +7,12 @@ namespace BeyondApe
     [DefaultExecutionOrder(25)]
     public sealed class LootItem : ToyItem
     {
-        [Tooltip("Only for ore: what takes its colour.")] public Renderer ore; [Tooltip("Only for backpacks: the sack, and the frame around the bigger ones.")] public Transform sack; public Renderer cloth; public GameObject frame;
-        private static readonly int Base = Shader.PropertyToID("_BaseColor"), Glow = Shader.PropertyToID("_EmissionColor"), Rough = Shader.PropertyToID("_RoughnessOffset");
+        [Tooltip("Only for ore: what it looks like, with a material for every ore.")] public Renderer ore; public Material[] ores = new Material[0]; [Tooltip("Only for backpacks: the sack, and the frame around the bigger ones.")] public Transform sack; public Renderer cloth; public GameObject frame;
+        private static readonly int Glow = Shader.PropertyToID("_EmissionColor");
         private int dressed = -1; private bool fits;
 
         protected override int Look(ItemNet n) => Mathf.Min(n.whose, looks.Length - 1);
-        protected override float Raise => kind != ItemKind.Bag ? -0.02f : (Net.whose >= 2 ? 0.25f : 0.18f) * (0.80f + 0.11f * Net.whose) - 0.18f;
+        protected override float Raise => kind != ItemKind.Bag ? looks[Look(Net)].bounds.extents.y - 0.10f : (Net.whose >= 2 ? 0.25f : 0.18f) * (0.80f + 0.11f * Net.whose) - 0.18f;
         protected override bool Playful => Commons.Instance && NetPlayer.Mine && !NetPlayer.Mine.Row.Shows && NetPlayer.Mine.Row.status is Status.Lobby or Status.Ready or Status.Alive;
         public override void AskTake(int hand, int part) { if (Commons.Instance) Commons.Instance.Lift(Net.id, hand); }
         public override void AskDrop(Vector3 at, Vector3 vel) { if (Commons.Instance) Commons.Instance.Toss(Net.id, at, vel); }
@@ -21,12 +21,12 @@ namespace BeyondApe
         public override void Apply(ItemNet n, bool first = false)
         {
             bool pops = n.state == ItemState.Air && (first || Net.state == ItemState.Used); if (pops) transform.position = n.from; if (dressed != n.whose) Dress(n.whose); base.Apply(n, first); if (!pops) return;
-            Sound.Play("popin", n.from, 0.6f, kind == ItemKind.Bag ? 0.9f : 1.15f, 1.6f, 20); if (!Effects.Instance) return; Effects.Instance.Smoke(n.from, 6, 0.8f); if (kind == ItemKind.Lump) Effects.Instance.Sparkle(n.from, Palette.Hex(Wares.Ores[n.whose].tint).linear * 2, 10);
+            Sound.Play("popin", n.from, 0.6f, kind == ItemKind.Bag ? 0.9f : 1.15f, 1.6f, 20); if (!Effects.Instance) return; Effects.Instance.Smoke(n.from, 6, 0.8f); if (kind == ItemKind.Lump) Effects.Instance.Sparkle(n.from, Palette.Hex(Wares.Ores[Wares.OreOf(n.whose)].tint).linear * 2, 10);
         }
         private void Dress(int which)
         {
             dressed = which; if (kind == ItemKind.Bag) { prompt = Wares.Packs[which].name + (PlayerRig.Instance && PlayerRig.Instance.InHeadset ? "\nLet go behind your shoulder to wear it" : ""); Pickaxe.Sew(sack, cloth, frame, which); return; }
-            Ore o = Wares.Ores[which]; prompt = o.name; Color c = Palette.Hex(o.tint) * 0.95f; c.a = 1; Material m = ore.sharedMaterial; m.SetColor(Base, c); m.SetColor(Glow, Palette.Hex(o.tint).linear * (o.glow * 1.1f)); m.SetFloat(Rough, which == 0 ? 0.05f : o.glow > 0 ? -0.55f : -0.25f);
+            Ore o = Wares.Ores[Wares.OreOf(which)]; prompt = Wares.LumpName(which); ore.sharedMaterial = ores[Wares.OreOf(which)]; lighting.Take(ore); ore.sharedMaterial.SetColor(Glow, Palette.Hex(o.tint).linear * o.glow);
         }
 
         protected override void Follow(PlayerRig p, float dt)

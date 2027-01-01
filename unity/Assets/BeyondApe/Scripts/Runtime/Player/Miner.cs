@@ -20,6 +20,8 @@ namespace BeyondApe
         /// <summary>Which hand has the pickaxe, or -1.</summary>
         public int Drawn => drawn;
         public static bool Holds(int hand) => Instance && Instance.drawn == hand;
+        /// <summary>Is this hand at work on a clump? Then it slides along whatever it brushes, because a blow that lands low would otherwise push the player metres away. The other hand moves them as always.</summary>
+        public static bool Working(int hand) => Holds(hand) && Instance.close; private bool close;
         /// <summary>When the last blow of a keyboard player fell: their pickaxe swings by itself.</summary>
         public float Chop => chop;
 
@@ -31,31 +33,30 @@ namespace BeyondApe
 
         private void LateUpdate()
         {
-            NetPlayer me = NetPlayer.Mine; bool can = me && rig.Placed && !rig.held && rig.dazed <= 0 && Inside(rig.Head) && HandsOn.Instance; Fly(); Aim(can && drawn >= 0); if (!can) { drawn = -1; return; } bool desk = !rig.InHeadset; if (drawn >= 0 && !rig.controls[drawn].Holding && !(desk && Time.time - chop < 0.5f)) { drawn = -1; Sound.Play("pick_away", rig.hands[1], 0.35f, 1, 1, 10); }
+            NetPlayer me = NetPlayer.Mine; bool can = me && rig.Placed && !rig.held && rig.dazed <= 0 && Inside(rig.Head) && HandsOn.Instance; Fly(); Aim(can && drawn >= 0); if (!can) { drawn = -1; close = false; return; } bool desk = !rig.InHeadset; if (drawn >= 0 && !rig.controls[drawn].Holding && !(desk && Time.time - chop < 0.5f)) { drawn = -1; Sound.Play("pick_away", rig.hands[1], 0.35f, 1, 1, 10); }
             if (drawn < 0) for (int h = 0; h < 2; h++) { HandControls c = rig.controls[h]; if (!c.gripDown || desk && (h == 0 || !Ahead(out _)) || rig.Solver.hands[h].latched || HandPointer.Over(h == 1) || !HandsOn.Instance.Free(h)) continue; drawn = h; fresh = true; armed = true; Sound.Play("pick_out", rig.hands[h], 0.5f, 1, 1, 12); rig.Buzz(h, 0.5f, 0.05f); break; }
-            if (drawn < 0) return; rig.carrying[drawn] = true; if (desk) Chopping(); else Swinging();
+            if (drawn < 0) { close = false; return; } rig.carrying[drawn] = true; if (desk) Chopping(); else Swinging();
         }
 
         // ---- with real hands
         private void Swinging()
         {
             float dt = PlayerRig.Tick; int h = drawn; Pickaxe.Ends(rig.hands[h], rig.handRots[h], rig.Size, out Vector3 neck, out Vector3 now); Vector3 way = now - tip; float v = dt > 0 ? way.magnitude / dt : 0; if (fresh || v > 45) { fresh = false; tip = now; return; } Vector3 was = tip; tip = now;
-            OreNode best = null; float bd = 1e9f; Vector3 on = now; foreach (OreNode n in OreNode.All) { if (n.Left == 0 || (n.Middle - now).sqrMagnitude > 4) continue; Vector3 p = Nearest(was, now, n.Middle); float d = (p - n.Middle).magnitude - n.reach; if (d < bd) { bd = d; best = n; on = p; } }
-            if (!armed) { if (!best || bd > Bite + 0.10f || v < 1.1f || Vector3.Dot(way, best.Middle - now) < 0) armed = true; else return; }
-            if (best && bd < Bite && v > Fast && Vector3.Dot(way, best.Middle - was) > 0) 
+            OreNode best = null; float bd = 1e9f; Vector3 on = now, goal = now; foreach (OreNode n in OreNode.All) { if (n.Left == 0 || (n.transform.position - now).sqrMagnitude > 9) continue; float d = n.Near(was, now, out Vector3 p, out Vector3 to); if (d < bd) { bd = d; best = n; on = p; goal = to; } } close = best && bd < 0.7f;
+            if (!armed) { if (!best || bd > Bite + 0.10f || v < 1.1f || Vector3.Dot(way, goal - now) < 0) armed = true; else return; }
+            if (best && bd < Bite && v > Fast && Vector3.Dot(way, goal - was) > 0) 
             {
-                if (Time.time < next) return; Vector3 weak = best.WeakSpot, pass = Nearest(was, was + way.normalized * 0.9f, weak); bool clean = (pass - weak).magnitude < Digging.Sweet; Strike(best, clean ? pass : Vector3.Lerp(on, best.Middle, 0.25f), h, Mathf.InverseLerp(Fast, 9, v), clean); return;
+                if (Time.time < next) return; Vector3 weak = best.WeakSpot, pass = OreNode.On(was, was + way.normalized * 0.9f, weak); bool clean = (pass - weak).magnitude < Digging.Sweet; Strike(best, clean ? pass : Vector3.Lerp(on, goal, 0.25f), h, Mathf.InverseLerp(Fast, 9, v), clean); return;
             }
             if (v < 3 || Time.time < clank || best && bd < 0.35f || !PhysicsWorld.Instance.Sweep(was, 0.02f, way, 0.02f, out SweepHit w)) return; clank = Time.time + 0.22f; armed = false; rig.Buzz(h, 0.5f, 0.03f); Sound.Play("pick_rock", w.point, Mathf.Clamp(v * 0.07f, 0.2f, 0.7f), 0.95f + UnityEngine.Random.value * 0.1f, 1.2f, 20); if (Effects.Instance) { Effects.Instance.Sparks(w.point, 3); Effects.Instance.Dust(w.point, w.normal, 1.5f, Effects.DustOf(w.surface)); }
         }
-        private static Vector3 Nearest(Vector3 a, Vector3 b, Vector3 p) { Vector3 d = b - a; float m = d.sqrMagnitude; return m < 1e-8f ? a : a + d * Mathf.Clamp01(Vector3.Dot(p - a, d) / m); }
 
         // ---- with a mouse: hold the button while looking at a rock
         private bool Ahead(out OreNode best)
         {
-            best = null; float most = 0.80f; foreach (OreNode n in OreNode.All) { Vector3 d = n.Middle - rig.Head; float m = d.magnitude; if (n.Left == 0 || m > DeskReach) continue; float k = Vector3.Dot(d / m, rig.Forward); if (k > most) { most = k; best = n; } } return best;
+            best = null; float most = 0.80f; foreach (OreNode n in OreNode.All) { Vector3 d = n.Heart(rig.Head + rig.Forward * 1.2f) - rig.Head; float m = d.magnitude; if (n.Left == 0 || m > DeskReach) continue; float k = Vector3.Dot(d / m, rig.Forward); if (k > most) { most = k; best = n; } } return best;
         }
-        private void Chopping() { if (Time.time < next || !rig.controls[1].Holding || !Ahead(out OreNode n)) return; Vector3 d = (rig.Head - n.Middle).normalized; Vector3 weak = n.WeakSpot, pass = Nearest(rig.Head, rig.Head + rig.Forward * 3, weak); bool clean = (pass - weak).magnitude < Digging.Sweet * 0.8f; Strike(n, clean ? pass : n.Middle + d * n.reach * 0.7f, 1, 0.5f, clean); chop = Time.time; }
+        private void Chopping() { if (Time.time < next || !rig.controls[1].Holding || !Ahead(out OreNode n)) return; Vector3 d = (rig.Head - n.Middle).normalized; Vector3 weak = n.WeakSpot, pass = OreNode.On(rig.Head, rig.Head + rig.Forward * 3, weak); bool clean = (pass - weak).magnitude < Digging.Sweet * 0.8f; Strike(n, clean ? pass : n.Middle + d * (n.reach * n.transform.lossyScale.x * 0.7f), 1, 0.5f, clean); chop = Time.time; }
 
         // ---- a blow
         private void Strike(OreNode n, Vector3 p, int h, float k, bool clean)
@@ -66,9 +67,13 @@ namespace BeyondApe
         }
         private static string Needs(float power) { foreach (Pick p in Wares.Picks) if (p.power + 0.001f >= power) return p.name; return Wares.Picks[Wares.Picks.Length - 1].name; }
         /// <summary>The host says a lump is mine, and it is in the backpack.</summary>
-        public void Got(int ore, int vein, int many)
+        /// <param name="lump">Its ore and its size in one number, and the same for a second one in an ore rush, or -1.</param>
+        public void Got(int lump, int second, int vein)
         {
-            Account a = Bank.Account; Ore o = Wares.Ores[ore]; int holds = Bank.Holds, room = Bank.Room; OreNode n = OreNode.Of(vein); Vector3 p = n ? n.Middle : rig.Head + rig.Forward; Send(n, ore, p); App.Cheer($"+{many} {o.name}  {a.Load}/{holds}", p + Vector3.up * 0.25f, room > 0 ? Tone.Good : Tone.Bad); Sound.Play("lump", p, 0.7f, 1 + 0.04f * ore, 1.5f, 14); if (room > 0) return; full = true; told = Time.time; App.Say("Your backpack is full. Take it to the Crusher", Tone.Dim, "pack_full");
+            Account a = Bank.Account; int holds = Bank.Holds, room = Bank.Room, best = second >= 0 && Wares.SizeOf(second) > Wares.SizeOf(lump) ? second : lump, size = Wares.SizeOf(best); OreNode n = OreNode.Of(vein); Vector3 p = n ? n.Middle : rig.Head + rig.Forward; Send(n, lump, p); if (second >= 0) Send(n, second, p + Vector3.up * 0.12f);
+            string got = second < 0 ? "+1 " + Wares.LumpName(lump).ToLowerInvariant() : second == lump ? "+2 " + Wares.LumpName(lump).ToLowerInvariant() : $"+2 {Wares.Ores[Wares.OreOf(lump)].name.ToLowerInvariant()}, one {Wares.SizeNames[size].ToLowerInvariant()}"; App.Cheer($"{got}  {a.Load}/{holds}", p + Vector3.up * 0.25f, room > 0 ? Tone.Good : Tone.Bad); Sound.Play("lump", p, 0.7f, 1.1f - 0.12f * size + 0.03f * Wares.OreOf(lump), 1.5f, 14);
+            if (size == Wares.Sizes - 1) { Sound.Play("pick_clean", p, 0.5f, 0.75f, 1.3f, 16); for (int h = 0; h < 2; h++) rig.Buzz(h, 0.7f, 0.12f); if (Effects.Instance) Effects.Instance.Sparkle(p, Palette.Hex(Wares.Ores[Wares.OreOf(lump)].tint).linear * 2.4f, 18); }
+            if (room > 0) return; full = true; told = Time.time; App.Say("Your backpack is full. Take it to the Crusher", Tone.Dim, "pack_full");
         }
 
         // ---- an ore rush
@@ -83,7 +88,7 @@ namespace BeyondApe
         {
             OreNode best = null; float bd = 2.8f; if (on) foreach (OreNode n in OreNode.All) { if (n.Left == 0 || Wares.Ores[n.Ore].power > Wares.Picks[Bank.Account.pick].power + 0.001f || n.area > Bank.Account.gallery) continue; float d = (n.Middle - rig.Head).magnitude - 0.9f * Vector3.Dot((n.Middle - rig.Head).normalized, rig.Forward); if (d < bd) { bd = d; best = n; } }
             if (!best) { if (spotLook && spotLook.enabled) spotLook.enabled = false; spotOn = null; return; } if (!spot) Mark(); if (!told2) { told2 = true; App.Say("Hit the glowing spot. It breaks much faster there", Tone.Good); }
-            if (spotOn != best || spotUp != best.Weak) { spotOn = best; spotUp = best.Weak; spotBorn = Time.time; } if (spotOre != best.Ore) { spotOre = best.Ore; Color c = Color.Lerp(Palette.Hex(Wares.Ores[spotOre].tint).linear * 1.6f, new Color(1, 0.85f, 0.45f), 0.45f); c.a = 1; var all = new Color[spotMesh.vertexCount]; for (int i = 0; i < all.Length; i++) { all[i] = c * (i < 4 ? 0.9f : 1.5f); all[i].a = i < 4 ? 0.55f : 0.95f; } spotMesh.colors = all; }
+            best.Face(rig.Head); if (spotOn != best || spotUp != best.Weak) { spotOn = best; spotUp = best.Weak; spotBorn = Time.time; } if (spotOre != best.Ore) { spotOre = best.Ore; Color c = Color.Lerp(Palette.Hex(Wares.Ores[spotOre].tint).linear * 1.6f, new Color(1, 0.85f, 0.45f), 0.45f); c.a = 1; var all = new Color[spotMesh.vertexCount]; for (int i = 0; i < all.Length; i++) { all[i] = c * (i < 4 ? 0.9f : 1.5f); all[i].a = i < 4 ? 0.55f : 0.95f; } spotMesh.colors = all; }
             float age = Time.time - spotBorn, k = Mathf.Min(1, age * 7); k = 1 + 1.4f * (1 - k) * (1 - k) + 0.10f * Mathf.Sin(Time.time * 6.5f); spot.SetPositionAndRotation(best.WeakSpot, Quaternion.LookRotation(best.WeakSpot - rig.Head) * Quaternion.Euler(0, 0, spotUp * 40 + Time.time * 22)); spot.localScale = Vector3.one * k; spotLook.enabled = true;
         }
         private float spotBorn;
@@ -99,16 +104,16 @@ namespace BeyondApe
         }
 
         // ---- a lump flies from the rock into the backpack
-        private void Send(OreNode n, int ore, Vector3 p)
+        private void Send(OreNode n, int lump, Vector3 p)
         {
             if (!n) return; Flying f = flying[nextFlying] ??= new Flying(); nextFlying = (nextFlying + 1) % flying.Length; if (!f.at) { var g = new GameObject("Flying Lump", typeof(MeshFilter), typeof(MeshRenderer)); f.at = g.transform; f.shape = g.GetComponent<MeshFilter>(); f.look = g.GetComponent<MeshRenderer>(); f.look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; }
-            f.shape.sharedMesh = n.chip; f.look.sharedMaterial = n.look.sharedMaterial; f.from = p; f.born = Time.time; f.look.enabled = true; f.at.position = p;
+            f.shape.sharedMesh = n.lumps[lump]; f.look.sharedMaterial = n.look.sharedMaterial; f.from = p; f.born = Time.time; f.look.enabled = true; f.at.position = p;
         }
         private void Fly()
         {
             foreach (Flying f in flying)
             {
-                if (f == null || f.born < 0) continue; float k = (Time.time - f.born) / 0.42f; if (k >= 1) { f.born = -9; f.look.enabled = false; continue; } Vector3 to = rig.Head + Vector3.down * 0.25f - rig.Forward * 0.10f; float e = k * k * (3 - 2 * k); f.at.SetPositionAndRotation(Vector3.Lerp(f.from, to, e) + Vector3.up * (0.35f * Mathf.Sin(k * Mathf.PI)), Quaternion.Euler(k * 520, k * 310, 0)); f.at.localScale = Vector3.one * (2.1f * (1 - 0.55f * k));
+                if (f == null || f.born < 0) continue; float k = (Time.time - f.born) / 0.42f; if (k >= 1) { f.born = -9; f.look.enabled = false; continue; } Vector3 to = rig.Head + Vector3.down * 0.25f - rig.Forward * 0.10f; float e = k * k * (3 - 2 * k); f.at.SetPositionAndRotation(Vector3.Lerp(f.from, to, e) + Vector3.up * (0.35f * Mathf.Sin(k * Mathf.PI)), Quaternion.Euler(k * 520, k * 310, 0)); f.at.localScale = Vector3.one * (1.15f - 0.65f * k);
             }
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { Instance = null; told2 = false; }

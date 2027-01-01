@@ -130,6 +130,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   surface: 4
   moves: 0
+  still: 0
 --- !u!1 &2067115857220934255
 GameObject:
   m_ObjectHideFlags: 0

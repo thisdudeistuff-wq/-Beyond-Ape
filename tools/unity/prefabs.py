@@ -46,10 +46,10 @@ def lods(node, levels, size, center=(0, 0, 0)):
 def spot(parent, pos, r, prompt='', repeats=0, name='Hand Spot'): n = parent.node(name, pos=pos); return n.comp('HandSpot', radius=r, prompt=prompt, repeats=repeats)
 def lit(node, offset=(0, .2, -.25), every=0, gain=1, lift=0, renderers=()): return node.comp('ProbeLit', offset=offset, every=every, gain=gain, lift=lift, renderers=list(renderers))
 def shadow(parent, name, size, pos=(0, .012, 0), mat='shadow', scale=None): return solid(parent, name, A.sh['floor'], A.mt[mat], pos=pos, scale=scale or (size, 1, size), shadow=0)
-def box(node, center, size, surface, moves=0, material=None, trigger=0):
+def box(node, center, size, surface, moves=0, material=None, trigger=0, still=0):
     """A box collider that knows what it is made of. One per object, so that a hand can tell them apart."""
     c = node.comp('BoxCollider', m_Center=V(center), m_Size=V(size), m_Material=material, m_IsTrigger=trigger)
-    if surface is not None: node.comp('SurfaceTag', surface=surface, moves=moves)
+    if surface is not None: node.comp('SurfaceTag', surface=surface, moves=moves, still=still)
     return c
 
 # ================================================================================================ puzzle parts
@@ -329,7 +329,7 @@ def loot(name, kind, girth, gap, drop, words, knock, knocks, a, shape, parent, *
     """Something that is called up from the Mods page (see LootItem)."""
     parent.comp('LootItem').set(kind=kind, palmGap=gap, drop=drop, liesDown=0, restHeight=girth, prompt=words, lighting=lit(parent, (0, .1, 0), every=.15, renderers=[p.r for p in a]), parts=[p.r for p in a], solid=None, shape=shape, soft=.05, knock=knock, knocks=knocks, held='', **k); lods(parent, [(30, [p.r for p in a])], girth * 2.4); return parent
 def loose_lump():
-    r = Node('Ore Lump'); g = r.node('Shape'); s = solid(g, 'Ore', A.mn['ore', 'loose'], A.mm['ore']); return loot('Ore Lump', 13, .10, .10, -.03, 'Ore', 'clunk', 3, [s], g, r, ore=s.r, looks=[A.mn['ore', 'loose']] * 5 + [A.mn['ore', 'loosegem']] * 2, face=s.f)
+    r = Node('Ore Lump'); g = r.node('Shape'); s = solid(g, 'Ore', A.mn['ore', 'lumps'][3], A.mm['ores'][1]); return loot('Ore Lump', 13, .10, .10, -.03, 'Ore', 'clunk', 3, [s], g, r, ore=s.r, ores=A.mm['ores'], looks=A.mn['ore', 'lumps'], face=s.f)
 def loose_bag():
     r = Node('Loose Backpack'); m, t = A.mn, A.mm; g = r.node('Shape'); k = g.node('Sack', pos=(0, 0, .085)); c = solid(k, 'Cloth', m['sack', 'cloth'], t['sack']); s = solid(k, 'Straps', m['sack', 'straps'], t['straps']); f = solid(k, 'Frame', m['sack', 'frame'], t['frame'])
     return loot('Loose Backpack', 14, .18, .10, -.24, 'Backpack', 'flop', 3, [c, s, f], g, r, sack=k, cloth=c.r, frame=f)
@@ -394,9 +394,14 @@ def screen_on(r, name, pos, y=0, foot=None):
     if k in A.mn: solid(r, name + ' Back', A.mn[k], A.mm['iron'], pos=pos, rot=tuple(euler(0, y, 0)))      # nobody should read a screen from behind
     return r.put(Instance(File.all[f'{UI.FOLDER}/{name}.prefab'], pos=pos, rot=tuple(euler(0, y, 0))))
 def drawn(r, *no): return [n.r for n in r.walk() if hasattr(n, 'r') and n.name not in no]
-def orenode():
-    r = Node('Ore Rock'); m, t = A.mn, A.mm; s = solid(r, 'Rock', m['ore', 'stone'], t['rock']); l = solid(r, 'Ore', m['ore', 'metal', 2], t['ore']); box(r.node('Rock Collider', layer=WORLD), (0, 0, .02), (.62, .56, .24), 0)
-    r.comp('OreNode', lumps=l.f, look=l.r, stone=s.r, metal=[m['ore', 'metal', i] for i in range(3)], gems=[m['ore', 'gems', i] for i in range(3)], chip=m['ore', 'chip'], rock=t['rock'], lighting=lit(r, (0, 0, -.45), gain=1.45, lift=.06, renderers=[s.r, l.r])); return r
+def orenode(kind):
+    """A place where ore grows: a small clump on a wall, or a large one on the ground. Its foot is at zero and it grows towards -z."""
+    big = kind == 'large'; r = Node('Ore Clump' if big else 'Ore Rock'); m, t = A.mn, A.mm; s = solid(r, 'Bed', m['ore', 'stone'], t['rock'], scale=(1.46, 1.58, 1.0) if big else (1.06, 1.06, .9)); k = r.node('Clump', pos=(0, 0, .03)); l = solid(k, 'Ore', m['ore', 'clump', kind], t['ores'][1]); P = m['ore', 'size', kind]; h = -P[:, 2].min(); S = []
+    box(r.node('Bed Collider', layer=WORLD), (0, 0, .03), (.90, .88, .22) if big else (.62, .56, .20), 0, still=1)
+    for i, (a, b) in enumerate(((0, .42), (.42, .86)) if big else ((0, .78),)):      # one or two boxes as wide as the clump is there
+        q = P[(-P[:, 2] >= a * h) & (-P[:, 2] <= b * h)]; lo, hi = np.percentile(q, 14, 0), np.percentile(q, 86, 0); S.append(box(r.node(f'Clump Collider {i + 1}', layer=WORLD), (*((lo + hi) / 2)[:2], -(a + b) / 2 * h), (*(hi - lo)[:2], (b - a) * h), 0, still=1))
+    reach = .30 if big else .24; spots, faces = m['ore', 'spots', kind]
+    r.comp('OreNode', large=int(big), foot=V((0, 0, -reach * .8)), top=V((0, 0, -(h - reach * (.9 if big else 1)))), reach=reach, clump=k, look=l.r, stone=s.r, solid=S, ores=t['ores'], spots=[V(x) for x in spots], faces=[V(x) for x in faces], lumps=m['ore', 'lumps'], chip=m['ore', 'chip'], rock=t['rock'], lighting=lit(r, (0, 0, -1.1 if big else -.55), gain=1.45, lift=.06, renderers=[s.r, l.r])); return r
 def minegate():
     r = Node('Mine Gate'); m, t = A.mn, A.mm; b = r.node('Bars'); solid(b, 'Iron', m['gate', 'bars'], t['iron']); solid(b, 'Rivets', m['gate', 'rivets'], t['bright']); c = r.node('Way Through', layer=CLEAR); box(c, (0, 1.3, 0), (2.14, 2.6, .12), 4, moves=1)
     k = b.node('Lock', pos=(0, 1.20, 0)); solid(k, 'Chains', m['lock', 'chain'], t['kit'], pos=(0, -1.20, 0)); pad = solid(k, 'Padlock', m['lock', 'lock'], t['kit'], pos=(0, -.06, -.190)); solid(k, 'Plate', m['lock', 'plate'], t['kit'], pos=(0, .62, -.085)); l = solid(k, 'Lamp', m['gate', 'bulb'], MC.Q['button'], pos=(0, .155, -.262), shadow=0); k.put(Instance(File.all[f'{UI.FOLDER}/Gate Plate.prefab'], pos=(0, .62, -.094)))
@@ -408,7 +413,7 @@ def crusher():
     heap = solid(b, 'Amber', m['crusher', 'heap'], t['amber'], pos=(0, .37, -.92), shadow=0); mouth, tray = r.node('Mouth', pos=(0, 2.75, .02)), r.node('Tray Middle', pos=(0, .55, -.92)); solid(r, 'Lever Post', m['stand', 'pillar'], t['iron'], pos=(-1.80, 0, -.40)); k = r.node('Lever', pos=(-1.80, .62, -.42)); solid(k, 'Bracket', m['crusher', 'bracket'], t['iron']); lv = solid(k, 'Handle', m['crusher', 'lever'], MC.Q['red'])
     for n, c, s in (('Base', (0, .14, .02), (3.10, .28, 1.44)), ('Left Tower', (-1.10, 1.35, .02), (.70, 2.2, 1.12)), ('Right Tower', (1.10, 1.35, .02), (.70, 2.2, 1.12)), ('Middle', (0, 1.35, .10), (1.62, 2.2, .90)), ('Hopper', (0, 2.55, .02), (2.17, .72, 1.30)), ('Tray', (0, .42, -.92), (1.46, .20, .54)), ('Post', (-1.80, .30, -.40), (.18, .56, .18))): box(r.node(n + ' Collider', layer=WORLD), c, s, 4)
     g = r.node('Fire Light', pos=(1.10, 1.42, -1.0)).comp('Light', m_Type=2, m_Range=4.5, m_Intensity=.6, m_Color=C((1, .52, .16, 1)), m_Shadows=dict(m_Type=0)); g.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); screen_on(r, 'Crusher Screen', (2.36, 1.10, -.34), 12, .72)
-    r.comp('Crusher', spot=spot(k, (0, .30, -.02), .26), lever=lv, rolls=R, body=b, mouth=mouth, tray=tray, window=w.r, glow=g, lump=m['ore', 'chip'], ores=[t[f'ore{i}'] for i in range(7)], heap=heap); lit(r, (0, 1.3, -1.1), gain=1.2, lift=.05, renderers=drawn(r, 'Stripes')); return r
+    r.comp('Crusher', spot=spot(k, (0, .30, -.02), .26), lever=lv, rolls=R, body=b, mouth=mouth, tray=tray, window=w.r, glow=g, lumps=m['ore', 'lumps'], ores=t['ores'], heap=heap); lit(r, (0, 1.3, -1.1), gain=1.2, lift=.05, renderers=drawn(r, 'Stripes')); return r
 def chesstable():
     r = Node('Chess Table'); m, t = A.mn, A.mm; solid(r, 'Table', m['chess', 'table'], t['table']); solid(r, 'Trim', m['chess', 'trim'], t['kit']); solid(r, 'Board Top', m['chess', 'top'], t['board'], shadow=0); b = r.node('Board', pos=(0, MN.TOP, 0)); S = [solid(b, n + ' Men', m['chess', 'man', 0], t[n.lower()]) for n in ('White', 'Black')]
     for i, z in enumerate((-.98, .98)): s = r.node(f'Stool {i + 1}', pos=(0, 0, z)); solid(s, 'Seat', m['chess', 'stool'], t['table']); solid(s, 'Trim', m['chess', 'stooltrim'], t['kit'], shadow=0); solid(s, 'Cushion', m['chess', 'cushion'], t['cushion']); box(s.node('Stool Collider', layer=WORLD), (0, .11, 0), (.34, .22, .34), 6)
@@ -471,7 +476,7 @@ def build():
     mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')] + [save_net('Network/The Duplicate', duplicate()), save_net('Network/' + BODY_OF['husk'][1], monster('husk', 1))]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for m in ('yellow', 'pipes', 'baths', 'sanctuary', 'harvest'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
     o['straw', 0], o['straw', 1], o['sails'] = (save('Props/' + f.name, f) for f in (straw(0), straw(1), sails()))
-    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o['partygate'] = save('Lobby/Party Games Machine', partygate()); o.update({('stand', i): save('Lobby/' + f.name, f) for i, f in ((i, partystand(i)) for i in range(4))}); o.update({('cage', i): save('Lobby/' + f.name, f) for i, f in ((i, lairstand(i)) for i in range(4))}); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', orenode), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home), ('goldduck', goldduck), ('bell', bell), ('keglight', keglight))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
+    o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o['partygate'] = save('Lobby/Party Games Machine', partygate()); o.update({('stand', i): save('Lobby/' + f.name, f) for i, f in ((i, partystand(i)) for i in range(4))}); o.update({('cage', i): save('Lobby/' + f.name, f) for i, f in ((i, lairstand(i)) for i in range(4))}); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', lambda: orenode('small')), ('oreclump', lambda: orenode('large')), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home), ('goldduck', goldduck), ('bell', bell), ('keglight', keglight))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', LEADS[i]] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))
     return o
 if __name__ == '__main__': r = build(); print(len(r), 'prefabs;', len(written), 'files')

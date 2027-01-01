@@ -112,7 +112,7 @@ namespace BeyondApe
         public bool Same(in Introduction o) => proof == o.proof && id == o.id && name == o.name && look == o.look && level == o.level && escapes == o.escapes && party == o.party && kind == o.kind && pick == o.pick && pack == o.pack && gallery == o.gallery && paint == o.paint && mods == o.mods && mate == o.mate;
     }
 
-    /// <summary>One rock of the mine: what is in it and how many lumps are left. None left means it is gone until it grows back.</summary>
+    /// <summary>One clump of the mine: which ore it is and how many lumps are left. None left means it is gone until it grows back.</summary>
     public struct VeinNet : INetworkSerializable, IEquatable<VeinNet>
     {
         public byte ore, left;

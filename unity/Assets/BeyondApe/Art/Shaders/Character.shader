@@ -26,6 +26,7 @@ Shader "Beyond Ape/Character"
         _BleedAt("Middle of the cut, and how much runs", Vector) = (0, 0, 0, 0.46)
         _BleedDown("Which way it runs, and how far it has got", Vector) = (0, -1, 0, 0)
         _BleedSide("Across that, and 1 if the inside is covered over", Vector) = (1, 0, 0, 0)
+        [Toggle(_SHADED)] _Shaded("The shade of its corners is in the mesh", Float) = 0
         [HideInInspector] _SrcBlend("", Float) = 1
         [HideInInspector] _DstBlend("", Float) = 0
         [HideInInspector] _ZWrite("", Float) = 1
@@ -42,7 +43,7 @@ Shader "Beyond Ape/Character"
         HLSLINCLUDE
         #include "Beyond.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST, _BleedAt, _BleedDown, _BleedSide, _SoakAt, _SoakOut, _SoakAt2, _SoakOut2; half4 _BaseColor, _EmissionColor, _AmbientXP, _AmbientXN, _AmbientYP, _AmbientYN, _AmbientZP, _AmbientZN, _GoreAt; half _RoughnessOffset, _MetallicOffset, _Rim, _TintMask, _AlphaBlend, _SrcBlend, _DstBlend, _ZWrite, _Gore, _Bleeds;
+            float4 _BaseMap_ST, _BleedAt, _BleedDown, _BleedSide, _SoakAt, _SoakOut, _SoakAt2, _SoakOut2; half4 _BaseColor, _EmissionColor, _AmbientXP, _AmbientXN, _AmbientYP, _AmbientYN, _AmbientZP, _AmbientZN, _GoreAt; half _RoughnessOffset, _MetallicOffset, _Rim, _Shaded, _TintMask, _AlphaBlend, _SrcBlend, _DstBlend, _ZWrite, _Gore, _Bleeds;
         CBUFFER_END
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap); TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap); TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap); TEXTURE2D(_GoreMap); SAMPLER(sampler_GoreMap); TEXTURE2D(_FlowMap); SAMPLER(sampler_FlowMap);
         ENDHLSL
@@ -57,6 +58,7 @@ Shader "Beyond Ape/Character"
             #pragma shader_feature_local_fragment _TINTMASK
             #pragma shader_feature_local_fragment _ALPHABLEND
             #pragma shader_feature_local _GORE
+            #pragma shader_feature_local _SHADED
             #pragma shader_feature_local_fragment _BLEED
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -65,8 +67,8 @@ Shader "Beyond Ape/Character"
             struct In
             {
                 float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0;
-            #if defined(_GORE)
-                half4 color : COLOR; // where blood gets on it
+            #if defined(_GORE) || defined(_SHADED)
+                half4 color : COLOR; // where blood gets on it, or how much light reaches it
             #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -75,6 +77,9 @@ Shader "Beyond Ape/Character"
                 float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2;
             #if defined(_GORE)
                 half gore : TEXCOORD3;
+            #endif
+            #if defined(_SHADED)
+                half shade : TEXCOORD4;
             #endif
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -91,6 +96,9 @@ Shader "Beyond Ape/Character"
             #if defined(_GORE)
                 half4 g = v.color * _GoreAt; o.gore = saturate(max(max(max(g.x, g.y), max(g.z, g.w)), max(Soaked(o.positionWS, _SoakAt, _SoakOut), Soaked(o.positionWS, _SoakAt2, _SoakOut2))));
             #endif
+            #if defined(_SHADED)
+                o.shade = v.color.r;
+            #endif
                 return o;
             }
             half4 Frag(Out i) : SV_Target
@@ -103,6 +111,9 @@ Shader "Beyond Ape/Character"
                 s.albedo = tex.rgb * lerp(half3(1.0, 1.0, 1.0), _BaseColor.rgb, tex.a);
             #else
                 s.albedo = tex.rgb * _BaseColor.rgb;
+            #endif
+            #if defined(_SHADED)
+                s.albedo *= i.shade;
             #endif
             #if defined(_GORE)
                 if (i.gore > 0.01)

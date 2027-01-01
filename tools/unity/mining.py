@@ -2,7 +2,7 @@
 import numpy as np
 from ub import *
 from levels import shader, tex3
-import forge as FG, machines as MC, pieces as PC, stills as ST, textures as X
+import forge as FG, machines as MC, ores as OR, pieces as PC, stills as ST, textures as X
 from machines import rx, rz
 from arms import tube
 F = None; KEPT = {}; CELL, TOP = FG.CELL, FG.TOP
@@ -62,16 +62,7 @@ def ore():
     for t in T:
         q = P[list(t)]; c = np.cross(q[1] - q[0], q[2] - q[0])
         if np.linalg.norm(c) > 1e-7: q = q if c[2] < 0 else q[::-1]; facet(f, q, np.array(q)[:, :2] / 1.1)
-    r['stone'] = f.ref('Ore Rock'); top = lambda x, y: .10 - .27 * (1 - min(1, np.hypot(x / .46, y / .42)) ** 2.2); g = np.random.default_rng(11); A_ = [V3(x, y, top(x, y)) for x, y in ((.02, .03), (-.15, .11), (.17, .10), (.07, -.16), (-.12, -.12), (.23, -.05), (-.25, -.02), (.02, .22), (-.05, -.26), (.20, .22), (-.21, .23))]; S_ = [.105, .092, .088, .090, .080, .066, .070, .068, .058, .050, .048]
-    for k, keep in enumerate(((1, 5, 8, 10), (0, 1, 3, 5, 6, 8, 10), range(11))):
-        f = Form(.25); h = Form(.25)
-        for i in keep: p = A_[i]; lump(f, p + (0, 0, -.022), S_[i] * 1.06, 40 + i, (1, 1, .9)); out = V3(p[0] * 1.5, p[1] * 1.5 + .05, -.30); gem(h, p + (0, 0, .03), out, S_[i] * 2.5, S_[i] * .44, 60 + i)
-        r['metal', k] = f.ref(f'Ore Lumps {k + 1}'); r['gems', k] = h.ref(f'Ore Crystals {k + 1}')
-    f = Form(.25)
-    for c, s, k in (((0, 0, 0), .078, 71), ((.055, .022, .012), .046, 72), ((-.046, .030, -.026), .050, 73), ((.006, -.034, .050), .044, 74), ((-.012, .056, .022), .036, 75)): lump(f, V3(*c), s, k, (1, .92, 1))
-    r['loose'] = f.ref('Loose Ore'); f = lump(Form(.25), V3(0, -.012, 0), .060, 81, (1.1, .8, 1))
-    for i, (w, l, q) in enumerate((((.1, 1, .05), .125, .030), ((.9, .55, .2), .105, .025), ((-.8, .6, .35), .110, .026), ((.2, .35, -1), .100, .023), ((-.25, .3, 1), .095, .024), ((-.7, -.35, -.6), .080, .020), ((.6, -.5, .7), .078, .019))): gem(f, V3(0, 0, 0) + unit(np.array(w)) * .018, w, l, q, 90 + i)
-    r['loosegem'] = f.ref('Loose Crystals'); r['chip'] = lump(Form(.2), V3(0, 0, 0), .035, 5, (1, .8, .7)).ref('Ore Chip'); return r
+    r['stone'] = f.ref('Ore Rock'); r.update(OR.build(F)); q = lump(Form(.2), V3(0, 0, 0), .035, 5, (1, .8, .7)); r['chip'] = OR.plain(F, 'Ore Chip', q); return r
 
 # ================================================================================================ the gate: an opening 2.14 wide and 2.60 high
 def gate():
@@ -130,9 +121,8 @@ def pictures():
     h = lambda v: [((v >> 16 - 8 * i & 255) / 255) ** 2.2 for i in range(3)]; put = lambda n, im: PC.put(im, f'{PC.UI}/Pictures/{n}', png=True, wrap=1, aniso=2, android=49, sprite=True); G = lambda n, c, s=.3, g=0.: (*KEPT[n], c, s, g)
     FG.pictures(put, FG.KEPT['Pick Handle'][:3], h)
     for i, c in enumerate((0x8a7350, 0x6f7a46, 0x4a6680, 0x7a4650, 0x45484e)): put(f'Pack{i + 1}', ST.still([G('Ore Sack', h(c), .1), G('Ore Sack Straps', h(0x4a3020), .2)] + ([G('Ore Frame', h(0x9a9ea4), .6)] if i > 1 else []), yaw=-28, pitch=14, fill=(.66, .72, .84, .88, .92)[i]))
-    for i, (c, s, g) in enumerate(((0x2c2c33, .25, 0), (0xc56a34, .5, 0), (0x9a8478, .5, 0), (0xc9d2dc, .8, .05), (0xf2b630, .8, .08), (0x5b39d8, .7, .45), (0xff5a1f, .6, .8))): put(f'Ore{i + 1}', ST.still([G('Loose Crystals' if i > 4 else 'Loose Ore', h(c), s, g)], yaw=-24, pitch=16, fill=.86))
-    rock = ('Ore Rock', h(0x6a5f54), .05)
-    for i, (m, c, s, g) in enumerate((('Lumps', 0xc56a34, .5, 0), ('Lumps', 0xd9e0ea, .8, .05), ('Crystals', 0xff5a1f, .6, .8))): put(f'Gallery{i + 1}', ST.still([G(*rock), G(f'Ore {m} 3', h(c), s, g)], yaw=-24, pitch=16))
+    for i, o in enumerate(OR.ORES): put(f'Ore{i + 1}', ST.still([OR.still(f'{o}_medium', o, glow=.15 * (i > 3))], yaw=-24, pitch=16, fill=.88))
+    for i, (o, k) in enumerate((('copper', 'small'), ('silver', 'large'), ('ruby', 'large'))): put(f'Gallery{i + 1}', ST.still([OR.still('clump_' + k, o, glow=.15 * (i > 1))], yaw=-24, pitch=14))
     gold = h(0xf2b630); one = Form().turn((0, 0, 0), (0, 0, 1), [(0, .012), (.70, .012), (.74, -.03), (.92, -.03), (.98, .02), (1, .08), (.98, .14), (.92, .19), (.74, .19), (.70, .148), (0, .148)], 30).box((0, 0, .01), (.52, .52, .07), .03, rz(np.pi / 4)); coin = (np.array(one.P), np.array(one.N), np.array(one.I)); put('Coin', ST.still([(*coin, gold, .8, .05)], yaw=-24, pitch=10, size=128)); g = np.random.default_rng(2)
     for i, stacks in enumerate((((0, 0, 3),), ((-1.05, .2, 4), (1.05, .4, 2), (.1, -1.5, 1)), ((-1.1, 1.0, 7), (1.1, 1.1, 5), (0, -.8, 3), (2.2, -.7, 2), (-2.1, -.9, 1)), ((-2.2, 1.6, 9), (0, 1.8, 12), (2.2, 1.5, 8), (-1.1, -.2, 6), (1.1, -.1, 7), (-3.1, -.4, 3), (3.2, -.3, 4), (.1, -2.0, 2)))):
         A = []
@@ -141,9 +131,9 @@ def pictures():
         put(f'Coins{i + 1}', ST.still(A, yaw=18, pitch=30, over=2))
 def materials(made):
     T = X.T; c = lambda n, t, tint, rough=0, metal=0, glow=(0, 0, 0): material(f'{BASE}/Art/Materials/Mining/{n}.mat', shader('Character'), t, dict(_RoughnessOffset=rough, _MetallicOffset=metal, _Rim=.1), dict(_BaseColor=(*tint, 1), _EmissionColor=(*glow, 1)))
-    paint, wood, rock, rust, cloth = (tex3(f'{T}/Surfaces/{n}') for n in ('PaintMetal', 'Woodslat', 'Rock', 'Rust', 'Cloth')); bare = {k: v for k, v in rock.items() if k != '_BaseMap'}      # ore has its own colour, only the grain comes from the stone
-    return dict(**made, sack=c('OreSack', cloth, (1, 1, 1), .08, -1), straps=c('Straps', cloth, (.30, .20, .13), 0, -1), frame=c('PackFrame', paint, (.62, .64, .66), -.1, .4), rock=c('OreRock', rock, (.86, .78, .70), 0, -1), ore=c('Ore', bare, (.77, .42, .20), -.25, .2), teal=c('CrusherPaint', tex3(T + '/Surfaces/RustPaint'), (.50, .86, .80), -.06, 0), iron=c('CrusherIron', rust, (.50, .47, .46), 0, 0), bright=c('CrusherBright', paint, (1.05, .92, .66), -.2, .5), fire=c('CrusherFire', {}, (.9, .5, .15), 0, 0, (3.0, 1.15, .16)), dial=c('Dial', {}, (.86, .80, .64), -.3, -1), amber=c('AmberLumps', {}, (1.0, .50, .08), -.45, -1, (.55, .19, .015)),
-        step=c('AirStep', {}, (.2, .5, .6), 0, 0, (.35, 1.6, 1.9)), heart=c('CoinGold', paint, (1.5, 1.05, .30), -.3, .7), **{f'ore{i}': c(f'Ore{n}', bare, rgb, -.2, .2) for i, (n, rgb) in enumerate((('Coal', (.14, .14, .165)), ('Copper', (.77, .42, .20)), ('Iron', (.60, .52, .47)), ('Silver', (.79, .82, .86)), ('Gold', (.95, .71, .19)), ('Nightglass', (.36, .22, .85)), ('Heartstone', (1, .35, .12))))})
+    paint, wood, rock, rust, cloth = (tex3(f'{T}/Surfaces/{n}') for n in ('PaintMetal', 'Woodslat', 'Rock', 'Rust', 'Cloth'))
+    return dict(**made, sack=c('OreSack', cloth, (1, 1, 1), .08, -1), straps=c('Straps', cloth, (.30, .20, .13), 0, -1), frame=c('PackFrame', paint, (.62, .64, .66), -.1, .4), rock=c('OreRock', rock, (.86, .78, .70), 0, -1), teal=c('CrusherPaint', tex3(T + '/Surfaces/RustPaint'), (.50, .86, .80), -.06, 0), iron=c('CrusherIron', rust, (.50, .47, .46), 0, 0), bright=c('CrusherBright', paint, (1.05, .92, .66), -.2, .5), fire=c('CrusherFire', {}, (.9, .5, .15), 0, 0, (3.0, 1.15, .16)), dial=c('Dial', {}, (.86, .80, .64), -.3, -1), amber=c('AmberLumps', {}, (1.0, .50, .08), -.45, -1, (.55, .19, .015)),
+        ores=list(OR.MATS), step=c('AirStep', {}, (.2, .5, .6), 0, 0, (.35, 1.6, 1.9)), heart=c('CoinGold', paint, (1.5, 1.05, .30), -.3, .7))
 def build():
     """Returns meshes and materials: {name: mesh}, {name: material}."""
     global F; keep = MC.F; F = MC.F = MeshFile(f'{BASE}/Art/Meshes/Mining.asset'); made = FG.materials(tex3(f'{X.T}/Surfaces/Woodslat')); r = {}; [r.update({(p, *k) if isinstance(k, tuple) else (p, k): v for k, v in d().items()}) for p, d in (('pick', FG.picks), ('lock', FG.locks), ('sack', sack), ('ore', ore), ('gate', gate), ('crusher', crusher), ('chess', FG.chess), ('mate', FG.mates), ('stand', stands))]; r['step'] = step(); pictures(); F.save(); MC.F = keep; return r, materials(made)

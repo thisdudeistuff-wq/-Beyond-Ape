@@ -22,7 +22,7 @@ def markers(L, root):
         for i, m in enumerate(l):
             size = m.get('size') or (m.get('w', 0), m.get('h', 0), 0); idx = m['color'] if kind == 'valve' else m.get('slot', i) if kind == 'display' else i
             if kind == 'portal': idx = MAPS.index(m['map'])
-            if kind == 'vein': size = (m['area'], m['tilt'], 0)
+            if kind == 'vein': size = (m['area'], m['tilt'], m['large'])
             if kind == 'gallery': idx = m['area']
             assert m.get('idx', i) == i, (kind, m); n = g.node(f'{kind.title()} {i + 1}', **at(L, m)); n.comp('LevelMarker', kind=kind, index=idx, id=str(m.get('id', '')), size=size)
     old = [l for l in L.h['lights'] if l.get('f')]
@@ -74,8 +74,9 @@ def lobby(o):
     for k, f in dict(outfit='Outfit Screen', coins='Coin Screen', mods='Mod Shop Screen').items(): g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], **wall(M[k][0])))
     c = o['pickstand'].root.get('BeyondApe.PickStand'); [g.put(Instance(o['pickstand'], f'Pick Stand {m["slot"] + 1}', change={c: dict(slot=m['slot'])}, **wall(m, 0))) for m in M['pickrack']]
     [g.put(Instance(o['crusher'], f'Crusher {i + 1}', **at(L, m))) for i, m in enumerate(M['refinery'])]; c = o['chesstable'].root.get('BeyondApe.ChessTable'); [g.put(Instance(o['chesstable'], f'Chess Table {m["slot"] + 1}', change={c: dict(index=m['slot'])}, **at(L, m))) for m in M['chess']]
-    g = r.node('Mine'); f = M['falls'][0]; n = PF.waterfall(f['w'], f['h'] + .05); a = at(L, f); n.pos, n.rot = a['pos'], a['rot']; g.put(n); c = o['minegate'].root.get('BeyondApe.MineGate'); [g.put(Instance(o['minegate'], f'Mine Gate {m["area"]}', change={c: dict(area=m['area'])}, **at(L, m))) for m in M['gallery']]; c = o['orenode'].root.get('BeyondApe.OreNode')
-    for i, m in enumerate(M['vein']): z = np.random.default_rng(900 + i); g.put(Instance(o['orenode'], f'Ore Rock {i + 1}', change={c: dict(index=i, area=m['area'])}, pos=L.pos(m['pos']), rot=tuple(qmul(euler(*eul(np.degrees(m['tilt']), np.degrees(m['yaw']))), euler(0, 0, z.uniform(-180, 180) if abs(m['tilt']) > 9 else z.uniform(-40, 40)))), scale=float(np.round(z.uniform(.92, 1.16), 3))))
+    g = r.node('Mine'); f = M['falls'][0]; n = PF.waterfall(f['w'], f['h'] + .05); a = at(L, f); n.pos, n.rot = a['pos'], a['rot']; g.put(n); c = o['minegate'].root.get('BeyondApe.MineGate'); [g.put(Instance(o['minegate'], f'Mine Gate {m["area"]}', change={c: dict(area=m['area'])}, **at(L, m))) for m in M['gallery']]
+    for i, m in enumerate(M['vein']):
+        z = np.random.default_rng(900 + i); big = m['large'] > 0; q = o['oreclump' if big else 'orenode']; g.put(Instance(q, f'Ore {"Clump" if big else "Rock"} {i + 1}', change={q.root.get('BeyondApe.OreNode'): dict(index=i, area=m['area'])}, pos=tuple(np.array(L.pos(m['pos'])) - (0, .075 * m['large'] if big else 0, 0)), rot=tuple(qmul(euler(*eul(np.degrees(m['tilt']), np.degrees(m['yaw']))), euler(0, 0, z.uniform(-180, 180)))), scale=float(np.round(m['large'] if big else z.uniform(.92, 1.16), 3))))
     r.get('BeyondApe.Level').set(things=[stalls, g]); return scene('Lobby', [r])
 def sandbox(o):
     """The Proving Ground: the map, its control boards, and the machines in it."""

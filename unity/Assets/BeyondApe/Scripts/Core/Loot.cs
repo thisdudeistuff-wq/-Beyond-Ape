@@ -5,7 +5,7 @@ using UnityEngine;
 namespace BeyondApe.Core
 {
     /// <summary>
-    /// What anybody can call up from the Mods page: a lump of any ore, and any backpack. They are real things that everybody sees, picks up and throws.
+    /// What anybody can call up from the Mods page: a lump of any ore in any size, and any backpack. They are real things that everybody sees, picks up and throws.
     /// Nobody dug them up, though, so the Crusher eats them without paying. All of this runs on the host; everybody else asks.
     /// </summary>
     public sealed class Loot
@@ -22,7 +22,7 @@ namespace BeyondApe.Core
 
         public static bool Is(ItemKind k) => k == ItemKind.Lump || k == ItemKind.Bag;
         /// <summary>How many different ones there are of a kind.</summary>
-        public static int Kinds(ItemKind k) => k == ItemKind.Lump ? Wares.Ores.Length : k == ItemKind.Bag ? Wares.Packs.Length : 0;
+        public static int Kinds(ItemKind k) => k == ItemKind.Lump ? Wares.Lumps : k == ItemKind.Bag ? Wares.Packs.Length : 0;
         public int OwnerOf(int id) => owners[id];
 
         /// <summary>One more, in front of whoever asked. Null when that is not possible.</summary>
@@ -54,6 +54,8 @@ namespace BeyondApe.Core
             if (!Holds(who, id, out Item i)) return false; if ((at - palm).magnitude > 1.2f) at = palm; float r = Toys.Of(i.kind).girth; Vector3 d = at - head; float far = d.magnitude; if (far > 0.05f && world.Sweep(head, 0, d, 0.02f, out SweepHit h)) at = head + d / far * Mathf.Max(0, h.distance - r - 0.01f);
             for (int k = 0; k < 3 && world.Overlap(at, r, out Vector3 off, out float deep); k++) at += off * (deep + 0.004f); Send(i, at, Vector3.ClampMagnitude(vel, Toys.Of(i.kind).reach), now); return true;
         }
+        /// <summary>What lay on something that is gone now falls down.</summary>
+        public void Wake(Vector3 at, float far, float now) { foreach (Item i in items) if (i.state == ItemState.Rest && (i.pos - at).sqrMagnitude < far * far) Send(i, i.pos + Vector3.up * (Toys.Of(i.kind).girth + 0.02f), Vector3.up * 0.3f, now); }
         /// <summary>An open hand knocked it away.</summary>
         public bool Shove(int who, int id, Vector3 left, Vector3 right, Vector3 at, Vector3 vel, float now)
         {
