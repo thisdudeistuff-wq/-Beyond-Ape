@@ -10,10 +10,10 @@ namespace BeyondApe.Core
         None, Flicker, Blackout, Relight, Whisper, Phantom, Knock, Drag, Footsteps, Phone, Groan, Splash, Tannoy,
         Notice, Withdraw, Charge, Lost, Screech, Listen, Slam, Freeze, Stun, Smack, Arrive,
         Shatter, Clunk, Insert, Ready, PowerUp, Key, Denied, Valve, Burst, Lever, Release, Tone, Chime, YourTurn, Drain, Lift, Doors, Departing, Scald,
-        Turn, Mask, Reveal, Eyes, Loose, Rise, Shaken, Slipped,
+        Turn, Mask, Reveal, Eyes, Loose, Rise, Shaken,
         Bowl, Pelt, Feat,
         Press, Cannon, Blast, Pad, PopIn, PopOut, Tidy, Full, Switch,
-        Gloom, Approach, Cross, Prints, Mimic, Faces, Breath, Stare, Pound,
+        Gloom, Approach, Cross, Prints, Mimic, Faces, Breath, Pound,
         Latch, Batter, Splinter, Rip, Mended, Crash,
         Bonk, Boom, Thrown, Juice, Ring, Lap, Quack, DuckRain, Score, Bell,
         Wrong, Right, Passed, Crown, Stray,
@@ -180,7 +180,7 @@ namespace BeyondApe.Core
         /// <summary>How long a friend has to knock the monster off, and how long the end takes after that.</summary>
         public const float HoldFor = 2.6f, MaulFor = Takedowns.Strain + Takedowns.After;
         /// <summary>Deaths until a player stays dead.</summary>
-        public const int Lives = 3;
+        public const int Lives = 1;
 
         public Game(MapId map, int difficulty, LevelNav nav, IEnumerable<Marker> level, IEnumerable<Zone> zones, IGameHost host, int seed, IEnumerable<(int pid, string name)> roster, GameMode mode = GameMode.Expedition, IEnumerable<int> beasts = null)
         {
@@ -266,10 +266,18 @@ namespace BeyondApe.Core
         private void Roll() { prey.Clear(); foreach (GamePlayer p in players.Values) if (!p.beast) prey.Add(p.prey); }
         private void LetGo(int pid) { foreach (Item i in items) if (i.state == ItemState.Held && i.by == pid) Drop(pid, i.id, null, Vector3.zero); }
 
+        /// <summary>How far somebody who is being held can be from the face of what holds them.</summary>
+        private const float Loosest = 1.3f;
+        private static Vector3 Clutch(Monster m) => m is Beast b ? b.me.prey.head : m.pos + Vector3.up * (m.Height * 0.75f);
         /// <summary>Where a player is this tick. Everything the monsters notice comes through here.</summary>
         public void Pose(int pid, Vector3 head, Vector3 fwd, Vector3 vel, Vector3 left, Vector3 right, float voice, bool torch)
         {
             if (!players.TryGetValue(pid, out GamePlayer p)) return;
+            if (p.status is PlayerState.Held or PlayerState.Dying && p.tornAt == 0 && p.toss == null && p.heldBy != null)
+            {
+                // Whoever is in something's hands is where those hands are, whatever their own headset says.
+                Vector3 at = Clutch(p.heldBy), off = head - at; float far = off.magnitude; if (far > Loosest) { Vector3 back = off * (Loosest / far) - off; head += back; left += back; right += back; }
+            }
             Prey q = p.prey; q.head = head; q.fwd = fwd; q.vel = vel; q.voice = voice; q.torch = torch; q.zone = Nav.ZoneAt(head); q.free = p.status == PlayerState.Alive && !p.ghost;
             p.hands[0] = left; p.hands[1] = right;
             if (voice > 0.12f && q.free) MakeNoise(head, 0.18f + voice * 0.55f, pid, NoiseKind.Voice);
@@ -504,7 +512,7 @@ namespace BeyondApe.Core
             Monster m = p.heldBy ?? p.thrower; if (p.tornAt == 0) Tear(p); p.strikes++; Vector3 at = p.restAt; float yaw = p.restYaw; Entity e = null; lastCaught = Time;
             if (p.heldBy is Beast mine && !mine.me.stray) mine.Loose(); else p.heldBy?.Feed(at); if (m is Beast b) { b.me.kills++; if (Time - b.me.killedAt < 7) Praise(b.me, Feat.Double, 0, at, 25); b.me.killedAt = Time; }
             int same = 0; Entity oldest = null; foreach (Entity q in entities) if (q.kind == EntityKind.Remains) { if (q.state < 2) same++; if (q.state == 1 && oldest == null) oldest = q; }
-            if (same >= 10 && oldest != null) { Changed(oldest, 2); Gather(oldest.id); } // a troop that keeps dying must not fill the map with warnings
+            if (same >= (Sandbox ? 10 : 30) && oldest != null) { Changed(oldest, 2); Gather(oldest.id); } // a troop that keeps dying must not fill the map with warnings
             Entity spare = null; foreach (Entity q in entities) if (q.kind == EntityKind.Remains && q.state == 2 && !Claimed(q)) spare = q; // nor may a long round fill the list
             e = Put(EntityKind.Remains, new Marker { kind = "remains", pos = at, yaw = yaw, size = Vector3.one }, 0, p.pid * 10000 + p.fur, spare); e.index = (int)p.end; e.turn = Angle.Wrap((m is Beast h ? Mathf.Atan2(h.me.prey.fwd.x, h.me.prey.fwd.z) : yaw) + (Rand.Next() - 0.5f) * 1.1f); if (p.end == Takedown.Cut && p.swing.x * p.swing.x + p.swing.z * p.swing.z > 0.5f) e.turn = Mathf.Atan2(p.swing.x, p.swing.z); p.remains = e; if (spare != null) host.EntityChanged(e); else host.EntityAdded(e); Scatter(p, m, e); p.gripL = p.gripR = Grip.None; p.heldBy = null; p.thrower = null; p.toss = null;
             bool turns = mode == GameMode.Infection, ends = !turns && p.strikes >= LivesHere; p.status = ends ? PlayerState.Lost : PlayerState.Dead; float wait = ends || Sandbox && p.stray ? 0 : turns ? 3.4f : Sandbox ? 3 : Active() <= 1 ? 7 : 24; p.backAt = wait > 0 ? Time + wait : 0;
@@ -657,11 +665,11 @@ namespace BeyondApe.Core
             Prey p = free[Rand.Range(free.Count)]; int z = p.zone; bool alone = true; Prey other = null;
             foreach (Prey q in free) if (q != p) { if ((q.head - p.head).magnitude < 7) alone = false; other = q; }
             Vector3 flat = p.fwd; flat.y = 0; Vector3 behind = p.head - flat.normalized * 2.2f; bool lit = z != 0 && Lit(z) > 0.5f, story = !Hunt; int which = (int)map;
-            Vector3? far = FarAhead(p); Marker? door = Around("knock", p.head, 15), tv = Around("tv", p.head, 11), sits = Around("dummy", p.head, 12);
+            Vector3? far = FarAhead(p); Marker? door = Around("knock", p.head, 15), tv = Around("tv", p.head, 11);
 
             // Small things first; the worse it gets, the more often it is one of the bad ones.
             scares.Clear(); odds.Clear(); Maybe(Fx.Flicker, lit ? 1.1f : 0); Maybe(Fx.Blackout, lit ? 0.5f + 0.4f * bad : 0); Maybe(Fx.Whisper, alone ? 0.7f : 0); Maybe(Fx.Phantom, alone && story && far.HasValue ? 0.7f : 0); Maybe(Fx.Knock, 0.8f); Maybe(Fx.Phone, 0.55f); Maybe(Fx.Tannoy, 0.35f);
-            Maybe(Fx.Pound, door.HasValue ? 1.2f : 0); Maybe(Fx.Faces, tv.HasValue ? 0.9f + bad : 0); Maybe(Fx.Stare, sits.HasValue ? 0.9f : 0); Maybe(Fx.Breath, alone ? 0.6f + 0.5f * bad : 0); Maybe(Fx.Prints, alone ? 0.5f + 0.5f * bad : 0); Maybe(Fx.Cross, story && far.HasValue && Crossing.Plan(Nav, p.head, far.Value, Rand, route, out _) ? 1.1f + 0.6f * bad : 0);
+            Maybe(Fx.Pound, door.HasValue ? 1.2f : 0); Maybe(Fx.Faces, tv.HasValue ? 0.9f + bad : 0); Maybe(Fx.Breath, alone ? 0.6f + 0.5f * bad : 0); Maybe(Fx.Prints, alone ? 0.5f + 0.5f * bad : 0); Maybe(Fx.Cross, story && far.HasValue && Crossing.Plan(Nav, p.head, far.Value, Rand, route, out _) ? 1.1f + 0.6f * bad : 0);
             Maybe(Fx.Mimic, alone && other != null ? 0.8f + 0.4f * bad : 0); Maybe(Fx.Gloom, bad > 0.12f ? 0.4f + 0.9f * bad : 0); Maybe(Fx.Approach, alone && story && far.HasValue && bad > 0.2f && Time > nextJump ? 1 + 2 * bad : 0);
             float sum = 0; foreach (float o in odds) sum += o; float r = Rand.Next() * sum; Fx pick = scares[0]; for (int i = 0; i < scares.Count; i++) { pick = scares[i]; if ((r -= odds[i]) <= 0) break; } lastScare = pick;
             Vector3 side = Nav.Spot(Rand, p.head, 6, 16) ?? behind;
@@ -676,7 +684,6 @@ namespace BeyondApe.Core
                 case Fx.Tannoy: host.Cue(Fx.Tannoy, side, Rand.Range(4)); break;
                 case Fx.Pound: host.Cue(Fx.Pound, door.Value.pos, 3 + Rand.Range(3), z); break;
                 case Fx.Faces: host.Cue(Fx.Faces, tv.Value.pos, 0, z); break;
-                case Fx.Stare: host.Cue(Fx.Stare, sits.Value.pos, 0, z, p.pid, p.pid); break;
                 case Fx.Breath: host.Cue(Fx.Breath, behind, 0, 0, p.pid, p.pid); break;
                 case Fx.Prints: host.Cue(Fx.Prints, Nav.Spot(Rand, p.head, 5, 10, q => Nav.Sees(p.head, q + Vector3.up * 0.5f), 120) ?? side, 0, 0, p.pid, p.pid); break;
                 case Fx.Cross: host.Cue(Fx.Cross, far.Value, which, z, p.pid, alone ? p.pid : 0); nextScare += 5; break;
@@ -697,7 +704,7 @@ namespace BeyondApe.Core
             bool Hid(Vector3 at) { foreach (Prey q in prey) if (q.free && (Angle.Flat(at, q.head) < 13 || Nav.Sees(q.head, at + Vector3.up * 1.5f) || Nav.Sees(q.head, at + Vector3.up * 0.5f))) return false; return true; }
             foreach (Monster m in monsters) { if (m.gone || m.Busy || m is Beast || m.state != MonsterState.Roam && m.state != MonsterState.Search && m.state != MonsterState.Idle || !Hid(m.pos)) continue; if (Nav.Spot(Rand, p.head, 15, 25, Hid, 160) is Vector3 to && Nav.PathLength(to, p.head) < 60) { m.Slip(to, p.head); quiet = Time; return; } }
         }
-        private Vector3? FarAhead(Prey p) => Nav.Spot(Rand, p.head, 9, 18, q => { Vector3 v = q + Vector3.up * 1.8f - p.head; return Vector3.Dot(v.normalized, p.fwd) > 0.75f && Nav.Sees(p.head, q + Vector3.up * 1.8f); }, 60);
+        private Vector3? FarAhead(Prey p) => Nav.Spot(Rand, p.head, 7, 18, q => { Vector3 v = q + Vector3.up * 1.8f - p.head; return Vector3.Dot(v.normalized, p.fwd) > 0.6f && Nav.Sees(p.head, q + Vector3.up * 1.8f); }, 160);
 
         private bool AllDead() { int n = 0; foreach (GamePlayer p in players.Values) if (p.status <= PlayerState.Dead && !p.beast) { if (p.status != PlayerState.Dead) return false; n++; } return n > 0; }
         private void Verdict()

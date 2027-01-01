@@ -107,7 +107,7 @@ namespace BeyondApe
             }
             if (who) Seize(who, l, r);
         }
-        private void Seize(NetPlayer who, Grip l, Grip r) { seizeAt = Time.time; victim = who; gripL = l; gripR = r; GameDirector.Instance.SeizeRpc((byte)who.Seat, l, r); for (int i = 0; i < 2; i++) if (Mine(i)) { squeeze[i] = -9; rig.Buzz(i, 1, 0.1f); } }
+        private void Seize(NetPlayer who, Grip l, Grip r) { seizeAt = Time.time; victim = who; gripL = l; gripR = r; GameDirector.Instance.SeizeRpc((byte)who.Seat, l, r); if (NetPlayer.Mine) Killing.Hope(who.Seat, NetPlayer.Mine.Seat, l, r); for (int i = 0; i < 2; i++) if (Mine(i)) { squeeze[i] = -9; rig.Buzz(i, 1, 0.1f); } }
         private NetPlayer victim; private Grip gripL, gripR;
         /// <summary>One hand has somebody. The other can take hold as well, with a squeeze of its own, and where it does changes how it can end.</summary>
         private void Second()

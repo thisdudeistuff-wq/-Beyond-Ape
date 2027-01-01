@@ -78,7 +78,13 @@ namespace BeyondApe
         public void Open(string code, bool open, HuntPlan? hunt = null)
         {
             var i = new RoomInfo { code = new FixedString32Bytes(code), open = open, count = -1, leader = NetworkManager.ServerClientId };
-            if (hunt.HasValue) { i.mode = hunt.Value.mode; i.map = Catalog.Fits(i.mode, hunt.Value.map) ? hunt.Value.map : i.Hall ? MapId.Party : i.mode == GameMode.Sandbox ? MapId.Sandbox : i.Party ? Catalog.ArenaOf(i.mode) : MapId.Sanctuary; i.difficulty = hunt.Value.difficulty; if (!i.Hall) { i.phase = Phase.Gather; i.count = i.mode == GameMode.Sandbox ? (sbyte)1 : i.Party ? (sbyte)PartyFor : (sbyte)GatherFor; } } info.Value = i;
+            if (hunt.HasValue) i = Planned(i, hunt.Value); info.Value = i;
+        }
+        /// <summary>The lobby as it is once everybody is on the way to something. A lobby to stand around in waits for a vote, and everything else waits a moment for people to arrive.</summary>
+        private static RoomInfo Planned(RoomInfo i, HuntPlan h)
+        {
+            i.mode = h.mode; bool rest = Catalog.Resting(i.mode); i.map = Catalog.Fits(i.mode, h.map) ? h.map : i.Hall ? MapId.Party : i.mode == GameMode.Sandbox ? MapId.Sandbox : i.Party ? Catalog.ArenaOf(i.mode) : rest ? MapId.Yellow : MapId.Sanctuary; i.difficulty = h.difficulty;
+            i.phase = rest ? Phase.Lobby : Phase.Gather; i.count = rest ? (sbyte)-1 : i.mode == GameMode.Sandbox ? (sbyte)1 : i.Party ? (sbyte)PartyFor : (sbyte)GatherFor; return i;
         }
         /// <summary>How long a hunt waits for others to join before it begins, and how long everybody gets to look around before a party game does.</summary>
         public const int GatherFor = 25, PartyFor = 10;
@@ -145,7 +151,7 @@ namespace BeyondApe
         /// <summary>Host only: where somebody is now. Nobody is watched in the lobby or the sandbox, where flying is allowed.</summary>
         public void Watch(NetPlayer p, Vector3 head)
         {
-            ulong c = p.OwnerClientId; float now = Time.time; if (info.Value.phase != Phase.Game || info.Value.mode == GameMode.Sandbox || p.Row.status != Status.Alive || Killing.Limp(p.Seat, out _) || Killing.Flying(p.Seat)) { guard.Forgive(c, now); return; }
+            ulong c = p.OwnerClientId; float now = Time.time; if (info.Value.phase != Phase.Game || info.Value.mode == GameMode.Sandbox || p.Row.status != Status.Alive || Killing.Bound(p.Seat)) { guard.Forgive(c, now); return; }
             float push = p.Row.beast ? Catalog.Beasts[(int)p.Row.kind].push * (1 + (p.Size - 1) * 0.42f) : 1; if (!guard.Moved(c, head, 6.8f * push, now)) return; Debug.LogWarning($"{p.Row.name} moved faster than anybody can, again and again."); SayRpc(new FixedString128Bytes($"{p.Row.name} was removed for cheating"), (byte)Tone.Bad, RpcTarget.ClientsAndHost); Session.Instance.Ban(p.Row.id.ToString()); NetworkManager.DisconnectClient(c, "You moved in a way no ape can.");
         }
         /// <summary>A real player is coming in: one of the strays makes room for them.</summary>
@@ -243,13 +249,27 @@ namespace BeyondApe
         /// <summary>The leader of a party is moving to another lobby: everyone in the party goes too.</summary>
         [Rpc(SendTo.NotMe)]
         public void FollowRpc(FixedString32Bytes party, FixedString32Bytes code) { if (Party.Code.Length > 0 && Party.Code == party.ToString() && !Party.Leading) Party.Follow(code.ToString()); }
-        /// <summary>Someone here is starting a hunt in a lobby of its own. Everyone left behind can follow them; if this lobby closes behind its host, everyone comes along.</summary>
-        [Rpc(SendTo.NotMe)]
-        public void HuntRpc(FixedString32Bytes code, GameMode mode, MapId map, FixedString64Bytes who, bool closing, RpcParams q = default)
+        /// <summary>
+        /// The whole lobby goes somewhere together: to the Party Room, the sandbox, a hunt, or home. It stays the same lobby with the same code and the same people, so nobody is left behind and nobody ends up with strangers.
+        /// In a lobby that is open to everybody only its leader decides that. Anybody else there goes on their own.
+        /// </summary>
+        [Rpc(SendTo.Server)]
+        public void TakeRpc(GameMode mode, MapId map, byte level, bool beast, RpcParams q = default)
         {
-            closing &= q.Receive.SenderClientId == NetworkManager.ServerClientId; bool sand = mode == GameMode.Sandbox, hall = mode == GameMode.PartyRoom; if (mode == GameMode.Expedition) { if (closing) Party.Follow(code.ToString(), $"{who} is going back to the Canopy. Everyone comes along", mode); return; } Hunt = (code.ToString(), mode, map, who.ToString(), Time.realtimeSinceStartup + (sand || hall ? 1200 : GatherFor + 8));
-            if (hall) { if (closing) Party.Follow(code.ToString(), $"{who} is going to the Party Games. Everyone comes along", mode); else { App.Say($"{who} went to the Party Games. Follow them at the machine.", Tone.Good); Changed?.Invoke(); } return; } if (sand) { if (closing) Party.Follow(code.ToString(), $"{who} is going to the sandbox. Everyone comes along"); else { App.Say($"{who} went to the sandbox. Follow them at the red button.", Tone.Good); Changed?.Invoke(); } return; }
-            if (closing) Party.Follow(code.ToString(), $"{who} is hunting. Everyone comes along"); else { App.Say($"{who} is the monster now. Join the hunt at the Den.", Tone.Bad); Changed?.Invoke(); }
+            ulong c = q.Receive.SenderClientId; if (destination != null || opening != null || !Find(c, out PlayerRow w) || !Takes(c) || mode > GameMode.PartyRoom || level >= Catalog.Difficulty.Length) return;
+            if (info.Value.phase is not (Phase.Lobby or Phase.Vote)) { SayRpc(new FixedString128Bytes("Everyone is about to leave already."), (byte)Tone.Bad, RpcTarget.Single(c, RpcTargetUse.Temp)); return; }
+            if (Commons.Instance) Commons.Instance.Clear(); strikes.Clear(); Wipe(Catalog.Resting(mode) ? Status.Lobby : Status.Alive); for (int i = 0; i < rows.Count; i++) { PlayerRow r = rows[i]; r.wants = beast && r.client == c; if (!r.Equals(rows[i])) rows[i] = r; }
+            RoomInfo to = Planned(info.Value, new HuntPlan { mode = mode, map = map, difficulty = level }); countAt = Time.time; Room(_ => to); string where = mode == GameMode.Expedition ? "the Canopy" : mode == GameMode.PartyRoom ? "the Party Games" : mode == GameMode.Sandbox ? "the sandbox" : $"{Catalog.Modes[(int)mode].title} in {Catalog.Place(to.map).title}";
+            if (rows.Count > 1) Announce($"{w.name} takes everyone to {where}.", Tone.Good); Depart(Catalog.Resting(mode) ? Catalog.HomeScene(mode) : Catalog.Place(to.map).scene);
+        }
+        /// <summary>Does everybody come along when this player goes somewhere?</summary>
+        public bool Takes(ulong client) => !info.Value.open || client == info.Value.leader || client == NetworkManager.ServerClientId;
+        /// <summary>Someone here went somewhere else on their own. Everyone they left behind can follow them.</summary>
+        [Rpc(SendTo.NotMe)]
+        public void HuntRpc(FixedString32Bytes code, GameMode mode, MapId map, FixedString64Bytes who)
+        {
+            bool sand = mode == GameMode.Sandbox, hall = mode == GameMode.PartyRoom; Hunt = (code.ToString(), mode, map, who.ToString(), Time.realtimeSinceStartup + (sand || hall ? 1200 : GatherFor + 8));
+            App.Say(hall ? $"{who} went to the Party Games. Follow them at the machine." : sand ? $"{who} went to the sandbox. Follow them at the red button." : $"{who} is the monster now. Join the hunt at the Den.", hall || sand ? Tone.Good : Tone.Bad); Changed?.Invoke();
         }
         /// <summary>The last hunt somebody left this lobby for, while it can still be joined before it begins.</summary>
         public (string code, GameMode mode, MapId map, string who, float until)? Hunt { get; private set; }
@@ -391,12 +411,12 @@ namespace BeyondApe
         public static void Invite(PlayerRow who) { Create(); RoomState.Instance.InviteRpc(who.client, new FixedString32Bytes(Code)); App.Say($"Invited {who.name}", Tone.Good); }
         /// <summary>Tell the party where its leader is going, just before leaving.</summary>
         public static void Lead(string code) { if (In && Leading && RoomState.Instance && RoomState.Instance.IsSpawned) RoomState.Instance.FollowRpc(new FixedString32Bytes(Code), new FixedString32Bytes(code)); }
-        /// <summary>On the way to wherever the leader or the host said.</summary>
+        /// <summary>On the way to wherever the leader said.</summary>
         public static bool Following => Time.realtimeSinceStartup < followAt;
         /// <summary>Give the leader a moment to open the new lobby, then join it.</summary>
-        public static async void Follow(string code, string why = null, GameMode? kind = null)
+        public static async void Follow(string code)
         {
-            if (Time.realtimeSinceStartup < followAt) return; followAt = Time.realtimeSinceStartup + 6; App.Say(why ?? "Following your party", Tone.Dim); Session.WantsBeast = false; await System.Threading.Tasks.Task.Delay(4500); if (Session.Instance && Session.Instance.Code != code) Session.Instance.Join(code, true, kind);
+            if (Time.realtimeSinceStartup < followAt) return; followAt = Time.realtimeSinceStartup + 6; App.Say("Following your party", Tone.Dim); Session.WantsBeast = false; await System.Threading.Tasks.Task.Delay(4500); if (Session.Instance && Session.Instance.Code != code) Session.Instance.Join(code, true);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { Code = ""; Leading = false; Changed = null; followAt = 0; }
     }

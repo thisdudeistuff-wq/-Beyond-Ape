@@ -31,7 +31,7 @@ namespace BeyondApe
             PlayerRig p = PlayerRig.Instance; if (!p) return; int i = right ? 1 : 0; HandControls c = p.controls[i]; bool on = p.InHeadset && p.Placed && !p.held && c.tracked;
             bool near = finger.isActiveAndEnabled && finger.TryGetUIModel(out TrackedDeviceModel m) && m.currentRaycast.isValid; // a fingertip on a screen wins over the beam
             bool point = on && !near && !p.carrying[i] && !c.Holding && !p.Solver.hands[i].touching;
-            if (finger.gameObject.activeSelf != on) finger.gameObject.SetActive(on); if (ray.gameObject.activeSelf != point) ray.gameObject.SetActive(point); if (on) finger.transform.SetPositionAndRotation(p.tips[i], p.handRots[i]);
+            if (finger.gameObject.activeSelf != on) finger.gameObject.SetActive(on); if (ray.gameObject.activeSelf != point) ray.gameObject.SetActive(point); if (on) finger.transform.SetPositionAndRotation(p.points[i], p.handRots[i]);
             bool show = false; pressed = c.trigger > (pressed ? 0.35f : 0.6f) && point; ray.uiPressInput.QueueManualState(pressed, c.trigger);
             if (point)
             {

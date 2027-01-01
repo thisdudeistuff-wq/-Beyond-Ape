@@ -11,8 +11,8 @@ namespace BeyondApe
     [Serializable] public sealed class BeastCard { public UiButton card; public Image picture; public TMP_Text title, line, strong, weak, needs; public TMP_Text[] moves = new TMP_Text[3], does = new TMP_Text[3]; public GameObject locked; [Tooltip("Hidden while it is locked.")] public CanvasGroup facts; }
 
     /// <summary>
-    /// Be the Monster, in the Den: choose how to hunt, which of the two monsters to be, and where, and go. A hunt gets a lobby of its own, so nobody here is dragged along,
-    /// and anybody here can follow.
+    /// Be the Monster, in the Den: choose how to hunt, which of the two monsters to be, and where, and go. The whole lobby comes along and keeps its code.
+    /// A guest in a lobby that is open to everybody goes alone, and anybody there can follow.
     /// </summary>
     public sealed class HuntScreen : Panel
     {
@@ -57,7 +57,7 @@ namespace BeyondApe
                 for (int i = 0; i < beasts.Length; i++) { bool ok = Catalog.Unlocked((BeastKind)i, Profile.Level); BeastCard c = beasts[i]; c.locked.SetActive(!ok); c.facts.alpha = ok ? 1 : 0.55f; c.picture.color = ok ? Color.white : new Color(0.27f, 0.24f, 0.24f, 1); c.card.Chosen = ok && Profile.Monster == (BeastKind)i; }
                 float far = Profile.Progress(out int left); Put(level, "Level " + Profile.Level); xp.anchorMax = new Vector2(Mathf.Max(0.02f, far), 1); Put(next, $"{left} XP to level {Profile.Level + 1}. {Profile.NextBeast()}.");
             }
-            if (mode > 0 && picked) { Put(chosen, $"{Catalog.Modes[mode].title}, {me.The}"); chosenPicture.sprite = faces[(int)Profile.Monster]; Put(chosenLine, Catalog.Modes[mode].line); for (int i = 0; i < maps.Length; i++) maps[i].Chosen = i == map; for (int i = 0; i < levels.Length; i++) levels[i].Chosen = i == scary; hunt.Usable = map >= 0; hunt.Text = map >= 0 ? "Become the " + me.name : "Choose a map"; Put(note, "You get a lobby of your own. Friends here can follow, and strays fill the empty places."); }
+            if (mode > 0 && picked) { Put(chosen, $"{Catalog.Modes[mode].title}, {me.The}"); chosenPicture.sprite = faces[(int)Profile.Monster]; Put(chosenLine, Catalog.Modes[mode].line); for (int i = 0; i < maps.Length; i++) maps[i].Chosen = i == map; for (int i = 0; i < levels.Length; i++) levels[i].Chosen = i == scary; hunt.Usable = map >= 0; hunt.Text = map >= 0 ? "Become the " + me.name : "Choose a map"; Put(note, s.Together ? "Everyone in this lobby comes along, and your code stays the same. Strays fill the empty places." : "You get a lobby of your own. The others here can follow, and strays fill the empty places."); }
             code = ""; string what = ""; if (r.Hunt.HasValue && Catalog.Hunting(r.Hunt.Value.mode) && Time.realtimeSinceStartup < r.Hunt.Value.until) { var h = r.Hunt.Value; code = h.code; what = $"{h.who} is hunting: {Catalog.Modes[(int)h.mode].title}, {Catalog.Place(h.map).title}"; } else foreach (OpenLobby l in s.Lobbies) if (Catalog.Hunting(l.mode) && !l.busy && l.count < Catalog.MaxPlayers) { code = l.code; what = $"A hunt is waiting: {Catalog.Modes[(int)l.mode].title}, {Catalog.Place(l.map).title}"; break; }
             other.SetActive(code.Length > 0 && !busy && (mode == 0 || picked)); Put(otherText, what);
         }

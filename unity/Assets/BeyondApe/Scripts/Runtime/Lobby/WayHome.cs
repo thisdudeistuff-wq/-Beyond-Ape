@@ -15,7 +15,7 @@ namespace BeyondApe
         protected override void Draw()
         {
             Session s = Session.Instance; if (!s || !Room) return; if (asking && Time.time - askedAt > 15) asking = false; leave.gameObject.SetActive(!asking); yes.gameObject.SetActive(asking); no.gameObject.SetActive(asking); leave.Usable = yes.Usable = !s.Busy;
-            Put(title, asking ? "Leave the Party Room?" : "Back to the Canopy"); Put(note, s.Busy ? "On the way" : s.Guests ? "Everyone in this lobby comes along." : Room.Count > 1 ? "Only you leave. The others stay here." : "The horror maps, the shop and the mine are there.");
+            Put(title, asking ? "Leave the Party Room?" : "Back to the Canopy"); Put(note, s.Busy ? "On the way" : Room.Count > 1 && Room.IsServer ? "Everyone in this lobby comes along." : Room.Count > 1 ? "Only you leave. The others stay here." : "The horror maps, the shop and the mine are there.");
         }
     }
 }

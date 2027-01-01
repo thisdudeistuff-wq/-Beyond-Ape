@@ -210,7 +210,6 @@ def make():
     # --- dread ------------------------------------------------------------------------------------------------
     up_ = lambda q: q['M'][1, 1] / max(np.linalg.norm(q['M'][:, 1]), 1e-6) > .98
     seats = [q for q in L.props if q['name'] == 'SchoolChair_01' and up_(q) and L.zone_at(q['pos'][0], q['pos'][2]) == WT and q['pos'][1] < .1]; hr.shuffle(seats)
-    for q in seats[:9]: dummy(L, q['pos'] + A(0, .46, 0), math.atan2(q['M'][0, 2], q['M'][2, 2]), 1)
     # The tower in the middle of the Pillar Hall, and the ones who watch it
     for k, (dx, dy, dz, a, on) in enumerate(((-.62, 0, .02, .10, 1), (.04, 0, 0, -.06, 1), (.70, 0, .05, -.16, 0), (-.45, .47, .02, .16, 1), (.33, .47, -.02, -.08, 1), (-.02, .94, 0, .05, 1))):
         q = lay(L, 'Television_01', 32.3 + dx, 31.6 + dz, roty(a), dy)
@@ -218,13 +217,12 @@ def make():
     for a in range(9): q = a * .7; cable(L, (32.3 + math.cos(q) * .5, .02, 31.2 + math.sin(q) * .3), (32.3 + math.cos(q) * hr.uniform(1.4, 2.6), .012, 31.2 + math.sin(q) * hr.uniform(1.2, 2.2)), 0, .012)
     for k in range(7):
         a = -1.15 + k * .385; p = A(32.3 + math.sin(a) * 3.0, 0, 31.6 + math.cos(a) * 3.0); q = lay(L, 'SchoolChair_01', p[0], p[2], roty(a + math.pi + hr.normal(0, .05)))
-        if k in (0, 2, 3, 5): dummy(L, q['pos'] + A(0, .46, 0), a + math.pi, 1)
     # The Well: every chair that is missing downstairs
     for k in range(17):
         a = k * 2.4; d = 1.0 + 2.6 * math.sqrt((k + .5) / 17); x, z = 54 + math.cos(a) * d, 32 + math.sin(a) * d; y = 3.1 + (k * .61 % 1) * 4.4
         if abs(x - 54) < .5 and abs(z - 33.5) < .7: continue
         q = lay(L, 'SchoolChair_01', x, z, roty(hr.uniform(0, 6)) @ rotx(hr.uniform(-.5, .5)) @ rotz(hr.uniform(-.5, .5)), y); t = verts(q)[:, 1].max(); L.tube([(x, t - .10, z), (x, 9.0, z)], .008, 'rope', None, seg=5, density=.4)
-    wrapped(L, 52.2, 9.0, 34.4, 3.4, hr); dummy(L, (54.0, 0, 35.9), math.pi, 0)
+    wrapped(L, 52.2, 9.0, 34.4, 3.4, hr)
     # doors that stay shut, and a wall of furniture holding one of them
     F = Walls(L, ('wallpaper', 'wallpaper_b', 'plaster_warm', 'plaster_worn'), 232, 2.2)
     busy = [q['pos'] for q in L.props if q['pos'][1] < 1.6] + [A(*m['pos']) for k, l in L.markers.items() for m in l]; clear = lambda c, n, d=1.0: all(np.linalg.norm((c + n * .5 - b)[[0, 2]]) > d for b in busy)
@@ -247,10 +245,9 @@ def make():
     for x, z in ((47, 5.5), (53, 9), (58, 13), (50, 17), (59, 19), (47, 13), (55, 3.4), (32, 34.4), (26, 50.2), (57, 48.5)): papers(L, x, z, int(hr.integers(7, 14)), 1.5, hr)
     candles(L, [(9.0 + math.cos(a) * d, 0, 9.4 + math.sin(a) * d) for a, d in ((.2, 1.0), (1.1, 1.1), (1.9, .95), (2.8, 1.12), (3.7, 1.0), (4.6, 1.1), (5.5, 1.02))], hr, DK, pw=15); candles(L, [(3.0, 0, 4.9), (3.2, 0, 5.15), (2.8, 0, 5.3)], hr, DK, pw=7)
     wrapped(L, 9.0, 2.8, 36.6, .35, hr, .95); wrapped(L, 5.4, 2.7, 29.6, .30, hr, .95); wrapped(L, 41.0, 3.4, 24.6, .8, hr)
-    dummy(L, (3.2, .42, 3.4), .8, 1); dummy(L, (31, .42, 7.6), math.pi, 1); corner = Walls(L, ('wallpaper', 'wallpaper_b'), 233, 1.4)
+    corner = Walls(L, ('wallpaper', 'wallpaper_b'), 233, 1.4)
     for _ in range(40):
         r = corner.pick(.6, 1.2, .6, (MZ,), 9)
-        if r and clear(r[0], r[2], .9) and sum(m['look'] == 2 for m in L.markers['dummy']) < 5: dummy(L, r[0] * A(1, 0, 1) + r[2] * .38, math.atan2(-r[2][0], -r[2][2]), 0, 2); busy.append(r[0])      # nose to the wall, like something that has been told off
     W3 = Walls(L, ('wallpaper', 'wallpaper_b', 'plaster_warm', 'plaster_worn'), 234); streaks(L, W3, 110, (MZ, PI, TH, WT, FL, DK, HI), ('drip0', 'drip1'), (.42, .34, .20)); streaks(L, W3, 30, (OF, EX), ('drip0', 'rust0'))
     for _ in range(96): W3.decal(str(W3.rng.choice(['peel0', 'peel1'])), *(2 * [W3.rng.uniform(.8, 1.75)]), None, (MZ, PI, TH, WT, FL, DK), alpha=.97)
     for _ in range(64): W3.decal(str(W3.rng.choice(['mold0', 'mold1'])), *(2 * [W3.rng.uniform(.9, 1.75)]), alpha=.95, tint=(.75, .68, .55))

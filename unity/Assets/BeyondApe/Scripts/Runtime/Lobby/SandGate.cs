@@ -34,7 +34,7 @@ namespace BeyondApe
         {
             Session s = Session.Instance; RoomState r = Room; if (!s || !r) return; if (!s.Busy && Time.time > look) { look = Time.time + 16; s.Look(); }
             code = ""; if (r.Hunt.HasValue && r.Hunt.Value.mode == GameMode.Sandbox && Time.realtimeSinceStartup < r.Hunt.Value.until) { code = r.Hunt.Value.code; whose = r.Hunt.Value.who; } else foreach (OpenLobby l in s.Lobbies) if (l.mode == GameMode.Sandbox && l.count < Catalog.MaxPlayers) { code = l.code; whose = ""; break; }
-            bool others = r.NetworkManager.IsServer && NetPlayer.All.Exists(p => !p.Local && !p.IsStray); enter.Usable = !s.Busy; enter.Text = s.Busy ? "On the way" : going ? $"Leaving in {Mathf.Max(1, Mathf.CeilToInt(at - Time.time))}. Press to stay" : "Open the sandbox"; Put(line, "Bring in apes and monsters. Be any monster. Throw things. Nothing in there counts."); Put(note, others ? "Everyone in this lobby comes along." : "You go first. Anyone here can follow."); join.gameObject.SetActive(code.Length > 0 && !s.Busy && !going); join.Text = whose.Length > 0 ? $"Join {whose}" : "Join an open one";
+            bool others = s.Together && r.Count > 1; enter.Usable = !s.Busy; enter.Text = s.Busy ? "On the way" : going ? $"Leaving in {Mathf.Max(1, Mathf.CeilToInt(at - Time.time))}. Press to stay" : "Open the sandbox"; Put(line, "Bring in apes and monsters. Be any monster. Throw things. Nothing in there counts."); Put(note, others ? "Everyone in this lobby comes along." : s.Together ? "Friends can join you there with the same code." : "You go first. Anyone here can follow."); join.gameObject.SetActive(code.Length > 0 && !s.Busy && !going); join.Text = whose.Length > 0 ? $"Join {whose}" : "Join an open one";
         }
     }
 }

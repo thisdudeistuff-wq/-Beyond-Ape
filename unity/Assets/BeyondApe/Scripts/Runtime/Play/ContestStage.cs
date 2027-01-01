@@ -102,9 +102,24 @@ namespace BeyondApe
             lava.position = new Vector3(Arena.Middle.x, y, Arena.Middle.z); float k = Mathf.Clamp01((y + 0.25f) / 0.5f); heat.transform.position = new Vector3(Arena.Middle.x, y + 1.6f, Arena.Middle.z); heat.intensity = heatFull * k * (0.88f + 0.12f * Mathf.PerlinNoise(Time.time * 3, 0)); boil ??= Sound.Loop("lava_boil", Arena.Middle, 0, 8, 60, 0.4f); boil.gain = k; boil.pos = new Vector3(P.Head.x, y, P.Head.z);
             if (Effects.Instance && Time.time > seenLava) { seenLava = Time.time + 0.11f; Vector3 p = Arena.Middle + Quaternion.Euler(0, Random.value * 360, 0) * Vector3.forward * Random.Range(1f, 11.5f) + Vector3.up * (y + 0.05f); Effects.Instance.Sparks(p, 1); }
         }
+        private float passAt; private readonly Vector3[] swept = new Vector3[2];
+        /// <summary>
+        /// I have it. Anybody it meets gets it: the potato, or either of my hands, on any part of them, where I see them. Hands are followed between two frames, so that a quick slap counts.
+        /// On a flat screen a click does it to whoever is right in front.
+        /// </summary>
+        private void Touch(ContestNet n)
+        {
+            float now = Time.time; bool fresh = passAt == 0; if (fresh) passAt = now; NetPlayer who = null; float best = 0.09f; bool desk = !P.InHeadset, click = desk && P.controls[1].triggerDown; foreach (NetPlayer p in NetPlayer.All)
+            {
+                if (p.Local || !p.Seen || p.Row.status != Status.Alive || n.Chances(p.Seat) == 0) continue; Vector3 to = p.Shown.head + Vector3.down * 0.25f - P.Head; if (to.sqrMagnitude > 6.3f) continue;
+                for (int i = 0; i < 2; i++) { Vector3 h = P.hands[i], from = fresh || (h - swept[i]).sqrMagnitude > 1 ? h : swept[i]; Killing.Meets(p.ape, from, h, out float d, out _); if (i == 1) { Killing.Meets(p.ape, h + Vector3.up * 0.06f, h + Vector3.up * 0.24f, out float e, out _); d = Mathf.Min(d, e - 0.09f); } if (d < best) { best = d; who = p; } }
+                if (click && Vector3.Dot(to.normalized, P.Forward) > 0.82f && to.magnitude < 2.3f) { who = p; best = -1; }
+            }
+            for (int i = 0; i < 2; i++) swept[i] = P.hands[i]; if (!who || now < passAt) return; passAt = now + 0.15f; GameDirector.Instance.PassRpc((byte)who.Seat); P.Buzz(1, 0.7f, 0.04f);
+        }
         private void Potato(ContestNet n)
         {
-            bool live = n.act == Act.Potato && n.seat > 0; if (bomb.gameObject.activeSelf != live) { bomb.gameObject.SetActive(live); fuse.enabled = live; tick = 0; if (!live) { hiss?.Stop(0.05f); hiss = null; holder = 0; } } if (!live) return;
+            bool live = n.act == Act.Potato && n.seat > 0; if (bomb.gameObject.activeSelf != live) { bomb.gameObject.SetActive(live); fuse.enabled = live; tick = 0; if (!live) { hiss?.Stop(0.05f); hiss = null; holder = 0; } } if (!live) return; if (Me(n.seat)) Touch(n); else passAt = 0;
             NetPlayer q = NetPlayer.BySeat(n.seat); Vector3 at = Me(n.seat) ? P.hands[1] : q && q.HasShown ? q.Shown.right : bombPos; at += Vector3.up * 0.17f; if (holder != n.seat) { bombAt = holder == 0 ? 1 : 0; holder = n.seat; } bombAt = Mathf.MoveTowards(bombAt, 1, Time.deltaTime * 5); bombPos = bombAt >= 1 ? at : Vector3.Lerp(bombPos, at, bombAt * bombAt);
             float gone = Mathf.Clamp01(n.Into / Mathf.Max(1, n.lasts)), beat = Mathf.Lerp(0.72f, 0.11f, gone * gone); bomb.position = bombPos; if ((tick -= Time.deltaTime) <= 0) { tick = beat; Sound.Play("tick", bombPos, 1, 0.9f + 0.35f * gone, 2.5f, 34); if (Me(n.seat)) P.Buzz(0.25f + 0.5f * gone, 0.03f); }
             float swell = Mathf.Clamp01(tick / beat); bomb.localScale = Vector3.one * (1 + 0.16f * swell * (0.4f + gone)); bomb.rotation = Quaternion.Euler(8 * Mathf.Sin(Time.time * 3), Time.time * 40, 10 * Mathf.Cos(Time.time * 2.3f)); spark.localScale = Vector3.one * (0.7f + 0.6f * Random.value); fuse.intensity = fuseFull * (0.6f + 0.6f * Random.value); hiss ??= Sound.Loop("fuse_burn", bombPos, 0.5f, 1.2f, 14); hiss.pos = bombPos;

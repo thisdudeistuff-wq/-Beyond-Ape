@@ -71,7 +71,7 @@ namespace BeyondApe.Core
         public int Needs { get; private set; }
         private int found; private bool loose, called;
         /// <summary>Deaths until somebody stays dead in this kind of round.</summary>
-        public int LivesHere => mode == GameMode.Expedition ? Lives : mode == GameMode.TwoPlayers ? 2 : Sandbox ? int.MaxValue : 1;
+        public int LivesHere => Sandbox ? int.MaxValue : Lives;
         public int Beasts { get { int n = 0; foreach (GamePlayer p in players.Values) if (p.beast) n++; return n; } }
         /// <summary>People the beasts have not finished with.</summary>
         public int Left => Active();
@@ -83,7 +83,7 @@ namespace BeyondApe.Core
         {
             if (map == MapId.Pipes) foreach (Marker m in All("steam")) Put(EntityKind.Steam, m, 1);
             foreach (int pid in beasts ?? Array.Empty<int>()) if (players.TryGetValue(pid, out GamePlayer p)) { Become(p, true); if (mode == GameMode.Shapeshifter) { p.masked = true; p.face = SomeFace(p); } }
-            Needs = Mathf.Min(MostAmber, 6 + Active()); Goal();
+            int n = Active(); Needs = Mathf.Min(MostAmber, mode == GameMode.TwoPlayers ? 4 + n / 2 : 6 + n); Goal(); // two monsters and no second life: less to find
         }
         /// <summary>Make somebody one of the monsters. The caller tells the others.</summary>
         private void Become(GamePlayer p, bool first, BeastKind? kind = null)
@@ -95,7 +95,7 @@ namespace BeyondApe.Core
         /// <summary>Someone who was caught gets up again on the other side.</summary>
         private void Rise(GamePlayer p)
         {
-            p.backAt = 0; if (p.remains != null) { Changed(p.remains, 2); Gather(p.remains.id); } Vector3 at = p.remains != null ? p.remains.pos : p.prey.head; p.remains = null; Become(p, false); host.RoleChanged(p); host.Returned(p.pid, 0, at + Vector3.up * 1.2f, Mathf.Atan2(p.prey.fwd.x, p.prey.fwd.z)); host.Cue(Fx.Rise, at, 0, 0, p.pid); MakeNoise(at, 1, 0, NoiseKind.Machine); Goal(); Verdict();
+            p.backAt = 0; if (p.remains != null) Changed(p.remains, 1); /* what was left of them stays; something else gets up */ Vector3 at = p.remains != null ? p.remains.pos : p.prey.head; p.remains = null; Become(p, false); host.RoleChanged(p); host.Returned(p.pid, 0, at + Vector3.up * 1.2f, Mathf.Atan2(p.prey.fwd.x, p.prey.fwd.z)); host.Cue(Fx.Rise, at, 0, 0, p.pid); MakeNoise(at, 1, 0, NoiseKind.Machine); Goal(); Verdict();
         }
 
         private Objective HuntGoal()
@@ -156,7 +156,7 @@ namespace BeyondApe.Core
             Vector3 a = p.prey.head, b = q.prey.head; float reach = 0.75f * p.body.Size + 1.45f; if ((a - b).sqrMagnitude > reach * reach || !Nav.Sees(a, b)) return false; if (left > Grip.HipR) left = Grip.None; if (right > Grip.HipR) right = Grip.None;
             if (Bladed(p)) { if (right != Grip.None && left == Grip.None) return false; right = Grip.None; } // that arm is a blade
             if (!p.stray && (left != Grip.None || right != Grip.None)) { Vector3 c = b + Vector3.down * 0.3f; float arm = 1.05f + 0.3f * p.body.Size; if ((left == Grip.None || !Near(p.hands[0], c, arm)) && (right == Grip.None || !Near(p.hands[1], c, arm))) return false; } // one of those hands has to be there
-            q.gripL = left; q.gripR = right; q.struggle = 0; for (int i = 0; i < 2; i++) q.wriggled[i] = q.hands[i] - b; p.body.Take(q.prey); return true;
+            q.gripL = left; q.gripR = right; p.body.Take(q.prey); return true;
         }
         /// <summary>It opened its hands without throwing: they drop to the floor in front of it.</summary>
         public bool Release(int pid) => players.TryGetValue(pid, out GamePlayer p) && p.beast && Fling(pid, Vector3.ClampMagnitude(p.prey.vel, 2));

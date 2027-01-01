@@ -1,4 +1,4 @@
-"""What makes the horror maps horrible: dead and dying lamps, holes in ceilings, wrapped things on ropes, doors somebody nailed shut, and pale dummies that sit and wait.
+"""What makes the horror maps horrible: dead and dying lamps, holes in ceilings, wrapped things on ropes, and doors somebody nailed shut.
 Everything here is added after a map has been laid out, with its own random numbers, so the rooms themselves stay where they were."""
 from levelkit import *
 from dress import *
@@ -98,11 +98,6 @@ def barricade(L, c, n, w, rng):
 def papers(L, x, z, n, r, rng):
     y = L.zdefs[L.zone_at(x, z)].get('floor_y', 0)
     for _ in range(n): a, d = rng.uniform(0, 6.28), r * math.sqrt(rng.random()); floor_decal(L, x + math.cos(a) * d, z + math.sin(a) * d, .21, ('poster0', 'poster1', 'poster2')[rng.integers(3)], rng.uniform(0, 6.28), y, .95, .29, (.92, .90, .82))
-def dummy(L, p, yaw, sit=0, look=1):
-    """A pale ape made of plaster. sit: it is on a chair. look: it turns its head when nobody is watching."""
-    L.mark('dummy', p, yaw, sit=sit, look=look); c, R = A(*p), roty(yaw); lo, hi = (-.24, 0, -.20), (.24, .80 if sit else .84, .20)
-    L.collide([c + R @ A(x, y, z) for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])], [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5], 'fabric', opaque=False)
-
 def dying(L, rng, n, zones=None, gap=9.0, least=20):
     """Some of the lamps that still burn are not going to for much longer."""
     k = [l for l in L.lights if l['kind'] == 'rect' and l['dir'][1] < -.9 and l['power'] >= least and (zones is None or l['zone'] in zones)]; rng.shuffle(k); got = []

@@ -109,6 +109,8 @@ namespace BeyondApe
         [Rpc(SendTo.Server)] public void UseRpc(ushort id, float v, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(v)) game.Use(s, id, v); }
         [Rpc(SendTo.Server)] public void HitRpc(byte monster, float speed, RpcParams q = default) { int s = Who(q); if (s > 0 && !float.IsNaN(speed)) game.Hit(s, monster, Mathf.Min(speed, 12)); }
         [Rpc(SendTo.Server)] public void MaskRpc(RpcParams q = default) { int s = Who(q); if (s > 0 && !game.Mask(s)) MaskReadyRpc(0, RpcTarget.Single(q.Receive.SenderClientId, RpcTargetUse.Temp)); }
+        /// <summary>Hot Potato: I have it, and I have just touched this one.</summary>
+        [Rpc(SendTo.Server)] public void PassRpc(byte seat, RpcParams q = default) { int s = Who(q); if (s > 0) game.Pass(s, seat); }
         [Rpc(SendTo.Server)] public void SeizeRpc(byte seat, Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0 && (left != Grip.None || right != Grip.None)) game.Seize(s, seat, left, right); }
         [Rpc(SendTo.Server)] public void GripRpc(Grip left, Grip right, RpcParams q = default) { int s = Who(q); if (s > 0) game.Regrip(s, left, right); }
         [Rpc(SendTo.Server)] public void PullRpc(RpcParams q = default) { int s = Who(q); if (s > 0) game.Pull(s); }

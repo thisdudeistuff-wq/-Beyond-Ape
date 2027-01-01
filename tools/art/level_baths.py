@@ -139,10 +139,6 @@ def make():
     tidy(L)
     # -------- dread
     line = [q for q in L.props if q['name'] == 'plastic_monobloc_chair_01' and 42 < q['pos'][0] < 43.4 and 21 < q['pos'][2] < 33]
-    for k, q in enumerate(line):
-        if k != 3: dummy(L, q['pos'] + A(0, .43, 0), math.atan2(q['M'][0, 2], q['M'][2, 2]), 1)
-    dummy(L, (33.0, -2.4, 26.6), math.pi / 2, 0, 1); dummy(L, (17.0, 0, 57.6), math.pi, 0); dummy(L, (54.0, 0, 41.0), math.pi / 2, 0); dummy(L, (47.4, 0, 41.2), -2.3, 0); dummy(L, (7.2, .48, 53.0), 0, 1); dummy(L, (5.6, .48, 57.0), math.pi, 1)
-    for z in (30.4, 32.2, 35.6): dummy(L, (50.44, .90, z), math.pi / 2, 1)
     for x, z, a, y in ((28.4, 24.6, .5, -.34), (36.2, 32.6, 2.0, -.33), (31.0, 34.2, 1.2, -.36)): bundle(L, x, y, z, a, hr, 1.05)      # still floating
     wrapped(L, 56.0, 6.0, 6.8, 2.2, hr, 1.05, stain=False); wrapped(L, 58.8, 6.0, 13.4, 2.7, hr, stain=False); wrapped(L, 54.2, 6.0, 15.2, 2.4, hr, stain=False); wrapped(L, 6.6, 5.4, 12.0, 1.7, hr, stain=False)
     # Rotunda: somebody still comes here

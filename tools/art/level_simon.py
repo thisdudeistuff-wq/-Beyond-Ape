@@ -63,7 +63,7 @@ def make():
                 for i in range(m): q = z0 + (i + .5) * w; b0 = c + s * .30; L.box((b0 - .055, y + .40, q - w / 2 + .03), (b0 + .055, y + 1.0, q + w / 2 - .03), 'velour', None, bevel=.045, density=.8, collide=False)
                 L.collide([(c + s * .245 + dx, yy, zz) for zz in (z0, z1) for yy in (y + .3, y + 1.0) for dx in (0, s * .11)], [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5], 'fabric', opaque=False)
                 for i in (range(m)):
-                    if rng.random() < (.17 if k else .10) and seat < 15: seat += 1; DR.dummy(L, (c - s * .02, y, z0 + (i + .5) * w), -s * math.pi / 2, 1, 1)
+                    if rng.random() < (.17 if k else .10) and seat < 15: seat += 1
         x = X(13.7); L.tube([(x, 1.26, 4.7), (x, 2.36, 4.7), (x, 2.36, 21.3), (x, 1.26, 21.3)], .03, 'brass', 'climb', seg=8, bend=.12)
         sign(L, (X(13.85), 5.6, 13.0), (-s, 0, 0), 4.6, 'si_clap', STU, RED, 46, 1.5)
         for z in (7.0, 19.0): sign(L, (X(13.85), 5.6, z), (-s, 0, 0), 2.4, 'si_air' if (z < 9) == (s < 0) else 'si_still', STU, RED, 20, 1.3)
@@ -89,7 +89,7 @@ def make():
     L.box((11.6, 3.7, 2.15), (20.4, 3.95, 4.3), 'steel_dark', 'metal', bevel=.03); L.box((11.6, 6.1, 2.15), (20.4, 6.35, 4.3), 'steel_dark', 'metal', bevel=.03); L.box((11.6, 3.95, 4.18), (20.4, 4.55, 4.3), 'metal_grey', 'metal', bevel=.02)
     for x in (11.6, 14.5, 17.4, 20.28): L.box((x, 3.9, 2.15) if x in (11.6, 20.28) else (x, 3.9, 4.16), (x + .12, 6.15, 4.3), 'steel_dark', 'metal', bevel=.012)
     for i in range(7): L.emit((12.4 + i * 1.12, 4.9 + .1 * (i % 2), 2.17), (.8, 0, 0), (0, .55, 0), 'plain', STU, .35 + .5 * (i % 3 == 0), (.5, .75, 1.0) if i % 3 else (1, .3, .2))
-    L.light((16, 5.9, 3.2), (6, .6), 46, (.55, .72, 1.0), STU); [DR.dummy(L, (x, 3.95, 3.3), 0, 0, 1) for x in (13.0, 16.1, 18.9)]; sign(L, (16, 3.2, 2.15), (0, 0, 1), 3.4, 'si_air', STU, RED, 40, 1.8)
+    L.light((16, 5.9, 3.2), (6, .6), 46, (.55, .72, 1.0), STU); sign(L, (16, 3.2, 2.15), (0, 0, 1), 3.4, 'si_air', STU, RED, 40, 1.8)
     L.box((14.9, 0, 2.15), (17.1, 2.35, 2.24), 'steel_dark', 'metal', bevel=.02); [L.box((x0, .02, 2.2), (x1, 2.28, 2.28), 'metal_grey', 'metal', bevel=.015) for x0, x1 in ((14.98, 15.98), (16.02, 17.02))]; [L.tube([(x, .9, 2.32), (x, 1.5, 2.32)], .018, 'brass', None, seg=8) for x in (15.86, 16.14)]
     screen(L, (6.4, 2.6, 29.85), (0, 0, -1), 'scoreboard', STU, k=0); screen(L, (25.6, 2.6, 29.85), (0, 0, -1), 'scoreboard', STU, k=1)
     DR.television(L, (5.0, 0, 21.9), 2.0, STU, power=8) if hasattr(DR, 'television') else None

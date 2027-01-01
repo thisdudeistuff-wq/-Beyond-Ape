@@ -149,8 +149,7 @@ def make():
 
     # ---------------------------------------------------------------- pipes to swing on, guests who never paid, and thirty years of grease
     for z in (13.6, 19.2, 24.8): L.tube([(2.15, 3.72, z), (29.85, 3.72, z)], .045, 'metal_red', 'climb', seg=8, cseg=6); [L.tube([(x, 3.72, z), (x, 4.6, z)], .016, 'steel_dark', None, seg=5, density=.4) for x in (6, 12, 20, 26)]
-    for x, z, a in ((3.75 - 0, 17.4 + 0, 0), (28.25, 22.02, math.pi), (8.18, 28.6, math.pi / 2), (23.82, 28.0, -math.pi / 2), (3.4, 25.02, math.pi)): DR.dummy(L, (x, 0, z), a, 1, 1)
-    DR.dummy(L, (16.6, 0, 8.4), math.pi, 0, 1); pr('ClassicConsole_01', (25.2, 0, 29.2), math.pi, 1.0); pr('korean_public_payphone_01', (7.0, 0, 14.6), 0) if False else None; pr('boombox', (13.7, .98, 11.2), .2); pr('potted_plant_04', (27.6, 0, 29.0), 0); pr('potted_plant_04', (2.9, 0, 28.9), 1); pr('dartboard', (8.6, 1.9, 14.17), 0) if False else None
+    pr('ClassicConsole_01', (25.2, 0, 29.2), math.pi, 1.0); pr('korean_public_payphone_01', (7.0, 0, 14.6), 0) if False else None; pr('boombox', (13.7, .98, 11.2), .2); pr('potted_plant_04', (27.6, 0, 29.0), 0); pr('potted_plant_04', (2.9, 0, 28.9), 1); pr('dartboard', (8.6, 1.9, 14.17), 0) if False else None
     for x, z in ((9.0, 13.0), (23.0, 13.0), (9.0, 23.4), (16.0, 23.6), (23.0, 23.4), (16.0, 27.0), (6.8, 26.6), (25.6, 15.2)): L.box((x - .62, 4.545, z - .32), (x + .62, 4.60, z + .32), 'metal_cream', None, bevel=.01); L.emit((x - .55, 4.54, z - .25), (1.1, 0, 0), (0, 0, .5), 'plain', DIN, 1.6, (1, .84, .60)); L.light((x, 4.52, z), (1.1, .5), 74, (1, .84, .60), DIN)
     W = Walls(L, ('plaster_warm', 'pooltile', 'brick_cream', 'metal_cream'), 6); DR.streaks(L, W, 16, (KIT, CLD, DIN))
     for c, w, zs in (('claw', .8, (CLD,)), ('tally', .7, (PAN,)), ('eye', .5, (DIN,)), ('poster1', .6, (DIN,)), ('claw', .7, (KIT,)), ('ape', .6, (PAN,)), ('t_real', 1.4, (CLD,))): W.decal(c, w, w if not c.startswith('t_') else w / 4, 1.8, zs)

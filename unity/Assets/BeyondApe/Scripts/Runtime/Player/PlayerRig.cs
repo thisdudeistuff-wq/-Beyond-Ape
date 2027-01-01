@@ -42,6 +42,8 @@ namespace BeyondApe
         public Vector3 Forward => HeadRot * Vector3.forward;
         public float Heading { get { Vector3 f = Forward; return Mathf.Atan2(f.x, f.z); } }
         public readonly Vector3[] hands = new Vector3[2], tips = new Vector3[2], handVel = new Vector3[2];
+        /// <summary>The end of each index finger, exactly as it is drawn. Keys and screens are pressed with this.</summary>
+        public readonly Vector3[] points = new Vector3[2];
         public readonly Quaternion[] handRots = { Quaternion.identity, Quaternion.identity };
         public readonly Swing[] swing = { new Swing(), new Swing() };
         public Vector3 Velocity { get; private set; }
@@ -139,10 +141,13 @@ namespace BeyondApe
         public void Throw(Vector3 v) { if (!Placed) return; for (int i = 0; i < 2; i++) Solver.hands[i].touching = false; Solver.velocity = v; thrown = true; }
         /// <summary>Take some of their speed away, without taking their hands away.</summary>
         public void Slow(Vector3 less) { if (Placed) Solver.velocity -= less; }
-        /// <summary>Being pulled along by whatever is holding them, never through a wall. On a flat screen the view turns to face it too.</summary>
+        /// <summary>
+        /// Being pulled along by whatever is holding them. Small gaps are closed without going through anything; whoever is left further behind than an arm is long, behind a table or
+        /// round a corner, is simply brought along, because the place they are held in is free. On a flat screen the view turns to face it too.
+        /// </summary>
         public void Drag(Vector3 to, Vector3 face, float dt)
         {
-            if (!Placed || !held) return; Vector3 d = (to - Head) * (1 - Mathf.Exp(-dt * 9)); float m = d.magnitude; if (m > 1e-4f) { if (PhysicsWorld.Instance.Sweep(Head, feel.headRadius, d, 0.01f, out SweepHit h)) d *= Mathf.Max(0, h.distance - 0.01f) / m; Solver.rig = transform.position += d; }
+            if (!Placed || !held) return; float far = (to - Head).magnitude; Vector3 d = (to - Head) * (1 - Mathf.Exp(-dt * (10 + 20 * Mathf.Clamp01(far - 0.25f)))); float m = d.magnitude; if (m > 1e-4f) { if (far < 0.7f && PhysicsWorld.Instance.Sweep(Head, feel.headRadius, d, 0.01f, out SweepHit h)) d *= Mathf.Max(0, h.distance - 0.01f) / m; Solver.rig = transform.position += d; }
             if (InHeadset) return; Vector3 f = face - Head; float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, pitch = Mathf.Asin(Mathf.Clamp(f.normalized.y, -1, 1)) * Mathf.Rad2Deg, k = 1 - Mathf.Exp(-dt * 10); Desk.yaw += Mathf.DeltaAngle(Desk.yaw, yaw) * k; Desk.pitch += (pitch - Desk.pitch) * k;
         }
         /// <summary>Flying along a path that has been worked out, with no say in it.</summary>
@@ -253,7 +258,7 @@ namespace BeyondApe
                 if (palm[i] > 0.02f) { Vector3 p = q * Palm[i], into = -h.normal; if (Vector3.Dot(p, into) > 0.05f) q = Quaternion.Slerp(q, Quaternion.FromToRotation(p, into) * q, palm[i] * 0.85f); }
                 Vector3 at = c.tracked ? h.pos + (h.touching ? Vector3.zero : drift) : Head + Quaternion.Euler(0, Heading * Mathf.Rad2Deg, 0) * new Vector3(i == 1 ? 0.22f : -0.22f, -0.42f, 0.05f) * Size;
                 if (palm[i] > 0.02f) at -= h.normal * (0.026f * palm[i] * Size);
-                hands[i] = at; handRots[i] = q; handVel[i] = h.velocity; tips[i] = at + q * new Vector3(0, 0, 0.092f * Size); swing[i].Add(at, Time.unscaledTimeAsDouble);
+                hands[i] = at; handRots[i] = q; handVel[i] = h.velocity; tips[i] = at + q * new Vector3(0, 0, 0.092f * Size); points[i] = at + q * ((Vector3.forward * 0.126f + Vector3.up * 0.042f + Palm[i] * 0.014f) * Size); swing[i].Add(at, Time.unscaledTimeAsDouble);
             }
             Aim = Vector3.Slerp(Aim, Forward + Vector3.down * 0.06f, 1 - Mathf.Exp(-dt * 11)).normalized;
             Veil(dt); Keep(dt);

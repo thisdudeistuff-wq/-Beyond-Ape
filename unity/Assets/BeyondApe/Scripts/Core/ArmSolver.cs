@@ -25,8 +25,9 @@ namespace BeyondApe.Core
         [Tooltip("Grip of the ground under the body, as a share of gravity. Stops you sliding on after a landing.")] public float groundGrip = 1.24f;
         [Tooltip("Extra braking on the ground the faster you slide.")] public float groundDrag = 3f;
         [Header("Water")]
-        public float swimDrag = 1.7f;
-        public float swimThrust = 3.4f;
+        [Tooltip("How fast a glide ends, and how much more so the faster it is.")] public float swimDrag = 0.3f;
+        public float swimBrake = 0.2f;
+        [Tooltip("What a stroke gives.")] public float swimThrust = 0.95f;
         public float buoyancy = 10.6f;
         public float torsoRadius = 0.17f;
         public float torsoDrop = 0.34f;
@@ -196,7 +197,11 @@ namespace BeyondApe.Core
             if (velocity.sqrMagnitude > tune.terminalSpeed * tune.terminalSpeed) velocity = velocity.normalized * tune.terminalSpeed;
         }
 
-        /// <summary>Buoyancy, drag and paddling. Adds to <see cref="velocity"/>; call before <see cref="Step"/> when there is water about.</summary>
+        /// <summary>
+        /// Floating, gliding and strokes. Adds to <see cref="velocity"/>; call before <see cref="Step"/> when there is water about.
+        /// A stroke is what a hand does as the swimmer feels it, so arms that are simply there do not hold anybody back. Bringing the arms forward again costs little:
+        /// whatever would work against the way somebody is going, or looking, counts for much less than what helps them along.
+        /// </summary>
         public void Swim(float dt, float surfaceY)
         {
             float torsoY = head.y - tune.torsoDrop;
@@ -204,15 +209,15 @@ namespace BeyondApe.Core
             if (submerged > 0 && enabled)
             {
                 velocity.y += tune.buoyancy * submerged * dt;
-                velocity *= Mathf.Exp(-tune.swimDrag * submerged * dt);
+                velocity *= Mathf.Exp(-(tune.swimDrag + tune.swimBrake * velocity.magnitude) * submerged * dt);
             }
-            foreach (HandState h in hands)
+            Vector3 was = velocity; foreach (HandState h in hands)
             {
                 h.inWater = h.tracked && h.pos.y < surfaceY;
                 if (!enabled || submerged <= 0 || !h.inWater || h.touching) continue;
-                // Push water one way, go the other. Quadratic, so lazy recovery strokes cost little.
-                float s = h.velocity.magnitude;
-                if (s > 0.4f) velocity -= h.velocity * (Mathf.Min(s, 5f) * tune.swimThrust * 0.16f * dt);
+                Vector3 push = was - h.velocity; float s = push.magnitude; if (s < 0.25f) continue;
+                float way = Vector3.Dot(push, was), help = was.sqrMagnitude > 0.16f ? way < 0 ? 0.18f : 1 : facing != Vector3.zero && Vector3.Dot(push, facing) < -0.5f * s ? 0.35f : 1;
+                velocity += push * (Mathf.Min(s, 3.2f) * tune.swimThrust * help * dt);
             }
             if (velocity.sqrMagnitude > tune.terminalSpeed * tune.terminalSpeed) velocity = velocity.normalized * tune.terminalSpeed;
         }

@@ -20,12 +20,12 @@ namespace BeyondApe.Core
     /// <summary>What happens to people who are thrown, and to what is left of people. Only the host runs it.</summary>
     public sealed partial class Game
     {
-        /// <summary>How long a player who is the monster can hold somebody before they slip out, sooner if they wriggle, and the soonest they can be pulled apart.</summary>
+        /// <summary>How long a player who is the monster can play with somebody before it is over by itself, and the soonest they can be pulled apart. Nobody gets out of its hands unless it lets go of them.</summary>
         public const float Keeps = 8, Early = 1.1f;
         /// <summary>The most pieces of people that lie about at once.</summary>
-        public const int MostBodies = 20;
+        public const int MostBodies = 32;
 
-        private float Holds(GamePlayer p) => Contest ? 1.3f : !Hunt ? HoldFor : p.heldBy is Beast b && !b.me.stray ? float.MaxValue : 1.7f;
+        private float Holds(GamePlayer p) => Contest ? 1.3f : !Hunt ? HoldFor : p.heldBy is Beast b && !b.me.stray ? Keeps : 1.7f;
         /// <summary>From coming apart until the round goes on. Somebody who does it with their own hands does not have to stand there and watch.</summary>
         private float Aftermath(GamePlayer p) => p.thrower != null ? 0.6f : p.heldBy is Beast b && !b.me.stray ? 0.3f : Takedowns.After;
 
@@ -95,10 +95,10 @@ namespace BeyondApe.Core
         }
         /// <summary>Where something that is in the air is right now.</summary>
         private Vector3 OnItsWay(Item i) => i.way == null || i.way.Count == 0 ? i.pos : i.way[Mathf.Clamp(Mathf.RoundToInt((Time - (i.lands - i.flight)) * 60), 0, i.way.Count - 1)];
-        /// <summary>A free place for a piece. When there are too many, the one that has been lying there longest goes.</summary>
+        /// <summary>A free place for a piece. When there are too many, the scrap that has been lying there longest goes. What is left of somebody never does: the biggest part of everybody stays for the whole round.</summary>
         private Item Body(Piece piece, int whose, int remains)
         {
-            Item free = null, old = null; int n = 0; foreach (Item q in items) { if (q.kind != ItemKind.Body) continue; if (q.state == ItemState.Used) free = q; else n++; if (q.state == ItemState.Rest && (old == null || q.lands < old.lands)) old = q; }
+            Item free = null, old = null; int n = 0; foreach (Item q in items) { if (q.kind != ItemKind.Body) continue; if (q.state == ItemState.Used) free = q; else n++; if (q.state == ItemState.Rest && !q.main && (old == null || q.lands < old.lands)) old = q; }
             if (free == null || n >= MostBodies && old != null) { if (n >= MostBodies && old != null) free = old; else items.Add(free = new Item { id = items.Count, kind = ItemKind.Body }); }
             free.piece = piece; free.whose = whose; free.fur = -1; /* the host knows how they were painted */ free.remains = remains; free.by = 0; free.hand = 0; free.part = Item.Anywhere; free.main = false; free.way = null; free.code = null; free.cutAt = -9; return free;
         }

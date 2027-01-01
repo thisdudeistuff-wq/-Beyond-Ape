@@ -103,7 +103,7 @@ def make():
     def use(q): full.update((round(float(v[0]), 2), round(float(v[1]), 2)) for v in q); return q
     def on(lo, hi, rmin=0, rmax=99): return [v for _, v in cells if lo < v[2] < hi and rmin < math.hypot(v[0] - 16, v[1] - 16) < rmax]
     for (x, z, y0), n_, s in zip(use(rng.permutation(on(.6, 5.0, 10.7))[:7]), ('wooden_crate_02', 'Barrel_01', 'metal_toolbox', 'vintage_oil_lamp', 'old_gas_mask', 'metal_jerrycan', 'wooden_bucket_01'), (.9, .9, 1, 1, 1, 1, 1)): pr(n_, (x, y0, z), rng.uniform(0, 6), s)
-    for x, z, y0 in use(rng.permutation(on(1.0, 7.0, 10.7))[7:12]): DR.dummy(L, (x, y0, z), math.atan2(16 - x, 16 - z), 0, 1)
+    use(rng.permutation(on(1.0, 7.0, 10.7))[7:12])          # kept free
     for s, (x, z, y0) in enumerate(use(rng.permutation(on(1.0, 6.0, 10.7))[12:17])): LX.candles(L, x + .3, y0, z - .2, CRA, 4, 20 + s, .20, 26)
     for x, z, yy, a in ((22.6, 24.0, 0, 0),): pass
     for s, z0 in ((1, 0), (-1, 1)):       # two boards on posts, across from each other, over the heads of everybody in the ring

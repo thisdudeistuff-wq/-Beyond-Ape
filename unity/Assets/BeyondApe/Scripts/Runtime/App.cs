@@ -22,7 +22,7 @@ namespace BeyondApe
         private static readonly string[] Tips =
         {
             "Slap softly. Everything that lives here has ears, eyes or patience.", "Bottles make a better decoy than your friends do.", "Two hands down at once is a jump. Two hands on opposite walls is a ladder.",
-            "Your lamp is on your chest, so your hands stay free. It also gives you away.", "If something grabs a friend, hit it. You only have a moment.", "Touch what is left of a friend and they come back sooner.", "Whatever it is doing to somebody, it is not looking at you.",
+            "Your lamp is on your chest, so your hands stay free. It also gives you away.", "If something grabs a friend, hit it. You only have a moment.", "Dead is dead. Nobody comes back until the next round.", "Whatever it is doing to somebody, it is not looking at you.",
             "Everything a monster leaves behind can be picked up. By the arms, if you like.", "As a monster, squeeze whoever you caught, swing, and let go.", "The red button in Departures opens the sandbox. Nothing in there counts.", "The Party Games machine takes you to the Party Room. It has its own codes, so friends can meet you there.",
         };
         /// <summary>Shown while loading and when asking for help, so nobody has to guess which copy of the game is running.</summary>
@@ -169,7 +169,7 @@ namespace BeyondApe
         {
             RoomState r = RoomState.Instance; Level l = Level.Current; if (!l || leaving || !NetPlayer.Mine || !r || !r.Me(out PlayerRow me)) { stuck = 0; return; }
             string why = There ? rig.Blocked : arriving ? "arriving stopped halfway" : ""; bool meant = There && (me.status == Status.Escaped || r.Info.phase == Phase.Results); if (why.Length == 0 || meant) { stuck = 0; return; }
-            stuck += Mathf.Min(0.1f, dt); if (stuck < (There ? 9 : 15)) return; stuck = 0; Debug.LogWarning($"Beyond Ape: you could not move because {why}, so you have been freed. " + Report());
+            stuck += Mathf.Min(0.1f, dt); if (stuck < (!There ? 15 : Killing.Bound(me.seat) ? 14 : 9)) return; stuck = 0; Debug.LogWarning($"Beyond Ape: you could not move because {why}, so you have been freed. " + Report());
             if (!There || !rig.Placed) { if (trip != null) StopCoroutine(trip); Step("closing the loading room", loading.Shut); Stand(l); Enter(l); } else { rig.held = false; rig.dazed = 0; Killing.Let(me.seat); rig.fadeTo = 0; rig.fade = Mathf.Min(rig.fade, 0.9f); }
             Say("You were stuck. You can move now.", Tone.Good);
         }

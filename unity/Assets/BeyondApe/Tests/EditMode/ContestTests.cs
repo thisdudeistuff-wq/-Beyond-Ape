@@ -137,6 +137,17 @@ namespace BeyondApe.Tests
             q = new Round(GameMode.Lava, 1, 0, 3); float top = -1; q.Play(300, () => { top = Mathf.Max(top, q.g.LavaAt); if (q.g.Doing == Act.Calm) q.Stand(Arena.Middle + Vector3.up * 0.7f); else if (q.g.Doing == Act.Warn) { Vector3 p = q.g.Perches.First(k => k.y > q.g.LavaNext + 0.05f); q.Stand(p + Vector3.up * 0.7f); } }); Assert.AreEqual(3, q.Me.chances, string.Join(",", q.host.cues.Where(c => c.k == Fx.Wrong).Select(c => (Slip)c.zone))); Assert.IsTrue(q.host.win); Assert.AreEqual(Arena.Waves.Length, q.g.Wave); Assert.AreEqual(Arena.Waves.Last(), top, 0.01f);
             q = new Round(GameMode.Lava, 1, 0, 3); q.Play(200, () => q.Stand(q.g.Perches.OrderByDescending(k => k.y).First() + Vector3.up * 0.7f)); Assert.AreEqual(0, q.g.players[1].chances, "whoever stays on the tallest pillar loses as well"); Assert.IsTrue(q.host.cues.Where(c => c.k == Fx.Wrong).All(c => c.zone == (int)Slip.StayedUp));
         }
+        [Test] public void WhoeverSeesTheTouchDecides()
+        {
+            var q = new Round(GameMode.HotPotato, 4, 0, 6); float apart = 2; void Row() { for (int i = 1; i <= 4; i++) { if (!q.g.players.ContainsKey(i)) continue; Vector3 h = Arena.Middle + new Vector3(i * apart - apart * 2.5f, 0.7f, 0); Vector3 hand = h + Vector3.down * 0.6f; if (i == 1) { q.Stand(h); q.r = hand; } else q.g.Pose(i, h, Vector3.forward, Vector3.zero, hand, hand, 0, false); } }
+            q.Play(20, () => { if (q.g.Doing != Act.Potato) Row(); }); q = new Round(GameMode.HotPotato, 4, 0, 6); int from = 0, to = 0, far = 0; bool early = false, other = false, tooFar = false, self = false, worked = false, back = true;
+            q.Play(12, () =>
+            {
+                Row(); if (q.g.Doing != Act.Potato || q.g.Holder == 0) return; int h = q.g.Holder; if (from == 0) { from = h; to = h == 4 ? 3 : h + 1; far = h <= 2 ? 4 : 1; early = q.g.Pass(from, to); }
+                if (worked || q.g.Time - q.g.ActAt < 0.8f || h != from) return; other = q.g.Pass(to, from); self = q.g.Pass(from, from); tooFar = q.g.Pass(from, far); worked = q.g.Pass(from, to); Assert.AreEqual(to, q.g.Holder); back = q.g.Pass(to, from);
+            });
+            Assert.Greater(from, 0); Assert.IsFalse(early, "it has to be held for a moment first"); Assert.IsFalse(other, "only whoever has it can pass it on"); Assert.IsFalse(self); Assert.IsFalse(tooFar, "nobody has arms that long"); Assert.IsTrue(worked, "two people who are two metres apart on the host may have touched on their own screens"); Assert.IsFalse(back, "and it does not come straight back");
+        }
         [Test] public void ThePotatoGoesFromHandToHand()
         {
             var q = new Round(GameMode.HotPotato, 4, 0, 6); Vector3 At(int i) => Arena.Middle + new Vector3(i * 2 - 5, 0.7f, 0); int to = 0; void Others(int touching) { for (int i = 1; i <= 4; i++) { if (!q.g.players.ContainsKey(i)) continue; Vector3 h = At(i); Vector3 hand = i == q.g.Holder && touching > 0 ? At(touching) + Vector3.down * 0.2f : h + Vector3.down * 0.6f; if (i == 1) { q.Stand(h); q.r = hand; } else q.g.Pose(i, h, Vector3.forward, Vector3.zero, h + new Vector3(-0.2f, -0.6f, 0), hand, 0, false); } }

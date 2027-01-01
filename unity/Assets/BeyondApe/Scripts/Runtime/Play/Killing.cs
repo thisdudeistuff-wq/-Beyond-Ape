@@ -15,7 +15,7 @@ namespace BeyondApe
         {
             public int seat, monster, beast, beat; public float at, held, tornAt, endedAt, grip, pull, told, noise, fast; public bool killing, torn, ended, scripted, asked, placed; public Grip l, r; public Takedown how; public Vector3 last, spot, swing; public float yaw;
             /// <summary>In the air, thrown by somebody. After they have landed the network takes over again, a little at a time.</summary>
-            public Toss toss; public float tossAt, landedAt; public int by; public bool thud, wait; public float slammedAt = -9; public Vector3 raw; public float rush, slide = 0.86f; public Quaternion spin = Quaternion.identity;
+            public Toss toss; public float tossAt, landedAt; public int by; public bool thud, wait, hoped; public float slammedAt = -9; public Vector3 raw; public float rush, slide = 0.86f; public Quaternion spin = Quaternion.identity;
             public readonly List<TornPiece> pieces = new List<TornPiece>(); public readonly Vector3[] hand = new Vector3[2], was = new Vector3[2]; public readonly Quaternion[] turn = { Quaternion.identity, Quaternion.identity }; public Vector3 headAt; public Quaternion headTurn = Quaternion.identity, chest = Quaternion.identity;
         }
         private static readonly List<Scene> scenes = new List<Scene>();
@@ -32,9 +32,16 @@ namespace BeyondApe
         /// <summary>Something has hold of somebody, and there is still time to do something about it. A second hand closing on them says so again.</summary>
         public static void Hold(int seat, int monster, int beast, Grip l, Grip r)
         {
-            Scene s = Of(seat); if (s != null && !s.torn && s.monster == monster && !s.ended && s.toss == null) { bool more = l != Grip.None && s.l == Grip.None || r != Grip.None && s.r == Grip.None; s.l = l; s.r = r; s.how = Takedowns.From(l, r); if (l != Grip.None != (r != Grip.None)) s.pull = 0; if (more) Sound.Play(Grab(l != Grip.None ? l : r), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); return; }
+            Scene s = Of(seat); if (s != null && !s.torn && (s.monster == monster || s.hoped && s.beast == beast) && !s.ended && s.toss == null) { s.monster = monster; if (s.hoped) { s.hoped = false; s.held = Time.time; } bool more = l != Grip.None && s.l == Grip.None || r != Grip.None && s.r == Grip.None; s.l = l; s.r = r; s.how = Takedowns.From(l, r); if (l != Grip.None != (r != Grip.None)) s.pull = 0; if (more) Sound.Play(Grab(l != Grip.None ? l : r), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); return; }
             Let(seat); s = new Scene { seat = seat, monster = monster, beast = beast, held = Time.time, l = l, r = r, how = Takedowns.From(l, r) }; scenes.Add(s); Sound.Play(Grab(r != Grip.None ? r : l), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); if (Mine(seat)) Turned(s);
         }
+        /// <summary>
+        /// This player has just closed a hand on somebody. They are held from this moment, on this device, without waiting for the host to agree: otherwise they would run on
+        /// for as long as the message takes. When the host does not agree, or does not answer, they are let go of again.
+        /// </summary>
+        public static void Hope(int seat, int beast, Grip l, Grip r) { if (Of(seat) != null) return; Hold(seat, 0, beast, l, r); Of(seat).hoped = true; }
+        /// <summary>In something's hands, in the air, or past saving. Where they are is not up to them.</summary>
+        public static bool Bound(int seat) { Scene s = Of(seat); return s != null && !s.hoped && !s.ended; }
         private static string Grab(Grip g) => Takedowns.Steel(g) ? "squish1" : g == Grip.Head ? "grab_head" : g == Grip.ArmL || g == Grip.ArmR || g == Grip.HipL || g == Grip.HipR ? "grab_arm" : "grab_body";
         /// <summary>They got away, or they are back.</summary>
         public static void Let(int seat) { for (int i = scenes.Count - 1; i >= 0; i--) if (scenes[i].seat == seat) { foreach (TornPiece p in scenes[i].pieces) if (p) p.Give(); scenes.RemoveAt(i); } }
@@ -170,7 +177,7 @@ namespace BeyondApe
         {
             for (int i = scenes.Count - 1; i >= 0; i--)
             {
-                Scene s = scenes[i]; bool mine = Mine(s.seat); PlayerRig rig = PlayerRig.Instance; float now = Time.time; if (s.wait && now - s.tornAt >= Stop) Give(s);
+                Scene s = scenes[i]; if (s.hoped && Time.time - s.held > 0.75f) { Let(s.seat); continue; } bool mine = Mine(s.seat); PlayerRig rig = PlayerRig.Instance; float now = Time.time; if (s.wait && now - s.tornAt >= Stop) Give(s);
                 if (s.ended ? now - s.endedAt > 1.2f && s.pieces.Count == 0 || now - s.endedAt > 5 : now - (s.torn ? s.tornAt : s.killing ? s.at : s.held) > (s.torn || s.killing ? 9 : 14)) { Let(s.seat); continue; } if (s.ended) continue;
                 if (s.toss != null && !s.torn)
                 {

@@ -125,7 +125,7 @@ namespace BeyondApe.Core
         {
             new ModeInfo("Expedition", "Everyone explores together.", 15, 0, 0),
             new ModeInfo("One Player", "You against everybody.", 7, 1, 5, "One monster, at full strength", "Nobody you kill comes back", "They need amber to call the lift"),
-            new ModeInfo("Two Players", "Hunt as a pair.", 7, 2, 6, "Two monsters see each other through walls", "Everyone gets one second chance", "Friends can call back the dead"),
+            new ModeInfo("Two Players", "Hunt as a pair.", 7, 2, 6, "Two monsters see each other through walls", "Nobody gets a second chance", "Nobody gets out of their hands"),
             new ModeInfo("Infection", "Everyone you catch joins you.", 3, 1, 7, "The dead rise as monsters", "There is no lift", "They win if one lasts three minutes"),
             new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "A lamp held on your eyes burns it off"),
             new ModeInfo("Sandbox", "Nobody keeps score.", 0, 0, 0),

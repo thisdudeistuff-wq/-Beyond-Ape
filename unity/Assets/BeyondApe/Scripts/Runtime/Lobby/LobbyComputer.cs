@@ -23,7 +23,7 @@ namespace BeyondApe
         [Header("Keyboard")] public Transform deck; public MeshFilter caps; public KeyCap[] keys = new KeyCap[45]; [Tooltip("Vertices per key in the caps mesh.")] public int perKey = 101; public Transform kit; public Canvas keyCanvas;
         [Header("Screen")] public GameObject idle; public GameObject work, namePage, colorPage, codePage; public UiButton[] tabs = new UiButton[3]; public TMP_Text typedName, typedCode, room, note; public TMP_Text[] values = new TMP_Text[3], labels = new TMP_Text[3]; public Image[] rows = new Image[3], bars = new Image[27]; public UiButton[] barButtons = new UiButton[27]; public Image you; public TMP_Text youText;
         private const float Top = 0.0275f, Travel = 0.013f; private static readonly Color Bright = Palette.Hex(0xffc247), Soft = Palette.Hex(0xd59a3a), Low = Palette.Hex(0x5a3c14); private static readonly Color[] Hues = { Palette.Hex(0xff5238), Palette.Hex(0x69d84a), Palette.Hex(0x4a8dff) };
-        private Typing typing; private Mesh mesh; private Vector3[] rest, now; private float[] down, hit; private readonly bool[] pressed = new bool[90]; private bool blink, told, far = true; private Keyboard board;
+        private Typing typing; private Mesh mesh; private Vector3[] rest, now; private float[] down, hit; private bool blink, told, far = true; private Keyboard board;
 
         // ---- what typing asks for
         public bool Online => Session.Instance; public string OfflineReason => "The network isn\u2019t ready yet.";
@@ -52,14 +52,32 @@ namespace BeyondApe
             // Any new click hands the keyboard back to moving about; a click on the computer takes it again when the button comes up.
             if (Focused && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) { Focused = false; Dirty(); }
             if (Listening && Keyboard.current != null) { Keyboard k = Keyboard.current; if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) Press("ENTER"); if (k.backspaceKey.wasPressedThisFrame) Press("DELETE"); if (k.tabKey.wasPressedThisFrame) Press(typing.page == TypingPage.Name ? "COLOR" : typing.page == TypingPage.Color ? "CODE" : "NAME"); if (k.escapeKey.wasPressedThisFrame) { if (Focused) Focused = false; else Press("CLEAR"); } }
-            if (d > 6) return; bool moved = false;
+            if (d > 6) return; bool moved = false; for (int h = 0; h < 2; h++) Finger(p, h);
             for (int i = 0; i < keys.Length; i++)
             {
-                float want = t - hit[i] < 0.1f ? -Travel * 0.85f : 0; KeyCap k = keys[i]; if (p.InHeadset && !far) for (int h = 0; h < 2; h++) { Vector3 q = deck.InverseTransformPoint(p.tips[h]); bool over = Mathf.Abs(q.x - k.at.x) < k.size.x / 2 && Mathf.Abs(q.z - k.at.y) < k.size.y / 2; float z = q.y - Top; int s = h * 45 + i; if (over && z < 0 && z > -0.07f) want = Mathf.Min(want, Mathf.Max(-Travel, z)); if (over && z < -0.002f && z > -0.07f) { if (!pressed[s]) { pressed[s] = true; Press(k.id); p.Buzz(h, 0.4f, 0.02f); } } else if (!over || z > 0.008f) pressed[s] = false; }
+                float want = t - hit[i] < 0.1f ? -Travel * 0.85f : 0; for (int h = 0; h < 2; h++) if (on[h] == i) want = Mathf.Min(want, Mathf.Clamp(was[h].y, -Travel, 0));
                 float n = down[i] + (want - down[i]) * Mathf.Min(1, dt * (want < down[i] ? 60 : 22)); if (Mathf.Abs(n) < 1e-5f) n = 0; if (n == down[i]) continue; down[i] = n; moved = true; for (int j = i * perKey; j < (i + 1) * perKey; j++) now[j].y = rest[j].y + n;
             }
             if (moved) mesh.vertices = now;
         }
+
+        // Where each fingertip was, above the caps, and which key it has down. 99 when it was nowhere near.
+        private readonly Vector3[] was = { Vector3.up * 99, Vector3.up * 99 }; private readonly int[] on = { -1, -1 }; private readonly bool[] up = { true, true };
+        /// <summary>How thick a fingertip is, how far it has to come up before it can press again, and how far beside a key still counts as that key.</summary>
+        private const float Thick = 0.011f, Lift = 0.006f, Beside = 0.016f;
+        /// <summary>
+        /// One key for each finger, and one press for each time it comes down. What counts is where the finger you can see goes through the top of the caps, worked out between two frames,
+        /// so a quick tap is never missed; and it is the nearest key that goes down, so there are no dead gaps between them.
+        /// </summary>
+        private void Finger(PlayerRig p, int h)
+        {
+            if (!p.InHeadset || far || p.held || !p.controls[h].tracked) { was[h] = Vector3.up * 99; on[h] = -1; up[h] = true; return; }
+            Vector3 q = deck.InverseTransformPoint(p.points[h]), a = was[h]; q.y -= Top + Thick; was[h] = q; if (q.y > Lift) { up[h] = true; on[h] = -1; } if (on[h] >= 0 && Off(on[h], q) > 0.03f) on[h] = -1; if (!up[h] || q.y > 0 || a.y > 50) return;
+            if (a.y < 0) { if (q.y < -0.04f) up[h] = false; return; } Vector3 x = Vector3.Lerp(a, q, a.y / Mathf.Max(1e-4f, a.y - q.y)); int best = -1; float bd = Beside; for (int i = 0; i < keys.Length; i++) { float o = Off(i, x); if (o < bd) { bd = o; best = i; } }
+            up[h] = false; if (best < 0) return; on[h] = best; Press(keys[best].id); p.Buzz(h, 0.5f, 0.02f);
+        }
+        /// <summary>How far beside a key something is. 0 when it is on it.</summary>
+        private float Off(int i, Vector3 q) { KeyCap k = keys[i]; float x = Mathf.Max(0, Mathf.Abs(q.x - k.at.x) - k.size.x / 2), z = Mathf.Max(0, Mathf.Abs(q.z - k.at.y) - k.size.y / 2); return Mathf.Sqrt(x * x + z * z); }
 
         protected override void Draw()
         {

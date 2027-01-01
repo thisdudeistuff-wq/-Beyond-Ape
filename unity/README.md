@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 4.5.2". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 4.6". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -122,11 +122,11 @@ The red mouth in the lobby, next to the door of the Drowned Baths, leads to the 
 | Mode | Monsters | What makes it different |
 |---|---|---|
 | One Player | 1 | One monster at full strength. Survivors have one life, find amber to call the lift, and get in. |
-| Two Players | 2 | The monsters see each other through walls. Survivors have two lives, and friends can call them back. |
+| Two Players | 2 | The monsters see each other through walls. Nobody gets a second chance. |
 | Infection | 1, then more | Whoever dies gets up as a monster. There is no lift: the last apes have to last three minutes. |
 | Shapeshifter | 1 | The monster looks and sounds like one of the others until it drops the disguise. A lamp held on its eyes makes them shine, and holding it there longer burns the disguise off. |
 
-2. **Pick your monster.** There are three, and new ones unlock as you level up. You earn XP in every round, on either side.
+2. **Pick your monster.** There are two, and the second unlocks as you level up. You earn XP in every round, on either side.
 
 | Monster | Unlocks at | Strong | Weak |
 |---|---|---|---|
@@ -136,7 +136,7 @@ The red mouth in the lobby, next to the door of the Drowned Baths, leads to the 
    The host checks that the level you arrive with allows your monster, and gives you the Howler if it does not. In Infection, everybody who is turned gets up as the monster they picked last.
 
 3. **Pick a map and how scary it is**, then **Become the monster** or **Survive one instead**. The first map, **the Sanctuary**, was made for this mode and is only played here: an abandoned ape park at night, 96 by 96 metres, with a visitor centre, a café, an ape house, a clinic, a wood, a hedge maze, a lake, an aviary and a pit. The three horror maps can be hunted in as well.
-4. **You leave for a lobby of its own**, standing in that map. Friends you left behind see the hunt on the Den's screen and on their own, and can join it. If you lead a lobby with others in it, they come along, and a private lobby stays private. After a short wait the hunt begins; simulated apes fill empty places.
+4. **Your whole lobby goes there together** and keeps its code, so nobody lands among strangers. Only in a lobby that is open to everybody does a guest go alone, and the others can follow from the Den's screen. After a short wait the hunt begins; simulated apes fill empty places.
 5. **The survivors get a 9 second head start.** Then the monster can use its hands.
 
 #### What the monster can do
@@ -155,7 +155,7 @@ There are no powers on buttons. Everything is done with your hands, and nothing 
 
 You can take hold of any part of somebody: head, chest, back, waist, arms, and the left or right side at the bottom. Apes have no legs, so those two sides are what you grab instead. Where a punch or a cut lands decides how much it hurts and what they do. Health comes back after a while without being hit.
 
-**Survivors cannot fight a player's monster.** They run, hide, shut doors, help each other and share what they find. Whoever is held can shake their arms to slip out sooner, and nobody can be held for longer than eight seconds.
+**Survivors cannot fight a player's monster.** They run, hide, shut doors, help each other and share what they find. Nobody gets out of a monster's hands by running or waving their arms: it lets go, throws them, or kills them. It cannot hold somebody for ever either. After eight seconds it finishes them by itself.
 
 **In the Sanctuary** survivors can shut doors. The monster has to open them or break them down, and only the monster can smash through boarded-up ones. It can tear fuse boxes out to put out the lights of an area, and survivors can pump the lever to repair them. It can also pick up heavy crates and throw them, or block a way with them.
 
@@ -192,9 +192,9 @@ The host decides who is held, how, and when, and every headset plays the same th
 
 ### When a monster gets you
 
-Nobody is put in a cage any more. The monster drags you to its face, and everyone near sees and hears what follows. In a normal game you come back after a while, or at once if a friend puts a hand on what is left of you. The third death is final. If a friend calls you back, the pieces come together again.
+Nobody is put in a cage any more. The monster drags you to its face, and everyone near sees and hears what follows. **Dead is dead:** nobody comes back until the round is over, and until then you watch the others. Only the Sandbox brings everybody back.
 
-**What is left of somebody is real.** It falls, flops, slides and hangs from the hand that has it. Anyone, ape or monster, can grip any piece, carry it, hand it over and throw it. A thrown piece knocks one of the maps' own monsters off whoever it is holding, and a hard enough slap sends a piece flying. In Be the Monster nobody can hurt or stop the monster. To call somebody back, put a hand on the biggest piece and **keep it there** for a moment. That does not work while somebody is carrying it.
+**What is left of somebody is real.** It falls, flops, slides and hangs from the hand that has it. Anyone, ape or monster, can grip any piece, carry it, hand it over and throw it. A thrown piece knocks one of the maps' own monsters off whoever it is holding, and a hard enough slap sends a piece flying. In Be the Monster nobody can hurt or stop the monster. Bodies stay where they are until the round ends, for everyone. Only small scraps are cleared away when there are very many of them.
 
 **Settings > Gore** decides how much of this you see. It is on the settings screen in the lobby and in your wrist menu, and you can change it at any time, even in the middle of a round.
 
@@ -214,7 +214,7 @@ The monster is not the only thing in there. The host's game picks frights by its
 
 - **It gets darker where the monster is**, and the whole building loses light with every part of the job you finish. When the lift is called, the lights turn red and a siren starts.
 - **Seen by everyone near:** darkness that rolls down a corridor and takes your lamp for a moment, fists on a nailed-up door, a face on the televisions, something that runs from one doorway to another.
-- **Seen by you alone:** plaster apes that turn their heads when you look away, handprints that slap towards you, breath on your neck until you turn round, a figure that stands closer after every blink of the lights.
+- **Seen by you alone:** handprints that slap towards you, breath on your neck until you turn round, a figure that stands closer after every blink of the lights.
 - **Your friends' voices.** When you are by yourself you may hear the last thing a friend said, from somewhere they are not. That phrase is kept in your headset's memory only, for a few minutes, is never saved, and never comes from somebody you have muted.
 - **It comes looking for you.** If no monster has been near anybody for a while, it moves closer, always out of sight.
 
@@ -251,11 +251,11 @@ The door with the amber light leads home: whoever leads takes everyone along, an
 
 ### Party games
 
-The red **PARTY GAMES** machine stands in the lobby. Press its button and it asks: *Do you want to go to the Party Games?* Say yes and you travel to the **Party Room**, a separate place that is a lobby of its own.
+The red **PARTY GAMES** machine stands in the lobby. Press its button and it asks: *Do you want to go to the Party Games?* Say yes and your whole lobby travels to the **Party Room**, a separate place to meet.
 
 - **Voting.** Four machines stand by the stage, one for each game. Press **Vote for this** on the one you want. The first vote starts a 30 second clock on the big board, and it ends early once everybody has voted. You can change your mind, and you can also vote for how hard it should be. A tie is settled by chance.
-- **Codes.** The Party Room has a code of its own, shown on the board. The computer under **TYPE A CODE HERE** works like the one in the lobby: type a friend's code to join them, or a new one to open another Party Room. A Party Room's code also works on the computer in the normal lobby.
-- **Who comes along.** If you lead a lobby, everyone in it comes with you and it stays private if it was. If you are a guest you go alone, and the others can follow from the machine. If you are alone and somebody has a public Party Room open, you join them.
+- **Codes.** Your lobby keeps its code in the Party Room. The board shows it. The computer under **TYPE A CODE HERE** works like the one in the lobby: type a friend's code to join them, or a new one to open another Party Room. A Party Room's code also works on the computer in the normal lobby.
+- **Who comes along.** Everyone in your lobby, and it stays private if it was. Only in a lobby that is open to everybody does a guest go alone: into a public Party Room if there is one. The others can follow from the machine.
 - **After a game** everybody is back in the Party Room and can vote again. To go home, push the green door under **WAY OUT**.
 
 Empty places in a game are filled by computer apes, so it also works alone.
@@ -287,7 +287,7 @@ The **Beyond Ape** menu at the top of the Editor:
 
 - **Build And Run On Connected Quest:** needs developer mode on the headset (Meta Horizon phone app > your headset > Developer mode) and a USB cable.
 - **Build For Quest:** makes `Builds/Quest/BeyondApe.apk`, for Quest 2, 3 and 3S.
-- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.5.2`. Then press the build button again.
+- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.6`. Then press the build button again.
 - **Build For PC VR (Windows):** makes `Builds/PC/BeyondApe.exe`. Start SteamVR first, with SteamVR as the active OpenXR runtime.
 - **Share Quest Build With Friends:** builds for Quest, uploads the build to Meta and gives you a private link. See below.
 - **Check Project:** looks for missing scripts, broken references, shader errors and wrong settings, and lists what it finds in the Console.

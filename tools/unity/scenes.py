@@ -50,8 +50,6 @@ def world(name):
 def horror(name, o):
     L, r = world(name); m = L.h['markers']['exit'][0]; dx, dz, _ = m['door']; p = L.pos((dx, m['pos'][1], dz)); e = L.pos(m['pos']); d = np.array(p) - np.array(e); turn = np.arctan2(-d[0], -d[2]); d = np.round(turn / (np.pi / 2)) * np.pi / 2
     r.put(Instance(o['doors', name], pos=p, rot=tuple(yaw(d))))
-    g = r.node('Dummies')
-    for i, q in enumerate(L.h['markers'].get('dummy', ())): f = o['dummy_sit' if q['sit'] else 'dummy_stand']; g.put(Instance(f, f'Dummy {i + 1}', change={f.root.get('BeyondApe.Dummy'): dict(wall=int(q['look'] == 2))}, **at(L, q)))
     if L.h['markers'].get('steam'):
         g = r.node('Steam')
         for i, s in enumerate(L.h['markers']['steam']): g.node(f'{"Haze" if s.get("soft") else "Burst Pipe"} {i + 1}', **at(L, s)).comp('SteamVent', index=i, soft=bool(s.get('soft')), lit=.5 if name == 'baths' else .28)
@@ -91,13 +89,11 @@ def partyroom(o):
     L, r = world('party'); M = L.h['markers']; wall = lambda m, d=.012: dict(pos=tuple(np.array(L.pos(m['pos'])) + qrot(euler(*eul(0, np.degrees(m['yaw']))), (0, 0, -d))), rot=tuple(euler(*eul(0, np.degrees(m['yaw']))))); g = r.node('Screens'); ui = lambda n: File.all[f'{UI.FOLDER}/{n}.prefab']
     g.put(Instance(ui('Hall Board'), **wall(M['voteboard'][0]))); g.put(Instance(ui('Troop Board'), **wall(M['leaderboard'][0]))); h = dict(M['wayhome'][0]); h['pos'] = [h['pos'][0], 1.45, h['pos'][2]]; f = g.put(Instance(ui('Way Home Screen'), **wall(h))); g.put(Instance(ui('Party Board'), **wall(M['partyboard'][0]))); d = r.node('Exit Door', **at(L, M['exitdoor'][0])); f.set(ui('Way Home Screen').root.get('BeyondApe.WayHome'), door=spot(d, (0, 0, 0), .5, 'Push to leave'))
     g = r.node('Machines'); [g.put(Instance(o['stand', m['slot']], **wall(m, 0))) for m in M['gamestand']]; r.put(Instance(o['computer'], **at(L, M['computer'][0]))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off'))
-    g = r.node('Guests'); f = o['dummy_sit']; [g.put(Instance(f, f'Guest {i + 1}', change={f.root.get('BeyondApe.Dummy'): dict(party=1)}, **at(L, q))) for i, q in enumerate(M['dummy'])]; return scene('PartyRoom', [r])
+    return scene('PartyRoom', [r])
 def arena(name, o):
-    """The place one party game is played in: the map, what moves in it, two scoreboards, and those who sit and watch."""
+    """The place one party game is played in: the map, what moves in it, and two scoreboards."""
     L, r = world(name); M = L.h['markers']; r.put(PF.partystage(name, L)); f = File.all[f'{UI.FOLDER}/Contest Board.prefab']; g = r.node('Scoreboards')
     for m in M['scoreboard']: q = euler(*eul(0, np.degrees(m['yaw']))); g.put(Instance(f, f"Scoreboard {m['slot'] + 1}", pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012))), rot=tuple(q), scale=round(m['w'] / 1560, 6)))
-    g = r.node('Dummies')
-    for i, q in enumerate(M.get('dummy', ())): d = o['dummy_sit' if q['sit'] else 'dummy_stand']; g.put(Instance(d, f'Dummy {i + 1}', change={d.root.get('BeyondApe.Dummy'): dict(wall=int(q['look'] == 2))}, **at(L, q)))
     return scene(LEVELS[name], [r])
 def boot(o):
     a, n = Instance(o['app']), Instance(o['net']); a.set(o['app'].root.get('BeyondApe.App'), session=n.of(o['net'].root.get('BeyondApe.Session'))); return scene('Boot', [n, a])

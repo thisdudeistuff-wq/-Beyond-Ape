@@ -23,7 +23,7 @@ namespace BeyondApe.Core
     public sealed partial class GamePlayer
     {
         /// <summary>From 100 to 0. It comes back by itself after a while without being hit.</summary>
-        public float health = Game.Whole; internal float hurtAt = -99, struggle, slammedAt = -9, safeUntil, burnt; internal readonly float[] blowAt = new float[6]; internal readonly Vector3[] wriggled = new Vector3[2]; internal float bledAt;
+        public float health = Game.Whole; internal float hurtAt = -99, slammedAt = -9, safeUntil, burnt; internal readonly float[] blowAt = new float[6]; internal float bledAt;
     }
 
     /// <summary>Everything a monster does with its body: hitting, shoving, slamming, cutting and stabbing. The monster asks, the host checks that it could have, and everybody sees the same.</summary>
@@ -34,8 +34,6 @@ namespace BeyondApe.Core
         public const float ShoveFrom = 1.5f, PunchFrom = 2, CutFrom = 1.8f, SlamFrom = 2.6f, StabFrom = 1.3f, Through = 14, Fastest = 16;
         /// <summary>What a second on the end of a blade costs, and how often that is felt.</summary>
         public const float Bleeds = 9, Pulse = 0.7f;
-        /// <summary>How long nobody can take hold of somebody who has just slipped away.</summary>
-        public const float Slippery = 1.6f;
 
         /// <summary>A beast with its wits about it that is not finishing somebody right now. One hand may be full.</summary>
         private bool Swinging(int pid, out GamePlayer p) => players.TryGetValue(pid, out p) && p.beast && !p.masked && loose && p.status == PlayerState.Alive && !p.body.Stunned && p.body.state != MonsterState.Maul && p.body.state != MonsterState.Feed;
@@ -66,7 +64,7 @@ namespace BeyondApe.Core
         {
             Grip s = g == Grip.Back ? Grip.SteelBack : Grip.Steel; if (q.status == PlayerState.Held && q.heldBy == p.body) { if (hand == 0) q.gripL = s; else q.gripR = s; q.end = Takedowns.From(q.gripL, q.gripR); host.Held(q.pid, p.body.id, q.gripL, q.gripR); return; }
             if (q.status != PlayerState.Alive || !p.body.Able || Time < q.safeUntil) return; foreach (GamePlayer o in players.Values) if (o.heldBy == p.body && o.status is PlayerState.Held or PlayerState.Dying) return; // its hands are full
-            q.gripL = hand == 0 ? s : Grip.None; q.gripR = hand == 0 ? Grip.None : s; q.struggle = 0; q.bledAt = Time; for (int i = 0; i < 2; i++) q.wriggled[i] = q.hands[i] - q.prey.head; p.body.Take(q.prey);
+            q.gripL = hand == 0 ? s : Grip.None; q.gripR = hand == 0 ? Grip.None : s; q.bledAt = Time; p.body.Take(q.prey);
         }
 
         /// <summary>Whoever it is holding was driven into the floor or a wall.</summary>
@@ -101,13 +99,6 @@ namespace BeyondApe.Core
         {
             if (p.status == PlayerState.Alive && p.health < Whole && Time - p.hurtAt > HealsAfter) p.health = Mathf.Min(Whole, p.health + Heals * dt);
             if (p.status == PlayerState.Held && p.heldBy is Beast s && (Takedowns.Steel(p.gripL) || Takedowns.Steel(p.gripR)) && Time - p.bledAt > Pulse) { p.bledAt = Time; Hurt(p, s.me, Blow.Stab, Takedowns.Steel(p.gripL) ? p.gripL : p.gripR, Bleeds * Pulse, p.prey.head + Vector3.down * 0.25f, Vector3.up * 0.2f, Takedowns.Steel(p.gripL) ? 0 : 1); if (p.status != PlayerState.Held) return; }
-            if (p.status != PlayerState.Held || !(p.heldBy is Beast b) || b.me.stray) return; float most = 0; for (int i = 0; i < 2; i++) { Vector3 r = p.hands[i] - p.prey.head; if (dt > 0) most = Mathf.Max(most, (r - p.wriggled[i]).magnitude / dt); p.wriggled[i] = r; }
-            p.struggle += Mathf.Clamp01((most - 0.8f) / 1.6f) * dt * 0.8f; if (Time - p.heldAt + p.struggle > Keeps) Slip(p);
-        }
-        /// <summary>Out of its hands, by wriggling or because nobody can hold on for ever. This is getting away, not fighting back: the monster is not hurt and may try again at once, but not on them.</summary>
-        private void Slip(GamePlayer p)
-        {
-            if (!(p.heldBy is Beast b)) return; b.Loose(); Free(p); p.safeUntil = Time + Slippery; host.Saved(p.pid, 0); host.Cue(Fx.Slipped, p.prey.head, 0, 0, p.pid, b.me.pid);
         }
     }
 }

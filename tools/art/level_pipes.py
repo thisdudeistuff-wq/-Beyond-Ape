@@ -214,7 +214,7 @@ def make():
     # Pump Room: one lamp, one bed
     x, z = 13.4, 14.6; lay(L, 'old_bed_frame', x, z, roty(.35)); L.tube([(x, 5, z), (x, 2.62, z)], .010, 'rubber', None, seg=5); L.lathe((x, 2.40, z), [(.30, 0), (.27, .07), (.12, .19), (.05, .23), (.02, .26)], 'metal_green', seg=18, surf='metal'); L.disc((x, 2.415, z), (0, -1, 0), .27, 'paint_white', 18); glow_globe(L, (x, 2.43, z), .06, PMP, (1, .9, .7), 5, 8, 4); L.light((x, 2.36, z), (.16, .16), 74, (1, .88, .66), PMP); L.lights[-1]['flick'] = 1; surgery = L.lights[-1]
     for a, d in ((.35, .95), (.35 + math.pi, .95)): cable(L, (x + math.sin(a) * d, .52, z + math.cos(a) * d), (x + math.sin(a) * d + .5, .02, z + math.cos(a) * d + .3), .06, .012, 'hide')
-    floor_decal(L, x, z, 2.6, 'stain0', .4, 0, .95, tint=OLD); floor_decal(L, x + .9, z - .7, 1.4, 'stain0', 2.4, 0, .9, tint=OLD); dragged(L, (x - .2, z - 1.2), (x - 1.4, z - 3.6), seed=21); lay(L, 'metal_tool_chest', x + 1.5, z + .5, roty(-1.4)); lay(L, 'wheelchair_01', x - 1.7, z + .9, roty(2.2)); dummy(L, (x - 1.7, .50, z + .9), 2.2, 1)
+    floor_decal(L, x, z, 2.6, 'stain0', .4, 0, .95, tint=OLD); floor_decal(L, x + .9, z - .7, 1.4, 'stain0', 2.4, 0, .9, tint=OLD); dragged(L, (x - .2, z - 1.2), (x - 1.4, z - 3.6), seed=21); lay(L, 'metal_tool_chest', x + 1.5, z + .5, roty(-1.4)); lay(L, 'wheelchair_01', x - 1.7, z + .9, roty(2.2))
     # Airlock: masks for everybody who came down here
     for k in range(8): L.box((5.0 + k * .62 - .03, 1.52, 61.60), (5.0 + k * .62 + .03, 1.58, 61.70), 'steel_dark', bevel=.006) if k not in (2, 5) else None
     masks = 0
@@ -222,8 +222,6 @@ def make():
         if k in (2, 5, 6): continue
         q = dict(name='old_gas_mask', pos=A(5.0 + k * .62, 1.30, 61.55), M=roty(math.pi), col='none', surf=None, tint=(1, 1, 1), fixed=True); w = verts(q); q['pos'] = q['pos'] + A(0, 0, 61.63 - w[:, 2].max()); L.props.append(q); masks += 1
     for x, z, a in ((28.6, 30.2, 0),): pass
-    for q in [q for q in L.props if q['name'] == 'SchoolChair_01' and L.zone_at(q['pos'][0], q['pos'][2]) in (CTL, AIR)][:4]: dummy(L, q['pos'] + A(0, .46, 0), math.atan2(q['M'][0, 2], q['M'][2, 2]), 1)
-    for p, a in (((50.0, 0, 42.4), 1.2), ((45.4, 0, 43.0), -1.4), ((23.0, 0, 38.2), 0)): dummy(L, p, a, 0)
     barricade(L, (61.86, 0, 51.6), (-1, 0, 0), 2.6, hr) if False else None
     # cables that let go of the ceiling
     tun = [(i, j) for j in range(1, 31) for i in range(1, 31) if P.z[j, i] == TUN and P.z[j, i + 1] == TUN and P.z[j, i - 1] == TUN]; hr.shuffle(tun)

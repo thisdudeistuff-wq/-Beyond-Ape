@@ -303,12 +303,25 @@ namespace BeyondApe.Core
         // ---- Hot Potato ----------------------------------------------------------------------------------------------------------------------
         private GamePlayer Somebody(int not) { var l = new List<GamePlayer>(); foreach (GamePlayer p in players.Values) if (Playing(p) && p.pid != not) l.Add(p); return l.Count == 0 ? null : l[Rand.Range(l.Count)]; }
         private void Give(GamePlayer p, int from) { Holder = p.pid; passedBy = from; passedAt = Time; News(); host.Cue(Fx.Passed, p.prey.head, from, 0, p.pid); }
-        /// <summary>One touch is enough. It cannot go straight back.</summary>
+        /// <summary>
+        /// Whoever has it says they have touched somebody. They know best, because they see where both of them are; the host has somewhat older news of everybody else. So it only has to be possible:
+        /// near enough for an arm and for how far two people can have moved in the meantime.
+        /// </summary>
+        public bool Pass(int pid, int who)
+        {
+            if (mode != GameMode.HotPotato || Doing != Act.Potato || pid != Holder || Time - passedAt < Quick || !players.TryGetValue(pid, out GamePlayer c) || !Playing(c) || !players.TryGetValue(who, out GamePlayer q) || q == c || !Playing(q) || !CanTake(q)) return false;
+            if ((c.prey.head - q.prey.head).sqrMagnitude > Within * Within) return false; Give(q, c.pid); return true;
+        }
+        /// <summary>How long somebody has it at least, and how far apart two people can be for one of them to have touched the other.</summary>
+        public const float Quick = 0.3f, Within = 2.6f;
+        /// <summary>One touch is enough, with either hand, the arm behind it or the potato itself. It cannot go straight back.</summary>
         private void Hand()
         {
-            if (!players.TryGetValue(Holder, out GamePlayer c) || !Playing(c)) { GamePlayer q = Somebody(0); if (q != null) Give(q, 0); return; } if (Time - passedAt < 0.45f) return;
-            foreach (GamePlayer q in players.Values) { if (q == c || !Playing(q) || !CanTake(q)) continue; Vector3 a = q.prey.head + Vector3.down * 0.08f, b = q.prey.head + Vector3.down * 0.42f; for (int i = 0; i < 2; i++) if (Near(c.hands[i], a, 0.4f) || Near(c.hands[i], b, 0.42f)) { Give(q, c.pid); return; } }
+            if (!players.TryGetValue(Holder, out GamePlayer c) || !Playing(c)) { GamePlayer q = Somebody(0); if (q != null) Give(q, 0); return; } if (Time - passedAt < Quick) return;
+            foreach (GamePlayer q in players.Values) { if (q == c || !Playing(q) || !CanTake(q)) continue; Vector3 a = q.prey.head, b = a + Vector3.down * 0.5f; for (int i = 0; i < 2; i++) if (Apart(c.hands[i], a, b) < 0.45f || Apart(c.hands[i] + Vector3.up * 0.17f, a, b) < 0.42f || Apart(Vector3.Lerp(c.hands[i], c.prey.head + Vector3.down * 0.2f, 0.4f), a, b) < 0.34f || Near(c.hands[i], q.hands[0], 0.2f) || Near(c.hands[i], q.hands[1], 0.2f)) { Give(q, c.pid); return; } }
         }
+        /// <summary>How far a point is from the line between two others.</summary>
+        private static float Apart(Vector3 p, Vector3 a, Vector3 b) { Vector3 d = b - a; return (p - a - d * Mathf.Clamp01(Vector3.Dot(p - a, d) / Mathf.Max(1e-6f, d.sqrMagnitude))).magnitude; }
         private void NextPotato()
         {
             if (Doing != Act.Potato) { if (Waiting) return; Wave++; float fuse = Mathf.Max(9, 19 - Wave * 1.1f) * (0.75f + Rand.Next() * 0.5f); GamePlayer p = Somebody(passedBy); if (p == null) return; Holder = p.pid; passedBy = 0; passedAt = Time; Begin(Act.Potato, fuse); host.Cue(Fx.Passed, p.prey.head, 0, 0, p.pid); return; }

@@ -129,6 +129,11 @@ def load_prop(name):
         if SOURCE[name].startswith('hanging'): r['I'] = r['I'][r['M'][r['I'][:, 0]] != 0]; mats[0] = mats[2]
     for i in PANES.get(name, ()): r['I'] = r['I'][r['M'][r['I'][:, 0]] != i]
     if name == 'vintage_oil_lamp': c = r['M'] == 0; r['M'] = np.where(c, 1, r['M']); r['UV'] = np.where(c[:, None], OPAL + np.clip(r['UV'], 0, 1) * .02 - .01, r['UV'])      # the chimney becomes milk glass
+    if len(r['ci']):        # what hands feel: as close to the picture as fit.py can make it
+        import fit
+        ft = f'{CACHE}/cooked/{name}_{tris}_fit{fit.VERSION}.npz'
+        if not os.path.exists(ft): p, i, *_ = fit.fit(z['P'], z['I'], z['cp'], z['ci'], skin=name.startswith(('rock_face', 'root_cluster', 'tree_stump'))); np.savez(ft, cp=p, ci=i)
+        q = np.load(ft); r['cp'], r['ci'] = q['cp'], q['ci']
     r['lo'], r['hi'] = r['P'].min(0), r['P'].max(0); _cache[name] = r
     return r
 

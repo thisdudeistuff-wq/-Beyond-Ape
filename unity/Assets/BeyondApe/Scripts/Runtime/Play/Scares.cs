@@ -52,7 +52,6 @@ namespace BeyondApe
                 case Fx.Mimic: Mimic(p, about); break;
                 case Fx.Faces: Go(Faces(p)); break;
                 case Fx.Breath: Go(Behind()); break;
-                case Fx.Stare: Go(Stare()); break;
                 case Fx.Pound: Go(Pound(p, n, zone)); break;
             }
             return true;
@@ -119,12 +118,6 @@ namespace BeyondApe
         {
             float wait = Time.time + 9; while (Time.time < wait && !(Looking(tv) > 0.72f && L.Nav.Sees(P.Head, tv + (P.Head - tv).normalized * 0.3f))) yield return null; if (Time.time >= wait) yield break; yield return new WaitForSeconds(0.5f); Sound.Play("tv_face", tv, Soft ? 0.35f : 1.1f, 1, 2.4f, 34); float most = Soft ? 0.45f : 1;
             for (float t = 0; t < 2.1f; t += Time.deltaTime) { Level.Face(most * Mathf.Clamp01(t * 9) * Mathf.Clamp01((2.1f - t) * 7)); yield return null; } Level.Face(0);
-        }
-        /// <summary>Every plaster ape in the room is looking at you.</summary>
-        private static IEnumerator Stare()
-        {
-            var left = new List<Dummy>(); foreach (Dummy q in Dummy.All) if (q && (q.head.position - P.Head).sqrMagnitude < 15 * 15) left.Add(q); float until = Time.time + 12;
-            while (left.Count > 0 && Time.time < until) { for (int i = left.Count - 1; i >= 0; i--) { Dummy q = left[i]; if (!q) { left.RemoveAt(i); continue; } if (q.Watched(P.Head, P.Forward)) continue; q.Face(P.Head); left.RemoveAt(i); Sound.Play("bone", q.head.position, Soft ? 0.3f : 0.8f, 0.8f, 1.6f, 18); yield return new WaitForSeconds(0.22f); } yield return null; }
         }
 
         // ================================================================================================ things to hear

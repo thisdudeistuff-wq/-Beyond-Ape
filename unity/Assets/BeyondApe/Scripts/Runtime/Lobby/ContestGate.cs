@@ -6,7 +6,7 @@ namespace BeyondApe
 {
     /// <summary>
     /// The Party Games machine in the Canopy. The games are played from a lobby of their own, the Party Room, so it asks first whether you want to go there.
-    /// Say yes and you are on your way: into a Party Room other people are in already if there is one, or else into a new one.
+    /// Say yes and you are on your way, with everybody in your lobby. A guest in a lobby that is open to everybody goes alone: into a Party Room other people are in already if there is one, or else into a new one.
     /// </summary>
     public sealed class ContestGate : Panel
     {
@@ -19,7 +19,7 @@ namespace BeyondApe
         private void Go()
         {
             Session s = Session.Instance; RoomState r = Room; if (!s || s.Busy) return; if (!r || r.Info.phase == Phase.Countdown) { App.Say("Everyone is about to leave already.", Tone.Bad); return; }
-            asking = false; if (whose.Length > 0 && !s.Guests) s.Hunt(code, false, GameMode.PartyRoom); else s.ToHall(); Dirty();
+            asking = false; if (whose.Length > 0 && !s.Together) s.Hunt(code, false, GameMode.PartyRoom); else s.ToHall(); Dirty();
         }
         private void Update()
         {
@@ -30,7 +30,7 @@ namespace BeyondApe
         {
             Session s = Session.Instance; RoomState r = Room; if (!s || !r) return; if (!s.Busy && Time.time > look) { look = Time.time + 15; s.Look(); } front.SetActive(!asking); question.SetActive(asking);
             code = whose = ""; int n = 0; if (r.Hunt.HasValue && r.Hunt.Value.mode == GameMode.PartyRoom && Time.realtimeSinceStartup < r.Hunt.Value.until) { code = r.Hunt.Value.code; whose = r.Hunt.Value.who; } else foreach (OpenLobby l in s.Lobbies) if (Catalog.Home(l.mode) == GameMode.PartyRoom && !l.busy && l.count < Catalog.MaxPlayers) { code = l.code; n = l.count; break; }
-            play.Usable = yes.Usable = !s.Busy; bool alone = !s.Guests; yes.Text = s.Busy ? "On the way" : "Yes, let’s go"; yes.Sub = !alone ? "All of you go together" : whose.Length > 0 ? $"You follow {whose}" : n > 0 ? $"{n} {(n == 1 ? "player is" : "players are")} there already" : "You open a new Party Room"; play.Text = s.Busy ? "On the way" : "Go to the Party Games"; Put(note, s.Guests ? "Everyone in this lobby comes along." : r.Count > 1 ? "You go first. The others here can follow you." : "It is a lobby of its own. Friends can join you there with its code.");
+            play.Usable = yes.Usable = !s.Busy; bool all = s.Together; yes.Text = s.Busy ? "On the way" : "Yes, let’s go"; yes.Sub = all ? r.Count > 1 ? "All of you go together" : "Your code stays the same" : whose.Length > 0 ? $"You follow {whose}" : n > 0 ? $"{n} {(n == 1 ? "player is" : "players are")} there already" : "You open a new Party Room"; play.Text = s.Busy ? "On the way" : "Go to the Party Games"; Put(note, !all ? "You go first. The others here can follow you." : r.Count > 1 ? "Everyone in this lobby comes along, and the code stays the same." : "Friends can join you there with the same code.");
         }
     }
 }

@@ -9,7 +9,7 @@ namespace BeyondApe
     public sealed class KeypadPart : PuzzlePart
     {
         [Tooltip("The keys for 0 to 9.")] public Transform[] keys = new Transform[10]; public Image screen; public TMP_Text[] digits = new TMP_Text[4]; public TMP_Text word; public HandSpot spot;
-        private const float Face = -0.046f; private readonly Vector3[] home = new Vector3[10]; private readonly float[] press = new float[10]; private readonly bool[] down = new bool[20]; private readonly List<int> typed = new List<int>(); private int count;
+        private const float Face = -0.046f; private readonly Vector3[] home = new Vector3[10]; private readonly float[] press = new float[10]; private readonly bool[] down = new bool[2]; private readonly List<int> typed = new List<int>(); private int count;
         private static readonly Color Lit = new Color(0.49f, 1, 0.69f), Dim = new Color(0.17f, 0.35f, 0.25f), Bad = new Color(1, 0.42f, 0.29f);
 
         protected override void Begin() { for (int i = 0; i < 10; i++) home[i] = keys[i].localPosition; spot.Open = () => E.state != 2; spot.Prompt = () => Stage == 1 ? "Type the four digits" : "No signal yet"; }
@@ -25,7 +25,12 @@ namespace BeyondApe
         private void LateUpdate()
         {
             for (int k = 0; k < 10; k++) { press[k] = Mathf.Max(0, press[k] - Time.deltaTime * 7); keys[k].localPosition = home[k] + new Vector3(0, 0, press[k] * 0.004f); } if (!P || !d || (P.Head - transform.position).sqrMagnitude > 2.56f || Stage != 1 || E.state != 0) return;
-            if (P.InHeadset) { for (int h = 0; h < 2; h++) { Vector3 tip = transform.InverseTransformPoint(P.tips[h]); for (int k = 0; k < 10; k++) { bool on = Mathf.Abs(tip.x - home[k].x) < 0.028f && Mathf.Abs(tip.y - home[k].y) < 0.023f, hit = on && tip.z > Face - 0.004f && tip.z < 0.09f; if (hit && !down[h * 10 + k]) Press(k, h); down[h * 10 + k] = on && tip.z > Face - 0.014f; } } return; }
+            if (P.InHeadset)
+            {
+                // The nearest key to the finger you can see, once for every time it comes up to the plate.
+                for (int h = 0; h < 2; h++) { Vector3 tip = transform.InverseTransformPoint(P.points[h]); float deep = tip.z - Face; if (deep < -0.026f || deep > 0.10f) { down[h] = false; continue; } if (down[h] || deep < -0.014f) continue; int best = -1; float bd = 0.040f; for (int k = 0; k < 10; k++) { float away = Vector2.Distance(tip, home[k]); if (away < bd) { bd = away; best = k; } } if (best < 0) continue; down[h] = true; Press(best, h); }
+                return;
+            }
             Vector3 o = transform.InverseTransformPoint(P.Head), dir = transform.InverseTransformDirection(P.Forward); if (dir.z <= 0.01f) return; float t = (Face - o.z) / dir.z; Vector3 at = o + dir * t; for (int k = 0; k < 10; k++) if (Mathf.Abs(at.x - home[k].x) < 0.03f && Mathf.Abs(at.y - home[k].y) < 0.025f) { press[k] = Mathf.Max(press[k], 0.3f); if (P.controls[1].triggerDown) Press(k, 1); }
         }
     }

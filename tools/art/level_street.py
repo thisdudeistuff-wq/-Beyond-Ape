@@ -125,7 +125,6 @@ def make():
     L.tube([(56.5, 2.5, 22.6), (59.5, 2.5, 22.6)], .045, 'metal_red', 'climb', seg=8, cseg=5, density=.5)
     for x, a in ((57.4, .0), (58.6, .55)): b = A(x, 2.5 - 1.95 * math.cos(a), 22.6 + 1.95 * math.sin(a)); [L.tube([(x + s, 2.5, 22.6), b + A(s, 0, 0)], .010, 'steel', None, seg=4, density=.3) for s in (-.2, .2)]; L.box(b - A(.24, .02, .10), b + A(.24, .02, .10), 'plank', None, bevel=.012, R=rotx(-a), at=b, density=.6)
     for z, x in ((5.6, 57.4), (5.6, 51.6)): pr('painted_wooden_bench', (x, .06, z), 0 if x > 55 else .2)
-    DR.dummy(L, (57.4, .06, 5.6), 0, 1, 1)
 
     # ---------------------------------------------------------------- light
     moon(L, d=(.38, -.70, .46), power=.62)
@@ -136,7 +135,6 @@ def make():
     for x, z, a, m in ((21.6, 7.0, math.pi / 2, 'metal_green'), (36.8, 6.9, math.pi / 2 + .03, 'metal_red'), (28.4, 21.0, -math.pi / 2, 'metal_cream'), (41.6, 21.1, -math.pi / 2 + .04, 'metal_blue'), (6.2, 9.2, 1.2, 'metal_cream')): car(L, x, z, a, m, None)
     pr('covered_car', (7.4, 0, 18.6), .35); [pr('concrete_road_barrier_02', (3.6 + .05 * k, 0, 12.6 + 1.9 * k), math.pi / 2 + .1 * k) for k in ()]
     for n_, p, a in (('korean_public_payphone_01', (13.0, .12, 2.9), 0), ('metal_trash_can', (10.0, .12, 6.6), 0), ('metal_trash_can', (33.0, .12, 6.7), .4), ('trashbag', (32.3, .12, 6.4), 0), ('trashbag', (24.0, .12, 3.0), 1), ('metal_trash_can', (25.6, .12, 21.4), 0), ('painted_wooden_bench', (27.6, .12, 4.0), 0), ('painted_wooden_bench', (20.6, .12, 24.0), math.pi), ('garden_gnome', (25.4, .12, 3.0), .2), ('garden_gnome', (39.8, .12, 24.9), 3.0), ('garden_gnome', (12.2, .12, 24.9), 2.6), ('planter_box_01', (31.8, .12, 3.0), 0), ('planter_box_02', (18.2, .12, 3.0), 0), ('planter_box_01', (39.2, .12, 24.9), 0), ('planter_box_02', (25.0, .12, 25.0), 0), ('rubber_duck_toy', (23.2, .125, 23.9), 1), ('WetFloorSign_01', (34.4, 0, 9.0), .4), ('wheelchair_01', (43.6, .12, 23.6), 2.2), ('old_tyre', (9.8, 0, 19.6), 0), ('vintage_suitcase', (4.6, 0, 11.6), .5), ('Television_01', (30.2, .12, 24.0), 3.4), ('cardboard_box_01', (31.0, .12, 24.4), .6), ('SchoolChair_01', (4.0, 0, 16.6), 1.8), ('fern_02', (31.6, .12, 25.0), 0), ('utility_box_01', (16.6, .12, 2.9), 0)): pr(n_, p, a)
-    for x, z, a, s in ((24.0, 5.0, .4, 0), (33.6, 3.6, -.3, 0), (42.0, 4.4, .6, 0), (19.2, 23.4, 2.8, 0), (35.6, 23.4, 3.3, 0), (30.0, 23.4, 2.6, 0), (20.6, 23.92, math.pi, 1), (27.6, 4.06, 0, 1), (45.0, 23.0, 3.6, 0)): DR.dummy(L, (x, .12, z), a, s, 1)      # the ones who were too slow
     for x, z in ((26.4, 11.2), (32.8, 16.8), (39.8, 12.4)): L.lathe((x, .004, z), [(.42, 0), (.42, .02), (.38, .026), (0, .026)], 'signal', seg=24, surf='metal')       # manholes
     for x, z, a in ((20.8, 16.6, .2), (24.8, 9.6, -.3), (30.4, 13.0, .1), (35.2, 10.4, .5), (40.8, 16.4, -.2)): DR.prints_up if False else None
     for x, z in ((29.6, 9.4), (38.2, 18.4), (23.4, 18.6), (42.8, 9.6)):      # cones
