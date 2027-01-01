@@ -14,8 +14,30 @@ namespace BeyondApe.Tests
         [Test] public void PartyGamesComeFromThePartyRoomAndGoBackThere()
         {
             foreach (GameMode g in Catalog.PartyGames) { Assert.AreEqual(GameMode.PartyRoom, Catalog.Home(g), g.ToString()); Assert.AreEqual("PartyRoom", Catalog.HomeScene(g)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); Assert.IsFalse(Catalog.Resting(g)); }
-            foreach (GameMode g in new[] { GameMode.Expedition, GameMode.Sandbox, GameMode.OnePlayer }) { Assert.AreEqual(GameMode.Expedition, Catalog.Home(g), g.ToString()); Assert.AreEqual(Catalog.LobbyScene, Catalog.HomeScene(g)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); }
+            foreach (GameMode g in new[] { GameMode.Expedition, GameMode.Sandbox }) { Assert.AreEqual(GameMode.Expedition, Catalog.Home(g), g.ToString()); Assert.AreEqual(Catalog.LobbyScene, Catalog.HomeScene(g)); Assert.IsFalse(Catalog.Fits(g, MapId.Party)); }
             Assert.AreEqual(GameMode.PartyRoom, Catalog.Home(GameMode.PartyRoom)); Assert.IsTrue(Catalog.Fits(GameMode.PartyRoom, MapId.Party)); Assert.IsFalse(Catalog.Fits(GameMode.PartyRoom, MapId.Sandbox)); Assert.IsFalse(Catalog.Party(GameMode.PartyRoom), "standing in the Party Room is not playing"); Assert.IsTrue(Catalog.IsHome("PartyRoom") && Catalog.IsHome(Catalog.LobbyScene) && !Catalog.IsHome("Sandbox")); Assert.AreEqual("PartyRoom", Catalog.Place(MapId.Party).scene);
+        }
+        // ================================================================================================ the Night House
+        [Test] public void HuntsComeFromTheNightHouseAndGoBackThere()
+        {
+            foreach (GameMode g in Catalog.HuntModes) { Assert.IsTrue(Catalog.Hunting(g)); Assert.AreEqual(GameMode.NightHouse, Catalog.Home(g), g.ToString()); Assert.AreEqual("NightHouse", Catalog.HomeScene(g)); Assert.IsFalse(Catalog.Fits(g, MapId.Night), "nobody hunts in the lobby"); Assert.IsFalse(Catalog.Resting(g)); foreach (MapId m in Catalog.Hunts) Assert.IsTrue(Catalog.Fits(g, m)); }
+            Assert.AreEqual(4, Catalog.HuntModes.Length); Assert.AreEqual(4, Catalog.Hunts.Length); Assert.AreEqual(GameMode.NightHouse, Catalog.Home(GameMode.NightHouse)); Assert.IsTrue(Catalog.Fits(GameMode.NightHouse, MapId.Night) && Catalog.Resting(GameMode.NightHouse) && !Catalog.Hunting(GameMode.NightHouse) && !Catalog.Party(GameMode.NightHouse)); Assert.IsFalse(Catalog.Fits(GameMode.NightHouse, MapId.Yellow)); Assert.IsTrue(Catalog.IsHome("NightHouse")); Assert.AreEqual("NightHouse", Catalog.Place(MapId.Night).scene);
+        }
+        [Test] public void TheLotFallsOnAnybodyButNotTwiceInARow()
+        {
+            var here = new ulong[] { 3, 5, 9, 12, 40 }; var had = new Dictionary<ulong, int>(); foreach (ulong p in here) had[p] = 0;
+            for (int k = 1; k <= 2000; k++) { List<ulong> w = Lots.Draw(here, new ulong[0], 1, new Rng(k)); Assert.AreEqual(1, w.Count); had[w[0]]++; }
+            foreach (ulong p in here) Assert.That(had[p], Is.InRange(320, 480), $"player {p} is drawn as often as anybody");
+            for (int k = 1; k <= 300; k++) { List<ulong> w = Lots.Draw(here, new ulong[] { 9 }, 2, new Rng(k)); Assert.AreEqual(2, w.Count); Assert.AreNotEqual(w[0], w[1]); Assert.IsFalse(w.Contains(9), "whoever was it a moment ago sits this one out"); }
+            bool a = false, b = false; for (int k = 1; k <= 80; k++) { List<ulong> w = Lots.Draw(new ulong[] { 1, 2 }, new ulong[] { 1 }, 1, new Rng(k)); Assert.AreEqual(1, w.Count); a |= w[0] == 1; b |= w[0] == 2; } Assert.IsTrue(a && b, "with two people it stays open");
+            bool it = false, prey = false; for (int k = 1; k <= 80; k++) { int n = Lots.Draw(new ulong[] { 7 }, new ulong[0], 1, new Rng(k)).Count; Assert.LessOrEqual(n, 1); it |= n == 1; prey |= n == 0; } Assert.IsTrue(it && prey, "alone you can be either");
+            Assert.AreEqual(0, Lots.Draw(new ulong[0], new ulong[0], 1, new Rng(1)).Count); foreach (GameMode m in Catalog.HuntModes) for (int n = 1; n <= Catalog.MaxPlayers; n++) Assert.That(Lots.Need(m, n), Is.InRange(1, 2), m.ToString());
+        }
+        [Test] public void EveryApeStandsWellInTheNightHouse()
+        {
+            TestLevel l = TestLevels.Open(MapId.Night); var s = l.markers.Where(m => m.kind == "spawn").ToList(); Assert.AreEqual(12, s.Count); foreach (string k in new[] { "voteboard", "computer", "leaderboard", "partyboard", "formboard", "wayhome", "exitdoor", "lamp" }) Assert.AreEqual(1, l.markers.Count(m => m.kind == k), k); Assert.AreEqual(4, l.markers.Count(m => m.kind == "gamestand"));
+            for (int i = 0; i < s.Count; i++) for (int j = 0; j < i; j++) Assert.Greater(Vector3.Distance(s[i].pos, s[j].pos), 0.9f, "nobody appears inside somebody else");
+            foreach (Marker m in s) { Assert.IsTrue(l.world.Sweep(m.pos + Vector3.up * 0.8f, 0, Vector3.down, 0.2f, out SweepHit h), "ground under " + m.pos); Assert.Greater(h.normal.y, 0.9f); Assert.IsFalse(l.world.Overlap(m.pos + Vector3.up * 0.75f, 0.3f, out _, out _), "room for a head at " + m.pos); }
         }
         [Test] public void FourGamesCanBeVotedOn()
         {

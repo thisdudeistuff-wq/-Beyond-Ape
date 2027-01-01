@@ -1,4 +1,4 @@
-"""The eight scenes: Boot (what starts the game), the lobby, the three horror maps, the Proving Ground, which is the sandbox, the Sanctuary, where players are the monsters, and the Party Room, a second lobby where party games are voted on."""
+"""The scenes: Boot (what starts the game), the lobby, the three horror maps, the Proving Ground, which is the sandbox, the Sanctuary, where players are the monsters, the Night House, the lobby of those, and the Party Room, a third lobby where party games are voted on."""
 import sys
 import prefabs as PF
 from prefabs import *
@@ -11,7 +11,7 @@ def settings(f):
     '--- !u!196 &4\nNavMeshSettings:\n  serializedVersion: 2\n  m_ObjectHideFlags: 0\n  m_BuildSettings:\n    serializedVersion: 2\n    agentTypeID: 0\n    agentRadius: 0.5\n    agentHeight: 2\n    agentSlope: 45\n    agentClimb: 0.4\n    ledgeDropHeight: 0\n    maxJumpAcrossDistance: 0\n    minRegionArea: 2\n    manualCellSize: 0\n    cellSize: 0.16666667\n    manualTileSize: 0\n    tileSize: 256\n    buildHeightMesh: 0\n    maxJobWorkers: 0\n    preserveTilesOutsideBounds: 0\n    debug:\n      m_Flags: 0\n  m_NavMeshData: {fileID: 0}\n')
 def scene(name, roots): f = File(f'{BASE}/Scenes/{name}.unity', roots); f.save(settings(f)); return f
 def at(L, m): return dict(pos=L.pos(m['pos']), rot=tuple(yaw(-m.get('yaw', 0))))
-MAPS = ('yellow', 'pipes', 'baths', 'sandbox', 'sanctuary', 'party', 'simon', 'street', 'lava', 'kitchen')      # in the order of MapId
+MAPS = ('yellow', 'pipes', 'baths', 'sandbox', 'sanctuary', 'party', 'simon', 'street', 'lava', 'kitchen', 'lair')      # in the order of MapId
 HAZE = dict(yellow=(1.7, 1.25, .10), pipes=(3.2, 1.5, .125), baths=(2.5, 1.5, .125), sanctuary=(2.0, 1.15, .085))      # how much thicker and paler the air is than it was in the light, and where that stops: a torch has to die in it before the far wall
 
 def markers(L, root):
@@ -46,7 +46,7 @@ def world(name):
     if h.get('outside'): s = solid(r, 'Night Sky', PF.A.sh['sky'], PF.A.mt['sky'], pos=(L.W / 2, 0, L.D / 2), shadow=0, layer=WORLD); s.r.set(m_DynamicOccludee=0); pieces.append(s.r); squares.append(-1)
     k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
     thick, pale, most = HAZE.get(name, (1, 1, 9)); Z = [dict(id=int(i), name=z['name'], fog=max(z['fog'], min(most, z['fog'] * thick)) if z['name'] != 'Lift' else z['fog'], fogColor=tuple(c * pale for c in z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
-    r.comp('Level', lobby=name in ('lobby', 'party'), map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.090, .125, .180, 1), street=(.070, .098, .150, 1)).get(name, (0, 0, 0, 0)), mist=dict(yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1, street=1.0, lava=.5, kitchen=.5).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
+    r.comp('Level', lobby=name in ('lobby', 'party', 'lair'), map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.090, .125, .180, 1), street=(.070, .098, .150, 1)).get(name, (0, 0, 0, 0)), mist=dict(yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1, street=1.0, lava=.5, kitchen=.5).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
 
 def horror(name, o):
     L, r = world(name); m = L.h['markers']['exit'][0]; dx, dz, _ = m['door']; p = L.pos((dx, m['pos'][1], dz)); e = L.pos(m['pos']); d = np.array(p) - np.array(e); turn = np.arctan2(-d[0], -d[2]); d = np.round(turn / (np.pi / 2)) * np.pi / 2
@@ -58,7 +58,7 @@ def horror(name, o):
 EGGS = dict(gnome=('ui_good', 'The gnome was facing the other way a moment ago.'), cat=('ui_info', 'The cat is warm. It has been waiting for someone.'), bananas=('ui_good', 'Left here by someone who found the way out.'), tv=('fuse_buzz', 'For one frame, the static showed this room, empty.'))
 def lobby(o):
     L, r = world('lobby'); M = L.h['markers']; g = r.node('Screens')
-    for k, f in dict(leaderboard='Troop Board', party='Party Board', shop='Shop Screen', wardrobe='Wardrobe Screen', settings='Settings Screen', welcome='Welcome Board', hunt='Hunt Screen').items():
+    for k, f in dict(leaderboard='Troop Board', party='Party Board', shop='Shop Screen', wardrobe='Wardrobe Screen', settings='Settings Screen', welcome='Welcome Board', hunt='Lair Gate Screen').items():
         m = M[k][0]; q = euler(*eul(np.degrees(m.get('tilt', 0)), np.degrees(m.get('yaw', 0)))); g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], pos=tuple(np.array(L.pos(m['pos'])) + qrot(q, (0, 0, -.012)) + (0, .4 if k == 'shop' else 0, 0)), rot=tuple(q)))   # the shop's screen hangs above the low way through to the mirrors
     g = r.node('Shop Plinths')
     for m in M['display']: g.put(Instance(o['plinth'], f'Plinth {m["slot"] + 1}', change={o['plinth'].root.get('BeyondApe.Plinth'): dict(slot=m['slot'])}, **at(L, m)))
@@ -91,6 +91,13 @@ def partyroom(o):
     g.put(Instance(ui('Hall Board'), **wall(M['voteboard'][0]))); g.put(Instance(ui('Troop Board'), **wall(M['leaderboard'][0]))); h = dict(M['wayhome'][0]); h['pos'] = [h['pos'][0], 1.45, h['pos'][2]]; f = g.put(Instance(ui('Way Home Screen'), **wall(h))); g.put(Instance(ui('Party Board'), **wall(M['partyboard'][0]))); d = r.node('Exit Door', **at(L, M['exitdoor'][0])); f.set(ui('Way Home Screen').root.get('BeyondApe.WayHome'), door=spot(d, (0, 0, 0), .5, 'Push to leave'))
     g = r.node('Machines'); [g.put(Instance(o['stand', m['slot']], **wall(m, 0))) for m in M['gamestand']]; r.put(Instance(o['computer'], **at(L, M['computer'][0]))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off'))
     return scene('PartyRoom', [r])
+def nighthouse(o):
+    """The lobby of Be the Monster: four cages to vote at, the board with the maps and the draw, a lamp that looks for somebody, and in the keeper's room a computer of its own, the players' board and the way back."""
+    L, r = world('lair'); M = L.h['markers']; wall = lambda m, d=.012: dict(pos=tuple(np.array(L.pos(m['pos'])) + qrot(euler(*eul(0, np.degrees(m['yaw']))), (0, 0, -d))), rot=tuple(euler(*eul(0, np.degrees(m['yaw']))))); g = r.node('Screens'); ui = lambda n: File.all[f'{UI.FOLDER}/{n}.prefab']
+    eye = PF.lamp(r, 'Draw Lamp', L.pos(M['lamp'][0]['pos']), (1, .80, .62), 12, 30); eye.set(m_Type=0, m_SpotAngle=34, m_InnerSpotAngle=14); b = g.put(Instance(ui('Lair Board'), **wall(M['voteboard'][0]))); b.set(ui('Lair Board').root.get('BeyondApe.LairBoard'), lamp=eye)
+    g.put(Instance(ui('Troop Board'), **wall(M['leaderboard'][0]))); h = dict(M['wayhome'][0]); h['pos'] = [h['pos'][0], 1.45, h['pos'][2]]; f = g.put(Instance(ui('Way Home Screen'), **wall(h))); g.put(Instance(ui('Party Board'), **wall(M['partyboard'][0]))); g.put(Instance(ui('Form Screen'), **wall(M['formboard'][0]))); d = r.node('Exit Door', **at(L, M['exitdoor'][0])); f.set(ui('Way Home Screen').root.get('BeyondApe.WayHome'), door=spot(d, (0, 0, 0), .5, 'Push to leave'))
+    g = r.node('Cages'); [g.put(Instance(o['cage', m['slot']], **wall(m, 0))) for m in M['gamestand']]; r.put(Instance(o['computer'], **at(L, M['computer'][0]))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off'))
+    return scene('NightHouse', [r])
 def arena(name, o):
     """The place one party game is played in: the map, what moves in it, and two scoreboards."""
     L, r = world(name); M = L.h['markers']; r.put(PF.partystage(name, L)); f = File.all[f'{UI.FOLDER}/Contest Board.prefab']; g = r.node('Scoreboards')
@@ -101,5 +108,5 @@ def boot(o):
 def build():
     o = PF.build(); boot(o); lobby(o)
     for m in MAPS[:3]: horror(m, o)
-    sandbox(o); horror('sanctuary', o); partyroom(o); [arena(m, o) for m in MAPS[6:]]; folders(); return o
+    sandbox(o); horror('sanctuary', o); partyroom(o); nighthouse(o); [arena(m, o) for m in MAPS[6:10]]; folders(); return o
 if __name__ == '__main__': build(); print('12 scenes,', len(written), 'files')

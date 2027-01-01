@@ -35,4 +35,21 @@ namespace BeyondApe.Core
         /// <summary>One line that says how the map or the game was chosen.</summary>
         public static string Why(int votes, int cast, bool tie, string what = "map") => cast == 0 ? $"Nobody picked a {what}, so luck did." : tie ? $"A tie, {votes} {(votes == 1 ? "vote" : "votes")} each. Luck settled it." : cast == 1 ? "" : $"{votes} of {cast} votes.";
     }
+
+    /// <summary>
+    /// Who the monster is in a hunt. Nobody asks for it and nobody can say no: it is drawn. Whoever had it last time is left out while there are enough others, so it goes around.
+    /// On your own there is nobody to draw from, so it is heads or tails: you hunt the strays, or one of them hunts you.
+    /// </summary>
+    public static class Lots
+    {
+        /// <param name="here">Everybody who is here, in any order.</param><param name="last">Who was the monster last time.</param><param name="need">How many monsters this hunt has.</param>
+        public static List<ulong> Draw(IReadOnlyList<ulong> here, ICollection<ulong> last, int need, Rng luck)
+        {
+            var won = new List<ulong>(); if (here.Count == 0 || need <= 0) return won; if (here.Count == 1) { if (luck.Range(2) == 0) won.Add(here[0]); return won; }
+            need = Math.Min(need, here.Count - 1); var fresh = new List<ulong>(); var again = new List<ulong>(); foreach (ulong c in here) (last != null && last.Contains(c) ? again : fresh).Add(c); luck.Shuffle(fresh); luck.Shuffle(again);
+            if (here.Count < 3) { fresh.AddRange(again); luck.Shuffle(fresh); again.Clear(); } /* with two people, taking turns would be no draw at all */ foreach (ulong c in fresh) if (won.Count < need) won.Add(c); foreach (ulong c in again) if (won.Count < need) won.Add(c); return won;
+        }
+        /// <summary>How many monsters a hunt has with this many people in it.</summary>
+        public static int Need(GameMode mode, int people) => Catalog.Modes[(int)mode].beasts + (mode == GameMode.Infection && people > 8 ? 1 : 0);
+    }
 }

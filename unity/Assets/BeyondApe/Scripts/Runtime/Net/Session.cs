@@ -26,9 +26,7 @@ namespace BeyondApe
         public static Session Instance { get; private set; }
 
         [Tooltip("Spawned by the host: the player list, leader controls and match flow.")] public NetworkObject roomPrefab;
-        public const string Version = "11";
-        /// <summary>This player would like to be the monster in the hunt they are going to.</summary>
-        public static bool WantsBeast { get; set; }
+        public const string Version = "12";
 
         /// <summary>Reaches the internet, not just this Wi-Fi.</summary>
         public bool Online => service != null && service.SignedIn;
@@ -66,7 +64,9 @@ namespace BeyondApe
         }
         private string wanted; private GameMode? wantedKind;
         /// <summary>The kind of lobby this player is in or on the way to. Whatever lobby this device has to open by itself, for a new code or after losing a host, is of the same kind.</summary>
-        private GameMode home = GameMode.Expedition; private static readonly HuntPlan Hall = new HuntPlan { mode = GameMode.PartyRoom, map = MapId.Party, difficulty = 1 };
+        private GameMode home = GameMode.Expedition; 
+        /// <summary>The plan for a lobby of that kind, or null for the Canopy, which needs none.</summary>
+        private static HuntPlan? Rest(GameMode kind) => kind == GameMode.PartyRoom ? new HuntPlan { mode = kind, map = MapId.Party, difficulty = 1 } : kind == GameMode.NightHouse ? new HuntPlan { mode = kind, map = MapId.Night, difficulty = 1 } : (HuntPlan?)null;
 
         // ================================================================================================ signing in
         /// <summary>Sign in to whatever services this copy of the game has, then open a private lobby.</summary>
@@ -151,7 +151,7 @@ namespace BeyondApe
         private void Again(string why)
         {
             if (Party.Following || net.IsServer || Code.Length == 0 || Time.realtimeSinceStartup < backAt + 15) { Alone(why); return; }
-            string old = Code; bool was = open, far = distant, over = this.far.Farewell; int wait = Mathf.Min(place, 5); WantsBeast = false; App.Say(why + " Getting everyone back together.", Tone.Bad);
+            string old = Code; bool was = open, far = distant, over = this.far.Farewell; int wait = Mathf.Min(place, 5); App.Say(why + " Getting everyone back together.", Tone.Bad);
             Queue(async () =>
             {
                 Busy = true; Changed?.Invoke(); Leaving?.Invoke(); await Stop();
@@ -172,15 +172,15 @@ namespace BeyondApe
         public void Fresh(bool open) => Queue(() => Go(Words.NewCode(rng), open, true));
 
         /// <summary>
-        /// Go to a hunt, the sandbox or the Party Room. Your own lobby comes with you: everybody in it, and its code. Only a guest in a lobby that is open to everybody cannot take the others anywhere,
-        /// and goes alone: into a lobby that is waiting there for players if there is one, or else into a new one. A monster always opens a new one, because a hunt that is waiting already has its monster.
+        /// Go to the Party Room, the Night House, the sandbox or a hunt. Your own lobby comes with you: everybody in it, and its code. Only a guest in a lobby that is open to everybody cannot take the others anywhere,
+        /// and goes alone: into a lobby that is waiting there for players if there is one, or else, and always when it should be a fresh one, into a new one.
         /// </summary>
-        public void Hunt(HuntPlan plan, bool beast)
+        public void Hunt(HuntPlan plan, bool fresh)
         {
-            if (Busy) return; WantsBeast = beast; if (Together) { RoomState.Instance.TakeRpc(plan.mode, plan.map, plan.difficulty, beast); return; } Queue(async () =>
+            if (Busy) return; if (Together) { RoomState.Instance.TakeRpc(plan.mode, plan.map, plan.difficulty); return; } Queue(async () =>
             {
-                Busy = true; Changed?.Invoke(); string code = null; Listing there = null; Lan.Found? near = null; bool hall = plan.mode == GameMode.PartyRoom; bool Same(GameMode m) => hall ? Catalog.Home(m) == GameMode.PartyRoom : m == plan.mode; if (hall) Head(plan.mode);
-                if (!beast)
+                Busy = true; Changed?.Invoke(); string code = null; Listing there = null; Lan.Found? near = null; bool hall = Catalog.Resting(plan.mode); bool Same(GameMode m) => hall ? Catalog.Home(m) == plan.mode : m == plan.mode; if (hall) Head(plan.mode);
+                if (!fresh)
                 {
                     if (Online) { there = Listing.Best(await Seek(null, hall ? (GameMode?)null : plan.mode) ?? new List<Listing>(), x => Same(x.mode) && x.code != Code && x.count < Catalog.MaxPlayers); if (there != null) code = there.code; }
                     else foreach (Lan.Found f in await lan.Seek("*")) if (Same(f.mode) && f.code != Code) { near = f; code = f.code; break; }
@@ -190,17 +190,17 @@ namespace BeyondApe
             });
         }
         /// <summary>Join a hunt somebody from this lobby just left for.</summary>
-        public void Hunt(string code, bool beast, GameMode? kind = null) { WantsBeast = beast; Queue(() => { if (kind.HasValue) Head(kind.Value); return Go(code, false, true, null, null, true); }); }
+        public void Hunt(string code, GameMode? kind = null) { Queue(() => { if (kind.HasValue) Head(kind.Value); return Go(code, false, true, null, null, true); }); }
         /// <summary>When this player goes somewhere, the whole lobby does, and keeps its code. That is so in every lobby of your own and in every lobby among friends.</summary>
         public bool Together => InRoom && RoomState.Instance && RoomState.Instance.IsSpawned && RoomState.Instance.Takes(net.LocalClientId);
-        /// <summary>To the Party Room.</summary>
-        public void ToHall() => Hunt(Hall, false);
-        /// <summary>From the Party Room back to the Canopy: everybody together if this device keeps the lobby open, or else on your own.</summary>
-        public void ToCanopy() { if (!Busy && net.IsServer && Together) RoomState.Instance.TakeRpc(GameMode.Expedition, MapId.Yellow, 1, false); else Alone(); }
+        /// <summary>To one of the other two lobbies: the Party Room or the Night House.</summary>
+        public void ToHall(GameMode kind) { HuntPlan? p = Rest(kind); if (p.HasValue) Hunt(p.Value, false); }
+        /// <summary>From one of those back to the Canopy: everybody together if this device keeps the lobby open, or else on your own.</summary>
+        public void ToCanopy() { if (!Busy && net.IsServer && Together) RoomState.Instance.TakeRpc(GameMode.Expedition, MapId.Yellow, 1); else Alone(); }
         private HuntPlan? going;
-        /// <summary>The hunt or the Party Room this player is on the way to open.</summary>
-        public HuntPlan? Going => going ?? (bound ? Hall : (HuntPlan?)null);
-        /// <summary>On the way to a Party Room for certain. Somebody who types a code finds out when they get there.</summary>
+        /// <summary>The place other than the Canopy that this player is on the way to open.</summary>
+        public HuntPlan? Going => going ?? (bound ? Rest(home) : null);
+        /// <summary>On the way to a Party Room or a Night House for certain. Somebody who types a code finds out when they get there.</summary>
         private bool bound;
 
         private readonly List<OpenLobby> found = new List<OpenLobby>(); private bool looking;
@@ -282,7 +282,7 @@ namespace BeyondApe
             if (denied != null || silence && !keep) { Refused?.Invoke(denied ?? "That lobby didn\u2019t answer."); code = Words.NewCode(rng); sought = false; } else if (silence) sought = true; denied = null;
             await Host(code, openNew); if (sought) Meet(code);
         }
-        private void Head(GameMode kind) { home = kind; bound = kind == GameMode.PartyRoom; }
+        private void Head(GameMode kind) { home = kind; bound = kind != GameMode.Expedition; }
         private void Arrive(string code) { Code = code; Busy = bound = false; Count(); Changed?.Invoke(); App.Instance.Joined(); }
 
         /// <summary>Connect to a lobby somewhere on the internet.</summary>
@@ -304,7 +304,7 @@ namespace BeyondApe
         }
         private void Ready(string code)
         {
-            Code = code; banned.Clear(); news = true; tellAt = 0; unheard = 0; NetworkObject r = Instantiate(roomPrefab); r.Spawn(false); HuntPlan? to = going ?? (home == GameMode.PartyRoom ? Hall : (HuntPlan?)null); r.GetComponent<RoomState>().Open(code, open, to); Busy = bound = false; Changed?.Invoke();
+            Code = code; banned.Clear(); news = true; tellAt = 0; unheard = 0; NetworkObject r = Instantiate(roomPrefab); r.Spawn(false); HuntPlan? to = going ?? Rest(home); r.GetComponent<RoomState>().Open(code, open, to); Busy = bound = false; Changed?.Invoke();
             net.SceneManager.LoadScene(to.HasValue ? Catalog.Place(to.Value.map).scene : Catalog.LobbyScene, UnityEngine.SceneManagement.LoadSceneMode.Single);
         }
 

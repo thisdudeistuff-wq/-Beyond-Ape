@@ -84,3 +84,20 @@ def _(d):
             at = (r * 48 + b) * Q; add(pipe(m + 12 * r, l * Q * .93), at, .36 if r else .46, .25)
             if r: add(modal(1.1, [f(m), f(m) * 2.76, f(m) * 5.4], [4.5, 9, 18], [1, .4, .15]), at, .22, .55)
     x = np.stack([filt(L[:, k], 110, 6200) for k in (0, 1)], 1); w = 1 + .05 * wrapslow(d, .5)[:, None]; return norm(wrapverb(np.tanh(x * w * .9), 2.2, .30, 4200), .55)
+# ---- the music of the Night House: something big walks in a circle behind the wall, in six eight, and the cages answer it
+@loop('m_lair', 38.4)
+def _(d):
+    n = int(d * SR + 1e-6); L, B = np.zeros((n, 2)), d / 16; E6 = B / 6; f = lambda m: 440 * 2 ** ((m - 69) / 12)
+    def add(x, at, g, p): k = (np.arange(len(x)) + int(at * SR)) % n; np.add.at(L, k, pan(x, p) * g)
+    skin = lambda lo, w, k: (np.sin(TAU * osc(lo + lo * 1.3 * np.exp(-T(w) * 26))) + .30 * noise(w, 90, 700) * env(w, .002, 20)) * env(w, .003, k)
+    bow = lambda m, w: filt(shape(saw(f(m) * (1 + .006 * np.sin(TAU * 4.3 * T(w) + m))) + .7 * saw(np.full(len(T(w)), f(m) * .503)), 1.6), 60, 900) * np.minimum(1, T(w) / (w * .35)) * np.minimum(1, (w - T(w)) / (w * .3))
+    for b in range(16):
+        q = b * B; add(skin(41, 1.1, 5), q, .95, 0); add(skin(52, .7, 8), q + 3 * E6, .55, -.15); add(skin(47, .6, 9), q + 4.5 * E6, .34, .2)
+        for k in (1, 2, 4, 5): add(skin(118 + 16 * (k % 2), .22, 24), q + k * E6 + R.uniform(-.008, .008), .13 + .05 * (b % 4 == 3), (-.5, .5)[k % 2])
+        if b % 4 == 3: [add(skin(92, .2, 22), q + (4 + j / 2) * E6, .12 + .06 * j, .35 - .2 * j) for j in range(4)]
+        if b % 2: add(modal(2.2, [143, 311, 487, 902, 1510], [3.5, 5, 7, 11, 18], [1, .7, .5, .3, .16]), q + 3 * E6, .17, .62 if b % 4 == 1 else -.62)      # a cage door, two rooms away
+    for b, m in enumerate((38, 38, 39, 38, 38, 41, 39, 37)): add(bow(m, 2 * B * 1.04), b * 2 * B, .30, -.2 + .05 * b)
+    for at, m, l in ((4, 62, 1.6), (5.5, 63, .8), (6.3, 61, 1.7), (12, 62, 1.2), (13.1, 65, .9), (13.9, 63, .9), (14.7, 61, 1.3)):       # a voice without words. It is not singing to you
+        w = l * B; t = T(w); h = f(m) * (1 + .012 * np.sin(TAU * 5.1 * t) * np.minimum(1, t / .8) - .03 * np.exp(-t * 5)); v = shape(saw(h), 1.2); v = filt(v, 480, 760) + .7 * filt(v, 980, 1260) + .05 * noise(w, 900, 3500); add(v * np.minimum(1, t / .25) * np.minimum(1, (w - t) / .5), at * B, .22, .3)
+    for at, p in ((2.5, -.8), (7.6, .8), (10.4, .5)): w = 1.5; t = T(w); g = filt(shape(saw(64 + 26 * np.sin(np.pi * t / w) + 7 * slow(w, 22)) + .6 * noise(w, 100, 900), 3), 70, 1100) * np.sin(np.pi * t / w) ** 1.4; add(g, at * B, .13, p)       # and something breathing out
+    x = np.stack([filt(L[:, k], 32, 6800) for k in (0, 1)], 1); return norm(wrapverb(np.tanh(x * .85), 2.6, .34, 3400), .58)

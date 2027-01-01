@@ -31,6 +31,8 @@ namespace BeyondApe
         public bool InLobby => Level.Current && Level.Current.lobby;
         /// <summary>In the lobby where party games are voted on.</summary>
         public bool InHall => InLobby && Level.Current.map == MapId.Party;
+        /// <summary>In the lobby where hunts are voted on, and where it is drawn who the monster is.</summary>
+        public bool InLair => InLobby && Level.Current.map == MapId.Night;
         /// <summary>Standing in a place, rather than on the way to one.</summary>
         public bool There { get; private set; }
 
@@ -56,7 +58,7 @@ namespace BeyondApe
             vote.Close(); if (phase == Phase.Gather) { if (count <= 3 && There && q.mode != GameMode.Sandbox) { Sound.Ui("count_last", 0.8f); Title(count.ToString(), Catalog.Modes[(int)q.mode].title, 1.1f); } return; } if (phase == Phase.Countdown) { Sound.Ui(count <= 3 ? "count_last" : "count", 0.8f); if (count <= 3) Title(count.ToString(), q.Party ? Catalog.Modes[(int)q.mode].title : Catalog.Place(q.map).title, 1.1f); } else if (was == Phase.Countdown && phase == Phase.Lobby) hud.Title("", "", 0);
         }
         /// <summary>A vote is running: put it in front of this player, unless they are still on their way in. In a Party Room the machines are the vote.</summary>
-        private void Ask() { if (!There || !InLobby) return; if (InHall) { Sound.Ui("ui_info"); return; } wrist.Close(); vote.Open(); Sound.Ui("ui_info"); }
+        private void Ask() { if (!There || !InLobby) return; if (InHall || InLair) { Sound.Ui("ui_info"); return; } wrist.Close(); vote.Open(); Sound.Ui("ui_info"); }
 
         private void Start()
         {
@@ -111,7 +113,7 @@ namespace BeyondApe
         public void Depart(string scene)
         {
             MapInfo m = null; int id = 0; for (int i = 0; i < Catalog.Maps.Length; i++) if (Catalog.Maps[i].scene == scene) { m = Catalog.Maps[i]; id = i; }
-            if (scene == Catalog.Park.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sanctuary, Catalog.Park.title); return; } if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } int game = Catalog.ArenaAt(scene); if (game >= 0) { Sound.Ui("depart", 0.9f); Travel((MapId)((int)MapId.Simon + game), Catalog.Modes[(int)Catalog.PartyGames[game]].title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : scene == Catalog.Hall.scene ? "Back to the Party Room" : "Going home");
+            if (scene == Catalog.Park.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sanctuary, Catalog.Park.title); return; } if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } int game = Catalog.ArenaAt(scene); if (game >= 0) { Sound.Ui("depart", 0.9f); Travel((MapId)((int)MapId.Simon + game), Catalog.Modes[(int)Catalog.PartyGames[game]].title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : scene == Catalog.Hall.scene ? "To the Party Room" : scene == Catalog.Lair.scene ? "To the Night House" : "Going home");
         }
         private void Away() { HuntPlan? h = session.Going; if (h.HasValue) { Sound.Ui("depart", 0.9f); Travel(h.Value.map, h.Value.mode == GameMode.Sandbox ? Catalog.Ground.title : Catalog.Modes[(int)h.Value.mode].title); } else Travel(RandomMap(), "Beyond Ape"); }
         private void Travel(MapId show, string title) { Proving.Reset(); if ((int)show >= Catalog.Maps.Length) show = RandomMap(); if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
@@ -145,8 +147,8 @@ namespace BeyondApe
             for (float t = 0; t < 8 && !PhysicsWorld.Ready; t += Time.unscaledDeltaTime) yield return null; Step("checking the floor", () => PhysicsWorld.Judge(at + Vector3.up * 0.75f, l.Nav)); loading.Progress(0.95f); yield return Rehearsal.Play(l, rig.eyes.transform); if (!l) yield break; loading.Progress(1);
             yield return loading.Settle(rig.InHeadset ? 4.2f : 1.5f); if (!l) yield break; if (!Seated) { trip = StartCoroutine(Arrive()); yield break; } /* the lobby closed in the meantime, or somebody else's took its place: wait for that one */ Stand(l); yield return loading.Close(); Enter(l);
             Debug.Log($"Beyond Ape: you are in {(l.lobby ? "the lobby" : l.map.ToString())}. " + (rig.InHeadset ? $"The headset moves you. Left controller {(rig.controls[0].tracked ? "on" : "not found")}, right controller {(rig.controls[1].tracked ? "on" : "not found")}." : DeskControls.Allowed ? "The keyboard moves you: click the game picture, then W A S D and Space." : "No headset found."));
-            if (!l.lobby) yield return FirstSteps(); else if (!greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && !InHall && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
-            if (InHall) yield return Hall(); else if (l.lobby) yield return News();
+            if (!l.lobby) yield return FirstSteps(); else if (!greeted) { greeted = true; yield return FirstSteps(); yield return new WaitForSeconds(1.5f); if (There && InLobby && !InHall && !InLair && Profile.Data.games == 0) Say("Step into one of the three doors to vote on where to go."); }
+            if (InHall) yield return Hall(); else if (InLair) { yield return Lair(); yield return News(); } else if (l.lobby) yield return News();
         }
         private bool toured;
         /// <summary>The first time in the Party Room: what to do here, once.</summary>
@@ -154,10 +156,16 @@ namespace BeyondApe
         {
             if (toured) yield break; toured = true; yield return new WaitForSeconds(1.2f); if (There && InHall && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Lobby) Title("The Party Room", $"Vote for a game at one of the machines. The code here is {RoomState.Instance.Info.code}.", 6);
         }
+        private bool warned;
+        /// <summary>The first time in the Night House: what to do here, once.</summary>
+        private IEnumerator Lair()
+        {
+            if (warned) yield break; warned = true; yield return new WaitForSeconds(1.2f); if (!There || !InLair || !RoomState.Instance || RoomState.Instance.Info.phase != Phase.Lobby) yield break; Title("The Night House", $"Vote for a hunt at one of the cages and for a map on the board. Then it picks one of you. The code here is {RoomState.Instance.Info.code}.", 7); yield return new WaitForSeconds(6);
+        }
         /// <summary>A monster has been unlocked since the last time in the lobby. Say so where nobody can miss it.</summary>
         private IEnumerator News()
         {
-            yield return new WaitForSeconds(1); if (!There || !InLobby) yield break; string who = Profile.Unlocked(); if (who == null) yield break; Title("New monster", $"{who} {(who.Contains(" and ") ? "are" : "is")} waiting in the Den.", 6); Sound.Ui("unlock", 1);
+            yield return new WaitForSeconds(1); if (!There || !InLobby) yield break; string who = Profile.Unlocked(); if (who == null) yield break; Title("New monster", $"{who} {(who.Contains(" and ") ? "are" : "is")} waiting in the Night House.", 6); Sound.Ui("unlock", 1);
         }
 
         // ================================================================================================ never stuck
@@ -271,13 +279,13 @@ namespace BeyondApe
             {
                 case "dark": Sound.Layer("a_dark", 0.8f * q); break; case "red": Sound.Layer("a_red", 0.8f * q); break; case "den": Sound.Layer("a_red", 0.55f * q); Sound.Layer("a_dark", 0.35f * q); break; case "shaft": Sound.Layer("a_shaft", 0.8f * q); break; case "drip": Sound.Layer("a_drip", 0.7f * q); Sound.Layer("a_dark", 0.25f * q); break;
                 case "machine": Sound.Layer("a_machine", 0.6f * q); break; case "night": Sound.Layer("a_night", 0.75f * q); break; case "crater": Sound.Layer("a_boiler", 0.55f * q); Sound.Layer("a_vast", 0.45f * q); break; case "pipes": Sound.Layer("a_pipes", 0.7f * q); break; case "boiler": Sound.Layer("a_boiler", 0.8f * q); break; case "baths": { float vast = Mathf.InverseLerp(150, 1500, Sound.Room.volume); Sound.Layer("a_pool", (0.55f + 0.35f * vast) * q); Sound.Layer("a_baths", 0.30f * q); Sound.Layer("a_vast", 0.75f * vast * q); break; } case "steam": Sound.Layer("a_steam", 0.5f * q); Sound.Layer("a_pool", 0.35f * q); break;
-                case "nook": Sound.Layer("a_nook", 0.55f * q); break; case "party": Sound.Layer("a_hum", 0.22f * q); Sound.Layer("a_dark", 0.12f * q); break; case "partyquiet": Sound.Layer("a_nook", 0.40f * q); break; case "partydark": Sound.Layer("a_dark", 0.55f * q); break; case "jungle": Sound.Layer("a_jungle", 0.7f * q); break; case "lobby": Sound.Layer("a_lobby", 0.6f * q); break; case "shop": Sound.Layer("a_lobby", 0.35f * q); break; case "portal": Sound.Layer("a_lobby", 0.35f * q); Sound.Layer("a_dark", 0.22f * q); break; default: Sound.Layer("a_hum", 0.55f * q); break;
+                case "lair": Sound.Layer("a_night", 0.30f * q); Sound.Layer("a_drip", 0.28f * q); Sound.Layer("a_dark", 0.20f * q); break; case "nook": Sound.Layer("a_nook", 0.55f * q); break; case "party": Sound.Layer("a_hum", 0.22f * q); Sound.Layer("a_dark", 0.12f * q); break; case "partyquiet": Sound.Layer("a_nook", 0.40f * q); break; case "partydark": Sound.Layer("a_dark", 0.55f * q); break; case "jungle": Sound.Layer("a_jungle", 0.7f * q); break; case "lobby": Sound.Layer("a_lobby", 0.6f * q); break; case "shop": Sound.Layer("a_lobby", 0.35f * q); break; case "portal": Sound.Layer("a_lobby", 0.35f * q); Sound.Layer("a_dark", 0.22f * q); break; default: Sound.Layer("a_hum", 0.55f * q); break;
             }
         }
         private void Air(Level l)
         {
             if (loading.On) { Bed(loading.Bed, 0.8f); return; } if (!l || !There) return; float q = 1 - rig.fade; Zone z = l.Here; Bed(l.Power(z.id) < 0.4f && z.ambience is "hum" or "machine" or "boiler" ? "dark" : z.ambience, q);
-            if (InHall) Sound.Layer("m_party", Radio.Playing ? 0.03f : (z.ambience == "party" ? 0.30f : z.ambience == "partydark" ? 0.10f : 0.17f) * q); else if (l.lobby) { bool shop = z.ambience == "shop", radio = Radio.Playing; Sound.Layer("m_lobby", z.ambience == "mine" ? 0 : radio ? 0.04f : shop ? 0 : 0.24f * q); Sound.Layer("m_shop", shop && !radio ? 0.26f * q : 0); }
+            if (InHall) Sound.Layer("m_party", Radio.Playing ? 0.03f : (z.ambience == "party" ? 0.30f : z.ambience == "partydark" ? 0.10f : 0.17f) * q); else if (InLair) { Sound.Layer("m_lobby", Radio.Playing ? 0.03f : 0); Sound.Layer("m_lair", 0.34f * q); } else if (l.lobby) { bool shop = z.ambience == "shop", radio = Radio.Playing; Sound.Layer("m_lobby", z.ambience == "mine" ? 0 : radio ? 0.04f : shop ? 0 : 0.24f * q); Sound.Layer("m_shop", shop && !radio ? 0.26f * q : 0); }
             else if (ContestStage.On) Sound.Layer("m_party", (l.map == MapId.Simon ? 0.16f : l.map == MapId.Diner ? 0.12f : 0) * q);
             else Expedition.Music(q);
         }

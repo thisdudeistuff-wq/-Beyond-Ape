@@ -21,7 +21,7 @@ namespace BeyondApe
         /// <summary>The monsters nobody has been told about yet, by name, or nothing. After this they have been.</summary>
         public static string Unlocked() { string s = null; int met = 0; for (int i = 1; i < Catalog.Beasts.Length; i++) if (News(i)) { s = s == null ? Catalog.Beasts[i].The : s + " and " + Catalog.Beasts[i].The; met |= 1 << i; } if (met != 0) Bank.Ask(Ask.Met, out _, null, met); return s; }
         /// <summary>What comes next, in a few words, for the screens that show a level.</summary>
-        public static string NextBeast() { BeastInfo b = Catalog.NextBeast(Level); return b == null ? "All three monsters unlocked" : $"{b.The} unlocks at level {b.level}"; }
+        public static string NextBeast() { BeastInfo b = Catalog.NextBeast(Level); return b == null ? "Both monsters unlocked" : $"{b.The} unlocks at level {b.level}"; }
 
         public static void Rename(string name) => Bank.Ask(Ask.Name, out _, name);
         public static bool Owns(string id) => Data.Owns(id);

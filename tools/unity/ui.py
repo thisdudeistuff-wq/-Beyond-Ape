@@ -64,43 +64,21 @@ def vote():
 RED = 'c4281c'
 BEASTS = (('BeastHowler', 'The Howler', ('grab', 'throw', 'punch')), ('BeastSkulk', 'The Skulk', ('cut', 'blade', 'grab')))
 MODES = (('HuntOne', 'One Player'), ('HuntTwo', 'Two Players'), ('HuntInfection', 'Infection'), ('HuntShapeshifter', 'Shapeshifter'))
-def hunt():
-    """Be the Monster: how to hunt, as which monster, then where. It hangs in the Den."""
-    u = Ui('Hunt Screen', (1560, 900), 3.5, 'HuntScreen', bg='120c0a'); X, W = 44, u.w - 88; S = u.script; u.icon('claw', X + 34, 62, 74, RED, 'Claw'); u.text('Be the Monster', X + 90, 62, 66, kind='Head', max=640, name='Heading'); S.set(step=u.text('1. How do you hunt?', X + W, 62, 38, 'e88a72', align='right', max=640, name='Step')); u.box(X, 112, W, 4, '4a1812', 2, name='Line')
-    cw = (W - 3 * 18) / 4; M = []
-    with u.group('Mode Page') as p0:
-        for i, (pic, t) in enumerate(MODES):
-            x, y = X + i * (cw + 18), 140; c = u.card(t, x, y, cw, 610, 18)
-            with u.inside(c.node):
-                q = u.picture(pic, x + 10, y + 10, cw - 20, 210); q.set(m_PreserveAspect=0); u.box(x + 10, y + 214, cw - 20, 6, RED, 3); d = dict(card=c, title=u.text(t, x + 22, y + 262, 42, kind='Head', max=cw - 40, name='Title'), crowd=u.text('1 monster, 7 minutes', x + 22, y + 306, 27, 'e88a72', max=cw - 40, name='Crowd'), line=u.wrap('You against everybody.', x + 22, y + 352, cw - 40, 30, TEXT, 34, 'Label', lines=2, name='Line')); R = []
-                for j in range(3): yy = y + 428 + j * 62; u.icon('dot', x + 30, yy, 34, RED, f'Mark {j + 1}'); R.append(u.wrap('One monster, at full strength', x + 50, yy, cw - 66, 25, DIM, 28, lines=2, name=f'Rule {j + 1}'))
-                d['rules'] = R; M.append(d)
-    with u.group('Monster Page', active=False) as pm:
-        bw = 640; gap = 28; x0 = (u.w - 2 * bw - gap) / 2; Q = []
-        for i, (pic, t, ics) in enumerate(BEASTS):
-            x, y = x0 + i * (bw + gap), 130; c = u.card(t, x, y, bw, 644, 18); d = dict(card=c)
-            with u.inside(c.node):
-                q = u.picture(pic, x + 10, y + 10, bw - 20, 262); q.set(m_PreserveAspect=0); u.box(x + 10, y + 267, bw - 20, 6, RED, 3); d['picture'] = q
-                with u.group('Locked', x + 10, y + 10, bw - 20, 257, active=False) as lk: u.box(x + bw / 2 - 166, y + 192, 332, 60, '0e0f0b', 30, ACCENT, .92, name='Needs'); u.icon('lock', x + bw / 2 - 122, y + 221, 38, ACCENT, 'Padlock'); d['needs'] = u.text('Reach level 10', x + bw / 2 + 22, y + 222, 36, ACCENT, 'Head', 'center', max=250, name='Level')
-                d['locked'] = lk; d['title'] = u.text(t, x + 22, y + 304, 44, kind='Head', max=bw - 40, name='Title'); d['line'] = u.text('It remembers how to climb.', x + 22, y + 346, 27, 'e88a72', max=bw - 40, fit=.7, name='Line'); A, B = [], []
-                with u.group('Facts', x, y + 366, bw, 276) as fc:
-                    fc.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0)
-                    for j, ic in enumerate(ics): yy = y + 399 + j * 58; u.icon(ic, x + 44, yy, 44, TEXT, f'Move {j + 1}'); A.append(u.text('Grab', x + 82, yy - 11, 28, kind='Head', max=bw - 90, name=f'Name {j + 1}')); B.append(u.text('Touch them and squeeze the grip', x + 82, yy + 16, 24, DIM, max=bw - 98, fit=.7, name=f'What {j + 1}'))
-                    u.icon('check', x + 44, y + 577, 26, GOOD, 'Good'); d['strong'] = u.text('Good at everything', x + 82, y + 577, 25, GOOD, max=bw - 90, fit=.7, name='Strong'); u.icon('cross', x + 44, y + 612, 22, BAD, 'Bad'); d['weak'] = u.text('Has to get close to hurt anyone', x + 82, y + 612, 25, BAD, max=bw - 90, fit=.7, name='Weak')
-                d.update(facts=fc.get('UnityEngine.CanvasGroup'), moves=A, does=B); Q.append(d)
-        S.set(beasts=Q, beastBack=u.button('Back', X, 792, 210, 72, size=32, icon='back'), level=u.text('Level 1', X + 240, 814, 40, ACCENT, 'Head', max=200, name='Level'), xp=u.bar(X + 430, 803, W - 430, 22, OFF, ACCENT, name='XP', at=.3), next=u.text('160 XP to level 2. The Skulk unlocks at level 10.', X + 240, 850, 28, DIM, max=W - 240, name='Next'))
-    with u.group('Map Page', active=False) as p1:
-        cp = u.picture('BeastHowler', X, 128, 164, 68); cp.set(m_PreserveAspect=0); S.set(chosenPicture=cp, faces=[PC.picture(b[0]) for b in BEASTS], chosen=u.text('One Player, The Howler', X + 184, 162, 42, kind='Head', max=544, fit=.7, name='Mode'), chosenLine=u.text('You against everybody.', X + W, 162, 30, DIM, align='right', max=W - 760, name='Mode Line')); mw = (W - 54) / 4; P = []
-        for i, (j, p, t, m) in enumerate(((3, 'MapSanctuary', 'The Sanctuary', 'Huge. Indoors and out'), (0, 'MapYellowHalls', 'Yellow Halls', 'Long sight lines'), (1, 'MapPipeworks', 'Pipeworks', 'Dark, loud and close'), (2, 'MapDrownedBaths', 'Drowned Baths', 'Water and echoes'))):
-            x, y = X + i * (mw + 18), 204; c = u.card(t, x, y, mw, 318, 18)
-            with u.inside(c.node): q = u.picture(p, x + 10, y + 10, mw - 20, 206); q.set(m_PreserveAspect=0); u.box(x + 10, y + 210, mw - 20, 6, MAPS[j], 3); u.text(t, x + 22, y + 252, 38, kind='Head', max=mw - 40, name='Title'); u.text(m, x + 22, y + 292, 27, DIM, max=mw - 40, name='About')
-            P.append(c)
-        u.text('How scary?', X, 566, 32, DIM); L = [u.button(t, X + 210 + i * 250, 536, 236, 60, size=32, name=t) for i, t in enumerate(('Uneasy', 'Dreadful', 'Nightmare'))]
-        S.set(back=u.button('Back', X, 624, 210, 96, size=36, icon='back'), hunt=u.button('Become the monster', X + 228, 624, 640, 96, 'main', 44, 'claw'), survive=u.button('Survive one instead', X + 886, 624, W - 886, 96, size=36, icon='people'), note=u.text('You get a lobby of your own.', X, 750, 27, DIM, max=W, name='Note'), maps=P, levels=L)
-    with u.group('Busy Page', active=False) as p2: S.set(busyText=u.text('One Player, Yellow Halls', u.w / 2, 440, 60, kind='Head', align='center', name='Where')); u.text('Hold on', u.w / 2, 520, 34, DIM, align='center')
-    o = u.box(X, 780, W, 82, '241310', 16, '5a2018', name='Another Hunt')
-    with u.inside(o.node): u.icon('skull', X + 44, 821, 44, 'e88a72'); t = u.text('A hunt is waiting', X + 86, 821, 34, max=W - 340, name='What'); j = u.button('Join', X + W - 226, 791, 214, 60, 'main', 32)
-    o.node.active = False; S.set(modePage=p0, beastPage=pm, mapPage=p1, busyPage=p2, modes=M, other=o.node, otherText=t, join=j); return u
+def form_screen():
+    """In the keeper's room of the Night House: which monster you turn into when it picks you."""
+    u = Ui('Form Screen', (1560, 900), 3.2, 'FormScreen', bg='120c0a'); X, W = 44, u.w - 88; S = u.script; u.icon('claw', X + 34, 60, 70, RED, 'Claw'); u.text('If it picks you', X + 90, 60, 62, kind='Head', max=640, name='Heading'); u.text('Which one do you turn into?', X + W, 60, 36, 'e88a72', align='right', max=640, name='Step'); u.box(X, 108, W, 4, '4a1812', 2, name='Line'); bw = 640; gap = 28; x0 = (u.w - 2 * bw - gap) / 2; Q = []
+    for i, (pic, t, ics) in enumerate(BEASTS):
+        x, y = x0 + i * (bw + gap), 130; c = u.card(t, x, y, bw, 644, 18); d = dict(card=c)
+        with u.inside(c.node):
+            q = u.picture(pic, x + 10, y + 10, bw - 20, 262); q.set(m_PreserveAspect=0); u.box(x + 10, y + 267, bw - 20, 6, RED, 3); d['picture'] = q
+            with u.group('Locked', x + 10, y + 10, bw - 20, 257, active=False) as lk: u.box(x + bw / 2 - 166, y + 192, 332, 60, '0e0f0b', 30, ACCENT, .92, name='Needs'); u.icon('lock', x + bw / 2 - 122, y + 221, 38, ACCENT, 'Padlock'); d['needs'] = u.text('Reach level 10', x + bw / 2 + 22, y + 222, 36, ACCENT, 'Head', 'center', max=250, name='Level')
+            d['locked'] = lk; d['title'] = u.text(t, x + 22, y + 304, 44, kind='Head', max=bw - 40, name='Title'); d['line'] = u.text('It remembers how to climb.', x + 22, y + 346, 27, 'e88a72', max=bw - 40, fit=.7, name='Line'); A, B = [], []
+            with u.group('Facts', x, y + 366, bw, 276) as fc:
+                fc.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0)
+                for j, ic in enumerate(ics): yy = y + 399 + j * 58; u.icon(ic, x + 44, yy, 44, TEXT, f'Move {j + 1}'); A.append(u.text('Grab', x + 82, yy - 11, 28, kind='Head', max=bw - 90, name=f'Name {j + 1}')); B.append(u.text('Touch them and squeeze the grip', x + 82, yy + 16, 24, DIM, max=bw - 98, fit=.7, name=f'What {j + 1}'))
+                u.icon('check', x + 44, y + 577, 26, GOOD, 'Good'); d['strong'] = u.text('Good at everything', x + 82, y + 577, 25, GOOD, max=bw - 90, fit=.7, name='Strong'); u.icon('cross', x + 44, y + 612, 22, BAD, 'Bad'); d['weak'] = u.text('Has to get close to hurt anyone', x + 82, y + 612, 25, BAD, max=bw - 90, fit=.7, name='Weak')
+            d.update(facts=fc.get('UnityEngine.CanvasGroup'), moves=A, does=B); Q.append(d)
+    S.set(beasts=Q, level=u.text('Level 1', X, 826, 44, ACCENT, 'Head', max=200, name='Level'), xp=u.bar(X + 210, 803, W - 210, 22, OFF, ACCENT, name='XP', at=.3), next=u.text('160 XP to level 2. The Skulk unlocks at level 10.', X + 210, 852, 30, DIM, max=W - 210, name='Next')); return u
 
 def hunt_hud():
     """Low in the view while a hunt gathers or runs."""
@@ -393,17 +371,33 @@ def contest_gate():
     with u.group('Question', active=False) as q:
         u.icon('people', u.w / 2, 150, 150, ACCENT, 'Picture'); u.wrap('Do you want to go to the Party Games?', u.w / 2, 290, W, 82, TEXT, 100, 'Head', 'center', 2, name='Question'); yes = u.button('Yes, let\u2019s go', X, 500, W, 180, 'main', 66, sub='You open a new Party Room', name='Yes'); no = u.button('Not now', X, 706, W, 120, size=46, name='Not now')
     n = u.text('It is a lobby of its own. Friends can join you there with its code.', u.w / 2, 892, 32, DIM, align='center', max=W, fit=.7, name='Note'); u.script.set(front=f, question=q, play=play, yes=yes, no=no, note=n); return u
-def contest_stand():
-    """The screen of one machine in the Party Room: a game, how it goes, and who wants it."""
-    u = Ui('Contest Stand Screen', (1180, 960), 2.30, 'ContestStand', bg='15100c'); X, W = 40, u.w - 80; ic, t, s, c = PARTY[0]; pic = u.icon(ic, X + 118, 154, 220, c, 'Picture'); ti = u.text(t, X + 262, 116, 92, TEXT, 'Head', max=W - 262, fit=.6, name='Title'); st = u.box(X, 286, W, 10, c, 5, name='Colour'); li = u.text(s, X + 262, 214, 46, DIM, max=W - 262, fit=.7, name='Line'); R = []
-    for i in range(3): u.icon('dot', X + 18, 346 + i * 106, 30, ACCENT, f'Point {i + 1}'); R.append(u.wrap('Do it only when Simon says so.', X + 50, 346 + i * 106, 760, 41, TEXT, 46, 'Label', lines=2, name=f'Rule {i + 1}'))
+LAIR = [('claw', 'One Player', 'You against everybody.', 'ff6a3a'), ('people', 'Two Players', 'Hunt as a pair.', 'e8483a'), ('skull', 'Infection', 'Everyone you catch joins you.', '8fd05a'), ('mask', 'Shapeshifter', 'Wear a friend\u2019s face.', 'a98cff')]
+WHERE = ((3, 'MapSanctuary', 'The Sanctuary', 'Huge. Indoors and out'), (0, 'MapYellowHalls', 'Yellow Halls', 'Long sight lines'), (1, 'MapPipeworks', 'Pipeworks', 'Dark, loud and close'), (2, 'MapDrownedBaths', 'Drowned Baths', 'Water and echoes'))
+def lair_gate():
+    """In the Den: what Be the Monster is, and then the question whether you want to go to the Night House."""
+    u = Ui('Lair Gate Screen', (1560, 900), 3.5, 'ContestGate', bg='120c0a'); X, W = 44, u.w - 88; cw = (W - 3 * 18) / 4
+    with u.group('Front') as f:
+        u.icon('claw', X + 34, 66, 78, RED, 'Claw'); u.text('Be the Monster', X + 92, 66, 70, kind='Head', max=700, name='Heading'); u.text('One of you is it. Nobody chooses who.', X + W, 66, 38, 'e88a72', align='right', max=700, fit=.7, name='Step'); u.box(X, 118, W, 4, '4a1812', 2, name='Line')
+        for i, (pic, t) in enumerate(MODES):
+            x, y = X + i * (cw + 18), 146; b = u.box(x, y, cw, 420, CARD, 18, LINE, name=t)
+            with u.inside(b.node): q = u.picture(pic, x + 10, y + 10, cw - 20, 210); q.set(m_PreserveAspect=0); u.box(x + 10, y + 214, cw - 20, 6, RED, 3); u.text(t, x + 22, y + 268, 44, kind='Head', max=cw - 40, name='Title'); u.wrap(LAIR[i][2], x + 22, y + 334, cw - 40, 32, DIM, 38, 'Label', lines=2, name='About')
+        play = u.button('Go to the Night House', X, 604, W, 156, 'main', 66, icon='door', name='Play')
+    with u.group('Question', active=False) as q:
+        u.icon('claw', u.w / 2, 150, 150, RED, 'Picture'); u.wrap('Do you want to go to the Night House?', u.w / 2, 290, W, 82, TEXT, 100, 'Head', 'center', 1, name='Question'); u.wrap('Everybody votes there for a map and a hunt. Then it picks one of you.', u.w / 2, 384, W, 40, DIM, 48, 'Label', 'center', 1, name='How'); yes = u.button('Yes, let\u2019s go', X, 450, W, 176, 'main', 66, sub='You open a new Night House', name='Yes'); no = u.button('Not now', X, 648, W, 112, size=46, name='Not now')
+    n = u.text('Friends can join you there with the same code.', u.w / 2, 828, 34, DIM, align='center', max=W, fit=.7, name='Note'); u.script.set(place=11, front=f, question=q, play=play, yes=yes, no=no, note=n); return u
+def contest_stand(): return _stand('Contest Stand Screen', PARTY, 0, 'Do it only when Simon says so.', '15100c')
+def lair_stand(): return _stand('Lair Stand Screen', LAIR, 1, 'One monster, at full strength', '120c0a')
+def _stand(name, LIST, lair, rule, bg):
+    """The screen of one machine in the Party Room, or of one cage in the Night House: what it is, how it goes, and who wants it."""
+    u = Ui(name, (1180, 960), 2.30, 'ContestStand', bg=bg); X, W = 40, u.w - 80; ic, t, s, c = LIST[0]; pic = u.icon(ic, X + 118, 154, 220, c, 'Picture'); ti = u.text(t, X + 262, 116, 92, TEXT, 'Head', max=W - 262, fit=.6, name='Title'); st = u.box(X, 286, W, 10, c, 5, name='Colour'); li = u.text(s, X + 262, 214, 46, DIM, max=W - 262, fit=.7, name='Line'); R = []
+    for i in range(3): u.icon('dot', X + 18, 346 + i * 106, 30, ACCENT, f'Point {i + 1}'); R.append(u.wrap(rule, X + 50, 346 + i * 106, 760, 41, TEXT, 46, 'Label', lines=2, name=f'Rule {i + 1}'))
     b = u.box(X + W - 270, 330, 270, 276, CARD, 20, LINE, name='Tally')
     with u.inside(b.node): n = u.text('0', X + W - 135, 440, 170, DIM, 'Head', 'center', max=250, name='Count'); v = u.text('votes', X + W - 135, 564, 40, DIM, align='center', max=250, name='Votes')
     V = []; g = W / 12
     for k in range(12):
         ring = u.icon('dot', X + g * (k + .5), 676, 74, TEXT, f'Voter {k + 1}'); ring.node.active = False
         with u.inside(ring.node): V.append(u.icon('dot', X + g * (k + .5), 676, 60, '6b5038', 'Fur'))
-    vote_ = u.button('Vote for this', X, 742, W, 176, 'main', 72, name='Vote'); u.script.set(pictures=[PC.icon('icon_' + q[0]) for q in PARTY], colors=[rgba(q[3]) for q in PARTY], picture=pic, stripe=st, title=ti, line=li, count=n, votes=v, rules=R, vote=vote_, voters=V); return u
+    vote_ = u.button('Vote for this', X, 742, W, 176, 'main', 72, name='Vote'); u.script.set(lair=lair, pictures=[PC.icon('icon_' + q[0]) for q in LIST], colors=[rgba(q[3]) for q in LIST], picture=pic, stripe=st, title=ti, line=li, count=n, votes=v, rules=R, vote=vote_, voters=V); return u
 def hall_board():
     """The big board over the stage of the Party Room."""
     u = Ui('Hall Board', (1800, 950), 5.4, 'HallBoard', bg='15100c'); X, W = 48, u.w - 96; t = u.text('What do we play?', X, 88, 104, ACCENT, 'Head', max=W * .8, name='Title'); c = u.text('30', X + W, 92, 132, ACCENT, 'Head', 'right', max=W * .18, name='Clock'); now = u.text('Press the button on one of the four machines. The first vote starts the clock.', X, 184, 46, max=W, fit=.7, name='Now'); L = []; w = (W - 24) / 2
@@ -413,6 +407,23 @@ def hall_board():
         L.append(d)
     u.text('How hard?', X, 634, 46, DIM, name='How hard'); lw = (W - 280 - 32) / 3; V = [u.button(l, X + 280 + i * (lw + 16), 588, lw, 126, size=48, sub=s, name=l) for i, (l, s) in enumerate((('Uneasy', 'Gentle'), ('Dreadful', 'As it should be'), ('Nightmare', 'You asked for it')))]
     u.box(X, 746, W, 4, '3a3424', 2, name='Rule'); q = u.wrap('This Party Room\u2019s code is APE123. Anyone can join.', X, 806, W, 54, TEXT, 62, 'Label', lines=1, name='Code'); u.text('Other codes go into the computer by the coats.', X, 886, 38, DIM, max=W, name='Where'); u.script.set(title=t, now=now, clock=c, code=q, lines=L, levels=V); return u
+def lair_board():
+    """The big board of the Night House: the maps to vote for and how the hunts stand, and then the draw."""
+    u = Ui('Lair Board', (1800, 950), 5.4, 'LairBoard', bg='120c0a'); X, W = 48, u.w - 96; S = u.script; M, K = [], []
+    with u.group('Vote Page') as p0:
+        t = u.text('Who will it be tonight?', X, 78, 92, 'ff7a5a', 'Head', max=W * .8, name='Title'); c = u.text('30', X + W, 82, 120, ACCENT, 'Head', 'right', max=W * .18, name='Clock'); now = u.text('Press a map here, and a button at one of the four cages. The first vote starts the clock.', X, 162, 42, max=W, fit=.7, name='Now'); w = (W - 54) / 4
+        for i, (j, p, n, m) in enumerate(WHERE):
+            x, y = X + i * (w + 18), 206; k = u.card(n, x, y, w, 348, 18)
+            with u.inside(k.node): q = u.picture(p, x + 10, y + 10, w - 20, 210); q.set(m_PreserveAspect=0); u.box(x + 10, y + 214, w - 20, 6, MAPS[j], 3); u.text(n, x + 20, y + 254, 42, kind='Head', max=w - 110, fit=.7, name='Title'); u.text(m, x + 20, y + 294, 27, DIM, max=w - 40, name='About'); v = u.text('2', x + w - 22, y + 258, 58, ACCENT, 'Head', 'right', max=80, name='Votes'); r = u.box(x + 20, y + 320, w - 40, 12, OFF, 6, name='Rail'); M.append(dict(card=k, votes=v, bar=u.part(r.node, 'e8483a', 6, .5)))
+        for i, (ic, n, s, col) in enumerate(LAIR):
+            x, y = X + i * (w + 18), 574; b = u.box(x, y, w, 96, CARD, 14, name=n)
+            with u.inside(b.node): u.icon(ic, x + 46, y + 48, 64, col, 'Picture'); d = dict(back=b, name=u.text(n, x + 92, y + 34, 36, TEXT, 'Head', max=w - 176, fit=.6, name='Name'), votes=u.text('2', x + w - 20, y + 40, 52, ACCENT, 'Head', 'right', max=70, name='Votes')); k = u.box(x + 92, y + 68, w - 176, 12, OFF, 6, name='Rail'); d['bar'] = u.part(k.node, col, 6, .5)
+            K.append(d)
+        u.text('How hard?', X, 744, 42, DIM, name='How hard'); lw = (W - 260 - 32) / 3; V = [u.button(l, X + 260 + i * (lw + 16), 690, lw, 108, size=44, sub=s, name=l) for i, (l, s) in enumerate((('Uneasy', 'Gentle'), ('Dreadful', 'As it should be'), ('Nightmare', 'You asked for it')))]
+        u.box(X, 816, W, 4, '3a1f18', 2, name='Rule'); q = u.wrap('This Night House\u2019s code is APE123. Anyone can join.', X, 856, W, 46, TEXT, 54, 'Label', lines=1, name='Code'); u.text('Other codes go into the computer in the keeper\u2019s room.', X, 912, 34, DIM, max=W, name='Where')
+    with u.group('Draw Page', active=False) as p1:
+        pl = u.text('One Player, The Sanctuary', u.w / 2, 86, 60, 'e88a72', 'Head', 'center', max=W, fit=.6, name='Plan'); e = u.box(X, 140, W, 10, LINE, 5, name='Strip'); f = u.picture('BeastHowler', u.w / 2 - 330, 182, 660, 310, 'Face'); f.set(m_PreserveAspect=1); wh = u.text('Somebody', u.w / 2, 606, 190, TEXT, 'Head', 'center', max=W - 60, fit=.35, name='Who'); un = u.text('It is choosing', u.w / 2, 778, 66, DIM, align='center', max=W, fit=.5, name='Under')
+    S.set(votePage=p0, drawPage=p1, title=t, now=now, clock=c, code=q, maps=M, kinds=K, levels=V, plan=pl, who=wh, under=un, face=f, faces=[PC.picture(b[0]) for b in BEASTS], edge=e); return u
 def way_home():
     """Beside the way out of the Party Room."""
     u = Ui('Way Home Screen', (900, 620), 1.55, 'WayHome', bg='0e1510'); X, W = 40, u.w - 80; t = u.text('Back to the Canopy', u.w / 2, 96, 72, kind='Head', align='center', max=W, fit=.7, name='Title'); n = u.wrap('The horror maps, the shop and the mine are there.', u.w / 2, 190, W, 38, DIM, 46, 'Label', 'center', 2, name='Note')
@@ -426,7 +437,7 @@ def contest_board():
         L.append(d)
     r = u.wrap('Do it only when Simon says so. If he does not say it, do nothing.', X, 836, W, 32, DIM, 42, 'Label', lines=2, name='Rules'); u.script.set(title=t, now=now, clock=c, rules=r, lines=L); return u
 
-SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, HuntScreen=hunt, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, ContestGate=contest_gate, ContestStand=contest_stand, HallBoard=hall_board, WayHome=way_home, ContestBoard=contest_board, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
+SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, FormScreen=form_screen, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, ContestGate=contest_gate, ContestStand=contest_stand, LairGate=lair_gate, LairStand=lair_stand, LairBoard=lair_board, HallBoard=hall_board, WayHome=way_home, ContestBoard=contest_board, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
 def build():
     out = {}
     for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()

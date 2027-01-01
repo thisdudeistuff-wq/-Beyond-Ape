@@ -9,7 +9,7 @@ namespace BeyondApe
     {
         public UiButton enter, join; public TMP_Text line, note; [Tooltip("The button itself, for hands.")] public HandSpot spot; public Transform cap; public Light glow; [Tooltip("The two warning lamps on top. They beat while the countdown runs.")] public Transform[] beacons = new Transform[0];
         private float at; private bool going, down; private int told = -1; private string code = "", whose = ""; private float look, sunk, bright; private Vector3 rest; private const float Wait = 3;
-        private void Awake() { enter.Clicked += Press; join.Clicked += () => { if (code.Length > 0) Session.Instance.Hunt(code, false); }; spot.Gripped = Push; spot.Prompt = () => going ? "Press again to stay" : "Press for the sandbox"; rest = cap.localPosition; bright = glow ? glow.intensity : 0; }
+        private void Awake() { enter.Clicked += Press; join.Clicked += () => { if (code.Length > 0) Session.Instance.Hunt(code); }; spot.Gripped = Push; spot.Prompt = () => going ? "Press again to stay" : "Press for the sandbox"; rest = cap.localPosition; bright = glow ? glow.intensity : 0; }
         private void Push(int h) { if (Time.time - sunk < 0.7f) return; sunk = Time.time; PlayerRig.Instance.Buzz(h, 1, 0.08f); Sound.Play("lever", spot.At, 0.8f, 1.15f, 2, 24); Press(); }
         private void Press()
         {

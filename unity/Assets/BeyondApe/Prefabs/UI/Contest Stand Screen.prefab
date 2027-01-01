@@ -127,6 +127,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6c6297b9da5d3cfd1f4ba96fa0ad74bd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  lair: 0
   pictures:
   - {fileID: 635105861, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
   - {fileID: 953769379, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}

@@ -33,6 +33,7 @@ def build():
         for s in (-1, 1): dome(B[(i + (s > 0)) % 2], (s * 1.20, .64 + i * .1107, -.465))
     for i, b in enumerate(B): r['bulbs', i] = ref(b, f'Party Bulbs {i + 1}')
     q['stand'] = [(coat('Mustard Paint', (.98, .56, .06)), glass('pg_simon')), (coat('Green Paint', (.07, .50, .16)), glass('pg_light')), (coat('Orange Paint', (1.15, .27, .03)), glass('pg_lava')), (coat('Plum Paint', (.52, .08, .26)), glass('pg_potato'))]
+    q['lair'] = [(coat(n, k), glass(g)) for n, k, g in (('Burnt Iron', (.150, .062, .034), 'lh_one'), ('Dried Red Paint', (.185, .022, .020), 'lh_two'), ('Sick Green Paint', (.060, .105, .030), 'lh_inf'), ('Bruise Paint', (.070, .040, .125), 'lh_shape'))]
     # ---- a paper hat, for guests who have been sitting there for a while. Its rim is at y = 0.
     A = [Form(.12), Form(.12)]; k = 14; top = .205
     for i in range(k):

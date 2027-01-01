@@ -11,7 +11,7 @@ namespace BeyondApe.Core
     }
 
     /// <summary>The three maps of the vote, the one that is only there to try things out in, the one that was made for Be the Monster, the room where the party games are voted on, and one for each of those games.</summary>
-    public enum MapId : byte { Yellow = 0, Pipes = 1, Baths = 2, Sandbox = 3, Sanctuary = 4, Party = 5, Simon = 6, Street = 7, Crater = 8, Diner = 9 }
+    public enum MapId : byte { Yellow = 0, Pipes = 1, Baths = 2, Sandbox = 3, Sanctuary = 4, Party = 5, Simon = 6, Street = 7, Crater = 8, Diner = 9, /* the lobby Be the Monster starts from */ Night = 10 }
 
     /// <summary>How hard everything is pulled down. The same everywhere, except in the sandbox, where there is a switch for it.</summary>
     public static class Weight

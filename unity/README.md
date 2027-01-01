@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 4.7". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 4.8". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -115,9 +115,17 @@ Closed the screen by accident? Open your menu and press **Vote now**. The leader
 
 ### Be the Monster
 
-The red mouth in the lobby, next to the door of the Drowned Baths, leads to the Den. The screen on its wall starts a hunt: a round in which some of the players **are** the monsters.
+The red mouth in the lobby, next to the door of the Drowned Baths, leads to the Den. Press **Go to the Night House** on the screen in there, say yes, and your whole lobby travels to the **Night House**: a lobby of its own, in the animal house of an old zoo. From there you start hunts: rounds in which some of the players **are** the monsters.
 
-1. **Pick a mode.**
+**How a hunt starts**
+
+- **Vote for a hunt** at one of the four cages and **for a map** on the big board between them. How scary it is can be picked on the board too. The first vote starts a clock of 30 seconds; when everybody has picked, it ends early.
+- **Nobody chooses who the monster is.** When the vote is over the board runs through everyone's names, the lamp over the hall turns to whoever is up, and it stops at one of them. With three or more people, whoever was the monster last time sits the next draw out. In Shapeshifter the board keeps the name to itself and only tells the one it picked. Alone, it is heads or tails.
+- **Which monster you would turn into** is up to you: pick it on the screen in the keeper's room, whenever you like.
+- **Codes.** Your lobby keeps its code. The computer under **TYPE A CODE HERE** in the keeper's room works like the one in the lobby: type a friend's code to join them, or a new one to open another Night House. Friends can also type your code on the computer in the ordinary lobby and land right there.
+- **After a hunt** everybody is back in the Night House and can vote again. The door under **WAY OUT** leads home.
+
+1. **The four hunts.**
 
 | Mode | Monsters | What makes it different |
 |---|---|---|
@@ -126,7 +134,7 @@ The red mouth in the lobby, next to the door of the Drowned Baths, leads to the 
 | Infection | 1, then more | Whoever dies gets up as a monster. There is no lift: the last apes have to last three minutes. |
 | Shapeshifter | 1 | The monster looks and sounds like one of the others until it drops the disguise. A lamp held on its eyes makes them shine, and holding it there longer burns the disguise off. |
 
-2. **Pick your monster.** There are two, and the second unlocks as you level up. You earn XP in every round, on either side.
+2. **The two monsters.** The second unlocks as you level up. You earn XP in every round, on either side.
 
 | Monster | Unlocks at | Strong | Weak |
 |---|---|---|---|
@@ -135,8 +143,8 @@ The red mouth in the lobby, next to the door of the Drowned Baths, leads to the 
 
    The host checks that the level you arrive with allows your monster, and gives you the Howler if it does not. In Infection, everybody who is turned gets up as the monster they picked last.
 
-3. **Pick a map and how scary it is**, then **Become the monster** or **Survive one instead**. The first map, **the Sanctuary**, was made for this mode and is only played here: an abandoned ape park at night, 96 by 96 metres, with a visitor centre, a café, an ape house, a clinic, a wood, a hedge maze, a lake, an aviary and a pit. The three horror maps can be hunted in as well.
-4. **Your whole lobby goes there together** and keeps its code, so nobody lands among strangers. Only in a lobby that is open to everybody does a guest go alone, and the others can follow from the Den's screen. After a short wait the hunt begins; simulated apes fill empty places.
+3. **The maps.** **The Sanctuary** was made for these hunts and is only played here: an abandoned ape park at night, 96 by 96 metres, with a visitor centre, a café, an ape house, a clinic, a wood, a hedge maze, a lake, an aviary and a pit. The three horror maps can be hunted in as well.
+4. **Your whole lobby goes there together** and keeps its code, so nobody lands among strangers. Simulated apes fill empty places.
 5. **The survivors get a 9 second head start.** Then the monster can use its hands.
 
 #### What the monster can do
@@ -290,7 +298,7 @@ The **Beyond Ape** menu at the top of the Editor:
 
 - **Build And Run On Connected Quest:** needs developer mode on the headset (Meta Horizon phone app > your headset > Developer mode) and a USB cable.
 - **Build For Quest:** makes `Builds/Quest/BeyondApe.apk`, for Quest 2, 3 and 3S.
-- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.7`. Then press the build button again.
+- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.8`. Then press the build button again.
 - **Build For PC VR (Windows):** makes `Builds/PC/BeyondApe.exe`. Start SteamVR first, with SteamVR as the active OpenXR runtime.
 - **Share Quest Build With Friends:** builds for Quest, uploads the build to Meta and gives you a private link. See below.
 - **Check Project:** looks for missing scripts, broken references, shader errors and wrong settings, and lists what it finds in the Console.

@@ -27,7 +27,7 @@ namespace BeyondApe
         private void Go()
         {
             RoomState r = Room; if (!r || !r.Me(out PlayerRow me)) return;
-            switch (r.Info.phase) { case Phase.Vote: if (r.Info.Hall) return; Close(); App.Instance.vote.Open(); return; case Phase.Countdown: r.CancelRpc(); return; case Phase.Gather: if (r.Leader) { r.StartRpc(); Close(); } return; case Phase.Lobby: if (r.Leader) r.StartRpc(); else r.ReadyRpc(!me.ready); return; }
+            switch (r.Info.phase) { case Phase.Vote: if (r.Info.Votes) return; Close(); App.Instance.vote.Open(); return; case Phase.Countdown: r.CancelRpc(); return; case Phase.Gather: if (r.Leader) { r.StartRpc(); Close(); } return; case Phase.Lobby: if (r.Leader) r.StartRpc(); else r.ReadyRpc(!me.ready); return; }
         }
         /// <summary>The rest of my profile. The number is only for telling players apart; it opens nothing.</summary>
         private void You(Account d)
@@ -40,7 +40,7 @@ namespace BeyondApe
         private void ShowGo(RoomState r)
         {
             r.Me(out PlayerRow me); Phase p = r.Info.phase; int n = 0; for (int i = 0; i < r.Count; i++) if (r.Row(i).ready) n++; ready.Usable = p != Phase.Countdown || r.Leader; ready.Chosen = p == Phase.Lobby && me.ready;
-            if (p == Phase.Gather) { ready.Usable = r.Leader && r.Info.count > 3; ready.Text = r.Leader ? r.Info.Party ? "Start the game" : "Start the hunt" : "Waiting"; ready.Sub = $"begins in {r.Info.count}"; return; } if (p == Phase.Vote && r.Info.Hall) { ready.Usable = false; ready.Text = "Vote at a machine"; ready.Sub = $"{r.Info.count} seconds left"; return; } ready.Text = p == Phase.Vote ? "Vote now" : p == Phase.Countdown ? r.Leader ? "Call it off" : "Leaving" : r.Leader ? "Start a vote" : me.ready ? "Ready" : "I\u2019m ready"; ready.Sub = p == Phase.Vote ? $"{r.Info.count} seconds left" : p == Phase.Countdown ? $"in {r.Info.count}" : $"{n} of {r.Count} ready";
+            if (p == Phase.Gather) { ready.Usable = r.Leader && r.Info.count > 3; ready.Text = r.Leader ? r.Info.Party ? "Start the game" : "Start the hunt" : "Waiting"; ready.Sub = $"begins in {r.Info.count}"; return; } if (p == Phase.Vote && r.Info.Votes) { ready.Usable = false; ready.Text = r.Info.Lair ? "Vote at the board" : "Vote at a machine"; ready.Sub = $"{r.Info.count} seconds left"; return; } ready.Text = p == Phase.Vote ? "Vote now" : p == Phase.Countdown ? r.Leader ? "Call it off" : "Leaving" : r.Leader ? "Start a vote" : me.ready ? "Ready" : "I\u2019m ready"; ready.Sub = p == Phase.Vote ? $"{r.Info.count} seconds left" : p == Phase.Countdown ? $"in {r.Info.count}" : $"{n} of {r.Count} ready";
         }
         public void Toggle() { if (IsOpen) Close(); else Open(); }
         public void Open() { PlayerRig p = PlayerRig.Instance; if (p.held) return; IsOpen = true; tab = 0; sure = false; opened = p.Head; people.Reset(); gameObject.SetActive(true); Place(true); Sound.Ui("ui_open", 0.8f); Dirty(); }
