@@ -138,92 +138,92 @@ MonoBehaviour:
   zones:
   - id: 1
     name: Changing Rooms
-    fog: 0.026
-    fogColor: {r: 0.016, g: 0.036, b: 0.038, a: 1}
+    fog: 0.065
+    fogColor: {r: 0.024, g: 0.054, b: 0.057, a: 1}
     ambience: baths
     reverb: room
     dark: 0
   - id: 2
     name: The Grand Pool
-    fog: 0.026
-    fogColor: {r: 0.016, g: 0.036, b: 0.038, a: 1}
+    fog: 0.065
+    fogColor: {r: 0.024, g: 0.054, b: 0.057, a: 1}
     ambience: baths
     reverb: baths
     dark: 0
   - id: 3
     name: The Grand Pool
-    fog: 0.026
-    fogColor: {r: 0.016, g: 0.036, b: 0.038, a: 1}
+    fog: 0.065
+    fogColor: {r: 0.024, g: 0.054, b: 0.057, a: 1}
     ambience: baths
     reverb: baths
     dark: 0
   - id: 4
     name: Tiled Halls
-    fog: 0.026
-    fogColor: {r: 0.016, g: 0.036, b: 0.038, a: 1}
+    fog: 0.065
+    fogColor: {r: 0.024, g: 0.054, b: 0.057, a: 1}
     ambience: baths
     reverb: baths
     dark: 0
   - id: 5
     name: The Channel
-    fog: 0.04
-    fogColor: {r: 0.01, g: 0.034, b: 0.034, a: 1}
+    fog: 0.1
+    fogColor: {r: 0.015, g: 0.051, b: 0.051, a: 1}
     ambience: drip
     reverb: baths
     dark: 0
   - id: 6
     name: The Deep End
-    fog: 0.045
-    fogColor: {r: 0.006, g: 0.022, b: 0.028, a: 1}
+    fog: 0.1125
+    fogColor: {r: 0.009, g: 0.033, b: 0.042, a: 1}
     ambience: dark
     reverb: baths
     dark: 0
   - id: 7
     name: The Deep End
-    fog: 0.045
-    fogColor: {r: 0.006, g: 0.022, b: 0.028, a: 1}
+    fog: 0.1125
+    fogColor: {r: 0.009, g: 0.033, b: 0.042, a: 1}
     ambience: dark
     reverb: baths
     dark: 0
   - id: 8
     name: "Children's Pool"
-    fog: 0.026
-    fogColor: {r: 0.016, g: 0.036, b: 0.038, a: 1}
+    fog: 0.065
+    fogColor: {r: 0.024, g: 0.054, b: 0.057, a: 1}
     ambience: baths
     reverb: baths
     dark: 0
   - id: 9
     name: Steam Room
-    fog: 0.12
-    fogColor: {r: 0.036, g: 0.012, b: 0.006, a: 1}
+    fog: 0.125
+    fogColor: {r: 0.054, g: 0.018, b: 0.009, a: 1}
     ambience: steam
     reverb: room
     dark: 0
   - id: 10
     name: The Rotunda
-    fog: 0.028
-    fogColor: {r: 0.034, g: 0.026, b: 0.016, a: 1}
+    fog: 0.07
+    fogColor: {r: 0.051, g: 0.039, b: 0.024, a: 1}
     ambience: baths
     reverb: hall
     dark: 0
   - id: 11
     name: Plant Passage
-    fog: 0.036
-    fogColor: {r: 0.02, g: 0.026, b: 0.026, a: 1}
+    fog: 0.09
+    fogColor: {r: 0.03, g: 0.039, b: 0.039, a: 1}
     ambience: machine
     reverb: tunnel
     dark: 0
   - id: 12
     name: Service Lift
-    fog: 0.02
-    fogColor: {r: 0.08, g: 0.1, b: 0.1, a: 1}
+    fog: 0.05
+    fogColor: {r: 0.12, g: 0.15, b: 0.15, a: 1}
     ambience: machine
     reverb: metal
     dark: 0
   - id: 13
     name: The Overflow
-    fog: 0.09
-    fogColor: {r: 0.04, g: 0.1, b: 0.1, a: 1}
+    fog: 0.125
+    fogColor: {r: 0.06, g: 0.15, b: 0.15, a: 1}
     ambience: drip
     reverb: wet
     dark: 0

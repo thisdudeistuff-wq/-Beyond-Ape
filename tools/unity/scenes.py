@@ -12,6 +12,7 @@ def settings(f):
 def scene(name, roots): f = File(f'{BASE}/Scenes/{name}.unity', roots); f.save(settings(f)); return f
 def at(L, m): return dict(pos=L.pos(m['pos']), rot=tuple(yaw(-m.get('yaw', 0))))
 MAPS = ('yellow', 'pipes', 'baths', 'sandbox', 'sanctuary', 'party', 'simon', 'street', 'lava', 'kitchen')      # in the order of MapId
+HAZE = dict(yellow=(1.7, 1.25, .10), pipes=(3.2, 1.5, .125), baths=(2.5, 1.5, .125), sanctuary=(2.0, 1.15, .085))      # how much thicker and paler the air is than it was in the light, and where that stops: a torch has to die in it before the far wall
 
 def markers(L, root):
     q = root.node('Markers')
@@ -44,7 +45,7 @@ def world(name):
         e = f'{BASE}/Levels/{U}Echo.bytes'; write(e, echo.field(name)); meta_text(e); q.comp('WaterMirror', rooms=Ref(4900000, guid(e), 3), sheets=sheets)
     if h.get('outside'): s = solid(r, 'Night Sky', PF.A.sh['sky'], PF.A.mt['sky'], pos=(L.W / 2, 0, L.D / 2), shadow=0, layer=WORLD); s.r.set(m_DynamicOccludee=0); pieces.append(s.r); squares.append(-1)
     k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
-    Z = [dict(id=int(i), name=z['name'], fog=z['fog'], fogColor=tuple(z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
+    thick, pale, most = HAZE.get(name, (1, 1, 9)); Z = [dict(id=int(i), name=z['name'], fog=max(z['fog'], min(most, z['fog'] * thick)) if z['name'] != 'Lift' else z['fog'], fogColor=tuple(c * pale for c in z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
     r.comp('Level', lobby=name in ('lobby', 'party'), map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.090, .125, .180, 1), street=(.070, .098, .150, 1)).get(name, (0, 0, 0, 0)), mist=dict(yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1, street=1.0, lava=.5, kitchen=.5).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
 
 def horror(name, o):

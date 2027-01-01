@@ -17,6 +17,7 @@ namespace BeyondApe.Core
         Latch, Batter, Splinter, Rip, Mended, Crash,
         Bonk, Boom, Thrown, Juice, Ring, Lap, Quack, DuckRain, Score, Bell,
         Wrong, Right, Passed, Crown, Stray,
+        Outage, Restored, Loom, Unmask, Vanish,
     }
     public enum EntityKind : byte { Remains, Exit, Shard, Tape, Breaker, Keypad, Digit, Board, Valve, Lever, Socket, Steam, Pad, Gate, Fusebox }
     /// <summary>Body: a piece of somebody, or all of them. Barrels and crates are too heavy for anybody but a monster.</summary>
@@ -81,6 +82,8 @@ namespace BeyondApe.Core
         void Climbed(int pid, int time) { }
         void ObjectiveChanged(Objective o);
         void PowerChanged(int zone, float power);
+        /// <summary>The power of the whole building has failed, or is back.</summary>
+        void Night(bool fell) { }
         void Cue(Fx k, Vector3 pos, int n = 0, int zone = 0, int about = 0, int onlyTo = 0);
         /// <summary>Something new is lying in the map that was not there when it opened.</summary>
         void EntityAdded(Entity e);
@@ -188,7 +191,7 @@ namespace BeyondApe.Core
             foreach (var p in roster) { Join(p.pid, p.name); startCount++; }
             foreach (Marker m in level) { if (!markers.TryGetValue(m.kind, out var l)) markers[m.kind] = l = new List<Marker>(); l.Add(m); }
             for (int i = 0; i < power.Length; i++) power[i] = 1;
-            foreach (Zone z in zones) if (z.dark && z.id >= 0 && z.id < power.Length) { darkZones.Add(z.id); power[z.id] = map == MapId.Yellow ? 0.03f : 0.06f; }
+            foreach (Zone z in zones) if (z.dark && z.id >= 0 && z.id < power.Length) { darkZones.Add(z.id); power[z.id] = map == MapId.Yellow ? 0.03f : 0.06f; } Wire();
 
             if (Sandbox) { StartSandbox(zones); return; } if (Contest) { StartContest(); return; }
             Put(EntityKind.Exit, All("exit")[0]);
@@ -284,7 +287,7 @@ namespace BeyondApe.Core
         }
 
         // ---- what monsters may ask -------------------------------------------------------------------------------
-        public float Lit(int zone) => zone >= 0 && zone < power.Length ? power[zone] : 1;
+        public float Lit(int zone) => zone >= 0 && zone < power.Length ? Cut(zone) ? Mathf.Min(power[zone], Cold) : power[zone] : 1;
         public bool SteamNear(Vector3 p) { foreach (Entity e in entities) if (e.kind == EntityKind.Steam && e.state == 1 && Near(p, e.pos, 6)) return true; return false; }
         void IMonsterWorld.Cue(Fx k, Vector3 pos, int pid, MonsterKind who) => host.Cue(k, pos, (int)who, 0, pid);
         void IMonsterWorld.Grabbed(Monster m, int pid)
@@ -478,7 +481,7 @@ namespace BeyondApe.Core
             if (!Acting(pid, out GamePlayer p) || monster < 0 || monster >= monsters.Count || speed < 2.2f) return;
             Monster m = monsters[monster]; Vector3 c = m.pos + Vector3.up * (m.Height * 0.5f); if (m is Beast || m is Master) return; // nobody fights a player who is the monster
             if (Mathf.Min((p.hands[0] - c).magnitude, (p.hands[1] - c).magnitude) > m.Height * 0.5f + 0.7f) return;
-            host.Cue(Fx.Smack, c); if (m.state == MonsterState.Grab) Interrupt(m, pid);
+            host.Cue(Fx.Smack, c); if (m.state == MonsterState.Grab) Interrupt(m, pid); else if (m is Duplicate d) d.Slapped(pid);
         }
         /// <summary>Knock a monster off whoever it is holding.</summary>
         private void Interrupt(Monster m, int by)
@@ -542,7 +545,6 @@ namespace BeyondApe.Core
         private Entity First(EntityKind k) { foreach (Entity e in entities) if (e.kind == k) return e; return null; }
         private int Count(EntityKind k) { int n = 0; foreach (Entity e in entities) if (e.kind == k && e.state == 1) n++; return n; }
         private void Changed(Entity e, int state) { e.state = state; host.EntityChanged(e); }
-        private void SetPower(int zone, float v) { power[zone] = v; host.PowerChanged(zone, v); }
         private void After(float s, Action f) => later.Add((Time + s, f));
         /// <summary>Players still in it: walking, held, or dead but able to come back. Beasts are not players in this sense.</summary>
         public int Active() { int n = 0; foreach (GamePlayer p in players.Values) if (p.status <= PlayerState.Dead && !p.beast) n++; return n; }
@@ -596,7 +598,7 @@ namespace BeyondApe.Core
             if (liftAt > 0 && !doorOpen && Time >= liftAt) { doorOpen = true; Entity x = First(EntityKind.Exit); Changed(x, 1); host.Cue(Fx.Doors, x.pos); Goal(); }
             if (doorOpen && TickLift()) return;
             if (Sandbox) return; if (Contest) { if (Time > limit && !crowned) Crown(); return; } if (Time > limit) { Finish(mode == GameMode.Infection); return; }
-            Direct(dt);
+            TickNight(); TickCopy(); Direct(dt);
         }
 
         /// <summary>Nobody came. From here on there is no way back.</summary>
@@ -661,7 +663,7 @@ namespace BeyondApe.Core
             tension += ((hot ? 1 : 0) - tension) * dt * (hot ? 0.8f : 0.05f); Closer(hot);
             if (hot || Time < nextScare || Time - lastCaught < 12) return;
             var free = prey.FindAll(q => q.free); if (free.Count == 0) return;
-            float bad = Horror; nextScare = Time + (11 + Rand.Next() * 21) * (1.2f - 0.5f * bad) * (1 + tension) * (1.15f - Difficulty * 0.15f);
+            float bad = Mathf.Clamp01(Horror + (Outage ? 0.35f : 0)); nextScare = Time + (11 + Rand.Next() * 21) * (1.2f - 0.5f * bad) * (1 + tension) * (1.15f - Difficulty * 0.15f) * (Outage ? 0.62f : 1);
             Prey p = free[Rand.Range(free.Count)]; int z = p.zone; bool alone = true; Prey other = null;
             foreach (Prey q in free) if (q != p) { if ((q.head - p.head).magnitude < 7) alone = false; other = q; }
             Vector3 flat = p.fwd; flat.y = 0; Vector3 behind = p.head - flat.normalized * 2.2f; bool lit = z != 0 && Lit(z) > 0.5f, story = !Hunt; int which = (int)map;
@@ -676,7 +678,7 @@ namespace BeyondApe.Core
             switch (pick)
             {
                 case Fx.Flicker: host.Cue(Fx.Flicker, p.head, 2 + Rand.Range(3), z); break;
-                case Fx.Blackout: SetPower(z, 0.02f); host.Cue(Fx.Blackout, p.head, 0, z); After(6 + Rand.Next() * (5 + 5 * bad), () => { SetPower(z, 1); host.Cue(Fx.Relight, Vector3.zero, 0, z); }); break;
+                case Fx.Blackout: SetPower(z, Cold); host.Cue(Fx.Blackout, p.head, 0, z); After(6 + Rand.Next() * (5 + 5 * bad), () => { SetPower(z, 1, false); if (!Outage) host.Cue(Fx.Relight, Vector3.zero, 0, z); }); break;
                 case Fx.Whisper: host.Cue(Fx.Whisper, behind, 0, 0, p.pid, p.pid); break;
                 case Fx.Phantom: host.Cue(Fx.Phantom, far.Value, which, 0, p.pid, p.pid); break;
                 case Fx.Knock: int k = Rand.Range(3); host.Cue(k == 0 ? Fx.Knock : k == 1 ? Fx.Drag : Fx.Footsteps, side); break;
@@ -699,7 +701,7 @@ namespace BeyondApe.Core
         private void Closer(bool hot)
         {
             if (Sandbox || Hunt || hot || Time - lastCaught < 25) { quiet = Time; return; } float near = 99; foreach (Monster m in monsters) if (!m.gone) foreach (Prey q in prey) if (q.free) near = Mathf.Min(near, Angle.Flat(m.pos, q.head));
-            if (near < 15) { quiet = Time; return; } if (Time - quiet < 52 - 9 * Difficulty - 18 * Horror) return; quiet = Time - 30; // try again soon if there is no good place now
+            if (near < 15) { quiet = Time; return; } if (Time - quiet < (52 - 9 * Difficulty - 18 * Horror) * (Outage ? 0.55f : 1)) return; quiet = Time - 30; // try again soon if there is no good place now
             Prey p = null; int n = 0; foreach (Prey q in prey) if (q.free && Rand.Range(++n) == 0) p = q; if (p == null) return;
             bool Hid(Vector3 at) { foreach (Prey q in prey) if (q.free && (Angle.Flat(at, q.head) < 13 || Nav.Sees(q.head, at + Vector3.up * 1.5f) || Nav.Sees(q.head, at + Vector3.up * 0.5f))) return false; return true; }
             foreach (Monster m in monsters) { if (m.gone || m.Busy || m is Beast || m.state != MonsterState.Roam && m.state != MonsterState.Search && m.state != MonsterState.Idle || !Hid(m.pos)) continue; if (Nav.Spot(Rand, p.head, 15, 25, Hid, 160) is Vector3 to && Nav.PathLength(to, p.head) < 60) { m.Slip(to, p.head); quiet = Time; return; } }

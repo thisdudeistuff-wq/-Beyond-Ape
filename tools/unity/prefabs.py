@@ -21,7 +21,7 @@ class Art:
         s.msh['torn'], s.mesh['torn'] = CH.torn(); flow = tex(PC.put(PC.flow(), f'{X.T}/Effects/Flow', kind='data', wrap=0, aniso=4, android=50)); gore = tex(PC.put(PC.gore(), f'{X.T}/Effects/Gore', wrap=0, aniso=2, android=50))
         c = CH.character_material; em = lambda n: tex(X.find(f'{X.T}/Characters/{X.pascal(n)}Color'))
         s.m = dict(ape=c('ape', tint=1, _Rim=.45, _TintMask=1, gore=gore), **{k: v for n in FIENDS for k, v in ((n, c(n, tint=1, _Rim=.35, _TintMask=1, gore=gore)), (n + 'statue', c(n, X.pascal(n) + 'Statue', tint=1, _Rim=.35, _TintMask=1, color=(.13, .075, .055))))}, **{n + 'eyes': c(n, X.pascal(n) + 'Eyes', _Rim=0, emission=[v * k for v in lin(h)[:3]] + [1], glow=em(n)) for n, h, k in (('beast', 0xff5a1c, 1), ('skulk', 0xdce8ff, 1.4))},  innards=c('innards', _Rim=.12, bleeds=flow), cut=material(f'{BASE}/Art/Materials/Characters/Cut.mat', shader('Cut'), dict(_FlowMap=flow)), chunks=c('chunks', _Rim=.25, _RoughnessOffset=-.10), wear=c('wear', _Rim=.25), gear=c('gear'), lens=c('gear', 'LampLens'), idol=c('idol'), computer=c('computer'), computerlamp=c('computer', 'ComputerLamp', emission=lin(0xff5a14)),
-            lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
+            lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), hark=c('hark', _Rim=.3, gore=gore), harkeyes=c('hark', 'HarkEyes', _Rim=0, emission=lin(0xff8a30), glow=em('hark')), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
         s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build(); s.mn, s.mm = MN.build(); s.ty, s.tm = TY.build(); s.cn, s.cm = CT.build()
@@ -219,11 +219,12 @@ def den():
     def glow(n, p, reach, power): l = r.node(n, pos=p).comp('Light', m_Type=2, m_Range=reach, m_Intensity=power, m_Color=C((1, .14, .06, 1)), m_Shadows=dict(m_Type=0)); l.node.comp('UniversalAdditionalLightData', m_UsePipelineSettings=1); return l
     r.comp('Den', glow=[glow('Glow Behind', (5.3, 1.9, 0), 4.2, 2.6), glow('Glow Below', (2.4, .7, 0), 3.4, 1.5)], mouth=r.node('Mouth', pos=(-6.0, 1.9, 0)), statues=st, heads=hd, eyes=ey, turn=38); return r
 def light_all(root, comp): comp.set(renderers=[c for n in root.walk() for c in n.comps if c.short in ('MeshRenderer', 'SkinnedMeshRenderer') and not n.name.endswith('Shadow')])
-BODY_OF = dict(lank=('LankBody', 'The Lank', 2.31, 1.15), hark=('HarkBody', 'The Hark', 1.04, 1.5), bather=('BatherBody', 'The Bather', 1.72, .95))
+BODY_OF = dict(lank=('LankBody', 'The Lank', 2.31, 1.15), hark=('HarkBody', 'The Hark', 1.35, 1.95), bather=('BatherBody', 'The Bather', 1.72, .95))
+def moves(r): r.comp('NetworkTransform', SyncScaleX=0, SyncScaleY=0, SyncScaleZ=0, SyncRotAngleX=0, SyncRotAngleZ=0, PositionThreshold=.005, RotAngleThreshold=.5, UseHalfFloatPrecision=1, Interpolate=1)
 def monster(k, real):
     """real: the networked monster. Otherwise a glimpse of it that belongs to one player."""
     cls, name, head, wide = BODY_OF[k]; s = A.msh[k]; r = Node(name if real else name.replace('The ', '') + ' Glimpse')
-    if real: network(r); r.comp('NetworkTransform', SyncScaleX=0, SyncScaleY=0, SyncScaleZ=0, SyncRotAngleX=0, SyncRotAngleZ=0, PositionThreshold=.005, RotAngleThreshold=.5, UseHalfFloatPrecision=1, Interpolate=1)
+    if real: network(r); moves(r)
     b = r.node('Skeleton'); B = skeleton(s, b); lo, hi = np.array(s.h['box'][:3]), np.array(s.h['box'][3:]); lo[2], hi[2] = -hi[2], -lo[2]; mid = (lo + hi) / 2 - s.bones[0][2]; R = skins(r, B, k, dict(body=k, eyes=k + 'eyes'), (*map(float, mid), *map(float, (hi - lo) / 2 + .7)))
     lod = [(d, [R[g, l] for g in ('body', 'eyes') if (g, l) in R]) for l, d in enumerate((9, 18, 90))]; lods(r, lod, float(s.h['height']), (0, s.h['height'] / 2, 0)); light = lit(r, (0, 1.3, 0), every=.066); light_all(r, light); sh = shadow(r, 'Shadow', wide)
     r.comp(cls, hips=B[0], skeleton=b, eyes=R.get(('eyes', 0)), lighting=light, contactShadow=sh, headHeight=head)
@@ -256,6 +257,10 @@ def player():
     assert me is not None and sum(hasattr(q, 'arms') for q in big) == 1
     return r
 def room(director): r = Node('Room State'); network(r, 0); r.comp('RoomState', directorPrefab=director); r.comp('Commons'); return r
+def duplicate():
+    """The monster that looks like one of the players: the same body, the same name tag, and eyes that only light up when it is too late."""
+    r = Node('The Duplicate'); network(r); moves(r); body = ape(r); tag = Instance(File.all[UI.FOLDER + '/Name Tag.prefab'], parent=r); eyes = solid(r, 'Eyeshine', A.sh['eyes'], A.fx['glow'], shadow=0); eyes.active = False
+    light_all(r, body.f['lighting']); r.comp('DoubleBody', ape=body, tag=tag, glare=eyes, headHeight=.66); r.comp('MonsterActor').set(kind='Duplicate'); return r
 def director(monsters): r = Node('Game Director'); network(r, 0); r.comp('GameDirector', monsterPrefabs=monsters); return r
 
 # ================================================================================================ lobby furniture
@@ -448,7 +453,7 @@ def build():
     W = {i: save('Wear/' + i.title(), wear(i)) for i in WEAR}
     pics = {f'wear_{i}': PC.picture('Wear' + i.title()) for i in WEAR} | {f'map_{i}': PC.picture('Map' + n) for i, n in enumerate(('YellowHalls', 'Pipeworks', 'DrownedBaths'))} | {'map_lobby': PC.picture('MapLobby')}
     L = asset(BASE + '/Settings/Library.asset', 'Library', wear=[dict(id=k, prefab=v) for k, v in W.items()], props=[dict(id=k, prefab=v) for k, v in o.items()], pictures=[dict(id=k, sprite=v) for k, v in pics.items()]); S = asset(BASE + '/Settings/SoundBank.asset', 'SoundBank', clips=[audio(p) for p in AU.clips()])
-    mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
+    mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')] + [save_net('Network/The Duplicate', duplicate())]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for m in ('yellow', 'pipes', 'baths', 'sanctuary'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
     o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o['partygate'] = save('Lobby/Party Games Machine', partygate()); o.update({('stand', i): save('Lobby/' + f.name, f) for i, f in ((i, partystand(i)) for i in range(4))}); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', orenode), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home), ('goldduck', goldduck), ('bell', bell), ('keglight', keglight))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', i] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))

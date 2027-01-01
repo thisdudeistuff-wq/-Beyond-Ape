@@ -30,27 +30,37 @@ namespace BeyondApe
         private void Collect(Transform t) { bone[t.name] = t; at[t.name] = transform.InverseTransformPoint(t.position); foreach (Transform c in t) Collect(c); }
         protected Limb MakeLimb(string up, string lo, string end, Vector3 pole) => new Limb(bone[up], bone[lo], bone[end], pole);
         protected void AddFoot(string b, int group) => feet.Add(new Foot { rest = at[b], group = group });
-        protected void Glow(float r, float g, float b) { if (glow) glow.SetColor(Emission, new Color(r, g, b)); }
+        /// <summary>What burns in it is the last thing the fog swallows: from far away there is nothing to see of it but that.</summary>
+        protected void Glow(float r, float g, float b) { if (!glow) return; float k = 1; if (Level.Current && PlayerRig.Instance) k = Mathf.Min(7, Mathf.Exp(0.7f * 2.3f * (pos - PlayerRig.Instance.Head).magnitude / Level.Current.Reach)); glow.SetColor(Emission, new Color(r * k, g * k, b * k)); }
 
-        public void Set(MonsterState s, Vector3 p, float y, Vector3 lookAt, float v, int who, int attitude, bool hide)
+        public virtual void Set(MonsterState s, Vector3 p, float y, Vector3 lookAt, float v, int who, int attitude, bool hide)
         {
             if (s != state) { state = s; since = 0; } pos = p; yaw = y; speed = v; target = who; pose = attitude; look = fresh || (look - lookAt).sqrMagnitude > 36 ? lookAt : Vector3.Lerp(look, lookAt, Turn.Ease(Time.deltaTime, 14));
             if (hide != hidden) { hidden = hide; foreach (Renderer r in all) r.enabled = !hide; fresh = true; }
         }
 
-        private void LateUpdate()
+        protected virtual void LateUpdate()
         {
             float dt = Time.deltaTime; if (hidden || dt <= 0) return; clock += dt; since += dt; if (fresh) last = pos; Vector3 v = (pos - last) / dt; v.y = 0; vel = Vector3.Lerp(vel, Vector3.ClampMagnitude(v, 9), Mathf.Min(1, dt * 12)); last = pos; Q = Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0);
-            Animate(dt); Chew(dt); Stained(dt); fresh = false; lighting.At(pos + Vector3.up * 1.3f); contactShadow.SetPositionAndRotation(pos + Vector3.up * 0.012f, Quaternion.identity);
+            Animate(dt); if (Holds && !Settings.Data.softScares && bone.TryGetValue("head", out Transform skull)) skull.localRotation *= Quaternion.Euler(Rattle(1) * 5, Rattle(2) * 6, Rattle(3) * 9); Chew(dt); Stained(dt); fresh = false; lighting.At(pos + Vector3.up * 1.3f); contactShadow.SetPositionAndRotation(pos + Vector3.up * 0.012f, Quaternion.identity);
         }
         protected abstract void Animate(float dt);
+        /// <summary>Too fast to follow, and never twice the same: what a head does when it is this close and this angry.</summary>
+        private float Rattle(int k) => Mathf.PerlinNoise(Mathf.Floor(Time.time * 24) * 0.71f + id, k * 3.7f) * 2 - 1;
+        /// <summary>
+        /// How far its face is from yours while it has you, in metres. t: seconds since there was no way back, or less than nothing before that.
+        /// It pulls you in, and with the last heave it is suddenly much closer.
+        /// </summary>
+        public virtual float Near(float t) => t < 0 ? 0.50f : Mathf.Lerp(0.50f, 0.36f, t / Takedowns.Strain) - Killing.Heave(t) * 0.04f - Bite(t) * 0.14f;
+        /// <summary>The snap at the very end, from 0 to 1.</summary>
+        protected static float Bite(float t) => Mathf.Clamp01((t - Takedowns.Strain + 0.15f) / 0.13f);
         /// <summary>Where its mouth is and which way it points.</summary>
-        public void Jaws(out Vector3 p, out Vector3 way) { Transform h = bone.TryGetValue("head", out Transform b) ? b : skeleton; Vector3 v = Q * Vector3.forward; way = v; p = h.position + v * 0.12f; }
+        public virtual void Jaws(out Vector3 p, out Vector3 way) { Transform h = bone.TryGetValue("head", out Transform b) ? b : skeleton; Vector3 v = Q * Vector3.forward; way = v; p = h.position + v * 0.12f; }
         /// <summary>The bone that something it has torn off stays in: 0 left, 1 right.</summary>
         public virtual Transform Grasp(int i) => bone.TryGetValue(i == 1 ? "handR" : "handL", out Transform b) ? b : skeleton;
         private Vector4 gore, shown; private float coat; private static readonly int GoreAt = Shader.PropertyToID("_GoreAt");
         /// <summary>Blood on its hands, its mouth, its chest, everywhere.</summary>
-        public void Stain(Vector4 g) => gore = Vector4.Min(Vector4.one, gore + g);
+        public virtual void Stain(Vector4 g) => gore = Vector4.Min(Vector4.one, gore + g);
         private void Stained(float dt)
         {
             if (gore != Vector4.zero) gore = Vector4.MoveTowards(gore, Vector4.zero, dt * (WaterVolume.Any && WaterVolume.HeightAt(pos + Vector3.up * 0.2f) > pos.y + 0.5f ? 0.3f : 0.008f)); if (Mathf.Approximately(coat, Gore.Coat) && (gore - shown).sqrMagnitude < 0.0002f && !(gore == Vector4.zero && shown != Vector4.zero)) return; shown = gore; coat = Gore.Coat; Vector4 g = gore * coat; foreach (Renderer r in all) foreach (Material m in r.sharedMaterials) if (m && m.HasProperty(GoreAt)) m.SetVector(GoreAt, g);

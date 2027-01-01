@@ -25,6 +25,7 @@ namespace BeyondApe
 
         private void LateUpdate()
         {
+            if (!owner) return; // what only looks like a player has nothing on its back
             PlayerRow r = owner.Row; bool on = body.Shown && Miner.Inside(body.headPos), worn = on || body.Shown && r.Lent > 0 && !r.beast && Mods.Place; if (on != near || worn != bag) Show(on, worn); if (r.Lent != lent) { if (lent >= 0 && r.Lent > 0 && worn) { Sound.Play("pick_out", sack.position, 0.6f, 0.85f, 1.2f, 14); if (owner.Local) App.Say($"{Wares.Packs[r.Bag].name}: {Wares.Packs[r.Bag].holds} lumps fit in", Tone.Good); } lent = r.Lent; } if (!worn) { hand = -1; held = 0; return; }
             if (r.pick != shownPick || r.paint != shownPaint || r.Bag != shownPack) Dress(r); if (!on) { hand = -1; held = 0; return; }
             float dt = PlayerRig.Tick; int h = (body.flags & PoseFlags.ArmL) != 0 ? 0 : (body.flags & PoseFlags.ArmR) != 0 ? 1 : -1; if (h != hand) { if (h >= 0) had = h; if (h >= 0 && !owner.Local) Sound.Play("pick_out", tool.position, 0.45f, 1, 1, 10); hand = h; }

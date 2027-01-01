@@ -68,7 +68,7 @@ namespace BeyondApe.Tests
                 {
                     case Order.HandsUp: Raise(0.3f, 0.3f); break; case Order.LeftUp: Raise(0.3f, -0.6f); break; case Order.RightUp: Raise(-0.6f, 0.3f); break;
                     case Order.Clap: l = head + new Vector3(-0.05f, -0.2f, 0.3f); r = head + new Vector3(0.05f, -0.2f, 0.3f); break; case Order.Wide: l = head + new Vector3(-0.6f, -0.1f, 0); r = head + new Vector3(0.6f, -0.1f, 0); break; case Order.OnHead: l = head + new Vector3(-0.12f, 0.1f, 0); r = head + new Vector3(0.12f, 0.1f, 0); break;
-                    case Order.Jump: Stand(at + Vector3.up * (t > 0.4f && t < 0.9f ? 0.8f : 0)); break; case Order.LookUp: fwd = (Vector3.forward * 0.5f + Vector3.up).normalized; break; case Order.Turn: if (t > 0.3f && t < 0.36f) fwd = -fwd; break;
+                    case Order.Jump: Stand(at + Vector3.up * (t > 0.4f && t < 0.9f ? 0.8f : 0)); break; case Order.LookUp: fwd = (Vector3.forward * 0.5f + Vector3.up).normalized; break; case Order.Turn: if (t > 0.3f) fwd = -Angle.Forward(Angle.Towards(head, Arena.Stage)); break;
                     case Order.Ring: Stand(Arena.Middle + Vector3.up * 0.7f); break; case Order.OutOfRing: Stand(Arena.Middle + new Vector3(6, 0.7f, 0)); break; default: Stand(at); break;
                 }
             }

@@ -29,12 +29,14 @@ namespace BeyondApe
 
         public MonsterNet State => net.Value; public MonsterBody Body { get; private set; }
         public bool Hidden => net.Value.state == MonsterState.Hidden;
+        /// <summary>It looks like a friend, and nothing in the game may give it away.</summary>
+        public bool Disguised => Body is DoubleBody b && !b.Open;
         private Loop voice, scrape; private float hitAt; private MonsterNet want; private float sendAt; private bool pending;
 
         private void Awake() => Body = GetComponent<MonsterBody>();
         public override void OnNetworkSpawn()
         {
-            All.Add(this); if (IsServer && pending) net.Value = want; voice = Sound.Loop(Breath[(int)kind], transform.position, 0.6f, 1.8f, 26, 0.7f); if (kind == MonsterKind.Bather) scrape = Sound.Loop("bather_scrape", transform.position, 0, 1.4f, 20);
+            All.Add(this); if (IsServer && pending) net.Value = want; if (kind != MonsterKind.Duplicate) voice = Sound.Loop(Breath[(int)kind], transform.position, 0.6f, 1.8f, 26, 0.7f); if (kind == MonsterKind.Bather) scrape = Sound.Loop("bather_scrape", transform.position, 0, 1.4f, 20);
         }
         public override void OnNetworkDespawn() { All.Remove(this); voice?.Stop(0.4f); scrape?.Stop(0.4f); }
 
@@ -49,7 +51,7 @@ namespace BeyondApe
         private void Update()
         {
             if (!IsSpawned) return; MonsterNet n = net.Value; bool hidden = Hidden; Body.id = n.id; Body.Set(n.state, transform.position, transform.eulerAngles.y * Mathf.Deg2Rad, n.look, n.speed.Value, n.target > 0 ? n.target : n.victim, n.pose, hidden);
-            if (voice != null) { voice.pos = transform.position + Vector3.up * (kind == MonsterKind.Hark ? 1 : 1.7f); voice.gain = hidden ? 0 : n.state == MonsterState.Stalk ? 0.25f : n.state == MonsterState.Chase ? 1.1f : n.state == MonsterState.Frozen ? kind == MonsterKind.Bather ? 0 : 0.5f : 0.7f; voice.rate = n.state == MonsterState.Chase ? 1.35f : 1; }
+            if (voice != null) { voice.pos = transform.position + Vector3.up * (kind == MonsterKind.Hark ? 1.3f : 1.7f); voice.gain = hidden ? 0 : n.state == MonsterState.Loom ? 0 : n.state == MonsterState.Stalk ? 0.25f : n.state == MonsterState.Chase ? 1.1f : n.state == MonsterState.Frozen ? kind == MonsterKind.Bather ? 0 : 0.5f : 0.7f; voice.rate = n.state == MonsterState.Chase ? 1.35f : 1; }
             if (scrape != null) { scrape.pos = transform.position; scrape.gain = hidden || n.state == MonsterState.Frozen ? 0 : Mathf.Min(0.8f, n.speed.Value * 0.3f); }
             Struck();
         }
@@ -58,7 +60,7 @@ namespace BeyondApe
         private void Struck()
         {
             PlayerRig p = PlayerRig.Instance; if (Hidden || !p || p.held || Time.time - hitAt < 0.45f || !GameDirector.Instance || !RoomState.Instance.Me(out PlayerRow me) || me.status != Status.Alive) return; Vector3 a = transform.position;
-            for (int i = 0; i < 2; i++) { Vector3 h = p.hands[i]; float v = p.handVel[i].magnitude; if (Angle.Flat(h, a) < 0.62f && h.y > a.y - 0.2f && h.y < a.y + (kind == MonsterKind.Hark ? 1.5f : 2.4f) && v > 2.2f) { hitAt = Time.time; GameDirector.Instance.HitRpc(net.Value.id, v); p.Buzz(i, 1, 0.12f); return; } }
+            for (int i = 0; i < 2; i++) { Vector3 h = p.hands[i]; float v = p.handVel[i].magnitude; if (Angle.Flat(h, a) < 0.62f && h.y > a.y - 0.2f && h.y < a.y + (kind == MonsterKind.Duplicate ? 1.2f : kind == MonsterKind.Hark ? 1.9f : 2.4f) && v > 2.2f) { hitAt = Time.time; GameDirector.Instance.HitRpc(net.Value.id, v); p.Buzz(i, 1, 0.12f); return; } }
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => All.Clear();
     }

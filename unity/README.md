@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 4.6". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** The loading screen starts with it, for example "Version 4.7". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -213,9 +213,12 @@ Below that you can set the amount of blood from none to 250%, and switch off the
 The monster is not the only thing in there. The host's game picks frights by itself, more of them and worse ones the longer you stay, the more of the job is done and the harder the difficulty. It never plays the same one twice in a row, and all of the pretending stops the moment something real is after you.
 
 - **It gets darker where the monster is**, and the whole building loses light with every part of the job you finish. When the lift is called, the lights turn red and a siren starts.
+- **The power goes out.** Somewhere in a round all of the lights die, the far ends of the building first and your part last, and they stay out for two to three minutes. The monster comes closer while it is dark. Your lamp still works, but the air is thicker and its light fades away before it reaches the far wall. A section whose power you repair in the meantime stays lit. It never happens in the sandbox or in the party games.
+- **The Duplicate.** In about one round in three somebody is there twice. It has the name, colour and accessories of one of your friends, moves the way that friend was moving, and says things that friend has said. It comes up to whoever is most alone and stands there. Then it stops pretending. Count your friends, and if one of them is behaving oddly, slap them: a slap unmasks it, and a second one drives it off. Play alone and it looks like you.
 - **Seen by everyone near:** darkness that rolls down a corridor and takes your lamp for a moment, fists on a nailed-up door, a face on the televisions, something that runs from one doorway to another.
 - **Seen by you alone:** handprints that slap towards you, breath on your neck until you turn round, a figure that stands closer after every blink of the lights.
 - **Your friends' voices.** When you are by yourself you may hear the last thing a friend said, from somewhere they are not. That phrase is kept in your headset's memory only, for a few minutes, is never saved, and never comes from somebody you have muted.
+- **The monsters take their time.** The Lank draws itself up to its full height and looks at you before it runs, so you know what is coming. The Hark glows from inside and opens its head over yours. You hear something breathing behind you, and the lamps along your way fail while you are being chased.
 - **It comes looking for you.** If no monster has been near anybody for a while, it moves closer, always out of sight.
 
 **Gentler scares** in the settings leaves out the worst of this, keeps your lamp on and never uses your friends' voices.
@@ -287,7 +290,7 @@ The **Beyond Ape** menu at the top of the Editor:
 
 - **Build And Run On Connected Quest:** needs developer mode on the headset (Meta Horizon phone app > your headset > Developer mode) and a USB cable.
 - **Build For Quest:** makes `Builds/Quest/BeyondApe.apk`, for Quest 2, 3 and 3S.
-- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.6`. Then press the build button again.
+- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.7`. Then press the build button again.
 - **Build For PC VR (Windows):** makes `Builds/PC/BeyondApe.exe`. Start SteamVR first, with SteamVR as the active OpenXR runtime.
 - **Share Quest Build With Friends:** builds for Quest, uploads the build to Meta and gives you a private link. See below.
 - **Check Project:** looks for missing scripts, broken references, shader errors and wrong settings, and lists what it finds in the Console.

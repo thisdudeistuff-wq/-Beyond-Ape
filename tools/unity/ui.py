@@ -348,7 +348,7 @@ def _keys(u, K, x, y, w, h, l, size, gap=10):
     bw = (w + gap) / len(l)
     for i, (t, a, n, *k) in enumerate(l): b = u.button(t, x + i * bw, y, bw - gap, h, k[0] if k else 'plain', size, k[1] if len(k) > 1 else None); K.append(dict(button=b, act=ACTS.index(a), n=n))
 APES = [('Stands there', 'Ape', 0), ('Walks around', 'Ape', 1), ('Runs away', 'Ape', 2), ('Fights back', 'Ape', 3), ('A crowd', 'Crowd', 9, 'plain', 'people')]
-OLD = [('The Lank', 'Monster', 0, 'plain', 'skull'), ('The Hark', 'Monster', 1, 'plain', 'skull'), ('The Bather', 'Monster', 2, 'plain', 'skull')]
+OLD = [('The Lank', 'Monster', 0, 'plain', 'skull'), ('The Hark', 'Monster', 1, 'plain', 'skull'), ('The Bather', 'Monster', 2, 'plain', 'skull'), ('The Duplicate', 'Monster', 3, 'plain', 'skull')]
 NEW = [('The Howler', 'Beast', 0, 'plain', 'claw'), ('The Skulk', 'Beast', 1, 'plain', 'claw')]
 SELF = [('An ape', 'Become', 0), ('The Howler', 'Become', 1), ('The Skulk', 'Become', 2)]
 WORLD_ = [('Freeze', 'Switch', 0), ('Slow motion', 'Switch', 1), ('Low gravity', 'Switch', 2), ('Lights out', 'Switch', 3), ('Fast hands', 'Switch', 4), ('Refill', 'Switch', 5)]
@@ -377,7 +377,7 @@ def sand_copy(): return _sand('Sand Copy Board', 'The Copy', 2.2, (1320, 792), [
 def sand_gate():
     """The screen of the gate in the lobby."""
     u = Ui('Sand Gate Screen', (1140, 920), 1.90, 'SandGate'); W = u.w - 80; u.text('Test anything', u.w / 2, 78, 78, kind='Head', align='center', max=W, name='Heading'); line = u.wrap('Bring in apes and monsters. Be any monster. Throw things. Nothing in there counts.', 40, 152, W, 38, TEXT, 48, 'Label', lines=3, name='Line'); R = []
-    for i, (ic, t) in enumerate((('people', 'Apes that stand, run or fight'), ('skull', 'All three monsters from the maps'), ('claw', 'Both monster apes, unlocked'), ('flag', 'A press, a cannon and launch pads'))): y = 350 + i * 66; u.icon(ic, 72, y, 46, ACCENT, f'Mark {i + 1}'); u.text(t, 118, y, 38, max=W - 90, name=f'Thing {i + 1}')
+    for i, (ic, t) in enumerate((('people', 'Apes that stand, run or fight'), ('skull', 'All four monsters from the maps'), ('claw', 'Both monster apes, unlocked'), ('flag', 'A press, a cannon and launch pads'))): y = 350 + i * 66; u.icon(ic, 72, y, 46, ACCENT, f'Mark {i + 1}'); u.text(t, 118, y, 38, max=W - 90, name=f'Thing {i + 1}')
     e = u.button('Open the sandbox', 40, 610, W, 124, 'danger', 50); j = u.button('Join an open one', 40, 750, W, 78, size=36, icon='people'); n = u.text('You go first. Anyone here can follow.', u.w / 2, 868, 30, DIM, align='center', max=W, name='Note'); u.script.set(enter=e, join=j, line=line, note=n); return u
 
 PARTY = [('hands', 'Simon Says', 'Do it only when Simon says so.', 'c8b45a'), ('light', 'Red Light, Green Light', 'Run on green. Be a statue on red.', '6fc27a'), ('lava', 'The Floor Is Lava', 'Climb before it comes up.', 'ff8a3a'), ('potato', 'Hot Potato', 'Pass it on before it goes off.', 'e06a5a')]

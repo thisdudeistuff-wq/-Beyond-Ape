@@ -15,11 +15,12 @@ namespace BeyondApe
     {
         public static GameDirector Instance { get; private set; }
 
-        [Tooltip("The Lank, the Hark, the Bather, in that order.")] public NetworkObject[] monsterPrefabs = new NetworkObject[3];
+        [Tooltip("The Lank, the Hark, the Bather and the Duplicate, in that order.")] public NetworkObject[] monsterPrefabs = new NetworkObject[4];
 
         private readonly NetworkList<EntityNet> entities = new NetworkList<EntityNet>();
         private readonly NetworkList<ItemNet> items = new NetworkList<ItemNet>();
         private readonly NetworkList<byte> power = new NetworkList<byte>();
+        private readonly NetworkVariable<bool> night = new NetworkVariable<bool>();
         private readonly NetworkVariable<GoalNet> goal = new NetworkVariable<GoalNet>();
         private readonly NetworkVariable<double> began = new NetworkVariable<double>();
         private readonly NetworkVariable<MapId> map = new NetworkVariable<MapId>();
@@ -66,8 +67,8 @@ namespace BeyondApe
                 for (int i = 0; i < r.Count; i++) if (r.Row(i).stray) { int seat = r.Row(i).seat; Marker at = spawns[(seat - 1) % spawns.Count]; strays.Add(new Stray(seat, l.Nav, at.pos, at.yaw, Environment.TickCount + seat * 77) { game = game }); }
                 foreach (Entity e in game.entities) entities.Add(new EntityNet(e)); foreach (Item i in game.items) items.Add(new ItemNet(i)); goal.Value = new GoalNet(game.objective);
             }
-            entities.OnListChanged += Entity_; items.OnListChanged += Item_; power.OnListChanged += Power_; goal.OnValueChanged += Goal_; sand.OnValueChanged += Sand_; Proving.Apply(Switches);
-            if (Level.Current) for (int i = 0; i < power.Count; i++) Level.Current.SetPower(i, power[i] / 100f, true);
+            entities.OnListChanged += Entity_; items.OnListChanged += Item_; power.OnListChanged += Power_; night.OnValueChanged += Night_; goal.OnValueChanged += Goal_; sand.OnValueChanged += Sand_; Proving.Apply(Switches);
+            if (Level.Current) for (int i = 0; i < power.Count; i++) Level.Current.SetPower(i, power[i] / 100f, true); if (Level.Current) Level.Current.Cut(night.Value, true);
             Expedition.Begin(this);
         }
         public override void OnNetworkDespawn() { if (Instance == this) Instance = null; Expedition.End(); Proving.Reset(); game = null; strays.Clear(); }
@@ -76,6 +77,9 @@ namespace BeyondApe
         private static byte Quantise(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp(v, 0, 2.5f) * 100);
         private void Entity_(NetworkListEvent<EntityNet> e) { if (e.Type == NetworkListEvent<EntityNet>.EventType.Value) EntityUpdated?.Invoke(e.Value); else if (e.Type == NetworkListEvent<EntityNet>.EventType.Add) EntityAdded?.Invoke(e.Value); }
         private void Item_(NetworkListEvent<ItemNet> e) { if (e.Type == NetworkListEvent<ItemNet>.EventType.Value) ItemUpdated?.Invoke(e.Value); else if (e.Type == NetworkListEvent<ItemNet>.EventType.Add) ItemAdded?.Invoke(e.Value); }
+        private void Night_(bool was, bool now) { if (Level.Current) Level.Current.Cut(now); }
+        /// <summary>The power is out in the whole building.</summary>
+        public bool Outage => night.Value;
         private void Power_(NetworkListEvent<byte> e) { if (e.Type == NetworkListEvent<byte>.EventType.Value && Level.Current) Level.Current.SetPower(e.Index, e.Value / 100f); }
         private void Goal_(GoalNet was, GoalNet now) => GoalUpdated?.Invoke(was, now);
 
@@ -134,6 +138,7 @@ namespace BeyondApe
         void IGameHost.ItemChanged(Item i) { if (i.kind == ItemKind.Body && i.fur < 0) i.fur = RoomState.Instance.Seat(i.whose, out PlayerRow w) ? Look.Unpack(w.look.ToString()).fur : 0; if (i.id < items.Count) items[i.id] = new ItemNet(i); else if (i.id == items.Count) items.Add(new ItemNet(i)); }
         void IGameHost.ObjectiveChanged(Objective o) { if (IsSpawned) goal.Value = new GoalNet(o); }
         void IGameHost.PowerChanged(int zone, float v) { if (zone < power.Count) power[zone] = Quantise(v); }
+        void IGameHost.Night(bool fell) => night.Value = fell;
         void IGameHost.EntityAdded(Entity e) { if (e.id == entities.Count) entities.Add(new EntityNet(e)); }
         private static bool Nobody(int seat) => seat > 0 && RoomState.Instance.Seat(seat, out PlayerRow r) && r.stray;
         private RpcParams To(int seat) => seat > 0 && RoomState.Instance.Seat(seat, out PlayerRow r) ? RpcTarget.Single(r.client, RpcTargetUse.Temp) : RpcTarget.ClientsAndHost;
@@ -156,7 +161,7 @@ namespace BeyondApe
             RoomState.Instance.SetStatus(pid, Status.Alive); foreach (Stray s in strays) if (s.pid == pid) s.Put(new Vector3(head.x, Level.Current.Nav.Height(head.x, head.z) is float y && !float.IsNaN(y) ? y : head.y - 0.75f, head.z), yaw); ReturnedRpc((byte)pid, (byte)by, head, yaw);
         }
         void IGameHost.Escaped(int pid) { RoomState.Instance.SetStatus(pid, Status.Escaped); EscapedRpc((byte)pid); }
-        void IGameHost.MonsterAppeared(Monster m) { NetworkObject o = Instantiate(monsterPrefabs[(int)m.Kind], m.pos, Quaternion.Euler(0, m.yaw * Mathf.Rad2Deg, 0)); MonsterActor a = o.GetComponent<MonsterActor>(); actors[m.id] = a; a.Drive(m); o.Spawn(true); }
+        void IGameHost.MonsterAppeared(Monster m) { NetworkObject o = Instantiate(monsterPrefabs[m.Kind == MonsterKind.Duplicate ? 3 : (int)m.Kind], m.pos, Quaternion.Euler(0, m.yaw * Mathf.Rad2Deg, 0)); MonsterActor a = o.GetComponent<MonsterActor>(); actors[m.id] = a; a.Drive(m); o.Spawn(true); }
         void IGameHost.MonsterGone(Monster m) { if (actors.TryGetValue(m.id, out MonsterActor a) && a && a.IsSpawned) a.NetworkObject.Despawn(); actors.Remove(m.id); }
         int IGameHost.Newcomer(Vector3 at, float yaw, BeastKind? kind) { int seat = RoomState.Instance.Newcomer(kind); if (seat > 0) strays.Add(new Stray(seat, Level.Current.Nav, at, yaw, Environment.TickCount + seat * 77) { game = game }); return seat; }
         void IGameHost.Sent(int pid) { strays.RemoveAll(s => s.pid == pid); RoomState.Instance.Send(pid); }

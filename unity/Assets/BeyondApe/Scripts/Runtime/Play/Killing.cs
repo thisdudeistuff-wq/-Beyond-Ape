@@ -13,7 +13,7 @@ namespace BeyondApe
     {
         private sealed class Scene
         {
-            public int seat, monster, beast, beat; public float at, held, tornAt, endedAt, grip, pull, told, noise, fast; public bool killing, torn, ended, scripted, asked, placed; public Grip l, r; public Takedown how; public Vector3 last, spot, swing; public float yaw;
+            public int seat, monster, beast, beat; public float at, held, tornAt, endedAt, grip, pull, told, noise, fast; public bool killing, torn, ended, scripted, asked, placed, face; public Grip l, r; public Takedown how; public Vector3 last, spot, swing; public float yaw;
             /// <summary>In the air, thrown by somebody. After they have landed the network takes over again, a little at a time.</summary>
             public Toss toss; public float tossAt, landedAt; public int by; public bool thud, wait, hoped; public float slammedAt = -9; public Vector3 raw; public float rush, slide = 0.86f; public Quaternion spin = Quaternion.identity;
             public readonly List<TornPiece> pieces = new List<TornPiece>(); public readonly Vector3[] hand = new Vector3[2], was = new Vector3[2]; public readonly Quaternion[] turn = { Quaternion.identity, Quaternion.identity }; public Vector3 headAt; public Quaternion headTurn = Quaternion.identity, chest = Quaternion.identity;
@@ -33,8 +33,19 @@ namespace BeyondApe
         public static void Hold(int seat, int monster, int beast, Grip l, Grip r)
         {
             Scene s = Of(seat); if (s != null && !s.torn && (s.monster == monster || s.hoped && s.beast == beast) && !s.ended && s.toss == null) { s.monster = monster; if (s.hoped) { s.hoped = false; s.held = Time.time; } bool more = l != Grip.None && s.l == Grip.None || r != Grip.None && s.r == Grip.None; s.l = l; s.r = r; s.how = Takedowns.From(l, r); if (l != Grip.None != (r != Grip.None)) s.pull = 0; if (more) Sound.Play(Grab(l != Grip.None ? l : r), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); return; }
-            Let(seat); s = new Scene { seat = seat, monster = monster, beast = beast, held = Time.time, l = l, r = r, how = Takedowns.From(l, r) }; scenes.Add(s); Sound.Play(Grab(r != Grip.None ? r : l), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); if (Mine(seat)) Turned(s);
+            Let(seat); s = new Scene { seat = seat, monster = monster, beast = beast, held = Time.time, l = l, r = r, how = Takedowns.From(l, r) }; scenes.Add(s); Sound.Play(Grab(r != Grip.None ? r : l), At(s), Soft ? 0.4f : 0.9f, 1, 1.6f, 26); if (Mine(seat)) { Turned(s); if (beast == 0 && !Soft) { PlayerRig p = PlayerRig.Instance; p.fade = p.fadeTo = 1; s.face = true; Sound.Hush(0.5f); } }
         }
+        /// <summary>
+        /// The monsters of the maps do not simply take hold of you. Everything goes black and silent for a moment too short to think in, and when you can see again its face is
+        /// all there is, lit from below and already screaming.
+        /// </summary>
+        private static void Face(Scene s, PlayerRig rig)
+        {
+            s.face = false; rig.fadeTo = 0; rig.fadeRate = 11; if (!Jaws(s, out Vector3 at, out _, out _)) return; Sound.Hush(0); MonsterBody b = Body(s); int i = b is HarkBody ? 2 : b is BatherBody ? 1 : 0; Sound.Play("scream_close" + i, at, 1, b is DoubleBody ? 1.18f : 1, 4, 60, 0.15f); Sound.Ui("sting", 1.2f); rig.Buzz(1, 0.55f); rig.hurt = 1; rig.Jolt((rig.Head - at).normalized * 0.9f); ScareLight.On(at);
+        }
+        private static MonsterBody Body(Scene s) { if (s.beast == 0) foreach (MonsterActor m in MonsterActor.All) if (m.State.id == s.monster) return m.Body; return null; }
+        /// <summary>How long it stays black before the face.</summary>
+        private const float Blink = 0.17f;
         /// <summary>
         /// This player has just closed a hand on somebody. They are held from this moment, on this device, without waiting for the host to agree: otherwise they would run on
         /// for as long as the message takes. When the host does not agree, or does not answer, they are let go of again.
@@ -106,7 +117,7 @@ namespace BeyondApe
                 s.wait = !soft;
             }
             string sound = how switch { Takedown.Slam => thrown ? "crunch1" : "slam_body", Takedown.Head => "tear_head", Takedown.Waist => "tear_waist", Takedown.Split => "tear_split", Takedown.Open => "tear_open", Takedown.Through => "stab", Takedown.Cut => "cut_off" + Random.Range(0, 3), _ => "tear_arm" }; Sound.Play(sound, centre, soft ? 0.4f : 1, 0.97f + Random.value * 0.06f, 2.4f, 64); if (Effects.Instance && how == Takedown.Slam) Effects.Instance.Impact(at + Vector3.up * 0.02f, Vector3.up, Footfall.Under(at + Vector3.up * 0.5f, at), 1); if (!soft && how != Takedown.Slam && how != Takedown.Through && !steel) Sound.Play("crunch" + Random.Range(0, 3), centre, 0.9f, 0.95f + Random.value * 0.1f, 1.8f, 40);
-            Marked(s, centre); PlayerRig rig = PlayerRig.Instance; if (!rig) return; if (mine) { rig.hurt = 1; rig.Buzz(1, 0.4f); if (Gore.OnView) rig.spatter = 1; if (!soft) { rig.Jolt(rig.Forward * -1.2f + Vector3.down * 0.6f); } rig.fadeRate = 2.6f; rig.fadeTo = 1; Sound.Ui("dying", soft ? 0.4f : 1); return; }
+            Marked(s, centre); PlayerRig rig = PlayerRig.Instance; if (!rig) return; if (mine) { rig.hurt = 1; rig.Buzz(1, 0.4f); if (Gore.OnView) rig.spatter = 1; if (!soft) { rig.Jolt(rig.Forward * -1.2f + Vector3.down * 0.6f); } rig.fadeRate = soft || s.beast > 0 ? 2.6f : 14; rig.fadeTo = 1; ScareLight.Off(); Sound.Ui("dying", soft ? 0.4f : 1); return; }
             float d = (rig.Head - centre).magnitude; if (s.beast > 0 && Mine(s.beast)) rig.Buzz(1, 0.22f); else if (d < 6) rig.Buzz((1 - d / 6) * 0.4f, 0.08f);
         }
         /// <summary>Every part of them can be seen at once, or it has taken too long. Until then the body itself is still there.</summary>
@@ -183,7 +194,7 @@ namespace BeyondApe
                 {
                     float t = now - s.tossAt; if (s.landedAt > 0) { if (now - s.landedAt > 0.35f) Let(s.seat); continue; } if (mine) { rig.Ride(s.toss.Eyes(t), dt); rig.hurt = Mathf.Max(rig.hurt, 0.35f); if (Random.value < dt * 12) rig.Buzz(Random.Range(0, 2), 0.4f, 0.04f); } if (t >= s.toss.time) Thud(s); if (t > s.toss.time + 2.5f) { if (mine) rig.held = false; Let(s.seat); } continue;
                 }
-                if (mine && !s.torn && s.placed && !s.scripted && s.beast > 0 && !s.killing) rig.Drag(s.headAt, Jaws(s, out Vector3 it, out _, out _) ? it : s.headAt, dt); else if (mine && !s.torn && Jaws(s, out Vector3 a, out Vector3 way, out float size)) { way.y *= 0.4f; float blow = s.killing ? Heave(now - s.at) : 0; rig.Drag(a + way.normalized * ((Soft ? 0.95f : 0.62f - blow * 0.10f) * size) + Vector3.down * 0.05f, a, dt); }
+                if (mine && !s.torn && s.placed && !s.scripted && s.beast > 0 && !s.killing) rig.Drag(s.headAt, Jaws(s, out Vector3 it, out _, out _) ? it : s.headAt, dt); else if (mine && !s.torn && Jaws(s, out Vector3 a, out Vector3 way, out float size)) { way.y *= 0.4f; float blow = s.killing ? Heave(now - s.at) : 0; MonsterBody b = Body(s); rig.Drag(a + way.normalized * (Soft ? 0.95f * size : b ? b.Near(s.killing ? now - s.at : -1) : (0.62f - blow * 0.10f) * size) + Vector3.down * (b ? 0.02f : 0.05f), a, dt); if (s.face && now - s.held > Blink) Face(s, rig); if (b && !Soft) ScareLight.At(a + way.normalized * 0.22f + Vector3.down * 0.30f, s.killing ? 1 : 0.75f); }
                 if (mine && !s.torn) { float k = s.killing ? 0.7f : 0.45f; rig.hurt = Mathf.Max(rig.hurt, k + 0.25f * Mathf.Sin(now * 7)); if (Random.value < dt * 9) rig.Buzz(Random.Range(0, 2), 0.5f, 0.05f); }
                 if (!s.killing) continue; while (s.beat < Beats.Length && now - s.at >= Beats[s.beat]) Beat(s, s.beat++, mine);
             }

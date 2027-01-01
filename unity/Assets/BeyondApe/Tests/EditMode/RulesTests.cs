@@ -97,6 +97,63 @@ namespace BeyondApe.Tests
             public List<int> Tones() { var o = new List<int>(); foreach (var c in host.cues) if (c.k == Fx.Tone) o.Add(c.n); return o; }
         }
 
+        // ================================================================================================ the power, and what comes with it
+        [Test] public void ThePowerFailsForTwoToThreeMinutes([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(3, 19, 64)] int seed)
+        {
+            var r = new Run(map, 2, 1, seed); Game g = r.g; r.Wait(170, () => g.Outage); Assert.IsTrue(g.Outage, "it never happened"); float from = g.Time; Assert.GreaterOrEqual(from, 80); int lit = 0; r.Wait(14); for (int z = 0; z < g.power.Length; z++) if (g.Lit(z) > 0.5f) lit++; Assert.AreEqual(0, lit, "something stayed lit");
+            r.Wait(200, () => !g.Outage); float took = g.Time - from; Assert.IsFalse(g.Outage, "it never came back"); Assert.GreaterOrEqual(took, Game.ShortOutage - 0.2f); Assert.LessOrEqual(took, Game.LongOutage + 0.2f); Assert.AreEqual(1, r.host.cues.FindAll(c => c.k == Fx.Outage).Count); Assert.AreEqual(1, r.host.cues.FindAll(c => c.k == Fx.Restored).Count);
+            for (int z = 0; z < g.power.Length; z++) Assert.AreEqual(g.power[z], g.Lit(z), 1e-4f); r.Wait(140, () => g.Outage); Assert.IsFalse(g.Outage, "there has to be some rest in between");
+        }
+        [Test] public void ThePowerFailsInHuntsToo()
+        {
+            TestLevel l = TestLevels.Open(MapId.Sanctuary); var who = new List<(int, string)> { (1, "A"), (2, "B"), (3, "C") }; var h = new Host(); var g = new Game(MapId.Sanctuary, 1, l.nav, l.markers, l.zones, h, 9, who, GameMode.OnePlayer, new[] { 2 }); int k = 0; foreach (Marker m in l.markers) if (m.kind == "spawn" && k < 3) g.Pose(++k, m.pos + Vector3.up * 0.6f, Vector3.forward, Vector3.zero, m.pos, m.pos, 0, false); for (int i = 0; i < 24 * 160 && !g.Outage; i++) g.Tick(1f / 24); Assert.IsTrue(g.Outage); Assert.AreEqual(1, h.cues.FindAll(c => c.k == Fx.Outage).Count); Assert.IsFalse(g.monsters.Exists(m => m is Duplicate));
+        }
+        [Test] public void AnOutageStaysOutOfTheSandboxAndTheGames()
+        {
+            TestLevel l = TestLevels.Open(MapId.Yellow); var who = new List<(int, string)> { (1, "A"), (2, "B") }; var g = new Game(MapId.Yellow, 1, l.nav, l.markers, l.zones, new Host(), 9, who, GameMode.Sandbox); for (int i = 0; i < 24 * 400; i++) { g.Tick(1f / 24); Assert.IsFalse(g.Outage); } g.FailNow(); Assert.IsFalse(g.Outage);
+        }
+        [Test] public void ThePowerDoesNotFailWhileTheLiftIsOnItsWay()
+        {
+            for (int seed = 1; seed < 6; seed++) { var r = new Run(MapId.Yellow, 1, 0, seed); Yellow(r); bool before = r.g.Outage; int n = r.host.cues.FindAll(c => c.k == Fx.Outage).Count; r.Wait(64, () => r.E(EntityKind.Exit).state == 1); Assert.AreEqual(n, r.host.cues.FindAll(c => c.k == Fx.Outage).Count, "seed " + seed); Assert.IsTrue(before || !r.g.Outage); }
+        }
+
+        /// <summary>Three people, two of them together and one far away from both, and nothing else in the building.</summary>
+        private static Run Lonely(int seed, out Duplicate d)
+        {
+            var r = new Run(MapId.Yellow, 3, 1, seed, false); Game g = r.g; foreach (Monster m in g.monsters) m.gone = true; Vector3 home = r.At(2); var luck = new Rng(seed * 31 + 7); Vector3? far = g.Nav.Spot(luck, home, 24, 40, p => !g.Nav.Sees(home, p + Vector3.up * 0.7f), 400); Assert.IsTrue(far.HasValue); r.Warp(1, far.Value + Vector3.up * 0.6f); r.Warp(3, home + Vector3.right * 0.5f); r.Wait(0.3f);
+            bool came = false; for (int k = 0; k < 8 && !came; k++) came = g.CopyNow(); Assert.IsTrue(came, "there was nowhere to come from"); d = (Duplicate)g.monsters[g.monsters.Count - 1]; return r;
+        }
+        [Test] public void TheDuplicateLooksLikeSomebodyWhoIsNotThere([Values(1, 2, 3, 4, 5, 6)] int seed)
+        {
+            Run r = Lonely(seed, out Duplicate d); Assert.AreEqual(1, d.target); Assert.AreNotEqual(1, d.like); Assert.AreEqual(d.like, d.pose); Assert.IsFalse(d.Unmasked); Assert.IsFalse(r.g.Nav.Sees(r.At(1), d.pos + Vector3.up * 0.8f), "it appeared in plain sight");
+        }
+        [Test] public void TheDuplicateComesAndStandsByYouAndThenStopsPretending([Values(1, 2, 3, 4)] int seed)
+        {
+            Run r = Lonely(seed, out Duplicate d); Game g = r.g; r.Wait(60, () => d.state == MonsterState.Stalk || d.Unmasked); Assert.Less(Angle.Flat(d.pos, r.At(1)), 7f); Assert.AreEqual(0, r.host.held.Count); r.Wait(25, () => d.Unmasked); Assert.IsTrue(d.Unmasked, "it only stood there"); Assert.AreEqual(MonsterState.Loom, d.state);
+            float t = g.Time; r.Wait(12, () => r.host.held.Count > 0); Assert.AreEqual(1, r.host.held.Count, "it did not get somebody who stood still"); Assert.AreEqual(1, r.host.held[0].pid); Assert.Greater(g.Time - t, 1.2f, "there was no time to understand it"); r.Wait(12, () => r.host.died.Count > 0); Assert.AreEqual(1, r.host.died.Count); r.Wait(40, () => d.Over); Assert.IsTrue(d.Over, "it stayed"); r.Wait(0.2f); Assert.IsTrue(d.gone); Assert.Contains(d, r.host.gone);
+        }
+        [Test] public void AFriendCanSlapTheDuplicateAway()
+        {
+            Run r = Lonely(2, out Duplicate d); Game g = r.g; r.Wait(60, () => d.state == MonsterState.Stalk); d.Slapped(1); Assert.IsTrue(d.Unmasked); Assert.AreEqual(MonsterState.Loom, d.state); d.Slapped(1); Assert.AreEqual(MonsterState.Retreat, d.state); r.Wait(2); Assert.IsTrue(d.gone); Assert.AreEqual(0, r.host.held.Count);
+        }
+        [Test] public void TheDuplicateGivesUpWhenTheRealOneWalksIn()
+        {
+            Run r = Lonely(3, out Duplicate d); r.Wait(60, () => d.state == MonsterState.Stalk); Vector3 at = d.pos; r.Warp(d.like, at + Vector3.up * 0.6f + (r.At(1) - at).normalized * 0.8f); r.Wait(1); Assert.IsTrue(d.Unmasked);
+        }
+        [Test] public void AloneInTheBuildingItIsACopyOfYou()
+        {
+            var r = new Run(MapId.Baths, 1, 1, 8, false); foreach (Monster m in r.g.monsters) m.gone = true; r.Wait(0.3f); Assert.IsTrue(r.g.CopyNow()); var d = (Duplicate)r.g.monsters[r.g.monsters.Count - 1]; Assert.AreEqual(1, d.like); Assert.AreEqual(1, d.target);
+        }
+        [Test] public void RoughlyOneExpeditionInThreeHasADuplicateAndNoHuntHasOne()
+        {
+            int came = 0; for (int seed = 1; seed <= 30; seed++) { var r = new Run(MapId.Pipes, 2, 0, seed * 13, false); Vector3 a = r.At(1); r.Warp(2, r.g.Nav.Spot(new Rng(seed), a, 20, 34, p => true, 300).Value + Vector3.up * 0.6f); r.Wait(260, () => { bool d = false; foreach (Monster m in r.g.monsters) if (m is Duplicate) d = true; else m.gone = true; return d; }); if (r.g.monsters.Exists(m => m is Duplicate)) came++; } Assert.Greater(came, 5); Assert.Less(came, 26);
+        }
+        [Test] public void TheLankDrawsItselfUpBeforeItRuns([Values(0, 1, 2)] int difficulty)
+        {
+            var r = new Run(MapId.Yellow, 1, difficulty, 11, false); Game g = r.g; r.Wait(90, () => g.monsters.Count > 0); Monster lank = g.monsters[0]; Vector3 c = r.At(1); Vector3? near = g.Nav.Spot(new Rng(4), c, 3.4f, 5, p => g.Nav.Sees(c, p + Vector3.up * 1.8f), 300); Assert.IsTrue(near.HasValue); lank.pos = near.Value; lank.yaw = Angle.Towards(lank.pos, c); float loom = -1, charge = -1;
+            r.Wait(30, () => { foreach (var q in r.host.cues) { if (q.k == Fx.Loom && loom < 0) loom = g.Time; if (q.k == Fx.Charge && charge < 0) charge = g.Time; } if (loom < 0) { lank.pos = near.Value; lank.yaw = Angle.Towards(lank.pos, c); } return charge >= 0; }); Assert.GreaterOrEqual(loom, 0, "no warning"); Assert.Greater(charge - loom, 0.85f); Assert.Less(charge - loom, 1.7f);
+        }
+
         [Test]
         public void EveryMapCanBeFinished([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(0, 2)] int difficulty, [Values(5, 77)] int seed)
         {

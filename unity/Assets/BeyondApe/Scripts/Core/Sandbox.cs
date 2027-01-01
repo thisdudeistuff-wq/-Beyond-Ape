@@ -51,7 +51,7 @@ namespace BeyondApe.Core
             {
                 case SandAct.Ape: return n >= 0 && n < 4 && Bring(h, (Mood)n) != null || Full(pid, 1, h);
                 case SandAct.Crowd: { int made = 0; while (made < 6 && Bring(h, n >= 0 && n < 4 ? (Mood)n : (Mood)(1 + Rand.Range(3))) != null) made++; return made > 0 || Full(pid, 1, h); }
-                case SandAct.Monster: return n >= 0 && n < 3 && Unleash((MonsterKind)n, h) || Full(pid, 0, h);
+                case SandAct.Monster: return n == 3 ? Unleash(MonsterKind.Duplicate, h) || Full(pid, 0, h) : n >= 0 && n < 3 && Unleash((MonsterKind)n, h) || Full(pid, 0, h);
                 case SandAct.Beast: return n >= 0 && n < Catalog.Beasts.Length && Bring(h, Mood.Flee, (BeastKind)n) != null || Full(pid, 1, h);
                 case SandAct.Become: return n >= 0 && n <= Catalog.Beasts.Length && Turn(p, n);
                 case SandAct.Switch: if (n < 0 || n > 5) return false; Set(Flags ^ (SandFlag)(1 << n)); host.Cue(Fx.Switch, h, n * 2 + (Has((SandFlag)(1 << n)) ? 1 : 0)); return true;
@@ -95,7 +95,7 @@ namespace BeyondApe.Core
         }
         private bool Unleash(MonsterKind k, Vector3 near)
         {
-            int n = 0; foreach (Monster o in monsters) if (!o.gone && !(o is Beast)) n++; if (n >= MostMonsters) return false; Marker? where = Free("monster", near, 4.5f); if (!where.HasValue) return false; Marker at = where.Value; int id = Slot();
+            int n = 0; foreach (Monster o in monsters) if (!o.gone && !(o is Beast)) n++; if (n >= MostMonsters) return false; Marker? where = Free("monster", near, 4.5f); if (!where.HasValue) return false; Marker at = where.Value; if (k == MonsterKind.Duplicate) { if (!Copy(at)) return false; host.Cue(Fx.PopIn, at.pos, 1); return true; } int id = Slot();
             Monster m = k == MonsterKind.Lank ? new Lank(id, this, at.pos) : k == MonsterKind.Hark ? (Monster)new Hark(id, this, at.pos) : new Bather(id, this, at.pos); m.yaw = at.yaw; Fill(m); host.MonsterAppeared(m); host.Cue(Fx.Arrive, at.pos, (int)k); host.Cue(Fx.PopIn, at.pos, 1); return true;
         }
         /// <summary>Become one of the two, or an ape again. Whatever they had in their hands gets away.</summary>

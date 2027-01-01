@@ -138,141 +138,141 @@ MonoBehaviour:
   zones:
   - id: 1
     name: The Great Lawn
-    fog: 0.021
-    fogColor: {r: 0.04, g: 0.056, b: 0.082, a: 1}
+    fog: 0.042
+    fogColor: {r: 0.046, g: 0.0644, b: 0.0943, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 2
     name: The Front Gate
-    fog: 0.021
-    fogColor: {r: 0.04, g: 0.056, b: 0.082, a: 1}
+    fog: 0.042
+    fogColor: {r: 0.046, g: 0.0644, b: 0.0943, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 3
     name: The Wood
-    fog: 0.034
-    fogColor: {r: 0.016, g: 0.024, b: 0.032, a: 1}
+    fog: 0.068
+    fogColor: {r: 0.0184, g: 0.0276, b: 0.0368, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 4
     name: The Hedges
-    fog: 0.036
-    fogColor: {r: 0.016, g: 0.025, b: 0.03, a: 1}
+    fog: 0.072
+    fogColor: {r: 0.0184, g: 0.02875, b: 0.0345, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 5
     name: The Lake
-    fog: 0.026
-    fogColor: {r: 0.022, g: 0.034, b: 0.048, a: 1}
+    fog: 0.052
+    fogColor: {r: 0.0253, g: 0.0391, b: 0.0552, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 6
     name: The Yard
-    fog: 0.021
-    fogColor: {r: 0.04, g: 0.056, b: 0.082, a: 1}
+    fog: 0.042
+    fogColor: {r: 0.046, g: 0.0644, b: 0.0943, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 7
     name: The Pit
-    fog: 0.032
-    fogColor: {r: 0.04, g: 0.056, b: 0.082, a: 1}
+    fog: 0.064
+    fogColor: {r: 0.046, g: 0.0644, b: 0.0943, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 8
     name: The Playground
-    fog: 0.021
-    fogColor: {r: 0.04, g: 0.056, b: 0.082, a: 1}
+    fog: 0.042
+    fogColor: {r: 0.046, g: 0.0644, b: 0.0943, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 9
     name: The Glasshouse
-    fog: 0.03
-    fogColor: {r: 0.018, g: 0.032, b: 0.03, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.0207, g: 0.0368, b: 0.0345, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 10
     name: The Aviary
-    fog: 0.021
-    fogColor: {r: 0.04, g: 0.056, b: 0.082, a: 1}
+    fog: 0.042
+    fogColor: {r: 0.046, g: 0.0644, b: 0.0943, a: 1}
     ambience: night
     reverb: open
     dark: 0
   - id: 11
     name: Visitor Centre
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: dark
     reverb: hall
     dark: 0
   - id: 12
     name: The Lift
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: dark
     reverb: room
     dark: 0
   - id: 13
     name: The Café
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: dark
     reverb: room
     dark: 0
   - id: 14
     name: The Ape House
-    fog: 0.028
-    fogColor: {r: 0.024, g: 0.024, b: 0.02, a: 1}
+    fog: 0.056
+    fogColor: {r: 0.0276, g: 0.0276, b: 0.023, a: 1}
     ambience: dark
     reverb: hall
     dark: 0
   - id: 15
     name: Night Quarters
-    fog: 0.05
-    fogColor: {r: 0.018, g: 0.022, b: 0.02, a: 1}
+    fog: 0.085
+    fogColor: {r: 0.0207, g: 0.0253, b: 0.023, a: 1}
     ambience: drip
     reverb: metal
     dark: 0
   - id: 16
     name: The Clinic
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: hum
     reverb: room
     dark: 0
   - id: 17
     name: The Clinic
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: hum
     reverb: room
     dark: 0
   - id: 18
     name: The Workshop
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: machine
     reverb: metal
     dark: 0
   - id: 19
     name: "The Keeper\u2019s Hut"
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: dark
     reverb: room
     dark: 0
   - id: 20
     name: The Boathouse
-    fog: 0.03
-    fogColor: {r: 0.02, g: 0.024, b: 0.026, a: 1}
+    fog: 0.06
+    fogColor: {r: 0.023, g: 0.0276, b: 0.0299, a: 1}
     ambience: drip
     reverb: room
     dark: 0

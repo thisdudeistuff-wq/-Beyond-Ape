@@ -4,6 +4,7 @@ from dress import *
 from place import tidy, stock, television
 from dread import *
 
+PLAN = False
 def make():
     L = Level('yellow', UVS); P = Plan(32, 32); rng = np.random.default_rng(20); hr = np.random.default_rng(231)     # hr: everything that was added to frighten people
     TH, MZ, PI, OF, DK, RD, HI, WT, FL, EX, LF, NK = range(1, 13)
@@ -56,6 +57,26 @@ def make():
     for E in (P.V, P.H):     # a few low gaps only an ape can use
         ks = [k for k, v in E.items() if v == 'wall' and 2 < k[0] < 30 and 2 < k[1] < 30 and P.z[k[1], k[0]] in (MZ, DK, FL) and P.z[k[1] - (E is P.H), k[0] - (E is P.V)] in (MZ, DK, FL)]
         for i in rng.choice(len(ks), 9, replace=False): E[ks[i]] = 'low' if rng.random() < .7 else 'vent'
+    # It is not a maze of corridors any more: big low halls that open into each other, held up by pillars, with a few partitions left standing in them for no reason
+    op = np.random.default_rng(470); loose_ = (MZ, DK, FL); halls = [(9, 12, 11, 22), (11, 5, 19, 11), (18, 1, 22, 8), (22, 12, 32, 23), (9, 21, 24, 24), (19, 24, 24, 32), (2, 2, 9, 8), (2, 13, 7, 20), (1, 21, 8, 25), (9, 24, 11, 31), (1, 9, 11, 12)]
+    inside = lambda i, j: any(x0 <= i < x1 and z0 <= j < z1 for x0, z0, x1, z1 in halls)
+    for E, di, dj in ((P.V, 1, 0), (P.H, 0, 1)):
+        for k in sorted(k for k, v in E.items() if v is not None):
+            i, j = k
+            if not (0 < i - di + di and i < 32 and j < 32 and i - di >= 0 and j - dj >= 0 and P.z[j, i] in loose_ and P.z[j - dj, i - di] in loose_): continue
+            if P.z[j, i] != P.z[j - dj, i - di]:     # between two kinds of hall: wide openings instead of doors
+                if op.random() < .5: E[k] = 'wide' if op.random() < .6 else None
+            elif op.random() < (.40 if inside(i, j) and inside(i - di, j - dj) else .22): E[k] = None
+    for E, di, dj in ((P.V, 1, 0), (P.H, 0, 1)):     # one lonely segment of wall is only in the way
+        for k in sorted(k for k, v in E.items() if v == 'wall'):
+            i, j = k
+            if not (0 < i < 32 and 0 < j < 32 and P.z[j, i] in loose_ and P.z[j - dj, i - di] in loose_): continue
+            near = [E.get((i, j + s)) if di else E.get((i + s, j)) for s in (-1, 1)] + [o.get(q) for o in (P.H if di else P.V,) for q in (((i, j), (i - 1, j), (i, j + 1), (i - 1, j + 1)) if di else ((i, j), (i, j - 1), (i + 1, j), (i + 1, j - 1)))]
+            if not any(near) and op.random() < .2: E[k] = None
+    for x in range(2, 31, 2):
+        for z in range(2, 31, 2):
+            if all(0 < i < 32 and 0 < j < 32 and P.z[j, i] in loose_ for i, j in ((x, z), (x - 1, z), (x, z - 1), (x - 1, z - 1))) and not any((P.V.get((x, z)), P.V.get((x, z - 1)), P.H.get((x, z)), P.H.get((x - 1, z)))) and op.random() < .8: s = .30 if (x // 2 + z // 2) % 3 else .42; P.solid.append(sbox(x * 2 - s, z * 2 - s, x * 2 + s, z * 2 + s))
+    if PLAN: return P
     # pillars
     for x in range(12, 22, 2):
         for z in range(12, 21, 2):

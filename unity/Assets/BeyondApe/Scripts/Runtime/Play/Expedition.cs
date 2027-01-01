@@ -7,13 +7,13 @@ namespace BeyondApe
     /// <summary>What an expedition or a hunt looks, sounds and feels like from where this player is standing.</summary>
     public static class Expedition
     {
-        private static readonly string[] Names = { "lank", "hark", "bather" };
+        private static readonly string[] Names = { "lank", "hark", "bather", "lank", "double" };
         private static GameDirector d; private static PropSet props; private static float liftAt, heartAt;
         private static PlayerRig P => PlayerRig.Instance;
         public static PropSet Props => props;
         public static bool LiftCalled => liftAt > 0;
-        /// <summary>Which of the three a monster is: "lank", "hark" or "bather". In the sandbox all of them can be in one place.</summary>
-        public static string Who(int monster) { foreach (MonsterActor m in MonsterActor.All) if (m.State.id == monster) return Names[Mathf.Clamp((int)m.kind, 0, 2)]; return Names[d ? Mathf.Clamp((int)d.Map, 0, 2) : 0]; }
+        /// <summary>Which of them a monster is: "lank", "hark", "bather" or "double". In the sandbox all of them can be in one place.</summary>
+        public static string Who(int monster) { foreach (MonsterActor m in MonsterActor.All) if (m.State.id == monster) return Names[Mathf.Clamp((int)m.kind, 0, 4)]; return Names[d ? Mathf.Clamp((int)d.Map, 0, 2) : 0]; }
         /// <summary>In the sandbox apes that nobody is playing come and go all the time, and nobody needs a message about each of them.</summary>
         private static bool Extra(int seat) => d && d.Sandbox && RoomState.Instance.Seat(seat, out PlayerRow r) && r.stray;
         /// <summary>Numbers found on the walls so far, in order; -1 where one is missing.</summary>
@@ -126,10 +126,15 @@ namespace BeyondApe
                 case Fx.Lift: liftAt = Time.time; At("lift", p, 1, 60, 5); App.Say($"The lift arrives in {n} seconds"); break; case Fx.Doors: At("doors", p, 1, 60, 4); Sound.Ui("bell", 0.7f); break;
                 case Fx.Departing: App.Say($"The lift leaves in {n} seconds", n < 5 ? Tone.Good : Tone.Bad); if (n < 5) At("lift", p, 1, 40, 4); break; case Fx.Scald: At("scald", p, 0.8f); if (mine) { P.hurt = 0.55f; P.Buzz(0.8f, 0.2f); } break;
                 case Fx.Arrive: Sound.Play("arrive" + kind, p, soft ? 0.5f : 1, 1, 9, 90, 1); break; case Fx.Flicker: Level.Current.Flicker(zone, 0.5f + (n > 0 ? n : 2) * 0.35f); if (here) Sound.Ui("fuse_buzz", 1); break;
+                case Fx.Outage: Sound.Hush(0); Sound.Ui("outage", soft ? 0.7f : 1.3f); P.Buzz(0.4f, 0.35f); App.Instance.StartCoroutine(Dark()); break;
+                case Fx.Restored: Sound.Ui("restored", 1.1f); App.Title("The power is back", "", 2.6f); break;
+                case Fx.Loom: Sound.Play("loom", p + Vector3.up * 2, soft ? 0.5f : 1, n == 1 ? 1.15f : 1, 4, 46, 0.6f); if (mine) Dread.Chosen(P); break;
+                case Fx.Unmask: Sound.Play("double_turn", p, soft ? 0.5f : 1, 1, 3, 40, 0.5f); if (mine) { Dread.Chosen(P); App.Say("That is not them.", Tone.Bad); } break;
+                case Fx.Vanish: Sound.Play("double_gone", p, soft ? 0.5f : 0.95f, 1, 3, 40, 0.6f); break;
                 case Fx.Blackout: if (here) { Sound.Ui("blackout", 1.2f); App.Say("The lights have gone out here", Tone.Bad); } break; case Fx.Relight: if (here) Sound.Ui("relight", 1); break; case Fx.Whisper: Sound.Play("whisper", p, soft ? 0.4f : 0.95f, 1, 1, 30, 0.2f); break;
                 case Fx.Knock: At("knock", p, 0.9f, 40, 2.4f); break; case Fx.Drag: At("drag", p, 0.9f, 40, 2.4f); break; case Fx.Footsteps: At("footsteps", p, 0.9f, 40, 2.4f); break; case Fx.Phone: At("phone", p, 0.9f, 40, 2.4f); break; case Fx.Groan: At("groan", p, 0.9f, 40, 2.4f); break;
                 case Fx.Splash: At("splash_big", p, 0.8f, 40, 2.4f); fx.Splash(p, 3); WaterVolume.Splash(p, 2); break; case Fx.Tannoy: Sound.Play("tannoy" + n, p, 0.8f, 1, 6, 60, 1); break;
-                case Fx.Notice: At(kind == 0 ? "lank_notice" : kind == 1 ? "hark_listen" : "bather_freeze", p, 0.95f, 34, 2); break; case Fx.Withdraw: At(kind == 0 ? "lank_withdraw" : "hiss", p, 0.8f); break; case Fx.Charge: At(kind == 0 ? "lank_charge" : kind == 1 ? "hark_screech" : "bather_freeze", p, soft ? 0.5f : 1, 60, 4); break;
+                case Fx.Notice: At(kind == 0 ? "lank_notice" : kind == 1 ? "hark_listen" : "bather_freeze", p, 0.95f, 34, 2); break; case Fx.Withdraw: At(kind == 0 ? "lank_withdraw" : "hiss", p, 0.8f); break; case Fx.Charge: At(n == (int)MonsterKind.Duplicate ? "double_grab" : kind == 0 ? "lank_charge" : kind == 1 ? "hark_screech" : "bather_freeze", p, soft ? 0.5f : 1, 60, 4); break;
                 case Fx.Lost: At(kind == 0 ? "lank_lost" : "hark_listen", p, 0.8f); break; case Fx.Screech: At("hark_screech", p, soft ? 0.5f : 1, 60, 4); break; case Fx.Listen: At("hark_listen", p, 0.95f, 30, 2); break;
                 case Fx.Slam: At("hark_slam", p, 1, 45, 3); fx.Impact(p, Vector3.up, Footfall.Under(p + Vector3.up * 0.4f, p), 1); if ((p - P.Head).sqrMagnitude < 64) P.Buzz(0.5f, 0.09f); break; case Fx.Freeze: At("bather_freeze", p, 0.8f, 26, 1.6f); break; case Fx.Stun: At("stun", p, 0.95f, 40, 2.4f); if (mine) { P.Buzz(1, 0.5f); P.hurt = 0.7f; P.dazed = 3.6f; App.Say("You were hit. Wait for it to pass.", Tone.Bad); } break; case Fx.Smack: At("smack", p, 1, 34, 2); fx.Flesh(p, (p - P.Head).normalized, 1); break;
                 case Fx.Loose: Hunter.Loose(d); Sound.Play("loose", p, soft ? 0.5f : 1, 1, 14, 120, 0.6f); if (Hunter.Is) App.Title("Hunt", "", 1.6f); else if (about != 0) App.Say("It is loose", Tone.Bad); else App.Say("One of you has stopped pretending inside", Tone.Bad); break;
@@ -166,6 +171,11 @@ namespace BeyondApe
                 case Fx.Rise: At("rise", p, soft ? 0.5f : 1, 45, 3); fx.Smoke(p + Vector3.up * 0.4f, 20, 1.6f); break;
             }
         }
+        /// <summary>The sound of it comes first: one section after another going down. Words only when it is over, and only a few.</summary>
+        private static System.Collections.IEnumerator Dark()
+        {
+            GameDirector g = d; yield return new WaitForSeconds(4.2f); if (g != d || !P || !g.Outage) yield break; App.Title("The power is out", g.Map switch { MapId.Yellow => "It can see your light from a long way off.", MapId.Pipes => "It never needed the light. Be quiet.", MapId.Baths => "It only stands still while it is looked at.", _ => "Stay together." }, 4.5f);
+        }
         /// <summary>Something heavy hit something solid close by: felt in the hands, never by moving the camera.</summary>
         private static void Shake(Vector3 at, float k) { float d = Vector3.Distance(at, P.Head), s = Mathf.Clamp01(1 - d / 8) * k; if (s > 0.05f) P.Buzz(s * 0.7f, 0.06f + 0.12f * k); }
         /// <summary>What the switches of the sandbox say, off and on, in the order of SandFlag.</summary>
@@ -181,7 +191,7 @@ namespace BeyondApe
         {
             if (!d || !P) return; float near = 99, chased = 0; int me = RoomState.Instance ? RoomState.Instance.MySeat : 0;
             bool safe = d.Ghost(me); if (safe) return; if (d.Party) return; if (d.Mode != GameMode.Expedition && !Hunter.Is) foreach (NetPlayer m in NetPlayer.All) if (!m.Local && m.HasShown && m.Row.Shows) { float r = Vector3.Distance(m.Shown.head, P.Head); near = Mathf.Min(near, r); if (r < 13) chased = Mathf.Max(chased, r < 7 ? 1 : 0.5f); }
-            foreach (MonsterActor m in MonsterActor.All) { if (m.Hidden) continue; float r = Vector3.Distance(m.transform.position, P.Head); near = Mathf.Min(near, r); if (m.State.state == MonsterState.Chase) chased = Mathf.Max(chased, m.State.target == me ? 1 : r < 14 ? 0.45f : 0); }
+            foreach (MonsterActor m in MonsterActor.All) { if (m.Hidden || m.Disguised) continue; float r = Vector3.Distance(m.transform.position, P.Head); near = Mathf.Min(near, r); if (m.State.state == MonsterState.Chase) chased = Mathf.Max(chased, m.State.target == me ? 1 : r < 14 ? 0.45f : 0); }
             bool hold = liftAt > 0 && props && !props.DoorsOpen; Sound.Layer("m_tension", Mathf.Clamp01((18 - near) / 14) * 0.7f * (1 - chased) * q); Sound.Layer("m_chase", chased * 0.75f * q); if (hold && chased == 0) Sound.Layer("m_hold", 0.5f * q);
             if (near < 11 && Time.time > heartAt && RoomState.Instance && RoomState.Instance.Info.phase == Phase.Game) { float k = 1 - near / 11; heartAt = Time.time + 1.15f - k * 0.55f; Sound.Ui("heart", 0.35f + k * 1.05f); }
         }

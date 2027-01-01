@@ -226,7 +226,7 @@ namespace BeyondApe
         private void Lamp()
         {
             bool on = (flags & PoseFlags.Torch) != 0 && shown; if (lens && (glass == null || on != glows)) { glows = on; glass ??= lens.sharedMaterials; foreach (Material m in glass) if (m) m.SetColor(Emission, on ? new Color(6, 5.4f, 4.2f) : Color.black); }
-            if (!beam) return; bool lit = on && beamAllowed; if (beam.enabled != lit) beam.enabled = lit; if (!lit) return; LightShadows cast = Quality.Shadows > (own ? 0 : 1) ? LightShadows.Hard : LightShadows.None; if (beam.shadows != cast) beam.shadows = cast;
+            if (!beam) return; bool lit = on && beamAllowed; if (beam.enabled != lit) beam.enabled = lit; if (own) Level.Torch(lit, lamp.position, aim); if (!lit) return; LightShadows cast = Quality.Shadows > (own ? 0 : 1) ? LightShadows.Hard : LightShadows.None; if (beam.shadows != cast) beam.shadows = cast;
             beam.transform.SetPositionAndRotation(lamp.position + aim * 0.05f, Quaternion.LookRotation(aim)); beam.intensity = 4.4f * (1 + Mathf.Sin(Time.time * 41) * 0.012f);
         }
 

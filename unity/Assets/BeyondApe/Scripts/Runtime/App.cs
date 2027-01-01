@@ -276,7 +276,7 @@ namespace BeyondApe
         }
         private void Air(Level l)
         {
-            if (loading.On) { Bed(loading.Bed, 0.8f); return; } if (!l || !There) return; float q = 1 - rig.fade; Zone z = l.Here; Bed(l.Power(z.id) < 0.4f && z.ambience == "hum" ? "dark" : z.ambience, q);
+            if (loading.On) { Bed(loading.Bed, 0.8f); return; } if (!l || !There) return; float q = 1 - rig.fade; Zone z = l.Here; Bed(l.Power(z.id) < 0.4f && z.ambience is "hum" or "machine" or "boiler" ? "dark" : z.ambience, q);
             if (InHall) Sound.Layer("m_party", Radio.Playing ? 0.03f : (z.ambience == "party" ? 0.30f : z.ambience == "partydark" ? 0.10f : 0.17f) * q); else if (l.lobby) { bool shop = z.ambience == "shop", radio = Radio.Playing; Sound.Layer("m_lobby", z.ambience == "mine" ? 0 : radio ? 0.04f : shop ? 0 : 0.24f * q); Sound.Layer("m_shop", shop && !radio ? 0.26f * q : 0); }
             else if (ContestStage.On) Sound.Layer("m_party", (l.map == MapId.Simon ? 0.16f : l.map == MapId.Diner ? 0.12f : 0) * q);
             else Expedition.Music(q);

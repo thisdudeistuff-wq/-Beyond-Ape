@@ -66,7 +66,7 @@ namespace BeyondApe
         private void OnDestroy()
         {
             if (Current != this) return;
-            Current = null; Shader.SetGlobalVectorArray(ZoneDim, new Vector4[Zones]); Shader.SetGlobalVector(AirColor, Vector4.zero); Shader.SetGlobalFloat(Exposure, 0); Shader.SetGlobalVector(DarkA, Vector4.zero); Shader.SetGlobalVector(MistId, Vector4.zero); Shader.SetGlobalVector(Night, Vector4.zero); Shader.SetGlobalFloat(TvFace, 0); Sight = 0;
+            Current = null; Shader.SetGlobalVectorArray(ZoneDim, new Vector4[Zones]); Shader.SetGlobalVector(AirColor, Vector4.zero); Shader.SetGlobalFloat(Exposure, 0); Shader.SetGlobalVector(DarkA, Vector4.zero); Shader.SetGlobalVector(MistId, Vector4.zero); Shader.SetGlobalVector(Night, Vector4.zero); Shader.SetGlobalFloat(TvFace, 0); Sight = 0; Torch(false, default, default);
         }
 
         public IReadOnlyList<LevelMarker> Markers(string kind) => markers.TryGetValue(kind, out var l) ? l : None;
@@ -109,15 +109,15 @@ namespace BeyondApe
                 if (f) { float n = Mathf.Sin(t * 37 + seed[i]) + Mathf.Sin(t * 61 + seed[i] * 2) + Mathf.Sin(t * 23); v *= n > 0.1f ? 1 : n > -0.8f ? 0.35f : 0.04f; }
                 shown[i] += (v - shown[i]) * Mathf.Min(1, dt * (f ? 40 : 9));
             }
-            spirit = Mathf.MoveTowards(spirit, spirits, dt * 0.08f); siren = Mathf.MoveTowards(siren, sirens, dt * 0.7f); Lamps(head, t, dt); Tint(t);
-            bool wet = WaterVolume.Under(head, out Color sea, out float murk); if (wet) dripping = 0.4f; else dripping -= dt; float r = 1 - Mathf.Exp(-dt * (wet || dripping > 0 ? 14 : 2.4f)); air = Color.Lerp(air, wet ? sea : Air(head), r); thick += ((wet ? murk : Here.fog) - thick) * r; // under water the air is water
+            spirit = Mathf.MoveTowards(spirit, spirits, dt * 0.08f); siren = Mathf.MoveTowards(siren, sirens, dt * 0.7f); cut = Mathf.MoveTowards(cut, cuts, dt * 0.25f); Lamps(head, t, dt); Tint(t);
+            bool wet = WaterVolume.Under(head, out Color sea, out float murk); if (wet) dripping = 0.4f; else dripping -= dt; float r = 1 - Mathf.Exp(-dt * (wet || dripping > 0 ? 14 : 2.4f)); air = Color.Lerp(air, wet ? sea : Air(head), r); thick += ((wet ? murk : Thick) - thick) * r; // under water the air is water
             Push(); Cull(head);
         }
         /// <summary>Arrive somewhere at once, without the air drifting over from the last place.</summary>
         public void Jump(Vector3 head)
         {
             int id = Nav.ZoneAt(head); foreach (Zone z in zones) if (z.id == id) Here = z;
-            Tint(Time.time); air = Air(head); thick = Here.fog; cell = -2; Push(); Cull(head); ZoneChanged?.Invoke(Here);
+            Tint(Time.time); air = Air(head); thick = Thick; cell = -2; Push(); Cull(head); ZoneChanged?.Invoke(Here);
         }
         private void Push()
         {
@@ -174,6 +174,22 @@ namespace BeyondApe
         {
             at = default; dead = 0; int i = lamp[0]; IReadOnlyList<LevelMarker> all = Markers("broken"); if (i < 0 || i >= all.Count) return false; at = all[i].transform.position; dead = da[Dying]; return (at - head).sqrMagnitude < 81;
         }
+
+        // ---- the air -------------------------------------------------------------------------------------------------------
+        private static readonly int TorchAt = Shader.PropertyToID("_TorchAt"), TorchWay = Shader.PropertyToID("_TorchWay"), TorchTint = Shader.PropertyToID("_TorchTint"); private static bool shines;
+        /// <summary>Your own lamp lights up the air in front of you, so that a wall it cannot reach is lost in the fog.</summary>
+        public static void Torch(bool on, Vector3 at, Vector3 way)
+        {
+            if (!on && !shines) return; shines = on; if (!on) { Shader.SetGlobalVector(TorchAt, Vector4.zero); return; }
+            way.Normalize(); Shader.SetGlobalVector(TorchAt, new Vector4(at.x, at.y, at.z, 1)); Shader.SetGlobalVector(TorchWay, new Vector4(way.x, way.y, way.z, 0.66f)); Shader.SetGlobalVector(TorchTint, new Vector4(0.085f, 0.079f, 0.068f, 0));
+        }
+        private float cut, cuts;
+        /// <summary>The power is out in the whole building. The air grows thicker with it.</summary>
+        public void Cut(bool on, bool now = false) { cuts = on ? 1 : 0; if (now) cut = cuts; }
+        public bool Out => cuts > 0;
+        /// <summary>How far you can still make something out in this air.</summary>
+        public float Reach => 2.3f / Mathf.Max(0.01f, Thick);
+        private float Thick => Here.fog * (1 + 0.55f * cut);
 
         // ---- the mood of the whole building ----------------------------------------------------------------------------
         private float spirit = 1, spirits = 1, siren, sirens;

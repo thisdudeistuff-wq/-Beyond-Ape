@@ -51,7 +51,7 @@ namespace BeyondApe.Core
         private float Survive(GamePlayer me, float dt)
         {
             if (game.Time < me.shakenUntil) { speed = 0; scared = Mathf.Max(scared, 2); return 0; } GamePlayer worst = null; float near = 15; foreach (GamePlayer q in game.players.Values) { if (!q.beast || q.masked || q.status != PlayerState.Alive) continue; float d = (q.prey.head - head).magnitude; if (d < near && (d < 4 || nav.Sees(head, q.prey.head))) { near = d; worst = q; } }
-            foreach (Monster m in game.monsters) { if (m is Beast || m.gone) continue; Vector3 c = m.pos + Vector3.up * (m.Height * 0.7f); float d = (c - head).magnitude; if (d < near && (d < 4 || nav.Sees(head, c))) { near = d; worst = null; if (scared <= 0) { spot = null; wait = 0.25f + rand.Next() * 0.45f; } scared = 3.5f + rand.Next() * 2; seen = c; } } // the monsters of the maps are only ever here in the sandbox
+            foreach (Monster m in game.monsters) { if (m is Beast || m is Duplicate { Unmasked: false } || m.gone) continue; Vector3 c = m.pos + Vector3.up * (m.Height * 0.7f); float d = (c - head).magnitude; if (d < near && (d < 4 || nav.Sees(head, c))) { near = d; worst = null; if (scared <= 0) { spot = null; wait = 0.25f + rand.Next() * 0.45f; } scared = 3.5f + rand.Next() * 2; seen = c; } } // the monsters of the maps are only ever here in the sandbox
             if (worst != null) { if (scared <= 0) { spot = null; wait = 0.25f + rand.Next() * 0.45f; } scared = 3.5f + rand.Next() * 2; seen = worst.prey.head; } // it takes a moment to understand what you are looking at
             if (scared > 0)
             {
@@ -81,11 +81,11 @@ namespace BeyondApe.Core
         /// <summary>Has seen worse. Wanders about whatever is going on, and stops now and then.</summary>
         private float Stroll(GamePlayer me) { if (game.Time < me.shakenUntil) return 0; if (rest > 0 && rest % 5 < 2) return 0; if (rest < -9) rest = 4; return Roam() * 0.85f; }
         /// <summary>Is there a monster of the maps to go for? Nobody stands up to a player who is one: from those, everybody runs.</summary>
-        private bool Foe() { foreach (Monster m in game.monsters) if (!m.gone && !(m is Beast) && Angle.Flat(m.pos, pos) < 24) return true; return false; }
+        private bool Foe() { foreach (Monster m in game.monsters) if (!m.gone && !(m is Beast || m is Duplicate { Unmasked: false }) && Angle.Flat(m.pos, pos) < 24) return true; return false; }
         /// <summary>Goes for the nearest monster of the maps: throws what is lying about, and slaps it once it is close enough.</summary>
         private float Brave(GamePlayer me)
         {
-            if (game.Time < me.shakenUntil) return 0; Vector3 at = default; float near = 24; int id = -1; foreach (Monster m in game.monsters) { Vector3 c = m.pos + Vector3.up * (m.Height * 0.55f); float d = (c - head).magnitude; if (m.gone || m is Beast || d > near) continue; near = d; at = c; id = m.id; }
+            if (game.Time < me.shakenUntil) return 0; Vector3 at = default; float near = 24; int id = -1; foreach (Monster m in game.monsters) { Vector3 c = m.pos + Vector3.up * (m.Height * 0.55f); float d = (c - head).magnitude; if (m.gone || m is Beast || m is Duplicate { Unmasked: false } || d > near) continue; near = d; at = c; id = m.id; }
             if (id < 0) return Roam(); goal = at; if (acted < clock)
             {
                 if (near > 2.4f && near < 9 && Throw(at)) acted = clock + 2.5f; else if (near < 2.3f) { hands[1] = Vector3.Lerp(head, at, 0.8f); lift[1] = 0; Tell(0); game.Hit(pid, id, 3); acted = clock + 0.9f + rand.Next() * 0.5f; }

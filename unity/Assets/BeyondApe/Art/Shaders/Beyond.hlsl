@@ -30,11 +30,23 @@ float Hash12(float2 p) { float3 q = frac(p.xyx * 0.1031); q += dot(q, q.yzx + 33
 // Headsets do sums on short numbers (half) twice as fast as on long ones (float). Colours, directions and shares are short everywhere below; places, texture
 // coordinates and anything that is squared until it is tiny stay long, or are written so that a short number is enough.
 
+// Your own lamp in the air: where it is (w: 1 while it shines), where it points (w: cosine of its edge) and how much light the air gives back.
+float4 _TorchAt, _TorchWay, _TorchTint;
+/// What the air gives back of your own lamp: more the deeper you look into the beam, and never quite even. A wall that is too far away ends in this and not in black.
+half3 Haze(float3 positionWS, half thick)
+{
+    float3 eye = GetCameraPositionWS(), v = positionWS - eye; float far = max(length(v), 1e-3); v /= far;
+    float3 p = eye + v * min(far, 2.6), d = p - _TorchAt.xyz; half c = half(dot(d * rsqrt(max(dot(d, d), 1e-4)), _TorchWay.xyz)), k = smoothstep(half(_TorchWay.w), 1.0, c);
+    float t = _Time.y; half wisp = half(0.84 + 0.16 * sin(dot(p, float3(2.3, 3.1, 1.7)) + t * 0.55) + 0.14 * sin(dot(p, float3(-3.7, 2.2, 4.1)) - t * 0.38));
+    return half3(_TorchTint.rgb) * (k * k * k * wisp * (1.0 - half(exp(-far * (0.06 + 0.9 * thick)))) * min(0.35 + 6.0 * thick, 1.2));
+}
 /// The air, with mist lying on the floor.
 half3 AddFog(half3 c, float3 positionWS)
 {
-    half low = half(exp2(-max(positionWS.y - _Mist.y, 0.0) * _Mist.z)), away = half(distance(positionWS, GetCameraPositionWS()) * _AirColor.a);
-    return lerp(half3(_AirColor.rgb) * (1.0 + half(_Mist.w) * low), c, exp(-away * (1.0 + half(_Mist.x) * low)));
+    half low = half(exp2(-max(positionWS.y - _Mist.y, 0.0) * _Mist.z)), away = half(distance(positionWS, GetCameraPositionWS()) * _AirColor.a), left = exp(-away * (1.0 + half(_Mist.x) * low));
+    half3 o = lerp(half3(_AirColor.rgb) * (1.0 + half(_Mist.w) * low), c, left);
+    [branch] if (_TorchAt.w > 0.5 && _ProbeCapture < 0.5) o += Haze(positionWS, half(_AirColor.a));
+    return o;
 }
 
 /// Filmic curve (ACES, Stephen Hill's fit). Done here, per pixel, so the headset never needs an extra full-screen pass.

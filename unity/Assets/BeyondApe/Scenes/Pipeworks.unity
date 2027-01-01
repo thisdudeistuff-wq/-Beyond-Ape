@@ -138,78 +138,78 @@ MonoBehaviour:
   zones:
   - id: 1
     name: Airlock
-    fog: 0.036
-    fogColor: {r: 0.034, g: 0.024, b: 0.015, a: 1}
+    fog: 0.1152
+    fogColor: {r: 0.051, g: 0.036, b: 0.0225, a: 1}
     ambience: machine
     reverb: tunnel
     dark: 0
   - id: 2
     name: Service Tunnels
-    fog: 0.036
-    fogColor: {r: 0.034, g: 0.024, b: 0.015, a: 1}
+    fog: 0.1152
+    fogColor: {r: 0.051, g: 0.036, b: 0.0225, a: 1}
     ambience: pipes
     reverb: tunnel
     dark: 0
   - id: 3
     name: Boiler Hall
-    fog: 0.03
-    fogColor: {r: 0.055, g: 0.028, b: 0.012, a: 1}
+    fog: 0.096
+    fogColor: {r: 0.0825, g: 0.042, b: 0.018, a: 1}
     ambience: boiler
     reverb: hall
     dark: 0
   - id: 4
     name: Pump Room
-    fog: 0.036
-    fogColor: {r: 0.034, g: 0.024, b: 0.015, a: 1}
+    fog: 0.1152
+    fogColor: {r: 0.051, g: 0.036, b: 0.0225, a: 1}
     ambience: machine
     reverb: hall
     dark: 0
   - id: 5
     name: Dead Storage
-    fog: 0.028
-    fogColor: {r: 0.034, g: 0.024, b: 0.015, a: 1}
+    fog: 0.0896
+    fogColor: {r: 0.051, g: 0.036, b: 0.0225, a: 1}
     ambience: dark
     reverb: room
     dark: 0
   - id: 6
     name: Control Room
-    fog: 0.036
-    fogColor: {r: 0.034, g: 0.024, b: 0.015, a: 1}
+    fog: 0.1152
+    fogColor: {r: 0.051, g: 0.036, b: 0.0225, a: 1}
     ambience: machine
     reverb: room
     dark: 0
   - id: 7
     name: The Flooded Line
-    fog: 0.045
-    fogColor: {r: 0.012, g: 0.026, b: 0.024, a: 1}
+    fog: 0.125
+    fogColor: {r: 0.018, g: 0.039, b: 0.036, a: 1}
     ambience: drip
     reverb: wet
     dark: 0
   - id: 8
     name: Generator Hall
-    fog: 0.04
-    fogColor: {r: 0.05, g: 0.02, b: 0.015, a: 1}
+    fog: 0.125
+    fogColor: {r: 0.075, g: 0.03, b: 0.0225, a: 1}
     ambience: dark
     reverb: hall
     dark: 1
   - id: 9
     name: Blast Door
-    fog: 0.036
-    fogColor: {r: 0.034, g: 0.024, b: 0.015, a: 1}
+    fog: 0.1152
+    fogColor: {r: 0.051, g: 0.036, b: 0.0225, a: 1}
     ambience: machine
     reverb: hall
     dark: 0
   - id: 10
     name: Freight Lift
-    fog: 0.03
-    fogColor: {r: 0.08, g: 0.07, b: 0.05, a: 1}
+    fog: 0.096
+    fogColor: {r: 0.12, g: 0.105, b: 0.075, a: 1}
     ambience: machine
     reverb: metal
     dark: 0
   - id: 11
     name: The Crawl
-    fog: 0.08
-    fogColor: {r: 0.034, g: 0.024, b: 0.015, a: 1}
+    fog: 0.125
+    fogColor: {r: 0.051, g: 0.036, b: 0.0225, a: 1}
     ambience: dark
     reverb: metal
     dark: 0

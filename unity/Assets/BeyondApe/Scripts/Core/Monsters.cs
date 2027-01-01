@@ -5,8 +5,8 @@ using UnityEngine;
 namespace BeyondApe.Core
 {
     /// <summary>What a monster is doing. Animation and sound follow this.</summary>
-    public enum MonsterState : byte { Idle, Roam, Investigate, Stalk, Chase, Search, Grab, Stunned, Reach, Listen, Frozen, Retreat, Hidden, Maul, Feed }
-    public enum MonsterKind : byte { Lank, Hark, Bather, Beast }
+    public enum MonsterState : byte { Idle, Roam, Investigate, Stalk, Chase, Search, Grab, Stunned, Reach, Listen, Frozen, Retreat, Hidden, Maul, Feed, Loom }
+    public enum MonsterKind : byte { Lank, Hark, Bather, Beast, Duplicate }
     public enum NoiseKind : byte { Slap, Voice, Item, Machine }
 
     /// <summary>A player as the monsters perceive one.</summary>
@@ -183,7 +183,7 @@ namespace BeyondApe.Core
     {
         public override MonsterKind Kind => MonsterKind.Lank;
         public override float Height => 2.5f;
-        private static readonly float[] Fast = { 4.3f, 5.0f, 5.8f };
+        private static readonly float[] Fast = { 4.3f, 5.0f, 5.8f }, Dread = { 1.45f, 1.2f, 0.95f };
 
         private readonly Dictionary<int, float> aware = new Dictionary<int, float>();
         private readonly List<int> keys = new List<int>();
@@ -222,7 +222,7 @@ namespace BeyondApe.Core
 
         public override void Hear(in Noise n)
         {
-            if (Angle.Flat(n.pos, pos) > n.loud * 16 || state == MonsterState.Chase || Busy) return;
+            if (Angle.Flat(n.pos, pos) > n.loud * 16 || state == MonsterState.Chase || state == MonsterState.Loom || Busy) return;
             if (state == MonsterState.Stalk && n.kind != NoiseKind.Machine) return;
             seen = n.pos; lastVel = Vector3.zero; searches = 0; Set(MonsterState.Investigate);
         }
@@ -245,7 +245,7 @@ namespace BeyondApe.Core
             }
 
             Prey pick = Choose();
-            if (pick != null && state != MonsterState.Chase && state != MonsterState.Stalk && state != MonsterState.Reach && state != MonsterState.Retreat)
+            if (pick != null && state != MonsterState.Chase && state != MonsterState.Loom && state != MonsterState.Stalk && state != MonsterState.Reach && state != MonsterState.Retreat)
             {
                 target = pick.pid; seen = pick.head; stare = 0;
                 float bold = anger + peeks * 0.28f + w.Difficulty * 0.12f;
@@ -291,6 +291,11 @@ namespace BeyondApe.Core
                     }
                     break;
 
+                case MonsterState.Loom:
+                    // It has seen you, and it wants you to know. Everything goes quiet, it draws itself up to its full height, and only then does it come.
+                    speed = 0; if (t == null) { Set(MonsterState.Search); break; } Watch(t.head, dt, 14); Face(t.head, dt, 9); if (CanReach(t, 1.05f, 2.35f)) { Seize(t); break; }
+                    if (T > Dread[w.Difficulty]) { seen = t.head; lastVel = t.vel; lost = 0; Set(MonsterState.Chase); w.Cue(Fx.Charge, pos, t.pid, Kind); }
+                    break;
                 case MonsterState.Chase: Chase(dt, t); break;
                 case MonsterState.Reach: ReachUp(dt, t); break;
 
@@ -369,7 +374,7 @@ namespace BeyondApe.Core
             target = p.pid; seen = p.head; lastVel = p.vel; lost = 0; peeks = 0; cool = 9;
             int free = 0; foreach (Prey q in w.Prey) if (q.free) free++;
             flank = free > 1 && w.Rand.Next() < 0.35f + w.Difficulty * 0.15f;
-            aware[p.pid] = 1.5f; Set(MonsterState.Chase); w.Cue(Fx.Charge, pos, p.pid, Kind);
+            aware[p.pid] = 1.5f; if (Dist(p) > 2.4f && state != MonsterState.Chase) { Set(MonsterState.Loom); w.Cue(Fx.Loom, pos, p.pid, Kind); return; } Set(MonsterState.Chase); w.Cue(Fx.Charge, pos, p.pid, Kind);
         }
 
         /// <summary>Cells in front of a player cost more, so the route bends around their view.</summary>
@@ -391,7 +396,7 @@ namespace BeyondApe.Core
     public sealed class Hark : Monster
     {
         public override MonsterKind Kind => MonsterKind.Hark;
-        public override float Height => 1.25f;
+        public override float Height => 1.55f;
         private static readonly float[] Fast = { 5.6f, 6.4f, 7.4f };
         private sealed class Habit { public Vector3 pos; public int n; public float at; }
 
@@ -426,7 +431,7 @@ namespace BeyondApe.Core
             loud = s; src = n.pos; target = n.pid;
             if (d < 7 || n.loud > 0.8f)
             {
-                if (state != MonsterState.Chase) { startle = 0.45f - w.Difficulty * 0.1f; w.Cue(Fx.Screech, pos, 0, Kind); Set(MonsterState.Chase); }
+                if (state != MonsterState.Chase) { startle = 0.90f - w.Difficulty * 0.16f; w.Cue(Fx.Screech, pos, 0, Kind); Set(MonsterState.Chase); }
                 sniff = 0;
             }
             else if (state != MonsterState.Chase) Set(MonsterState.Investigate);

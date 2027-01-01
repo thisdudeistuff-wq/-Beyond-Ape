@@ -19,7 +19,7 @@ namespace BeyondApe
         public static readonly Dictionary<Fx, int> Shown = new Dictionary<Fx, int>();
         public static bool Rolling => rolling; public static Phantom Figure => figure;
 
-        public static void Begin(GameDirector g) { End(); d = g; shyAt = Time.time + 60; Shown.Clear(); }
+        public static void Begin(GameDirector g) { End(); d = g; shyAt = Time.time + 60; Shown.Clear(); Dread.Begin(); }
         public static void End()
         {
             d = null; Calm(); buzz?.Stop(0.1f); buzz = null; aura = alone = whispering = 0; Level.Face(0); Sound.Hush(0); if (L) { L.Dark(Level.Aura, Vector3.zero, 1, 0); L.Mood(1); L.Alarm(false); }
@@ -148,14 +148,14 @@ namespace BeyondApe
         public static void Tick(float dt)
         {
             if (!d || !L || !P) return; if (d.Party) return; /* ContestStage looks after the light there */ bool chased = P.held; float near = 99; Vector3 at = Vector3.zero; bool hunting = false; int me = RoomState.Instance.MySeat;
-            foreach (MonsterActor m in MonsterActor.All) { if (m.Hidden) continue; float r = (m.transform.position - P.Head).magnitude; if (m.State.state == MonsterState.Chase && (m.State.target == me || r < 9) || r < 5) chased = true; if (r < near) { near = r; at = m.transform.position; hunting = m.State.state == MonsterState.Chase; } }
+            foreach (MonsterActor m in MonsterActor.All) { if (m.Hidden || m.Disguised) continue; float r = (m.transform.position - P.Head).magnitude; if (m.State.state == MonsterState.Chase && (m.State.target == me || r < 9) || r < 5) chased = true; if (r < near) { near = r; at = m.transform.position; hunting = m.State.state == MonsterState.Chase; } }
             foreach (NetPlayer q in NetPlayer.All) { if (!q.HasShown || !q.Row.Shows || q.Local) continue; float r = (q.Shown.head - P.Head).magnitude; if (r < near) { near = r; at = q.Shown.head + Vector3.down; hunting = true; } }
             if (chased && (running.Count > 0 || figure) && !rolling) Calm();
             // The light does not like it either. It gets darker where a monster stands, so you can see it coming without seeing it.
             aura = Mathf.MoveTowards(aura, near < 30 ? Soft ? 0.25f : hunting ? 0.38f : 0.55f : 0, dt * 0.8f); if (near < 30) auraAt = (auraAt - at).sqrMagnitude > 36 ? at : Vector3.Lerp(auraAt, at, Mathf.Min(1, dt * 8)); L.Dark(Level.Aura, auraAt + Vector3.up * 1.3f, 5.6f, aura);
             // The more the troop gets done, the less light the building has left, and the way out has a price.
             int stage = d.Goal.stage; bool rising = Expedition.LiftCalled && !d.Sandbox; L.Mood(d.Sandbox ? 1 : rising ? 0.7f : 1 - 0.1f * Mathf.Min(3, stage)); L.Alarm(rising); if (rising) Sound.Layer("siren", Soft ? 0.12f : 0.3f);
-            Lamp(); Alone(dt, near, chased);
+            Lamp(); Alone(dt, near, chased); Dread.Tick(L, P, d.Sandbox, dt); Mimicry.Watch(dt);
         }
         /// <summary>The nearest dying lamp hums, and clicks when it goes.</summary>
         private static void Lamp()
