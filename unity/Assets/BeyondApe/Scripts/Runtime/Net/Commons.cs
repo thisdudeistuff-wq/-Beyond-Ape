@@ -117,7 +117,7 @@ namespace BeyondApe
         [Rpc(SendTo.Server)] private void SweepRpc(RpcParams q = default) { if (Loots(q, out PlayerRow r, out _)) pile.Clear(r.seat); }
         /// <summary>The host said no: put it back where it really is.</summary>
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)] private void NotYoursRpc(ushort id, RpcParams to = default) { if (id < laid.Count && id < loot.Count && laid[id]) laid[id].Apply(loot[id]); }
-        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void SwallowedRpc(ItemKind kind, byte which) { if (Crusher.Instance) Crusher.Instance.Swallow(kind, which); }
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void SwallowedRpc(ItemKind kind, byte which, Vector3 at) { Crusher c = Crusher.By(at); if (c) c.Swallow(kind, which); }
 
         private static bool Sane(Vector3 v) => !float.IsNaN(v.x + v.y + v.z) && !float.IsInfinity(v.x + v.y + v.z) && v.sqrMagnitude < 1e6f;
         /// <summary>Host only: somebody who may call things up here and now. Everybody may, but only where mod menus work, and never as a monster.</summary>
@@ -127,9 +127,9 @@ namespace BeyondApe
         }
         private void Piling()
         {
-            Level l = Mods.Place && Level.Current ? Level.Current : null; if (!ReferenceEquals(l, pileAt)) { pileAt = l; if (loot.Count > 0) loot.Clear(); pile = l ? new Loot(PhysicsWorld.Instance, Put) { mouth = Mouth, swallowed = i => SwallowedRpc(i.kind, (byte)i.whose) } : null; } pile?.Tick(Time.time);
+            Level l = Mods.Place && Level.Current ? Level.Current : null; if (!ReferenceEquals(l, pileAt)) { pileAt = l; if (loot.Count > 0) loot.Clear(); pile = l ? new Loot(PhysicsWorld.Instance, Put) { mouth = Mouth, swallowed = i => SwallowedRpc(i.kind, (byte)i.whose, i.pos) } : null; } pile?.Tick(Time.time);
         }
-        private static Vector3? Mouth() => Crusher.Instance ? Crusher.Instance.mouth.position : (Vector3?)null;
+        private static Vector3? Mouth(Vector3 from) { Crusher c = Crusher.By(from); return c ? c.mouth.position : (Vector3?)null; }
         private void Put(Item i) { var n = new ItemNet(i); if (i.id < loot.Count) loot[i.id] = n; else loot.Add(n); }
         private void Loot_(NetworkListEvent<ItemNet> e) { if (e.Type == NetworkListEvent<ItemNet>.EventType.Value) { if (e.Index < laid.Count && laid[e.Index]) laid[e.Index].Apply(e.Value); } else if (e.Type != NetworkListEvent<ItemNet>.EventType.Add) Tidy(); }
         /// <summary>Everybody: show what the host says is here. On the way to another place there is nothing.</summary>

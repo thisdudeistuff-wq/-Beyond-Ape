@@ -2,7 +2,7 @@
 
 Each material yields <name>_c (albedo), <name>_n (GL normal), <name>_r (R=AO, G=roughness, B=metalness).
 """
-import sys
+import math, sys
 import numpy as np
 from common import *
 N = 1024
@@ -181,6 +181,109 @@ def hedge():
         z = k / 5200; a = r.uniform(0, 6.283); s = r.uniform(11, 19); u, v = (xx * np.cos(a) + yy * np.sin(a)) / s, (-xx * np.sin(a) + yy * np.cos(a)) / (s * .52); m = u * u + v * v * (1 + .35 * u) < 1; X, Y = r.integers(0, N, 2); iy, ix = (Y + yy[m].astype(int)) % N, (X + xx[m].astype(int)) % N
         tone = rgb(.085, .135, .045) * r.uniform(.6, 1.5) * (.22 + .78 * z) + rgb(r.uniform(0, .045) * z, 0, 0); c[iy, ix] = tone * (1 - .25 * np.exp(-(v[m] * 6) ** 2))[:, None]; tx, ty = r.normal(0, .42, 2); h[iy, ix] = z; nx[iy, ix] = tx + (-np.sin(a)) * v[m] * .5; ny[iy, ix] = ty + np.cos(a) * v[m] * .5
     n = np.stack([nx, -ny, np.ones_like(nx)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True); return c, n * .5 + .5, orm(np.clip(.35 + .65 * h, 0, 1), .62)
+def strip(c, h, n, x, y, a, l, w, bend, tone, z, rib=.5, droop=0.0, cut=None, tip=.0, keel=.55):
+    """One long leaf or stalk, bent along its way, drawn over what is there. c colour, h height, n slope, all N x N and tiling (cut: a mask to draw into instead)."""
+    k = max(8, int(l / .7)); t = np.linspace(0, 1, k); da = a + bend * t + droop * t ** 2; X = x + np.cumsum(np.cos(da)) * l / k; Y = y + np.cumsum(np.sin(da)) * l / k; ww = w * (1 - np.clip(t, 0, 1) ** 2.4 * (1 - tip)) * (.55 + .45 * np.minimum(1, t * 7)); v = np.linspace(-1, 1, max(3, int(w * 2 / .7)))
+    PX = X[:, None] - np.sin(da)[:, None] * ww[:, None] * v; PY = Y[:, None] + np.cos(da)[:, None] * ww[:, None] * v; S_ = c.shape[0]; iy, ix = np.round(PY).astype(int), np.round(PX).astype(int)
+    if cut is None: ok = np.ones_like(iy, bool); iy, ix = iy % S_, ix % S_
+    else: ok = (iy >= 0) & (iy < S_) & (ix >= 0) & (ix < S_)
+    shade = (1 - rib * np.exp(-(v * 7) ** 2)) * (1 - .22 * np.abs(v) ** 3) * (1 + .10 * np.sin(v * 23)); q = (np.asarray(tone, 'f4') * ((.72 + .28 * np.sin(t * 2.6 + .4))[:, None, None] * shade[None, :, None])).astype('f4'); iy, ix, V = iy[ok], ix[ok], np.broadcast_to(v, PX.shape)[ok]; D = np.broadcast_to(da[:, None], PX.shape)[ok]
+    c[iy, ix] = q[ok]
+    if h is not None: h[iy, ix] = z; n[iy, ix, 0] = -np.sin(D) * V * keel; n[iy, ix, 1] = np.cos(D) * V * keel
+    if cut is not None: cut[iy, ix] = 1
+def husks(r):
+    """The colour of a corn leaf in November."""
+    g = r.random(); return (rgb(.36, .29, .15) if g < .55 else rgb(.25, .25, .10) if g < .85 else rgb(.20, .13, .07)) * r.uniform(.75, 1.25)
+@mat
+def corn():
+    """Corn that nobody came to harvest, seen from a row away: stalks, and leaves hanging over each other, black between them."""
+    r = np.random.default_rng(90); c = np.zeros((N, N, 3), 'f4') + rgb(.012, .011, .007); h = np.zeros((N, N), 'f4'); n = np.zeros((N, N, 2), 'f4')
+    for lay in range(4):
+        z = (lay + 1) / 4; dim = .16 + .84 * z ** 1.6; xs = (np.arange(13) + .5 + r.uniform(-.36, .36, 13)) * N / 13
+        for x in xs: strip(c, h, n, x, N + 2, -math.pi / 2, N + 4, r.uniform(6.5, 9.5), 0, rgb(.27, .25, .12) * r.uniform(.7, 1.15) * dim, z - .12, 0, tip=1, keel=.8); [strip(c, h, n, x - 11, y, 0, 22, 4, 0, rgb(.34, .27, .15) * dim, z - .1, 0, tip=1) for y in np.arange(r.uniform(0, 150), N, 150)]
+        for x in xs:
+            for y in np.arange(r.uniform(0, 120), N, 118): s = r.choice([-1, 1]); strip(c, h, n, x, y, -math.pi / 2 + s * r.uniform(.25, .7), r.uniform(250, 430), r.uniform(10, 17), s * r.uniform(.5, 1.1), husks(r) * dim, z, droop=s * r.uniform(.6, 1.9))
+    g = np.dstack([n[..., 0] + .12 * (noise(N, 30, 91, 3) - .5), -n[..., 1], np.ones((N, N), 'f4')]); g /= np.linalg.norm(g, axis=-1, keepdims=True); return np.clip(c * (.8 + .4 * noise(N, 9, 92, 3))[..., None], 0, 1), g * .5 + .5, orm(np.clip(.25 + .75 * h, 0, 1), .78)
+@mat
+def hay():
+    """Straw pressed into a bale and tied twice."""
+    r = np.random.default_rng(93); c = np.zeros((N, N, 3), 'f4') + rgb(.055, .042, .020); h = np.zeros((N, N), 'f4'); n = np.zeros((N, N, 2), 'f4')
+    for k in range(9000): z = k / 9000; strip(c, h, n, *r.uniform(0, N, 2), r.normal(0, .38) + (math.pi if r.random() < .5 else 0), r.uniform(70, 190), r.uniform(1.6, 3.4), r.normal(0, .25), rgb(.50, .40, .19) * r.uniform(.55, 1.25) * (.25 + .75 * z), z, .15, tip=.6)
+    for y in (N * .27, N * .73): strip(c, h, n, 0, y, 0, N + 2, 5, 0, rgb(.19, .13, .07), 1, .3, tip=1)
+    g = np.dstack([n[..., 0], -n[..., 1], np.ones((N, N), 'f4')]); g /= np.linalg.norm(g, axis=-1, keepdims=True); return np.clip(c, 0, 1), g * .5 + .5, orm(np.clip(.35 + .65 * h, 0, 1), .88)
+@mat
+def sand(): return scan('playground_sand', (.47, .375, .25), .5, 1.1)
+def _flaked(c, seed, amount, under=(.42, .40, .37)):
+    """Old wall paint: fine cracks, and places where it has come off and the plaster looks out."""
+    w, n, a = scan('plastered_wall_04'); f = noise(N, 7, seed, 6, .58); hole = smooth(1 - amount, 1 - amount + .012, f); edge = smooth(1 - amount - .018, 1 - amount, f) * (1 - hole); hair = smooth(.0055, .0015, np.abs(noise(N, 9, seed + 1, 5, .6) - .5)) * smooth(.45, .62, noise(N, 3, seed + 2, 3))
+    bare = rgb(*under) * (.75 + .5 * noise(N, 40, seed + 3, 4))[..., None]; c = mix(c, c * 1.18 + .02, edge * .6); c = mix(c, bare, hole); c = c * (1 - .55 * hair * (1 - hole))[..., None]; h = -hole * 2.2 - hair * 1.2; gy, gx = np.gradient(ndi.gaussian_filter(h, .8, mode='wrap')); q = (n * 2 - 1).copy(); q[..., 0] -= gx * 1.3; q[..., 1] += gy * 1.3; q /= np.linalg.norm(q, axis=-1, keepdims=True)
+    return np.clip(c, 0, 1), q * .5 + .5, orm(np.clip(1 - .35 * hair - .25 * edge, 0, 1), np.clip(.66 + .24 * hole, 0, 1))
+@mat
+def mural_sky():
+    """A summer sky, painted on a wall with a broad brush. 12.5 m from the floor to the top of the picture."""
+    y = (1 - (np.arange(N) + .5) / N)[:, None].repeat(N, 1).astype('f4'); brush = ndi.uniform_filter1d(noise(N, 90, 301, 2), 60, axis=1, mode='wrap') - .5; c = mix(rgb(.70, .80, .80)[None, None] + 0 * y[..., None], rgb(.23, .47, .68)[None, None] + 0 * y[..., None], smooth(.26, 1.0, y)); c = c * (1 + .22 * brush)[..., None]
+    r = np.random.default_rng(302); X, Y = np.meshgrid(np.arange(N, dtype='f4'), np.arange(N, dtype='f4')); cl = np.zeros((N, N), 'f4'); sh = np.zeros((N, N), 'f4')
+    for cx, cy, w in ((150, 330, 150), (560, 170, 210), (880, 430, 120), (330, 560, 95), (760, 620, 70)):       # heaps of round puffs on a flat base
+        for k in range(26):
+            a = r.normal(0, .42); px, pr = cx + a * w * 1.25, w * r.uniform(.22, .44) * (1 - .55 * abs(a)); py = cy - pr * r.uniform(.1, 1.0) * (1 - abs(a)); d = np.hypot((X - px + N / 2) % N - N / 2, (Y - py) * 1.15) / pr; m = smooth(1.0, .86, d + .10 * brush) * smooth(5, -5, Y - cy - 4 * np.sin(X / 41.0)); light = np.clip(.62 + .42 * -((Y - py) / pr) - .10 * ((X - px + N / 2) % N - N / 2) / pr, 0, 1); sh = sh * (1 - m) + light * m; cl = np.maximum(cl, m)
+    white = mix(rgb(.55, .62, .70)[None, None] + 0 * y[..., None], rgb(.93, .90, .82)[None, None] + 0 * y[..., None], np.clip(sh, 0, 1)); c = mix(c, white * (1 + .16 * brush)[..., None], cl * .96); return _flaked(c, 310, .37)
+@mat
+def mural_field():
+    """A field of wheat with hills behind it, painted by somebody who remembered one. The same pale sky over it that the picture above begins with. 5 m high."""
+    y = (1 - (np.arange(N) + .5) / N)[:, None].repeat(N, 1).astype('f4') * 5; x = (np.arange(N) / N)[None, :].repeat(N, 0).astype('f4') * 6.2832; brush = ndi.uniform_filter1d(noise(N, 90, 321, 2), 40, axis=1, mode='wrap') - .5; c = np.zeros((N, N, 3), 'f4') + rgb(.70, .80, .80); c = c * (1 + .14 * brush)[..., None]
+    for top, k, a, tone in ((3.42, 1, .16, (.45, .56, .56)), (3.10, 2, .11, (.34, .44, .30)), (2.86, 1, .07, (.40, .41, .16))): c = mix(c, rgb(*tone)[None, None] * (1 + .35 * brush)[..., None], smooth(.012, -.012, y - top - a * np.sin(x * k + top * 9) - .03 * np.sin(x * 5 + top)))
+    r = np.random.default_rng(322); gold = lambda: rgb(.66, .47, .15) * r.uniform(.62, 1.22) + rgb(0, .03, 0) * r.random()
+    for lay in range(7):        # row behind row, each a little lower and brighter than the one before
+        f = lay / 6; top = 2.82 - 1.45 * f; dim = .62 + .42 * f; c = mix(c, rgb(.33, .22, .06)[None, None] * dim * (1 + .4 * brush)[..., None], smooth(.02, -.10, y - top + .22))
+        for _ in range(150 + 14 * lay):
+            px = r.uniform(0, N); h = (top + r.normal(0, .07)) * N / 5; l = r.uniform(.35, .75) * N / 5; lean = r.normal(0, .10); w = 1.0 + 1.1 * f; strip(c, None, None, px, N - h + l, -math.pi / 2 + lean, l, w, lean, gold() * dim * .85, 0, .1, tip=1); ex, ey = px + math.sin(lean * 1.5) * l, N - h
+            for s in range(5): strip(c, None, None, ex + lean * 4 * s, ey + 5.5 * s * (1 + f * .6), -math.pi / 2 + (-1) ** s * .55 + lean, 9 + 8 * f, 2.0 + 1.8 * f, -(-1) ** s * .5, gold() * dim, 0, .2)
+    return _flaked(c, 330, .36)
+@mat
+def mural_jungle():
+    """The forest outside, the way the troop remembers it: a low sun, hills in the haze, and leaf behind leaf behind leaf. Painted straight on to the wall, 11 m high and 11 m round."""
+    from PIL import Image as _I, ImageDraw as _D, ImageFilter as _F
+    K, H = 2 * N, 11.0; r = np.random.default_rng(911); u = K / H; Y = lambda y: K - y * u; y = (np.linspace(H, 0, K))[:, None].repeat(K, 1).astype('f4'); x = np.linspace(0, H, K)[None, :].repeat(K, 0).astype('f4')
+    stops = ((0, (.98, .60, .30)), (4.2, (.99, .58, .30)), (5.6, (.96, .44, .34)), (7.4, (.80, .36, .46)), (9.2, (.50, .34, .60)), (11, (.24, .30, .56))); c = np.stack([np.interp(y, [q[0] for q in stops], [q[1][i] for q in stops]) for i in range(3)], -1); d = np.hypot(x - 7.6, y - 7.3); c = c + np.clip(1.5 - d, 0, 1.5)[..., None] ** 2 * np.array((.16, .15, .08)); c = np.where(d[..., None] < .78, np.array((1.0, .84, .52)), c)
+    for k, (t, a, b, tone) in enumerate(((5.3, .55, .22, (.74, .36, .40)), (4.8, .45, .30, (.44, .30, .42)), (4.3, .40, .25, (.20, .29, .38)))): h = t + a * np.sin(x * 2 * np.pi / H * (1 + k) + k * 2.1) + b * np.sin(x * 2 * np.pi / H * (3 + k) + k); c = np.where((y < h)[..., None], np.array(tone) * (.90 + .16 * np.clip((h - y) / 1.5, 0, 1)[..., None]), c)
+    im = _I.fromarray((np.clip(c, 0, 1) * 255).astype('u1')); g = _D.Draw(im)
+    def poly(P, col):
+        for o in (-K, 0, K): g.polygon([(float(a) + o, float(b)) for a, b in P], fill=tuple(int(255 * min(1, max(0, v))) for v in col))
+    def line(P, w, col):
+        for o in (-K, 0, K): g.line([(float(a) + o, float(b)) for a, b in P], fill=tuple(int(255 * min(1, max(0, v))) for v in col), width=max(1, int(w)), joint='curve')
+    def spine(px, py, ang, l, bend, n=16):
+        P = [(px * u, Y(py))]; a = ang
+        for i in range(n): a += bend / n; P.append((P[-1][0] + math.cos(a) * l * u / n, P[-1][1] - math.sin(a) * l * u / n))
+        return np.array(P)
+    def frond(px, py, ang, l, bend, col, k=1.0):          # a palm leaf
+        P = spine(px, py, ang, l, bend, 20); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
+        for i in range(2, 21):
+            for s in (-1, 1): L = l * u * .34 * math.sin(math.pi * min(1, i / 20 * .86 + .12)) ** .7; t = T[i]; m = np.array((-t[1], t[0])) * s; v = t * .62 + m * .80; v = v / np.linalg.norm(v); e = P[i] + v * L + np.array((0, .10 * L)); w = np.array((-v[1], v[0])) * L * .075; poly([P[i] - w, P[i] + v * L * .45 - w * 1.3, e, P[i] + v * L * .45 + w * 1.3, P[i] + w], np.array(col) * (1.0 if s > 0 else .80) * r.uniform(.90, 1.10))
+        line(P, 4 * k, np.array(col) * 1.25)
+    def blade(px, py, ang, l, bend, col, wide=.17):       # a banana leaf
+        P = spine(px, py, ang, l, bend); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; M = np.stack([-T[:, 1], T[:, 0]], 1); q = np.linspace(0, 1, len(P)); w = (l * u * wide * np.sin(np.pi * np.clip(q * .94 + .05, 0, 1)) ** .62)[:, None]
+        poly(list(P + M * w) + list((P)[::-1]), np.array(col)); poly(list(P - M * w) + list((P)[::-1]), np.array(col) * .80)
+        for i in range(2, len(P) - 1):
+            for s in (-1, 1): line([P[i], P[min(i + 2, len(P) - 1)] + M[i] * w[i] * s * .92], 2, np.array(col) * (1.16 if s < 0 else .88))
+        line(P, 6, np.array(col) * 1.32)
+    def monstera(px, py, ang, l, col):                     # the one with the holes
+        a0 = ang; c0 = np.array((px * u, Y(py))); R = l * u * .5; n = 72; P = []
+        for i in range(n + 1): t = -math.pi + 2 * math.pi * i / n; rr = R * (1.02 - .42 * abs(t) / math.pi) * (1 - .24 * math.exp(-((abs(t) - math.pi) / .28) ** 2)); cut = .50 if (abs(t) > .40 and abs(t) < 2.5 and i % 9 in (4,)) else 1; q = t + a0; P.append(c0 + np.array((math.cos(q), -math.sin(q))) * rr * cut)
+        poly(P, col); tip = c0 + np.array((math.cos(a0), -math.sin(a0))) * R * .95; line([c0 - (tip - c0) * .5, tip], 6, np.array(col) * 1.3)
+        for k in range(1, 6):
+            for s in (-1, 1): b = c0 + (tip - c0) * (k / 6 * 1.1 - .35); q = a0 + s * (.95 - .06 * k); line([b, b + np.array((math.cos(q), -math.sin(q))) * R * (.80 - .07 * k)], 3, np.array(col) * 1.18)
+    greens = ((.25, .40, .42), (.14, .38, .36), (.10, .40, .27), (.13, .46, .24), (.07, .30, .20), (.04, .19, .15))
+    for lay, (col, top, n) in enumerate(zip(greens, (7.0, 6.5, 5.9, 5.1, 3.9, 2.6), (12, 13, 14, 15, 16, 18))):
+        poly([(-K, K), (-K, Y(top - 2.0))] + [(i * K / 24, Y(top - 2.0 + .3 * math.sin(i * 1.7 + lay))) for i in range(-24, 49)] + [(2 * K, K)], np.array(col) * .80)
+        for i in range(n):
+            px = (i + r.uniform(-.35, .35)) * H / n; py = top - r.uniform(1.6, 2.5); v = np.array(col) * r.uniform(.84, 1.20) + np.array((r.uniform(0, .05), 0, r.uniform(-.02, .04))); k = r.integers(3); a = math.pi / 2 + r.normal(0, .45)
+            if k == 0: frond(px, py, a, r.uniform(2.0, 3.1), -np.sign(math.cos(a) * -1 + 1e-3) * -r.uniform(.4, 1.1) * (-1 if math.cos(a) > 0 else 1) * -1, v)
+            elif k == 1: blade(px, py, a, r.uniform(1.9, 2.9), (1 if math.cos(a) < 0 else -1) * r.uniform(.2, .8), v, r.uniform(.13, .19))
+            else: line([(px * u, Y(py)), ((px + .1) * u, Y(py + .7))], 7, v * .8); monstera(px + .1, py + 1.1, a, r.uniform(1.0, 1.6), v)
+    for i in range(13):        # and what hangs down from above
+        px = (i + r.uniform(-.3, .3)) * H / 13; v = np.array((.08, .30, .26)) * r.uniform(.8, 1.5); (frond if i % 2 else blade)(px, 11.3, -math.pi / 2 + r.normal(0, .5), r.uniform(1.3, 2.3), r.normal(0, .5), v)
+    for px, py, s in ((2.4, 7.6, .30), (3.2, 8.0, .22), (1.9, 8.1, .18), (9.6, 7.9, .20)): q = lambda a, b: ((px + a * s) * u, Y(py + b * s)); line([q(-1, .25), q(-.5, .55), q(0, 0), q(.5, .55), q(1, .25)], 7 * s / .3, (.12, .12, .22))
+    c = np.asarray(im.resize((N, N), _I.LANCZOS), 'f4') / 255; brush = ndi.uniform_filter1d(noise(N, 80, 912, 2), 30, axis=1, mode='wrap') - .5; return _flaked(np.clip(c ** 1.9 * (1 + .22 * brush[..., None]), 0, 1), 914, .20)
 @mat
 def cloth(): return scan('denim_fabric', (.30, .37, .37), .45, .9)
 @mat

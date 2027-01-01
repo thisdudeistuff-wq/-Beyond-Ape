@@ -33,7 +33,7 @@ namespace BeyondApe.Core
         {
             if (me.finished) { if (!spot.HasValue) spot = Inside(pos, 0.5f, 3); if (!spot.HasValue || Near(spot.Value, 0.5f)) { gesture = Order.HandsUp; return 0; } goal = spot.Value; return 1.2f; }
             if (game.Doing == Act.Red) return game.Time - game.ActAt < 0.75f && (!willing || fooled && pid % 2 == 0) ? 2 : 0; /* could not stop in time */ if (game.Doing == Act.Turning) return react > 0 && !fooled ? 0 : willing && game.ActEnds - game.Time < 0.35f ? 0 : 2.4f; if (game.Doing != Act.Green || react > 0.6f) return 0;
-            goal = new Vector3(me.turned ? Arena.Start - 1.5f : Arena.Finish + 0.7f, 0, Arena.Lane(pid)); return 2.4f + skill * 1.6f;
+            goal = new Vector3(Arena.Finish + 1.2f, 0, Arena.Lane(pid)); return 2.4f + skill * 1.6f;
         }
 
         // ---- climbing --------------------------------------------------------------------------------------------------------

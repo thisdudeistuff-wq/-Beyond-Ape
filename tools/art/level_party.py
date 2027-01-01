@@ -33,6 +33,51 @@ def bulbs(L, a, b, sag, n, zone, cols=(TUNG,), power=2.4, r=.032):
         for d in (u, w): L.emit(p - d * r - A(0, r * 1.5, 0), d * 2 * r, A(0, 2.2 * r, 0), 'plain', zone, 4.2, c); L.emit(p + d * r - A(0, r * 1.5, 0), -d * 2 * r, A(0, 2.2 * r, 0), 'plain', zone, 4.2, c)
         if k % 3 == 1: L.light(p - A(0, .06, 0), (.06,), power * 3, c, zone, 'point')
 
+def tent(L, zone):
+    """Strips of cloth from the mirror ball out to the walls, red and cream in turn: the whole hall is a circus tent."""
+    X0, X1, Z0, Z1 = 2.17, 25.83, 2.17, 15.82; cx, cz = 14.0, 10.1; n = 44; cs = sorted(math.atan2(z - cz, x - cx) % (2 * math.pi) for x in (X0, X1) for z in (Z0, Z1)); T = sorted([2 * math.pi * k / n for k in range(n)]); [T.__setitem__(min(range(n), key=lambda i: abs(T[i] - c)), c) for c in cs]; T = sorted(T) + [T[0] + 2 * math.pi]; T = sorted(T)
+    def edge(a): d = (math.cos(a), math.sin(a)); return min(((X1 - cx) / d[0] if d[0] > 1e-6 else (X0 - cx) / d[0] if d[0] < -1e-6 else 99), ((Z1 - cz) / d[1] if d[1] > 1e-6 else (Z0 - cz) / d[1] if d[1] < -1e-6 else 99))
+    for k, (a, b) in enumerate(zip(T, T[1:])):
+        P, UV, LM, I = [], [], [], []; m = 7
+        for j in range(m):
+            t = .035 + .965 * j / (m - 1); y = 5.97 - .40 * t - .30 * 4 * t * (1 - t) * .28
+            for i, (a_, dy) in enumerate(((a, .0), ((a + b) / 2, -.05 * min(1, t * 3)), (b, .0))): e = edge(a) if i == 0 else edge(b) if i == 2 else .5 * (edge(a) + edge(b)) * math.cos((b - a) / 2) if abs(edge(a) - edge(b)) > .0 else edge(a); q = A(cx + math.cos(a) * edge(a) * t, 0, cz + math.sin(a) * edge(a) * t); r = A(cx + math.cos(b) * edge(b) * t, 0, cz + math.sin(b) * edge(b) * t); p = (q, (q + r) / 2, r)[i] + A(0, y + dy, 0); P.append(p); UV.append((i * .5, t * 6)); LM.append((i / 2, j / (m - 1)))
+        for j in range(m - 1): I += [v for i in range(2) for v in (j * 3 + i, (j + 1) * 3 + i, j * 3 + i + 1, j * 3 + i + 1, (j + 1) * 3 + i, (j + 1) * 3 + i + 1)]
+        P = np.array(P); f = np.cross(P[I[1]] - P[I[0]], P[I[2]] - P[I[0]]); I = I if f[1] < 0 else [v for i in range(0, len(I), 3) for v in (I[i], I[i + 2], I[i + 1])]; w = .5 * (b - a) * edge(a); L.patch('toy_red' if k % 2 else 'cream', P, [norm(A(math.cos(a) * .06, -1, math.sin(a) * .06))] * len(P), UV, LM, I, (max(w, .6), edge(a) * .6), zone)
+def puff(L, x, y, z, r, mat):
+    q = np.linspace(-math.pi / 2, math.pi / 2, 7); L.lathe((x, y, z), [(0 if abs(a) > 1.57 else r * math.cos(a) * (1 + .08 * math.sin(a)), r * 1.12 * math.sin(a)) for a in q], mat, seg=10, density=.4)
+def cake(L, x, z, zone):
+    """Three floors of it, as tall as a monster, and strong enough to sit on. The top candle has never gone out."""
+    y = 0
+    for k, (r, h, m, tr) in enumerate(((1.20, .62, 'toy_pink', 'cream'), (.84, .56, 'cream', 'toy_red'), (.50, .48, 'toy_pink', 'cream'))):
+        L.lathe((x, y, z), [(r, 0), (r, h - .05)], m, seg=36, surf='wood', density=.8); L.lathe((x, y, z), [(r, h - .05), (r - .05, h), (0, h)], tr, seg=36, surf='wood', density=.8); n = int(r * 20)
+        for i in range(n): a = 2 * math.pi * i / n; d = A(math.cos(a), 0, math.sin(a)); L.lathe(A(x, y, z) + d * (r + .01), [(0, -.005), (.078, .01), (.070, .07), (0, .11)], tr, seg=8, density=.25); hh = .10 + .09 * abs(math.sin(i * 1.7)); L.tube([A(x, y + h - .04, z) + d * (r + .005), A(x, y + h - .04 - hh, z) + d * (r + .012)], .052, tr, None, seg=7, caps=True, density=.25)
+        y += h
+        if k < 2:
+            r2 = (r + (.84, .50)[k]) / 2
+            for i in range((10, 7)[k]): a = 2 * math.pi * (i + .5 * k) / (10, 7)[k]; L.lathe((x + math.cos(a) * r2, y - .02, z + math.sin(a) * r2), [(0, 0), (.060, .02), (.066, .07), (0, .125)], 'toy_red', seg=10, density=.3)
+    for i in range(6):
+        a = i * math.pi / 3 if i else 0; q = A(x + (math.cos(a) * .30 if i else 0), y, z + (math.sin(a) * .30 if i else 0)); h = .42 if i else .62; [L.tube([q + A(0, h * j / 5, 0), q + A(0, h * (j + 1) / 5, 0)], .034, PAINTS[(i + j) % 5], 'climb', seg=8, cseg=5, caps=j == 4, density=.3) for j in range(5)]; f = q + A(0, h + .07, 0)
+        for j in range(3): u = A(math.cos(j * 1.05), 0, math.sin(j * 1.05)) * .030; nn = norm(np.cross(u, (0, 1, 0))); [L.emissive.append(dict(P=[f - u * g - A(0, .05, 0), f + u * g - A(0, .05, 0), f + u * g * .15 + A(0, .10, 0), f - u * g * .15 + A(0, .10, 0)], N=nn * g, tex='plain', zone=zone, strength=6.5, color=(1, .62, .22))) for g in (1, -1)]
+    L.light((x, y + .85, z), (.2,), 150, CANDLE, zone, 'point')
+def big_gift(L, x, z, w, h, a, m, rb, y=0.0):
+    R = roty(a); c = A(x, y + h / 2, z); L.box((-w / 2, -h / 2, -w / 2), (w / 2, h / 2 - .14, w / 2), m, 'wood', bevel=.02, R=R, at=c); L.box((-w / 2 - .04, h / 2 - .16, -w / 2 - .04), (w / 2 + .04, h / 2, w / 2 + .04), m, 'wood', bevel=.025, R=R, at=c)
+    for q in ((w / 2 + .05, h / 2 + .008, w * .08), (w * .08, h / 2 + .008, w / 2 + .05)): L.box(-A(*q), A(*q), rb, None, R=R, at=c, density=.5)
+    for s in (-1, 1): L.tube([c + R @ A(0, h / 2, 0), c + R @ A(s * w * .20, h / 2 + w * .20, .02), c + R @ A(s * w * .34, h / 2 + w * .12, .0), c + R @ A(s * w * .20, h / 2 + .03, -.02), c + R @ A(0, h / 2 + .02, 0)], .045 * w + .012, rb, 'climb', seg=8, cseg=5, bend=.05, density=.4)
+    L.lathe(c + A(0, h / 2, 0), [(0, 0), (.09 * w, .02), (.09 * w, .10 * w), (0, .13 * w)], rb, seg=12, density=.4)
+def birthday(L, rng, zone):
+    tent(L, zone); cake(L, 5.3, 11.9, zone)
+    big_gift(L, 22.9, 12.1, 1.35, 1.20, .25, 'toy_blue', 'toy_yellow'); big_gift(L, 21.5, 12.9, .85, .78, .9, 'toy_green', 'cream'); big_gift(L, 23.05, 12.05, .72, .60, .8, 'toy_red', 'cream', 1.20)
+    M = ('toy_red', 'cream', 'toy_yellow', 'toy_blue', 'toy_pink')
+    for x0 in (8.85, 19.15):      # two pillars of balloons beside the stage
+        for j in range(13):
+            for i in range(4): a = i * math.pi / 2 + j * .42; r = .195 + .02 * math.sin(j * 2.3 + i); puff(L, x0 + math.cos(a) * .20, .24 + j * .335, 5.15 + math.sin(a) * .20, r, M[(i + j) % 5])
+        puff(L, x0, 4.80, 5.15, .40, 'toy_red')
+    for (x, z, tx, tz), c in (((3.4, 6.2, 9.5, 11.0), PINK), ((24.6, 6.2, 18.5, 11.0), AQU), ((3.4, 14.6, 10.0, 8.0), VIO), ((24.6, 14.6, 18.0, 8.0), AMB)):      # coloured lamps in the corners
+        p = A(x, 5.05, z); d = norm(A(tx, 0, tz) - p); L.tube([p - d * .18, p + d * .16], .11, 'steel_dark', None, seg=12, caps=True, density=.4); L.tube([p, (x, 5.6, z)], .014, 'steel_dark', None, seg=5, density=.3); u = norm(np.cross(d, (0, 1, 0))); v = np.cross(d, u); L.emit(p + d * .165 - u * .07 + v * .07, u * .14, -v * .14, 'plain', zone, 5, c); L.light(p + d * .22, (.08,), 620, c, zone, 'spot', dir=tuple(d), angle=.66)
+    for _ in range(150): x, z = rng.uniform(3, 25), rng.uniform(5.2, 15.4); a = rng.uniform(0, 6.28); w = .045 if 8.8 < x < 19.2 and 6.4 < z < 13.8 else .014; u = A(math.cos(a), 0, math.sin(a)) * rng.uniform(.05, .09); v = A(-math.sin(a), 0, math.cos(a)) * .035; L.quad(A(x, w, z), v, u, M[rng.integers(5)], None, zone, density=.25, split=False)
+TOYS = dict(toy_red=dict(tex='paint_metal', tint=(.95, .14, .12), rough=-.24), toy_yellow=dict(tex='paint_metal', tint=(1.50, 1.02, .22), rough=-.24), toy_blue=dict(tex='paint_metal', tint=(.22, .58, 1.20), rough=-.24), toy_green=dict(tex='paint_metal', tint=(.28, .86, .42), rough=-.24), toy_pink=dict(tex='paint_metal', tint=(1.35, .42, .62), rough=-.24), cream=dict(tex='plaster', tint=(1.05, .98, .82), rough=-.2)); MATS.update(TOYS); UVS.update({k: 1.6 for k in TOYS})
+
 def make():
     L = Level('party', {**UVS, 'cloth': 1.6, 'gloss': 1.0}); P = Plan(14, 13); rng = np.random.default_rng(31); pr = L.prop; HAL, PLY, CKE, CLK = 1, 2, 3, 4
     t = dict(wall='red_paper', wsurf='wallpaper', floor='carpet', fsurf='carpet', ceil='ceiltile_d', trim='paint_brown', dado=(1.25, 'woodslat', 'brass'), base=(.12, 'paint_brown'), fog=.010, fogColor=(.10, .045, .05), ambience='party', reverb='hall', casing=False)
@@ -56,7 +101,7 @@ def make():
 
     # ---------------------------------------------------------------- the four machines you vote at
     for k, (x, c) in enumerate(((4.15, AMB), (7.35, LIM), (20.65, (1, .34, .10)), (23.85, PINK))):
-        L.mark('gamestand', (x, 0, 2.15), 0, slot=k); L.light((x, 1.5, 3.1), (1.8, 1.6), 30, c, HAL, dir=(0, -.35, 1)); L.light((x, 5.7, 4.6), (.12,), 260, (1, .84, .62), HAL, 'spot', dir=(0, -1, -.32), angle=.66); L.lathe((x, 5.72, 4.6), [(.09, 0), (.10, .02), (.10, .22), (0, .24)], 'steel_dark', seg=12); L.disc((x, 5.725, 4.6), (0, -1, 0), .075, 'paint_white', 10)
+        L.mark('gamestand', (x, 0, 2.15), 0, slot=k); L.light((x, 1.5, 3.1), (1.8, 1.6), 30, c, HAL, dir=(0, -.35, 1)); L.light((x, 5.2, 4.6), (.12,), 260, (1, .84, .62), HAL, 'spot', dir=(0, -1, -.32), angle=.66); L.lathe((x, 5.72, 4.6), [(.09, 0), (.10, .02), (.10, .22), (0, .24)], 'steel_dark', seg=12); L.disc((x, 5.725, 4.6), (0, -1, 0), .075, 'paint_white', 10)
         for a in (.0,): L.lathe((x, .0, 4.35), [(.78, 0), (.78, .008), (.70, .008), (.70, 0)], 'brass', seg=40, surf=None)
 
     # ---------------------------------------------------------------- the dance floor: panes of glass over old lamps. A few have gone out
@@ -74,7 +119,7 @@ def make():
     for a, b, sg in (((2.2, 5.4, 5.6), (25.8, 5.4, 6.2), 1.0), ((2.2, 5.5, 14.6), (25.8, 5.5, 13.4), 1.1)): bulbs(L, a, b, sg, 30, HAL)
     for a, b in (((2.2, 5.1, 3.6), (14, 5.7, 9.9)), ((25.8, 5.1, 3.6), (14, 5.7, 9.9)), ((2.2, 5.1, 14.9), (14, 5.7, 10.3)), ((25.8, 5.1, 14.9), (14, 5.7, 10.3))): flags(L, a, b, .55, rng, 17, HAL)
     for x, z, c in ((5.0, 9.5, TUNG), (23.0, 9.5, TUNG), (5.2, 13.2, PINK), (22.8, 13.2, AQU)): L.lathe((x, 4.35, z), [(.34, 0), (.30, .10), (.12, .30), (0, .36)], 'brass', seg=22); L.tube([(x, 4.7, z), (x, 6.0, z)], .010, 'steel_dark', None, seg=5); L.emit((x - .15, 4.37, z - .15), (.30, 0, 0), (0, 0, .30), 'plain', HAL, 4, c); L.light((x, 4.33, z), (.5, .5), 300, c, HAL)
-    for x in (9.0, 14.0, 19.0): L.light((x, 5.8, 10.2), (1.4, 1.4), 120, (1, .66, .48), HAL)
+    for x in (9.0, 14.0, 19.0): L.light((x, 5.1, 10.2), (1.4, 1.4), 74, (1, .66, .48), HAL); L.light((x, 4.2, 10.2), (3.0, 3.0), 60, (1, .58, .40), HAL, dir=(0, 1, 0))
 
     # ---------------------------------------------------------------- the walls to the sides: who is here, and chairs nobody sat on
     L.box((25.72, .75, 7.0), (25.85, 3.35, 11.0), 'steel_dark', 'metal', bevel=.03); L.mark('leaderboard', (25.71, 2.05, 9.0), -math.pi / 2, w=3.7, h=2.42); L.light((25.3, 2.1, 9.0), (2.2, 3.2), 26, (.8, .88, 1), HAL, dir=(-1, -.2, 0))
@@ -85,7 +130,7 @@ def make():
     for x, z, w, h, k, a in ((8.05, 5.3, .22, .18, 1, .4), (8.38, 5.55, .15, .13, 3, 1.1), (19.7, 5.45, .24, .20, 0, .2), (20.02, 5.25, .14, .16, 2, .9)): gift(L, x, z, w, h, k, a, .325)
     for x, z, w, h, k, a in ((24.9, 4.9, .42, .36, 1, .2), (25.2, 5.6, .30, .5, 4, .6), (24.5, 5.45, .28, .24, 2, 1.0), (3.2, 4.7, .40, .44, 0, .3), (2.8, 13.9, .5, .38, 2, .5), (3.4, 14.2, .3, .3, 3, 1.2)): gift(L, x, z, w, h, k, a)
     bunch(L, 25.2, 2.6, 13.9, 6, rng, 1.9); bunch(L, 2.8, 2.7, 11.1, 5, rng, 1.9)
-    for _ in range(11): balloon(L, rng.uniform(3, 25), 5.80 - .19, rng.uniform(5.5, 14.8), rng.uniform(.14, .19), PAINTS[rng.integers(5)], rng.uniform(.7, 1.5))        # the ones that got away
+    for _ in range(11): balloon(L, rng.uniform(3, 25), 5.34 - .19, rng.uniform(5.5, 14.8), rng.uniform(.14, .19), PAINTS[rng.integers(5)], rng.uniform(.7, 1.5))        # the ones that got away
     for x, z, r in ((6.4, 12.9, .16), (21.5, 14.4, .15), (8.3, 9.0, .17), (19.9, 8.1, .14)): balloon(L, x, r * 1.3, z, r, PAINTS[int(x) % 5])
     for x, z in ((3.0, 15.2), (25.0, 15.2)): L.lathe((x, 0, z), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((x, .52, z), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (x, .5, z), x, .95)
 
@@ -130,6 +175,8 @@ def make():
     q = next(q for q in L.props if q['name'] == 'wooden_display_shelves_01'); LX.stock(L, q, [('rubber_duck_toy', .9), ('vintage_flashlight', 1.0), ('Megaphone_01', .7), ('brass_vase_01', .6), ('rubber_duck_toy', .8), ('medical_box', .6)], 10, rng, 1.9)
     for x, z in ((19.0, 18.2), (23.2, 18.2), (19.0, 21.4), (23.2, 21.4)): L.box((x - .5, 3.54, z - .5), (x + .5, 3.60, z + .5), 'brass', skip='y+', bevel=.01); L.emit((x - .44, 3.538, z - .44), (.88, 0, 0), (0, 0, .88), 'plain', CLK, 1.6, TUNG); L.light((x, 3.52, z), (.9, .9), 96, TUNG, CLK)
     bunch(L, 25.3, 2.4, 17.0, 4, rng, 1.7); gift(L, 25.3, 17.6, .32, .3, 2, .4)
+
+    birthday(L, rng, HAL)
 
     # ---------------------------------------------------------------- where everybody appears, and the marks the years have left
     for k in (2, 3, 1, 4, 8, 9, 7, 10, 0, 5, 6, 11): x, z = 9.0 + (k % 6) * 2.0, 13.9 + (k // 6) * 1.1; L.mark('spawn', (x, 0, z), math.atan2(-(14 - x), z - 3))

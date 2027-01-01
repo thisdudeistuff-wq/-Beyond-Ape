@@ -221,6 +221,7 @@ namespace BeyondApe.Core
                 foreach (Marker m in All("socket")) Put(EntityKind.Socket, m);
                 foreach (Marker m in All("steam")) Put(EntityKind.Steam, m, 1);
             }
+            else if (map == MapId.Harvest) { foreach (Marker m in All("socket")) Put(EntityKind.Socket, m); foreach (Marker m in All("lever")) Put(EntityKind.Lever, m); }
             else { foreach (Marker m in All("socket")) Put(EntityKind.Socket, m); foreach (Marker m in All("pad")) Put(EntityKind.Pad, m); }
             Goal();
         }
@@ -229,7 +230,7 @@ namespace BeyondApe.Core
         public static float LimitOf(MapId map, GameMode mode) => (mode == GameMode.Expedition ? Catalog.Place(map).minutes : Catalog.Modes[(int)mode].minutes) * 60;
 
         // ---- set-up helpers ------------------------------------------------------------------------------------
-        private ItemKind Needed => map == MapId.Yellow ? ItemKind.Fuse : map == MapId.Pipes ? ItemKind.Canister : ItemKind.Idol;
+        private ItemKind Needed => map == MapId.Yellow ? ItemKind.Fuse : map is MapId.Pipes or MapId.Harvest ? ItemKind.Canister : ItemKind.Idol;
         public List<Marker> All(string kind) => markers.TryGetValue(kind, out var l) ? l : throw new InvalidOperationException($"{map} has no '{kind}' marker");
         private void Bottles() { for (int i = 0; i < 6; i++) { Vector3? p = Nav.Spot(Rand, null, 0, 0); if (p.HasValue) items.Add(new Item { id = items.Count, kind = ItemKind.Bottle, pos = p.Value, yaw = Rand.Next() * 6 }); } }
         private bool Claimed(Entity e) { foreach (GamePlayer p in players.Values) if (p.remains == e) return true; return false; }
@@ -289,6 +290,9 @@ namespace BeyondApe.Core
         // ---- what monsters may ask -------------------------------------------------------------------------------
         public float Lit(int zone) => zone >= 0 && zone < power.Length ? Cut(zone) ? Mathf.Min(power[zone], Cold) : power[zone] : 1;
         public bool SteamNear(Vector3 p) { foreach (Entity e in entities) if (e.kind == EntityKind.Steam && e.state == 1 && Near(p, e.pos, 6)) return true; return false; }
+        IReadOnlyList<Marker> IMonsterWorld.Posts => Some("perch");
+        bool IMonsterWorld.Vacant(Vector3 at, Monster by) { foreach (Monster m in monsters) if (m != by && !m.gone && Angle.Flat(m.pos, at) < 1) return false; return true; }
+        bool IMonsterWorld.Floodlit(int zone) => darkZones.Contains(zone) && Lit(zone) > 0.5f;
         void IMonsterWorld.Cue(Fx k, Vector3 pos, int pid, MonsterKind who) => host.Cue(k, pos, (int)who, 0, pid);
         void IMonsterWorld.Grabbed(Monster m, int pid)
         {
@@ -372,10 +376,11 @@ namespace BeyondApe.Core
             if (e.kind == EntityKind.Breaker) { if (e.value >= Wanted || stage != 0) return false; e.value++; Changed(e, 0); }
             else { if (e.state != 0 || stage != (map == MapId.Pipes ? 1 : 0)) return false; Changed(e, 1); }
             i.state = ItemState.Used; i.by = 0; i.pos = e.pos; host.ItemChanged(i); host.Cue(Fx.Insert, e.pos); Anger(0.08f);
+            if (map == MapId.Harvest) { int z = Nav.ZoneAt(e.pos); if (darkZones.Contains(z)) { SetPower(z, 1); host.Cue(Fx.PowerUp, e.pos); } MakeNoise(e.pos, 1.1f, 0, NoiseKind.Machine); } // the lamps come on here, and everything that looks for light knows it
             if (UsedParts >= Wanted)
             {
                 if (map == MapId.Baths) { Advance(1); After(2.5f, NewRound); }
-                else if (map == MapId.Pipes) Advance(2);
+                else if (map is MapId.Pipes or MapId.Harvest) Advance(2);
                 else host.Cue(Fx.Ready, e.pos);
             }
             Goal(); return true;
@@ -457,7 +462,7 @@ namespace BeyondApe.Core
             {
                 levers.Clear(); Advance(3); host.Cue(Fx.PowerUp, e.pos); foreach (int z in darkZones) SetPower(z, 1); CallLift(32 + Difficulty * 8); return;
             }
-            After(Active() > 1 ? 3 : 16, () => { if (stage == 2 && levers.Remove(e.id)) { Changed(e, 0); host.Cue(Fx.Release, e.pos); Goal(); } });
+            After(Active() > 1 ? map == MapId.Harvest ? 6 : 3 : map == MapId.Harvest ? 30 : 16, () => { if (stage == 2 && levers.Remove(e.id)) { Changed(e, 0); host.Cue(Fx.Release, e.pos); Goal(); } });
         }
 
         private void PressPad(int pid, Entity e)
@@ -564,6 +569,9 @@ namespace BeyondApe.Core
                 objective = stage == 0 ? O("Bleed the four valves in order", "The control room board shows the order. Wrong order, loud steam.", Count(EntityKind.Valve), 4)
                     : stage == 1 ? O("Fuel the generators", "Carry a canister to each socket in the Generator Hall.", used, Wanted)
                     : stage == 2 ? O("Pull both levers together", "They slip back if nobody pulls the other one.", levers.Count, 2) : lift;
+            else if (map == MapId.Harvest)
+                objective = stage == 0 ? O("Fuel the three generators", "One in the barn, one at the farmhouse, one under the mill. Light draws it.", used, Wanted)
+                    : stage == 2 ? O("Ring both bells together", "One in the chapel, one at the mill. They swing out if the other stays quiet.", levers.Count, 2) : lift;
             else
                 objective = stage == 0 ? O("Return the idols to their altars", "The Rotunda has three empty altars. One idol sank.", used, Wanted)
                     : stage == 1 ? O("Sing back the floor", "Listen, then press the same tiles.", round, 3) : lift;
@@ -639,7 +647,7 @@ namespace BeyondApe.Core
             for (int i = 0; i < count; i++)
             {
                 Vector3 p = at[i % at.Count].pos;
-                Monster m = map == MapId.Yellow ? new Lank(i, this, p) : map == MapId.Pipes ? (Monster)new Hark(i, this, p) : new Bather(i, this, p);
+                Monster m = map == MapId.Yellow ? new Lank(i, this, p) : map == MapId.Pipes ? (Monster)new Hark(i, this, p) : map == MapId.Harvest ? new Husk(i, this, p) : new Bather(i, this, p);
                 monsters.Add(m); host.MonsterAppeared(m);
             }
             host.Cue(Fx.Arrive, monsters[0].pos, (int)monsters[0].Kind);
@@ -666,7 +674,7 @@ namespace BeyondApe.Core
             float bad = Mathf.Clamp01(Horror + (Outage ? 0.35f : 0)); nextScare = Time + (11 + Rand.Next() * 21) * (1.2f - 0.5f * bad) * (1 + tension) * (1.15f - Difficulty * 0.15f) * (Outage ? 0.62f : 1);
             Prey p = free[Rand.Range(free.Count)]; int z = p.zone; bool alone = true; Prey other = null;
             foreach (Prey q in free) if (q != p) { if ((q.head - p.head).magnitude < 7) alone = false; other = q; }
-            Vector3 flat = p.fwd; flat.y = 0; Vector3 behind = p.head - flat.normalized * 2.2f; bool lit = z != 0 && Lit(z) > 0.5f, story = !Hunt; int which = (int)map;
+            Vector3 flat = p.fwd; flat.y = 0; Vector3 behind = p.head - flat.normalized * 2.2f; bool lit = z != 0 && Lit(z) > 0.5f, story = !Hunt; int which = Mathf.Max(0, Catalog.TripOf(map));
             Vector3? far = FarAhead(p); Marker? door = Around("knock", p.head, 15), tv = Around("tv", p.head, 11);
 
             // Small things first; the worse it gets, the more often it is one of the bad ones.
@@ -682,7 +690,7 @@ namespace BeyondApe.Core
                 case Fx.Whisper: host.Cue(Fx.Whisper, behind, 0, 0, p.pid, p.pid); break;
                 case Fx.Phantom: host.Cue(Fx.Phantom, far.Value, which, 0, p.pid, p.pid); break;
                 case Fx.Knock: int k = Rand.Range(3); host.Cue(k == 0 ? Fx.Knock : k == 1 ? Fx.Drag : Fx.Footsteps, side); break;
-                case Fx.Phone: host.Cue(map == MapId.Yellow ? Fx.Phone : map == MapId.Pipes ? Fx.Groan : Fx.Splash, side); break;
+                case Fx.Phone: host.Cue(map == MapId.Yellow ? Fx.Phone : map == MapId.Pipes ? Fx.Groan : map == MapId.Harvest ? Fx.Drag : Fx.Splash, side); break;
                 case Fx.Tannoy: host.Cue(Fx.Tannoy, side, Rand.Range(4)); break;
                 case Fx.Pound: host.Cue(Fx.Pound, door.Value.pos, 3 + Rand.Range(3), z); break;
                 case Fx.Faces: host.Cue(Fx.Faces, tv.Value.pos, 0, z); break;

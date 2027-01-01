@@ -11,8 +11,8 @@ def settings(f):
     '--- !u!196 &4\nNavMeshSettings:\n  serializedVersion: 2\n  m_ObjectHideFlags: 0\n  m_BuildSettings:\n    serializedVersion: 2\n    agentTypeID: 0\n    agentRadius: 0.5\n    agentHeight: 2\n    agentSlope: 45\n    agentClimb: 0.4\n    ledgeDropHeight: 0\n    maxJumpAcrossDistance: 0\n    minRegionArea: 2\n    manualCellSize: 0\n    cellSize: 0.16666667\n    manualTileSize: 0\n    tileSize: 256\n    buildHeightMesh: 0\n    maxJobWorkers: 0\n    preserveTilesOutsideBounds: 0\n    debug:\n      m_Flags: 0\n  m_NavMeshData: {fileID: 0}\n')
 def scene(name, roots): f = File(f'{BASE}/Scenes/{name}.unity', roots); f.save(settings(f)); return f
 def at(L, m): return dict(pos=L.pos(m['pos']), rot=tuple(yaw(-m.get('yaw', 0))))
-MAPS = ('yellow', 'pipes', 'baths', 'sandbox', 'sanctuary', 'party', 'simon', 'street', 'lava', 'kitchen', 'lair')      # in the order of MapId
-HAZE = dict(yellow=(1.7, 1.25, .10), pipes=(3.2, 1.5, .125), baths=(2.5, 1.5, .125), sanctuary=(2.0, 1.15, .085))      # how much thicker and paler the air is than it was in the light, and where that stops: a torch has to die in it before the far wall
+MAPS = ('yellow', 'pipes', 'baths', 'sandbox', 'sanctuary', 'party', 'simon', 'street', 'lava', 'kitchen', 'lair', 'harvest')      # in the order of MapId
+HAZE = dict(yellow=(1.7, 1.25, .10), pipes=(3.2, 1.5, .125), baths=(2.5, 1.5, .125), sanctuary=(2.0, 1.15, .085), harvest=(2.3, 1.2, .098))      # how much thicker and paler the air is than it was in the light, and where that stops: a torch has to die in it before the far wall
 
 def markers(L, root):
     q = root.node('Markers')
@@ -43,14 +43,17 @@ def world(name):
             sx, sz = w['x1'] - w['x0'], w['z1'] - w['z0']; n = solid(q, f'{w["kind"].title()} {i + 1}', PF.A.sh['water'][name, i], PF.A.mt['water'][name, i], pos=((w['x0'] + w['x1']) / 2, w['y'], L.D - (w['z0'] + w['z1']) / 2), shadow=0, layer=4); d = max(.3, w['y'] - low)
             n.comp('BoxCollider', m_IsTrigger=1, m_Center=V((0, -d / 2, 0)), m_Size=V((sx, d, sz))); n.comp('WaterVolume', surface=n.r); pieces.append(n.r); squares.append(-1); sheets.append(n.r)
         e = f'{BASE}/Levels/{U}Echo.bytes'; write(e, echo.field(name)); meta_text(e); q.comp('WaterMirror', rooms=Ref(4900000, guid(e), 3), sheets=sheets)
-    if h.get('outside'): s = solid(r, 'Night Sky', PF.A.sh['sky'], PF.A.mt['sky'], pos=(L.W / 2, 0, L.D / 2), shadow=0, layer=WORLD); s.r.set(m_DynamicOccludee=0); pieces.append(s.r); squares.append(-1)
+    if h.get('outside'): s = solid(r, 'Night Sky', PF.A.sh['sky'], PF.A.mt['fogsky' if name == 'harvest' else 'sky'], pos=(L.W / 2, 0, L.D / 2), shadow=0, layer=WORLD); s.r.set(m_DynamicOccludee=0); pieces.append(s.r); squares.append(-1)
     k = markers(L, r); p = r.node('Reflection Probe', pos=(L.W / 2, 2, L.D / 2)); pr = p.comp('ReflectionProbe', m_BoxSize=V((2 * L.W + 20, 80, 2 * L.D + 20)), m_CullingMask=bits(1 | 1 << WORLD | 1 << CLEAR | 1 << 4)); p.comp('ReflectionCapture')
     thick, pale, most = HAZE.get(name, (1, 1, 9)); Z = [dict(id=int(i), name=z['name'], fog=max(z['fog'], min(most, z['fog'] * thick)) if z['name'] != 'Lift' else z['fog'], fogColor=tuple(c * pale for c in z['fogColor']) + (1,), ambience=z['ambience'], reverb=z['reverb'], dark=bool(z.get('dark'))) for i, z in sorted(h['zones'].items(), key=lambda q: int(q[0]))]
-    r.comp('Level', lobby=name in ('lobby', 'party', 'lair'), map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.090, .125, .180, 1), street=(.070, .098, .150, 1)).get(name, (0, 0, 0, 0)), mist=dict(yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1, street=1.0, lava=.5, kitchen=.5).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
+    r.comp('Level', lobby=name in ('lobby', 'party', 'lair'), map=max(0, MAPS.index(name)) if name in MAPS else 0, grids=data, lightScale=h['lmScale'], night=dict(sanctuary=(.090, .125, .180, 1), harvest=(.080, .102, .132, 1), street=(.030, .034, .044, 1)).get(name, (0, 0, 0, 0)), mist=dict(harvest=1.35, yellow=.9, pipes=1.7, baths=1.6, sanctuary=1.1, street=.35, lava=.5, kitchen=.5).get(name, 0), zones=Z, markerRoot=k, pieces=pieces, squares=squares, probe=pr); return L, r
 
 def horror(name, o):
     L, r = world(name); m = L.h['markers']['exit'][0]; dx, dz, _ = m['door']; p = L.pos((dx, m['pos'][1], dz)); e = L.pos(m['pos']); d = np.array(p) - np.array(e); turn = np.arctan2(-d[0], -d[2]); d = np.round(turn / (np.pi / 2)) * np.pi / 2
     r.put(Instance(o['doors', name], pos=p, rot=tuple(yaw(d))))
+    k = L.h['markers']
+    if k.get('scarecrow'): g = r.node('Scarecrows'); [g.put(Instance(o['straw', i % 2], f'Scarecrow {i + 1}', **at(L, s))) for i, s in enumerate(k['scarecrow'])]; r.get('BeyondApe.Level').set(things=[g])      # none of these will ever move
+    for s in k.get('sails', ()): r.put(Instance(o['sails'], **at(L, s)))
     if L.h['markers'].get('steam'):
         g = r.node('Steam')
         for i, s in enumerate(L.h['markers']['steam']): g.node(f'{"Haze" if s.get("soft") else "Burst Pipe"} {i + 1}', **at(L, s)).comp('SteamVent', index=i, soft=bool(s.get('soft')), lit=.5 if name == 'baths' else .28)
@@ -67,13 +70,13 @@ def lobby(o):
     r.put(Instance(o['mirror'], **at(L, M['mirror'][0]))); r.put(Instance(o['den'], **at(L, M['den'][0]))); r.put(Instance(o['gate'], pos=L.pos((12.15, 0, 5.72)), rot=tuple(yaw(-np.pi / 2)))); r.put(Instance(o['partygate'], pos=(16.12, 0, 58.03), rot=tuple(euler(0, 180, 0)))); r.put(Instance(o['computer'], pos=L.pos((28.45, 0, 30.72)), rot=tuple(yaw(.34)))); n = r.node('Radio', **at(L, M['radio'][0])); n.comp('Radio', spot=spot(n, (0, 0, 0), .34, 'Radio on or off')); g = r.node('Secrets')
     for m in M['egg']: n = g.node(m['id'].title(), **at(L, m)); s = EGGS[m['id']]; n.comp('Secret', id=m['id'], says=s[1], sound=s[0], flash=(1, .8, .3, 1), spot=spot(n, (0, 0, 0), .36))
     for i, m in enumerate(M['orb']): n = g.node(f'Orb {i + 1}', **at(L, m)); b = solid(n, 'Crystal', PF.A.mesh['shard']['body', 0], PF.A.m['orb'], scale=2.6, shadow=0); n.comp('Secret', id=f'orb{i}', says='', sound='secret', flash=(.3, 1, .8, 1), floats=b, spot=spot(n, (0, 0, 0), .42))
-    g = r.node('Night Market'); wall = lambda m, d=.012: dict(pos=tuple(np.array(L.pos(m['pos'])) + qrot(euler(*eul(0, np.degrees(m['yaw']))), (0, 0, -d))), rot=tuple(euler(*eul(0, np.degrees(m['yaw'])))))
+    g = stalls = r.node('Night Market'); wall = lambda m, d=.012: dict(pos=tuple(np.array(L.pos(m['pos'])) + qrot(euler(*eul(0, np.degrees(m['yaw']))), (0, 0, -d))), rot=tuple(euler(*eul(0, np.degrees(m['yaw'])))))
     for k, f in dict(outfit='Outfit Screen', coins='Coin Screen', mods='Mod Shop Screen').items(): g.put(Instance(File.all[f'{UI.FOLDER}/{f}.prefab'], **wall(M[k][0])))
     c = o['pickstand'].root.get('BeyondApe.PickStand'); [g.put(Instance(o['pickstand'], f'Pick Stand {m["slot"] + 1}', change={c: dict(slot=m['slot'])}, **wall(m, 0))) for m in M['pickrack']]
-    g.put(Instance(o['crusher'], **at(L, M['refinery'][0]))); c = o['chesstable'].root.get('BeyondApe.ChessTable'); [g.put(Instance(o['chesstable'], f'Chess Table {m["slot"] + 1}', change={c: dict(index=m['slot'])}, **at(L, m))) for m in M['chess']]
-    g = r.node('Mine'); c = o['minegate'].root.get('BeyondApe.MineGate'); [g.put(Instance(o['minegate'], f'Mine Gate {m["area"]}', change={c: dict(area=m['area'])}, **at(L, m))) for m in M['gallery']]; c = o['orenode'].root.get('BeyondApe.OreNode')
+    [g.put(Instance(o['crusher'], f'Crusher {i + 1}', **at(L, m))) for i, m in enumerate(M['refinery'])]; c = o['chesstable'].root.get('BeyondApe.ChessTable'); [g.put(Instance(o['chesstable'], f'Chess Table {m["slot"] + 1}', change={c: dict(index=m['slot'])}, **at(L, m))) for m in M['chess']]
+    g = r.node('Mine'); f = M['falls'][0]; n = PF.waterfall(f['w'], f['h'] + .05); a = at(L, f); n.pos, n.rot = a['pos'], a['rot']; g.put(n); c = o['minegate'].root.get('BeyondApe.MineGate'); [g.put(Instance(o['minegate'], f'Mine Gate {m["area"]}', change={c: dict(area=m['area'])}, **at(L, m))) for m in M['gallery']]; c = o['orenode'].root.get('BeyondApe.OreNode')
     for i, m in enumerate(M['vein']): z = np.random.default_rng(900 + i); g.put(Instance(o['orenode'], f'Ore Rock {i + 1}', change={c: dict(index=i, area=m['area'])}, pos=L.pos(m['pos']), rot=tuple(qmul(euler(*eul(np.degrees(m['tilt']), np.degrees(m['yaw']))), euler(0, 0, z.uniform(-180, 180) if abs(m['tilt']) > 9 else z.uniform(-40, 40)))), scale=float(np.round(z.uniform(.92, 1.16), 3))))
-    return scene('Lobby', [r])
+    r.get('BeyondApe.Level').set(things=[stalls, g]); return scene('Lobby', [r])
 def sandbox(o):
     """The Proving Ground: the map, its control boards, and the machines in it."""
     L, r = world('sandbox'); M = L.h['markers']; g = r.node('Boards')
@@ -108,5 +111,5 @@ def boot(o):
 def build():
     o = PF.build(); boot(o); lobby(o)
     for m in MAPS[:3]: horror(m, o)
-    sandbox(o); horror('sanctuary', o); partyroom(o); nighthouse(o); [arena(m, o) for m in MAPS[6:10]]; folders(); return o
-if __name__ == '__main__': build(); print('12 scenes,', len(written), 'files')
+    sandbox(o); horror('sanctuary', o); horror('harvest', o); partyroom(o); nighthouse(o); [arena(m, o) for m in MAPS[6:10]]; folders(); return o
+if __name__ == '__main__': build(); print('14 scenes,', len(written), 'files')

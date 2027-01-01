@@ -54,6 +54,8 @@ MonoBehaviour:
     prefab: {fileID: 4553545643107169524, guid: b0083e7911d64aeb0025b36beb0d9e6f, type: 3}
   - id: lever
     prefab: {fileID: 4430101856142907564, guid: cf22680ea6b000180a2de72576533ea0, type: 3}
+  - id: bell_rope
+    prefab: {fileID: 4518328156237007407, guid: a0b159d8788d3ea6b9f61733e1537816, type: 3}
   - id: socket_canister
     prefab: {fileID: 4464325345845312754, guid: 1763718d18764b642dbd86253f8aae4c, type: 3}
   - id: socket_idol
@@ -142,6 +144,8 @@ MonoBehaviour:
     prefab: {fileID: 1524184583235447656, guid: d627ad58df2260ac5b94802a71c12a43, type: 3}
   - id: phantom_bather
     prefab: {fileID: 3656096517478650418, guid: a5fb600cb8977de2e0fcdb1967d39e25, type: 3}
+  - id: phantom_husk
+    prefab: {fileID: 1177041910187540970, guid: 74928ce2d9ca7a85ba99813c7753d625, type: 3}
   pictures:
   - id: wear_hardhat
     sprite: {fileID: 1368992999, guid: e5675ba2d6deb2bd80943f867b504dfb, type: 3}
@@ -177,5 +181,7 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 6b509560ccb2196773a8213c73bc7d62, type: 3}
   - id: map_2
     sprite: {fileID: 21300000, guid: 043a4cc33dfabd842ee7f71611db3095, type: 3}
+  - id: map_3
+    sprite: {fileID: 21300000, guid: fee8a960d7f2177df8c47017ef5b76e5, type: 3}
   - id: map_lobby
     sprite: {fileID: 21300000, guid: 97d313e4dcd45e710c75443e1d9c6dd9, type: 3}

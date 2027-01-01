@@ -15,7 +15,7 @@ namespace BeyondApe
     /// </summary>
     public sealed class VoteScreen : Panel
     {
-        public TMP_Text seconds, voted, say; public RectTransform left; public MapCard[] maps = new MapCard[3]; public UiButton[] levels = new UiButton[3]; public UiButton close, cancel;
+        public TMP_Text seconds, voted, say; public RectTransform left; public MapCard[] maps = new MapCard[4]; public UiButton[] levels = new UiButton[3]; public UiButton close, cancel;
         private static readonly string[] Levels = { "A gentler start", "Faster monsters, more amber", "Fastest monsters, most amber" };
         private const float Away = 1.2f, Near = 0.7f, Behind = 2.3f; private Canvas canvas; private Vector3 full, goal; private Quaternion face; private float size = 1;
         /// <summary>Hands can press this screen even when a wall or a door is closer than it is.</summary>

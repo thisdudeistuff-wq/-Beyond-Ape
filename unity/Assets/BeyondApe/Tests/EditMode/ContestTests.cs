@@ -122,7 +122,7 @@ namespace BeyondApe.Tests
               v = TestLevels.Open(Catalog.ArenaOf(m)); Assert.AreEqual(2, v.markers.Count(x => x.kind == "scoreboard"), m.ToString()); if (m == GameMode.SimonSays) Assert.AreEqual(Arena.Stage.y, v.nav.Height(Arena.Stage.x, Arena.Stage.z), 0.12f, "Simon stands on something"); if (m == GameMode.RedLight) Assert.AreEqual(Arena.Post.y, v.nav.Height(Arena.Post.x, Arena.Post.z), 0.12f, "she stands on something");
               for (int i = 0; i < 12; i++)
               {
-                (Vector3 at, float _) = Arena.Seat(m, i); Assert.IsTrue(Arena.Inside(m, at + Vector3.up * 0.7f), m + " seat " + i); float y = v.nav.Height(at.x, at.z); Assert.IsFalse(float.IsNaN(y), m + " seat " + i + " has no floor"); Assert.AreEqual(0, y, 0.12f, m + " seat " + i); Vector3 judge = (m == GameMode.RedLight ? Arena.Post : Arena.Stage) + Vector3.up * 2;
+                (Vector3 at, float _) = Arena.Seat(m, i); Assert.IsTrue(Arena.Inside(m, at + Vector3.up * 0.7f), m + " seat " + i); float y = v.nav.Height(at.x, at.z); Assert.IsFalse(float.IsNaN(y), m + " seat " + i + " has no floor"); Assert.AreEqual(0, y, 0.12f, m + " seat " + i); Vector3 judge = m == GameMode.RedLight ? new Vector3(96.5f, 7.4f, Arena.Post.z) : Arena.Stage + Vector3.up * 2;
                 if (m == GameMode.SimonSays || m == GameMode.RedLight) Assert.IsTrue(v.nav.Sees(judge, at + Vector3.up * 0.7f), m + " seat " + i + " cannot see who is talking");
               }
             }
@@ -150,7 +150,7 @@ namespace BeyondApe.Tests
         {
             var q = new Round(GameMode.RedLight, 1, 0, 3); int back = 0; q.host.put += (pid, h, y) => back++; Vector3 start = q.head; q.Play(120, () => { if (q.g.Doing == Act.Green) q.Stand(new Vector3(Mathf.Min(q.head.x + 0.12f, 40), 0.7f, q.head.z)); if (q.g.Doing == Act.Red && q.g.Time - q.g.ActAt > 0.6f && q.Me.chances == 3) q.Stand(q.head + Vector3.right * 0.15f); if (q.Me.chances == 2 && back == 1) { Assert.AreEqual(start.x, q.head.x, 0.3f, "back to the start"); back = 2; } });
             Assert.AreEqual(2, q.Me.chances); Assert.AreEqual(2, back);
-            q = new Round(GameMode.RedLight, 1, 0, 4); q.Play(200, () => { if (q.g.Doing == Act.Green && !q.Me.finished) q.Stand(new Vector3(q.head.x + (q.Me.turned ? -0.14f : 0.14f), 0.7f, q.head.z)); }); Assert.IsTrue(q.Me.finished); Assert.IsTrue(q.host.win); Assert.AreEqual(3, q.Me.chances); Assert.Greater(q.g.Time, 25, "it is not over in a moment"); Assert.IsTrue(q.host.news.Home(1));
+            q = new Round(GameMode.RedLight, 1, 0, 4); q.Play(200, () => { if (q.g.Doing == Act.Green && !q.Me.finished) q.Stand(new Vector3(q.head.x + 0.14f, 0.7f, q.head.z)); }); Assert.IsTrue(q.Me.finished); Assert.Greater(Arena.Finish - Arena.Start, 65, "a long way"); Assert.IsTrue(q.host.win); Assert.AreEqual(3, q.Me.chances); Assert.Greater(q.g.Time, 25, "it is not over in a moment"); Assert.IsTrue(q.host.news.Home(1));
             q = new Round(GameMode.RedLight, 1, 0, 4); q.Play(200, () => q.Stand(q.head + Vector3.right * 0.01f)); Assert.AreEqual(0, q.g.players[1].chances); CollectionAssert.AreEqual(new[] { 1 }, q.host.held, "she takes them"); Assert.IsFalse(q.host.win);
         }
         [Test] public void TheFloorIsLava()

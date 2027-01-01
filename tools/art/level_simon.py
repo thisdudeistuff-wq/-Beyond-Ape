@@ -12,6 +12,47 @@ def camera(L, x, z, yaw, y=0.0):
     q = at((0, 1.535, .30)); L.lathe(q, [(.028, 0), (.028, .03), (.018, .05), (0, .055)], 'metal_red', seg=10, density=.3); f = R @ A(0, 0, 1); u = R @ A(1, 0, 0); L.emit(q + f * .030 - u * .02, u * .04, (0, .04, 0), 'plain', None, 6, RED); g = at((0, 1.60, -.335)); L.emit(g + u * .09 - A(0, .06, 0), -u * .18, (0, .12, 0), 'plain', None, .7, (.6, .8, 1))
     L.tube([at((0, .10, -.42)), at((.2, .03, -.9)), at((-.15, .025, -1.6)), at((.25, .025, -2.6))], .020, 'rubber', None, seg=6, bend=.3, density=.4)
 
+def rays(L, x, s, z0, z1, y0, y1, oz, oy, mats, n=18, zone=None):
+    """A painted sunburst on a side wall: wedges that start at one point and stop at the frame."""
+    def out(a):
+        dz, dy = math.cos(a), math.sin(a); t = min(((z1 - oz) / dz if dz > 1e-6 else (z0 - oz) / dz if dz < -1e-6 else 99), (y1 - oy) / dy if dy > 1e-6 else 99); return A(x, oy + dy * t, oz + dz * t)
+    for k in range(n):
+        a = [math.pi * (k + e / 3) / n for e in range(4)]; c = [out(q) for q in a]
+        for i in range(3):      # a wedge that turns a corner of the frame has to follow it
+            if abs(c[i][2] - c[i + 1][2]) > 1e-4 and abs(c[i][1] - c[i + 1][1]) > 1e-4: c.insert(i + 1, A(x, y1, z1 if c[i][2] > oz else z0)); break
+        V = [A(x, oy, oz)] + c; I = [v for i in range(1, len(V) - 1) for v in ((0, i, i + 1) if s < 0 else (0, i + 1, i))]; n_ = np.cross(V[I[1]] - V[I[0]], V[I[2]] - V[I[0]]); I = I if n_[0] * s > 0 else [v for i in range(0, len(I), 3) for v in (I[i], I[i + 2], I[i + 1])]
+        L.patch(mats[k % len(mats)], V, [A(s, 0, 0)] * len(V), [(v[2], v[1]) for v in V], [((v[2] - z0) / (z1 - z0), (v[1] - y0) / (y1 - y0)) for v in V], I, ((z1 - z0) * .5, (y1 - y0) * .5), zone)
+    for a, b in (((z0, y0), (z1, y0)), ((z0, y1), (z1, y1)), ((z0, y0), (z0, y1)), ((z1, y0), (z1, y1))): L.box((min(x - s * .02, x + s * .07), a[1] - .06, a[0] - .06), (max(x - s * .02, x + s * .07), b[1] + .06, b[0] + .06), 'brass', None, bevel=.012, density=.4)
+def fans(L, rng):
+    """Every ticket was sold. What came and sat down was balloons, and somebody has drawn them faces."""
+    from level_party import balloon
+    for s in (-1, 1):
+        for k in range(3):
+            y, c = .42 * (k + 1), 16 + s * (9.75 + 1.7 * k)
+            for z0, z1 in ((5.0, 12.3), (13.7, 21.0)):
+                for i in range(11):
+                    if rng.random() > .44: continue
+                    z = z0 + (i + .5) * (z1 - z0) / 11; r = rng.uniform(.17, .22); h = y + .46 + rng.uniform(.42, .62); m = ('toy_red', 'toy_yellow', 'toy_blue', 'toy_green', 'toy_pink')[rng.integers(5)]; x = c - s * .02; balloon(L, x, h, z, r, m, h - r * 1.34 - y - .44); f = A(16, 1.8, 16) - A(x, h, z); f = norm(f * A(1, .25, 1)); u = norm(np.cross((0, 1, 0), f)); v = np.cross(f, u); at = lambda a, b: A(x, h + .02, z) + (f * math.cos(a) * math.cos(b) + u * math.sin(a) * math.cos(b) + v * math.sin(b)) * r * A(1, 1.15, 1) * 1.02
+                    for e in (-1, 1): L.disc(at(e * .36, .28), norm(at(e * .36, .28) - A(x, h, z)), r * .12, 'gloss_black', 8, density=.3)
+                    L.tube([at(a, -.30 - (.18 if rng.random() < .8 else -.05) * math.cos(a * 2.0)) for a in np.linspace(-.62, .62, 7)], r * .045, 'gloss_black', None, seg=4, density=.2)
+def show(L, rng):
+    """What makes it a show: a crown of light over the floor, painted suns behind the seats, colour on every wall, and confetti from a party long ago."""
+    C = A(16, 5.15, 16); n = 48; R = 4.75; p = lambda a, r, y: C + A(math.cos(a) * r, y, math.sin(a) * r); ring = [p(2 * math.pi * k / 48, R, 0) for k in range(49)]; L.tube(ring, .17, 'gloss_black', 'climb', seg=8, cseg=5, density=.5)
+    for k in range(n):
+        a, b = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n; c = (CYA, MAG, YEL, CYA)[k * 4 // n]
+        for r, y0, y1, sg, st in ((R - .172, -.06, .06, -1, 3.2), (R + .172, -.06, .06, 1, 3.2)): q = [p(a, r, y0), p(b, r, y0), p(b, r, y1), p(a, r, y1)]; m = (a + b) / 2; N = A(math.cos(m), 0, math.sin(m)) * sg; q = q if np.cross(q[1] - q[0], q[3] - q[0]) @ N > 0 else q[::-1]; L.emissive.append(dict(P=q, N=N, tex='plain', zone=1, strength=st, color=c))
+        q = [p(a, R - .06, -.176), p(b, R - .06, -.176), p(b, R + .06, -.176), p(a, R + .06, -.176)]; q = q if np.cross(q[1] - q[0], q[3] - q[0])[1] < 0 else q[::-1]; L.emissive.append(dict(P=q, N=A(0, -1, 0), tex='plain', zone=1, strength=4.0, color=(1, .94, .84)))
+        if k % 6 == 3: L.light(p(a, R, -.30), (.7, .7), 120, tuple(.5 + .5 * v for v in c), 1)
+    for k in range(4): a = math.pi * (k + .5) / 2; L.tube([p(a, R, .1), p(a, R * .55, 2.3)], .018, 'steel', 'climb', seg=5, cseg=4, density=.3)
+    for x, s in ((2.19, 1), (29.81, -1)):
+        rays(L, x, s, 3.9, 21.9, 2.55, 8.3, 13.0, 2.55, ('toy_red', 'toy_yellow'), 22, 1); L.box((min(x, x + s * .30), 2.30, 3.9), (max(x, x + s * .30), 2.52, 21.9), 'gloss_black', 'metal', bevel=.02, density=.5)
+        for z in np.arange(4.3, 21.6, 2.16): L.light((x + s * .42, 2.62, z + 1.0), (.2, 1.8), 84, (1, .74, .46), 1, dir=(-s * .45, 1, 0))
+        for z in np.arange(4.1, 21.8, .60): L.emit((x + s * .305, 2.36, z + (.06 if s > 0 else -.06)), (0, 0, -.12 * s), (0, .10, 0), 'plain', 1, 4.4, TUNG)
+    for k in range(3): L.light((16, 8.7, 7.5 + 6.5 * k), (16, 2.2), 260, (.60, .58, 1.0), 1)
+    PAL = ('toy_red', 'toy_yellow', 'toy_blue', 'toy_green', 'toy_pink')
+    for _ in range(190):
+        x, z = rng.uniform(7.9, 24.1), rng.uniform(4.2, 22.4); a = rng.uniform(0, 6.28); u = A(math.cos(a), 0, math.sin(a)) * rng.uniform(.05, .09); v = A(-math.sin(a), 0, math.cos(a)) * .035; L.quad(A(x, .0135, z), v, u, PAL[rng.integers(5)], None, 1, density=.25, split=False)
+
 def make():
     L = Level('simon', UVS); P = Plan(16, 16); rng = np.random.default_rng(9); pr = L.prop; STU, BTH = 1, 2
     t = dict(wall='foam', wsurf='fabric', floor='night_floor', fsurf='concrete', ceil='concrete_dark', trim='steel_dark', dado=(1.3, 'steel_dark', 'brass'), base=(.12, 'gloss_black'), fog=.012, fogColor=(.040, .042, .095), ambience='partydark', reverb='hall', casing=False); Z = {STU: dict(t, name='Studio Nine', h=9.0)}
@@ -94,10 +135,12 @@ def make():
     screen(L, (6.4, 2.6, 29.85), (0, 0, -1), 'scoreboard', STU, k=0); screen(L, (25.6, 2.6, 29.85), (0, 0, -1), 'scoreboard', STU, k=1)
     DR.television(L, (5.0, 0, 21.9), 2.0, STU, power=8) if hasattr(DR, 'television') else None
 
+    show(L, rng); fans(L, rng)
+
     # ---------------------------------------------------------------- nobody has cleaned up
     WW = Walls(L, ('foam', 'steel_dark'), 5)
     for c, w in (('claw', .9), ('claw', .7), ('eye', .6), ('tally', .8), ('ape', .7)): WW.decal(c, w, w, 1.9, (STU,))
     for _ in range(26): x, z = rng.uniform(3, 29), rng.uniform(3, 22); (floor_decal(L, x, z, rng.uniform(.5, 1.4), str(rng.choice(['stain0', 'stain2', 'ring', 'scorch'])), rng.uniform(0, 6), .002, rng.uniform(.2, .5)) if math.hypot(x - 16, z - 16) > 4.8 and 7.9 < x < 24.1 else None)
-    DR.papers(L, 10.2, 7.6, 7, 1.5, rng); DR.papers(L, 22.0, 24.0, 5, 1.0, rng) if False else None; DR.dying(L, rng, 1, (STU,), 6); spawns(L, (16, 16), look=(16, 24)); return done(L, P, Z, 'Studio Nine', gain=2.2, spp=30)
+    DR.papers(L, 10.2, 7.6, 7, 1.5, rng); DR.papers(L, 22.0, 24.0, 5, 1.0, rng) if False else None; DR.dying(L, rng, 1, (STU,), 6); spawns(L, (16, 16), look=(16, 24)); return done(L, P, Z, 'Studio Nine', gain=2.0, spp=30)
 VIO = (.46, .24, 1.0)
 if __name__ == '__main__': run(make)

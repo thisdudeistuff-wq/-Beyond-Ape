@@ -89,7 +89,7 @@ namespace BeyondApe
         }
         private void Step(Vector3 p, float heavy)
         {
-            Sound.Play(Kind == MonsterKind.Lank ? "lank_step" : Kind == MonsterKind.Hark ? "hark_step" : "bather_step", p, 0.3f + heavy * 0.7f, 1, 1.8f, 30); PlayerRig me = PlayerRig.Instance; if (!me) return; float d = Vector3.Distance(p, me.Head);
+            Sound.Play(Kind == MonsterKind.Lank ? "lank_step" : Kind == MonsterKind.Hark ? "hark_step" : Kind == MonsterKind.Husk ? "husk_step" : "bather_step", p, 0.3f + heavy * 0.7f, 1, 1.8f, 30); PlayerRig me = PlayerRig.Instance; if (!me) return; float d = Vector3.Distance(p, me.Head);
             if (heavy > 0.7f && d < 6) me.Buzz((1 - d / 6) * 0.35f, 0.04f); if (heavy > 0.5f && d < 12 && Effects.Instance) Effects.Instance.Dust(p, Vector3.up, 1.5f, Effects.DustOf(Footfall.Under(p + Vector3.up * 0.3f, p)));
         }
         /// <summary>Bend a chain of bones so the last one faces a point, sharing the turn out and respecting a limit.</summary>

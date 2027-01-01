@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** It is at the bottom of the loading screen, for example "Version 4.9". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** It is at the bottom of the loading screen, for example "Version 5.0". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -64,6 +64,8 @@ If it still happens, keep the game running, open the **Beyond Ape** menu at the 
 
 ### The Night Market and the Amber Mine
 
+**The Canopy**, the lobby, is built around one big tree with a **tree house** in it. Hop up the posts around the trunk or take one of the two rope bridges. Every way out has a coloured sign over it, and the posts at the entrance point to everything. Four doors stand in Departures, one for each horror map.
+
 The lobby has a second hall. Walk through the wide opening to the **Night Market**: shops, a café, chess, places to sit, balconies to climb, and the way into the mine.
 
 **Earn amber:** dig, sell, buy something better, dig deeper.
@@ -72,14 +74,17 @@ The lobby has a second hall. Walk through the wide opening to the **Night Market
    - **Aim for the glowing mark.** A clean hit counts for more, the mark jumps somewhere else, and five clean hits in a row break rocks more than twice as fast.
    - **Ore rush.** After a few minutes of digging the whole mine lights up for 40 seconds: everything that was used up is back, and every lump counts double.
 2. **Carry.** Every lump goes into your backpack. When it is full you can't collect any more.
-3. **Sell.** Take it to the **Crusher** next to the mine and pull the lever. It pays amber and XP.
+3. **Sell.** Take it to a **Crusher** and pull the lever. One stands next to the mine, a second one down in the Great Cavern. It pays amber and XP.
 4. **Upgrade** at the **Outfitter**. Harder ore only breaks under a better pickaxe.
 
 | Part of the mine | Ore | Opens for |
 |---|---|---|
 | The Upper Gallery | coal, copper, iron | everyone |
+| The Great Cavern | coal, copper, iron | everyone |
 | The Silver Drift | iron, silver, gold | 600 amber, level 5 |
-| The Heart | silver, gold, Nightglass, Heartstone | 3000 amber, level 14 |
+| The Heart and the Deep Heart | silver, gold, Nightglass, Heartstone | 3000 amber, level 14 |
+
+**The Great Cavern** is down the tunnel on the left, just inside the mine: a lake with a waterfall, a rope bridge, high rocks with ore on them, and glowing mushrooms that throw you into the air. The mine has 60 rocks with ore in it.
 
 There are six pickaxes, five backpacks (20 to 160 lumps) and five paints. Whatever you can't have yet is chained up, with a padlock and a plate that says what it needs. Rocks that are used up grow back. The host decides what every blow does, so all players see the same ore, and digging faster than your pickaxe allows gives nothing extra.
 
@@ -121,7 +126,7 @@ Each includes the one before it, and going up only costs the difference. They wo
 
 There is no level board. Everyone in the lobby votes on the map and on how scary it gets.
 
-1. **Start a vote** in one of three ways: step into any of the three doors, press **I'm ready** in your menu (the vote starts when more than half of the lobby is ready), or, if you lead the lobby, press **Start a vote** in your menu. On your own, stepping into a door is enough.
+1. **Start a vote** in one of three ways: step into any of the four doors, press **I'm ready** in your menu (the vote starts when more than half of the lobby is ready), or, if you lead the lobby, press **Start a vote** in your menu. On your own, stepping into a door is enough.
 2. **Vote.** A screen opens in front of everyone for 30 seconds. Pick one map and one difficulty; you can change your mind until time is up. Stepping into a door also votes for that map. Once everyone has picked both, it ends after 3 seconds.
 3. **Most votes win.** Luck settles a tie. If nobody votes, everyone stays in the lobby. Then it counts down from 5 and the whole lobby leaves together.
 
@@ -129,7 +134,7 @@ Closed the screen by accident? Open your menu and press **Vote now**. The leader
 
 ### Be the Monster
 
-The red mouth in the lobby, next to the door of the Drowned Baths, leads to the Den. Press **Go to the Night House** on the screen in there, say yes, and your whole lobby travels to the **Night House**: a lobby of its own, in the animal house of an old zoo. From there you start hunts: rounds in which some of the players **are** the monsters.
+The red mouth in the lobby, next to the door of the Hollow Harvest, leads to the Den. Press **Go to the Night House** on the screen in there, say yes, and your whole lobby travels to the **Night House**: a lobby of its own, in the animal house of an old zoo. From there you start hunts: rounds in which some of the players **are** the monsters.
 
 **How a hunt starts**
 
@@ -290,7 +295,7 @@ Every game has a scene and a map of its own, used for nothing else:
 | Game | Its place (scene) | How it goes |
 |---|---|---|
 | **Simon Says** | **Studio Nine**, an old TV studio with an audience, a colour floor and a big colour wheel (`SimonSays`) | The Lank stands on the show's stage and calls out what to do: hands up, clap, jump, turn around, get in the ring. Do it only if he says "Simon says". 18 orders, each a little faster. The wheel spins for every order and gives nothing away |
-| **Red Light, Green Light** | **Crossing Street**, a road at night with working traffic lights (`RedLight`) | Swing to the far line and back while the music plays. When it stops, the Bather turns around. Whoever still moves goes back to the start and loses a chance. The first one home wins |
+| **Red Light, Green Light** | **Mother's Field**, a giant walled field of sand, 104 metres long, with a painted sky, toys as big as houses and somebody watching from behind the little windows (`RedLight`) | Cross the whole field while the song plays. At the far end stands a giant toy. When the song stops she turns her head around and looks. Whoever still moves goes back to the start and loses a chance. The first one over the line wins |
 | **The Floor Is Lava** | **The Crater**, a volcano full of stone pillars to climb (`FloorIsLava`) | The lava comes up eight times, higher every time, and in between you have to touch the ring in the middle again. The first three times cost you one chance at most |
 | **Hot Potato** | **The Hot Potato Diner**, open all night, with a kitchen, a potato store and a cold room (`HotPotato`) | Somebody holds a potato with a burning fuse. Touch another ape to pass it on. It cannot come straight back, and the fuse gets shorter every round |
 
@@ -312,7 +317,7 @@ The **Beyond Ape** menu at the top of the Editor:
 
 - **Build And Run On Connected Quest:** needs developer mode on the headset (Meta Horizon phone app > your headset > Developer mode) and a USB cable.
 - **Build For Quest:** makes `Builds/Quest/BeyondApe.apk`, for Quest 2, 3 and 3S.
-- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.9`. Then press the build button again.
+- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-5.0`. Then press the build button again.
 - **Build For PC VR (Windows):** makes `Builds/PC/BeyondApe.exe`. Start SteamVR first, with SteamVR as the active OpenXR runtime.
 - **Share Quest Build With Friends:** builds for Quest, uploads the build to Meta and gives you a private link. See below.
 - **Check Project:** looks for missing scripts, broken references, shader errors and wrong settings, and lists what it finds in the Console.

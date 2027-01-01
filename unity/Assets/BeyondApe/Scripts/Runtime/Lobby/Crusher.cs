@@ -1,29 +1,39 @@
+using System.Collections.Generic;
 using BeyondApe.Core;
 using UnityEngine;
 
 namespace BeyondApe
 {
-    /// <summary>The machine at the mouth of the mine. Pull the lever, and what is in your backpack goes in at the top and comes out as amber.</summary>
+    /// <summary>A machine of the mine: one at its mouth and one down in the Great Cavern. Pull the lever, and what is in your backpack goes in at the top and comes out as amber.</summary>
     public sealed class Crusher : MonoBehaviour
     {
-        public static Crusher Instance { get; private set; }
+        private static readonly List<Crusher> all = new List<Crusher>();
+        /// <summary>The one nearest to a place, or null where there is none.</summary>
+        public static Crusher By(Vector3 p) { Crusher c = null; float best = float.MaxValue; foreach (Crusher o in all) { float d = (o.transform.position - p).sqrMagnitude; if (d < best) { best = d; c = o; } } return c; }
+        /// <summary>The one nearest to me.</summary>
+        public static Crusher Instance => all.Count == 0 ? null : By(PlayerRig.Instance ? PlayerRig.Instance.Head : all[0].transform.position);
         public HandSpot spot; public Transform lever; [Tooltip("Two toothed rolls that turn against each other.")] public Transform[] rolls = new Transform[2]; public Transform body, mouth, tray; public Renderer window; public Light glow; [Tooltip("Lumps that ride up and fall in.")] public Mesh lump; public Material[] ores = new Material[0]; [Tooltip("The heap that grows in the tray.")] public Transform heap;
-        private const float Takes = 4.6f; private float until, pulled, mineAt = -1, spin, fed, puff, piled; private int[] mine; private bool poor; private Loop hum; private Vector3 home; private Quaternion up; private static readonly int Emit = Shader.PropertyToID("_EmissionColor"); private Color hot;
+        private const float Takes = 4.6f; private float until, pulled, mineAt = -1, spin, fed, puff, piled; private int[] mine; private bool poor; private Loop hum; private Vector3 home; private Quaternion up; private Material lit; private static readonly int Emit = Shader.PropertyToID("_EmissionColor"); private Color hot;
         public bool Working => Time.time < until;
         /// <summary>How far my own load is, from 0 to 1, or -1 when none of mine is in it.</summary>
         public float Mine => mineAt < 0 ? -1 : Mathf.Clamp01(1 - (mineAt - Time.time) / Takes);
 
-        private void Awake() { Instance = this; home = body.localPosition; up = lever.localRotation; spot.Gripped = Pull; spot.Prompt = () => mine != null ? "" : Bank.Account.Load == 0 ? "Bring ore from the mine" : $"Pull to crush {Bank.Account.Load} lumps"; hot = window.sharedMaterial.GetColor(Emit); heap.localScale = Vector3.zero; }
+        private void Awake() { all.Add(this); lit = window.material; home = body.localPosition; up = lever.localRotation; spot.Gripped = Pull; spot.Prompt = () => mine != null ? "" : Bank.Account.Load == 0 ? "Bring ore from the mine" : $"Pull to crush {Bank.Account.Load} lumps"; hot = lit.GetColor(Emit); heap.localScale = Vector3.zero; }
         private void OnEnable() => Commons.Crushing += Fed;
         private void OnDisable() { Commons.Crushing -= Fed; hum?.Stop(); hum = null; }
-        private void OnDestroy() { if (Instance == this) Instance = null; }
+        private void OnDestroy() { all.Remove(this); if (lit) Destroy(lit); }
 
         private void Pull(int h)
         {
-            pulled = Time.time; PlayerRig.Instance.Buzz(h, 0.8f, 0.07f); Sound.Play("lever", spot.At, 0.9f, 0.9f, 1.8f, 24); Account a = Bank.Account; if (mine != null) return; if (a.Load == 0) { App.Say("Your backpack is empty. The mine is right behind this.", Tone.Dim); return; }
-            mine = (int[])a.ore.Clone(); mineAt = Time.time + Takes; if (Commons.Instance) Commons.Instance.Crush(a.Load); else Fed(0, a.Load);
+            pulled = Time.time; PlayerRig.Instance.Buzz(h, 0.8f, 0.07f); Sound.Play("lever", spot.At, 0.9f, 0.9f, 1.8f, 24); Account a = Bank.Account; if (mine != null) return; if (a.Load == 0) { App.Say("Your backpack is empty. Break some ore first.", Tone.Dim); return; }
+            mine = (int[])a.ore.Clone(); mineAt = Time.time + Takes; Fed(-1, a.Load); if (Commons.Instance) Commons.Instance.Crush(a.Load);
         }
-        private void Fed(int seat, int lumps) { until = Mathf.Max(until, Time.time + Takes); fed = Time.time; poor = false; puff = 0; Sound.Play("crush_start", mouth.position, 0.9f, 1, 2.5f, 36); for (int i = 0; i < Mathf.Min(6, lumps); i++) Splinters.Throw(lump, ores[Kind(i)], mouth.position + Vector3.up * (0.15f + 0.12f * i), Vector3.right * 0.25f, Vector3.forward * 0.15f, Vector3.down * 0.5f, 1); }
+        /// <summary>Somebody pulled a lever. Everybody hears about it, and the machine they stand at starts. My own has already started.</summary>
+        private void Fed(int seat, int lumps)
+        {
+            if (seat >= 0) { NetPlayer n = NetPlayer.BySeat(seat); if (!n || n == NetPlayer.Mine || By(n.Latest.head) != this) return; }
+            until = Mathf.Max(until, Time.time + Takes); fed = Time.time; poor = false; puff = 0; Sound.Play("crush_start", mouth.position, 0.9f, 1, 2.5f, 36); for (int i = 0; i < Mathf.Min(6, lumps); i++) Splinters.Throw(lump, ores[Kind(i)], mouth.position + Vector3.up * (0.15f + 0.12f * i), Vector3.right * 0.25f, Vector3.forward * 0.15f, Vector3.down * 0.5f, 1);
+        }
         /// <summary>Something that was called up from the Mods page fell in. It is crushed like anything else, but no amber comes out.</summary>
         public void Swallow(ItemKind kind, int which)
         {
@@ -35,7 +45,7 @@ namespace BeyondApe
         private void Update()
         {
             float dt = Time.deltaTime, t = Time.time; bool on = Working; spin = Mathf.MoveTowards(spin, on ? 1 : 0, dt * (on ? 2.2f : 0.7f)); if (spin > 0) { rolls[0].Rotate(Vector3.right, spin * 260 * dt, Space.Self); rolls[1].Rotate(Vector3.right, -spin * 260 * dt, Space.Self); body.localPosition = home + new Vector3(Mathf.Sin(t * 67), Mathf.Sin(t * 91), 0) * (0.0045f * spin); }
-            float q = t - pulled; lever.localRotation = up * Quaternion.Euler(-62 * (q < 0.18f ? q / 0.18f : Mathf.Clamp01(1 - (q - 0.35f) * 1.8f)), 0, 0); window.sharedMaterial.SetColor(Emit, hot * (0.25f + spin * (1.5f + 0.5f * Mathf.Sin(t * 23)))); if (glow) glow.intensity = 0.6f + spin * 3.2f;
+            float q = t - pulled; lever.localRotation = up * Quaternion.Euler(-62 * (q < 0.18f ? q / 0.18f : Mathf.Clamp01(1 - (q - 0.35f) * 1.8f)), 0, 0); lit.SetColor(Emit, hot * (0.25f + spin * (1.5f + 0.5f * Mathf.Sin(t * 23)))); if (glow) glow.intensity = 0.6f + spin * 3.2f;
             if (spin > 0.02f) { hum ??= Sound.Loop("crush_loop", rolls[0].position, 0, 2.2f, 30, 0.5f); if (hum != null) { hum.gain = spin * 0.85f; hum.rate = 0.75f + 0.25f * spin; } } else if (hum != null) { hum.Stop(); hum = null; }
             if (on && Effects.Instance && (puff -= dt) < 0) { puff = 0.16f; Effects.Instance.Sparks(rolls[0].position + Vector3.right * Random.Range(-0.4f, 0.4f), 2); Effects.Instance.Dust(mouth.position, Vector3.up, 2.4f, Effects.DustOf(Surface.Concrete)); }
             piled = Mathf.MoveTowards(piled, poor ? 0 : on ? Mathf.Clamp01((t - fed) / Takes) : Mathf.Max(0, 1 - (t - until - 2) * 0.5f) * Mathf.Min(1, piled), dt * 0.9f); heap.localScale = Vector3.one * piled; if (mineAt > 0 && t >= mineAt) Paid();
@@ -50,6 +60,6 @@ namespace BeyondApe
         {
             foreach (Gallery g in Wares.Galleries) if (g.level > was && g.level <= now) return $"You can open {g.name} now"; foreach (Pick p in Wares.Picks) if (p.level > was && p.level <= now) return $"The Outfitter will sell you the {p.name}"; foreach (Pack p in Wares.Packs) if (p.level > was && p.level <= now) return $"The Outfitter will sell you the {p.name}"; return Profile.NextBeast();
         }
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => Instance = null;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() => all.Clear();
     }
 }

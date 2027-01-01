@@ -14,14 +14,14 @@ namespace BeyondApe
         public UiChoice tabs = new UiChoice(); public UiButton close; public GameObject[] pages = new GameObject[6];
         [Header("You")] public TMP_Text playerName; public TMP_Text level, toNext, nextBeast; public RectTransform xp; public TMP_Text ids, amber, coins, pick, pack, wears; public Image pickPicture, packPicture; public TMP_Text[] beasts = new TMP_Text[3]; public Image[] beastMarks = new Image[3]; [Tooltip("The six pickaxes, then the five backpacks.")] public Sprite[] gear = new Sprite[11]; public Sprite open, locked; public TMP_Text[] facts = new TMP_Text[4]; public UiButton mic, ready, recentre, leave, invite;
         [Header("Mission")] public TMP_Text goal; public TMP_Text hint, clock; public Image[] steps = new Image[8]; public GameObject code; public TMP_Text[] digits = new TMP_Text[4]; public UiButton missionMic, exit;
-        [Header("Lists")] public TroopList people; public TMP_Text tapeCount; public TapeCell[] tapes = new TapeCell[12]; public Sprite micOn, micOff;
+        [Header("Lists")] public TroopList people; public TMP_Text tapeCount; public TapeCell[] tapes = new TapeCell[16]; public Sprite micOn, micOff;
         private int tab; private bool sure; private float sureAt; private Vector3 opened; private Canvas canvas; private Vector3 full;
         public bool IsOpen { get; private set; }
 
         private void Awake()
         {
             canvas = GetComponent<Canvas>(); full = transform.localScale; tabs.Bind(i => { tab = i; sure = false; people.Reset(); Dirty(); }); close.Clicked += Close; mic.Clicked += () => MicCapture.Instance.Toggle(); missionMic.Clicked += () => MicCapture.Instance.Toggle(); ready.Clicked += Go; recentre.Clicked += () => PlayerRig.Instance.Recentre(); invite.Clicked += () => Room?.Answer(true); leave.Clicked += Leave; exit.Clicked += Leave;
-            for (int i = 0; i < tapes.Length; i++) { Catalog.Tape t = Catalog.Tapes[i]; tapes[i].title.text = t.title; tapes[i].text.text = t.text; tapes[i].unknown.text = Catalog.Maps[(int)t.map].title.Replace("The ", ""); } gameObject.SetActive(false);
+            for (int i = 0; i < tapes.Length; i++) { Catalog.Tape t = Catalog.Tapes[i]; tapes[i].title.text = t.title; tapes[i].text.text = t.text; tapes[i].unknown.text = Catalog.Place(t.map).title.Replace("The ", ""); } gameObject.SetActive(false);
         }
         /// <summary>One button for the way out of the lobby: say you are ready, start the vote, open it again, or call the trip off.</summary>
         private void Go()

@@ -6,7 +6,7 @@ namespace BeyondApe.Core
 {
     /// <summary>What a monster is doing. Animation and sound follow this.</summary>
     public enum MonsterState : byte { Idle, Roam, Investigate, Stalk, Chase, Search, Grab, Stunned, Reach, Listen, Frozen, Retreat, Hidden, Maul, Feed, Loom }
-    public enum MonsterKind : byte { Lank, Hark, Bather, Beast, Duplicate }
+    public enum MonsterKind : byte { Lank, Hark, Bather, Beast, Duplicate, Husk }
     public enum NoiseKind : byte { Slap, Voice, Item, Machine }
 
     /// <summary>A player as the monsters perceive one.</summary>
@@ -36,6 +36,11 @@ namespace BeyondApe.Core
         /// <summary>who: which kind of monster it is about.</summary>
         void Cue(Fx k, Vector3 pos, int pid, MonsterKind who);
         void Grabbed(Monster m, int pid);
+        /// <summary>Where a scarecrow can stand, if this place has any.</summary>
+        IReadOnlyList<Marker> Posts { get; }
+        bool Vacant(Vector3 at, Monster by);
+        /// <summary>Somebody has switched the big lamps on here.</summary>
+        bool Floodlit(int zone);
     }
 
     public abstract class Monster

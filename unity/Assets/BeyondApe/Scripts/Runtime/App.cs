@@ -100,7 +100,7 @@ namespace BeyondApe
         }
         private static MapId RandomMap()
         {
-            int n = Catalog.Maps.Length, k = Random.Range(0, n); if (k == Settings.Data.lastLoading) k = (k + 1 + Random.Range(0, n - 1)) % n; Settings.Set(s => s.lastLoading = k); return (MapId)k;
+            int n = Catalog.Maps.Length, k = Random.Range(0, n); if (k == Settings.Data.lastLoading) k = (k + 1 + Random.Range(0, n - 1)) % n; Settings.Set(s => s.lastLoading = k); return Catalog.Trips[k];
         }
 
         // ================================================================================================ words on the player's view
@@ -119,10 +119,10 @@ namespace BeyondApe
         public void Depart(string scene)
         {
             MapInfo m = null; int id = 0; for (int i = 0; i < Catalog.Maps.Length; i++) if (Catalog.Maps[i].scene == scene) { m = Catalog.Maps[i]; id = i; }
-            if (scene == Catalog.Park.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sanctuary, Catalog.Park.title); return; } if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } int game = Catalog.ArenaAt(scene); if (game >= 0) { Sound.Ui("depart", 0.9f); Travel((MapId)((int)MapId.Simon + game), Catalog.Modes[(int)Catalog.PartyGames[game]].title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? (MapId)id : RandomMap(), m != null ? m.title : scene == Catalog.Hall.scene ? "To the Party Room" : scene == Catalog.Lair.scene ? "To the Night House" : "Going home");
+            if (scene == Catalog.Park.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sanctuary, Catalog.Park.title); return; } if (scene == Catalog.Ground.scene) { Sound.Ui("depart", 0.9f); Travel(MapId.Sandbox, Catalog.Ground.title); return; } int game = Catalog.ArenaAt(scene); if (game >= 0) { Sound.Ui("depart", 0.9f); Travel((MapId)((int)MapId.Simon + game), Catalog.Modes[(int)Catalog.PartyGames[game]].title); return; } if (m != null) Sound.Ui("depart", 0.9f); Travel(m != null ? Catalog.Trips[id] : RandomMap(), m != null ? m.title : scene == Catalog.Hall.scene ? "To the Party Room" : scene == Catalog.Lair.scene ? "To the Night House" : "Going home");
         }
         private void Away() { HuntPlan? h = session.Going; if (h.HasValue) { Sound.Ui("depart", 0.9f); Travel(h.Value.map, h.Value.mode == GameMode.Sandbox ? Catalog.Ground.title : Catalog.Modes[(int)h.Value.mode].title); } else Travel(RandomMap(), "Beyond Ape"); }
-        private void Travel(MapId show, string title) { Proving.Reset(); if ((int)show >= Catalog.Maps.Length) show = RandomMap(); if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
+        private void Travel(MapId show, string title) { Proving.Reset(); if (Catalog.TripOf(show) < 0) show = RandomMap(); if (trip != null) StopCoroutine(trip); arriving = opened = false; wrist.Close(); vote.Close(); results.Hide(); trip = StartCoroutine(Leave(show, title)); if (slow != null) StopCoroutine(slow); slow = StartCoroutine(Slow()); }
         private IEnumerator Leave(MapId show, string title)
         {
             There = false; leaving = true; rig.fadeRate = 3; rig.fadeTo = 1; yield return new WaitForSeconds(0.42f); hud.Title("", "", 0); loading.Open(show, title, Tip); rig.Lift(); NetPlayer.ForgetAll(); leaving = false; trip = null;
@@ -285,7 +285,7 @@ namespace BeyondApe
             {
                 case "dark": Sound.Layer("a_dark", 0.8f * q); break; case "red": Sound.Layer("a_red", 0.8f * q); break; case "den": Sound.Layer("a_red", 0.55f * q); Sound.Layer("a_dark", 0.35f * q); break; case "shaft": Sound.Layer("a_shaft", 0.8f * q); break; case "drip": Sound.Layer("a_drip", 0.7f * q); Sound.Layer("a_dark", 0.25f * q); break;
                 case "machine": Sound.Layer("a_machine", 0.6f * q); break; case "night": Sound.Layer("a_night", 0.75f * q); break; case "crater": Sound.Layer("a_boiler", 0.55f * q); Sound.Layer("a_vast", 0.45f * q); break; case "pipes": Sound.Layer("a_pipes", 0.7f * q); break; case "boiler": Sound.Layer("a_boiler", 0.8f * q); break; case "baths": { float vast = Mathf.InverseLerp(150, 1500, Sound.Room.volume); Sound.Layer("a_pool", (0.55f + 0.35f * vast) * q); Sound.Layer("a_baths", 0.30f * q); Sound.Layer("a_vast", 0.75f * vast * q); break; } case "steam": Sound.Layer("a_steam", 0.5f * q); Sound.Layer("a_pool", 0.35f * q); break;
-                case "lair": Sound.Layer("a_night", 0.30f * q); Sound.Layer("a_drip", 0.28f * q); Sound.Layer("a_dark", 0.20f * q); break; case "nook": Sound.Layer("a_nook", 0.55f * q); break; case "party": Sound.Layer("a_hum", 0.22f * q); Sound.Layer("a_dark", 0.12f * q); break; case "partyquiet": Sound.Layer("a_nook", 0.40f * q); break; case "partydark": Sound.Layer("a_dark", 0.55f * q); break; case "jungle": Sound.Layer("a_jungle", 0.7f * q); break; case "lobby": Sound.Layer("a_lobby", 0.6f * q); break; case "shop": Sound.Layer("a_lobby", 0.35f * q); break; case "portal": Sound.Layer("a_lobby", 0.35f * q); Sound.Layer("a_dark", 0.22f * q); break; default: Sound.Layer("a_hum", 0.55f * q); break;
+                case "corn": Sound.Layer("a_corn", 0.9f * q); break; case "lair": Sound.Layer("a_night", 0.30f * q); Sound.Layer("a_drip", 0.28f * q); Sound.Layer("a_dark", 0.20f * q); break; case "nook": Sound.Layer("a_nook", 0.55f * q); break; case "party": Sound.Layer("a_hum", 0.22f * q); Sound.Layer("a_dark", 0.12f * q); break; case "partyquiet": Sound.Layer("a_nook", 0.40f * q); break; case "partydark": Sound.Layer("a_dark", 0.55f * q); break; case "jungle": Sound.Layer("a_jungle", 0.7f * q); break; case "lobby": Sound.Layer("a_lobby", 0.6f * q); break; case "shop": Sound.Layer("a_lobby", 0.35f * q); break; case "portal": Sound.Layer("a_lobby", 0.35f * q); Sound.Layer("a_dark", 0.22f * q); break; default: Sound.Layer("a_hum", 0.55f * q); break;
             }
         }
         private void Air(Level l)

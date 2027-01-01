@@ -52,7 +52,7 @@ namespace BeyondApe.Tests
         }
         [Test] public void TheMachineEatsWhatFallsIn()
         {
-            Begin(); Vector3 mouth = Head + new Vector3(0, 0.4f, 2.5f); var ate = new List<Item>(); loot.mouth = () => mouth; loot.swallowed = ate.Add; Item i = Make(1, ItemKind.Lump, 6); Wait(3); Assert.AreEqual(0, ate.Count); Assert.IsTrue(loot.Take(1, i.id, 0, i.pos, now)); Assert.IsTrue(loot.Drop(1, i.id, Head, Head, Head, new Vector3(0, 3, 5), now)); Wait(2); Assert.AreEqual(1, ate.Count); Assert.AreEqual(6, ate[0].whose); Assert.AreEqual(ItemState.Used, i.state); Assert.AreEqual($"{i.id} Used", told.Last());
+            Begin(); Vector3 mouth = Head + new Vector3(0, 0.4f, 2.5f); var ate = new List<Item>(); loot.mouth = _ => mouth; loot.swallowed = ate.Add; Item i = Make(1, ItemKind.Lump, 6); Wait(3); Assert.AreEqual(0, ate.Count); Assert.IsTrue(loot.Take(1, i.id, 0, i.pos, now)); Assert.IsTrue(loot.Drop(1, i.id, Head, Head, Head, new Vector3(0, 3, 5), now)); Wait(2); Assert.AreEqual(1, ate.Count); Assert.AreEqual(6, ate[0].whose); Assert.AreEqual(ItemState.Used, i.state); Assert.AreEqual($"{i.id} Used", told.Last());
         }
     }
 }

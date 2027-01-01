@@ -1,6 +1,6 @@
 """The Hot Potato: a diner that has been open all night for thirty years, with a kitchen, a potato store and a cold room, and a way from each of them into the next."""
 from games import *
-HEAT = (1.0, .50, .16); GAS = (.20, .46, 1.0); FROST = (.60, .84, 1.0); NEON = (1.0, .26, .14); MINT = (.50, 1.0, .78)
+HEAT = (1.0, .50, .16); GAS = (.20, .46, 1.0); FROST = (.60, .84, 1.0); NEON = (1.0, .10, .16); MINT = (.10, 1.0, .68)
 
 def spud(L, c, r, seed, mat='potato', n=14, squash=(1.0, 1.0), surf=None, zone=None, density=.6):
     """A potato: a lump that is nowhere quite round, with eyes in it."""
@@ -54,10 +54,60 @@ def counter(L, x0, x1, z0, z1, y=.88, shelf=True):
         for z in (z0 + .06, z1 - .06): L.tube([(x, 0, z), (x, y - .05, z)], .028, 'brushed', 'metal', seg=8, cseg=4, density=.4)
     if shelf: L.box((x0 + .03, .26, z0 + .03), (x1 - .03, .30, z1 - .03), 'brushed', 'metal', bevel=.01)
 
+def neon(L, pts, zone, c, strength=1.5, w=.022, n=(0, 0, 1), power=0.0):
+    """A glass tube that glows, along a row of points. n: the way it faces."""
+    n = norm(A(*n)); pts = [A(*p) for p in pts]; L.tube([p - n * .035 for p in pts], .012, 'gloss_black', None, seg=4, density=.2)
+    for a, b in zip(pts, pts[1:]):
+        t = norm(b - a); u = np.cross(n, t) * w; e = t * w * .4
+        for k, (g, v, o) in enumerate(((1.0, strength, .012), (.26, strength * 1.9, .016))):      # the coloured gas, and the thin hot line down the middle of it: any stronger and the colour burns out to white
+            q = [a - u * g + n * o - e, b - u * g + n * o + e, b + u * g + n * o + e, a + u * g + n * o - e]; q = q if np.cross(q[1] - q[0], q[3] - q[0]) @ n > 0 else q[::-1]; L.emissive.append(dict(P=q, N=n, tex='plain', zone=zone, strength=v, color=c if not k else tuple(.55 + .45 * h for h in c)))
+    if power: m = (pts[0] + pts[-1]) / 2 + n * .25; l = float(np.linalg.norm(pts[-1] - pts[0])); L.light(m, (.2, .2) if l < .3 else (.3, .3), power, c, zone, 'point')
+def jukebox(L, x, z, yaw, zone):
+    """It knows one song. Nobody has put a coin in it for thirty years."""
+    R = roty(yaw); at = lambda a, y, b: A(x, y, z) + R @ A(a, 0, b); f = R @ A(0, 0, 1); B = lambda a, b, m, bv=.02, sf='metal': (lambda c, h: L.box(c - h, c + h, m, sf, bevel=bv, R=R, at=c, density=.8))(at(*(A(*a) + A(*b)) / 2), (A(*b) - A(*a)) / 2)
+    B((-.56, 0, -.36), (.56, 1.15, .30), 'paint_brown', .03, 'wood'); L.tube([at(0, 1.12, -.36), at(0, 1.12, .30)], .56, 'paint_brown', 'wood', seg=28, caps=True, density=.7); B((-.44, .12, .28), (.44, .66, .33), 'gloss_black', .012); [B((-.40, .17 + k * .095, .32), (.40, .215 + k * .095, .345), 'brass', .008) for k in range(5)]; B((-.46, .72, .28), (.46, 1.02, .345), 'brushed', .012)
+    for k in range(18): B((-.42 + .049 * k * 1.0, .80, .34), (-.386 + .049 * k, .86, .36), 'chalk' if k % 3 else 'toy_red', .004, None)
+    L.disc(at(0, 1.18, .315), f, .36, 'enamel', 26, density=.6); L.disc(at(0, 1.18, .325), f, .30, 'gloss_black', 26, density=.6); L.disc(at(0, 1.18, .333), f, .09, 'toy_red', 16, density=.4)
+    for r, c in ((.52, NEON), (.45, AMB), (.39, MINT)): neon(L, [at(-r, .74, .325)] + [at(-r * math.cos(t), 1.14 + r * math.sin(t), .325) for t in np.linspace(0, math.pi, 15)] + [at(r, .74, .325)], zone, c, 1.35, .026, f)
+    L.light(at(0, 1.2, .75), (.7, .9), 130, (1, .42, .34), zone, dir=tuple(f))
+def burger(L, x, z, r):
+    """Bigger than anybody who ever ordered one. It is made of painted plaster and it is easy to climb."""
+    k = lambda y, pr, m, sg=30, sf='wood': L.lathe((x, y, z), [(a * r, b * r) for a, b in pr], m, seg=sg, surf=sf, density=.7)
+    k(0, [(.80, 0), (.96, .06), (1.0, .20), (.96, .28), (0, .30)], 'bun'); k(.34 * r, [(.0, -.04), (.97, -.06), (1.03, .04), (1.0, .15), (.0, .18)], 'patty', 34)
+    for j in range(2): P = []; n = 46; [P.append((math.cos(2 * math.pi * i / n) * r * (1.02 + .07 * math.sin(i * 2.1 + j)), (.285 + .24 * j) * r + .035 * r * math.sin(i * 1.7 + 2 * j), math.sin(2 * math.pi * i / n) * r * (1.02 + .07 * math.sin(i * 2.1 + j)))) for i in range(n + 1)]; L.tube([A(x, 0, z) + A(*p) for p in P], .050 * r, 'toy_green' if j == 0 else 'toy_yellow', 'wood', seg=6, cseg=4, density=.5)
+    k(.50 * r, [(0, 0), (.99, .0), (1.0, .07), (.97, .10), (0, .11)], 'toy_red'); k(.60 * r, [(.94, 0), (1.03, .06), (1.02, .20), (.90, .40), (.68, .56), (.36, .66), (0, .69)], 'bun', 34)
+    g = np.random.default_rng(6)
+    for _ in range(54): a, t = g.uniform(0, 6.283), g.uniform(.15, 1.35); q = A(x, .60 * r, z) + A(math.cos(a) * math.sin(t) * 1.0, .06 + .625 * math.cos(t), math.sin(a) * math.sin(t) * 1.0) * r; L.lathe(q, [(0, -.01), (.030 * r, .004), (0, .022)], 'cream', seg=6, density=.2)
+    L.tube([(x, 1.27 * r, z), (x + .06, 1.27 * r + .95, z)], .018, 'plank', 'climb', seg=6, cseg=5, density=.4); L.patch('toy_red', [(x + .055, 1.27 * r + .92, z), (x + .035, 1.27 * r + .62, z), (x + .035, 1.27 * r + .77, z + .48)], [A(1, 0, 0)] * 3, [(0, 0), (0, .2), (.3, .1)], [(0, 0), (0, 1), (1, .5)], [0, 2, 1], (.3, .3), 1); L.patch('toy_red', [(x + .055, 1.27 * r + .92, z), (x + .035, 1.27 * r + .62, z), (x + .035, 1.27 * r + .77, z + .48)], [A(-1, 0, 0)] * 3, [(0, 0), (0, .2), (.3, .1)], [(0, 0), (0, 1), (1, .5)], [0, 1, 2], (.3, .3), 1)
+def shake(L, x, z, h):
+    """A milkshake you could drown in."""
+    T = lambda pr, m, sg=28, sf='wood': L.lathe((x, 0, z), [(a * h, b * h) for a, b in pr], m, seg=sg, surf=sf, density=.7)
+    T([(.21, 0), (.22, .02), (.20, .05), (.07, .08), (.06, .13)], 'enamel'); T([(.06, .13), (.15, .20), (.18, .30), (.215, .62), (.225, .66)], 'toy_pink'); T([(.225, .66), (.245, .665), (.245, .70), (.225, .705)], 'enamel')
+    for k, (r, y) in enumerate(((.20, .70), (.165, .76), (.12, .81))): L.lathe((x + .01 * k, y * h, z), [(0, 0), (r * h, .0), (r * h * 1.06, .03 * h), (r * h * .86, .07 * h), (0, .085 * h)], 'cream', seg=22, surf='wood', density=.6)
+    L.lathe((x, .875 * h, z), [(0, 0), (.034 * h, .012 * h), (.040 * h, .036 * h), (.030 * h, .062 * h), (0, .072 * h)], 'toy_red', seg=14, density=.5)
+    a, b = A(x + .07 * h, .66 * h, z), A(x + .20 * h, 1.16 * h, z + .05 * h); [L.tube([a + (b - a) * (k / 6), a + (b - a) * ((k + 1) / 6)], .020 * h, 'toy_red' if k % 2 else 'cream', 'climb', seg=10, cseg=6, caps=k == 5, density=.4) for k in range(6)]
+def night_shift(L, pr, rng):
+    """After dark: neon along the ceiling and under the counters, two islands full of pie, and the things that stood on the roof once."""
+    y = 4.34; h = [(2.35, 29.65), (29.65, 29.65), (29.65, 14.35)]
+    for (a, b), n, c in ((((2.24, y, 14.5), (2.24, y, 29.7)), (1, 0, 0), NEON), (((2.3, y, 29.76), (29.7, y, 29.76)), (0, 0, -1), MINT), (((29.76, y, 29.7), (29.76, y, 14.5)), (-1, 0, 0), NEON), (((8.3, y, 10.24), (23.7, y, 10.24)), (0, 0, 1), MINT)):
+        neon(L, [a, b], 1, c, 1.45, .034, n); neon(L, [A(*a) - A(0, .13, 0), A(*b) - A(0, .13, 0)], 1, c, 1.0, .016, n); d = A(*b) - A(*a); l = float(np.linalg.norm(d)); m = int(l / 2.6)
+        for k in range(m): p = A(*a) + d * (k + .5) / m + A(*n) * .32; L.light(p, (.9, .25), 62, c, 1, dir=tuple(A(*n) + A(0, -.55, 0)))
+    for x0, x1, z0, z1 in ((9.0, 9.9, 13.6, 18.4), (22.1, 23.0, 13.6, 18.4)):
+        L.box((x0, 0, z0), (x1, .90, z1), 'pooltile_aqua', 'tile', bevel=.03); L.box((x0 - .10, .90, z0 - .10), (x1 + .10, .97, z1 + .10), 'enamel', 'tile', bevel=.02); [L.box((x0 - .115, .905, z0 - .115), (x0 - .095, .965, z1 + .115), 'brushed', None, density=.4), L.box((x1 + .095, .905, z0 - .115), (x1 + .115, .965, z1 + .115), 'brushed', None, density=.4)]; c = (x0 + x1) / 2
+        for s, x in ((-1, x0), (1, x1)): neon(L, [(x + s * .025, .80, z0 + .1), (x + s * .025, .80, z1 - .1)], 1, NEON, 1.4, .022, (s, 0, 0)); [L.light((x + s * .22, .66, z), (.2, 1.2), 24, NEON, 1, dir=(s, -.5, 0)) for z in (z0 + 1.2, z1 - 1.2)]; [stool_(L, x + s * .62, z) for z in np.arange(z0 + .5, z1, .95)]
+        for z in (z0 + 1.0, (z0 + z1) / 2, z1 - 1.0):       # pies under glass bells
+            L.lathe((c, .97, z), [(.05, 0), (.05, .10), (.24, .115), (.25, .13), (0, .13)], 'brushed', seg=20, density=.5); m = ('toy_red', 'patty', 'toy_pink')[int(z * 7) % 3]; L.lathe((c, 1.10, z), [(.16, 0), (.215, .07), (.195, .085), (0, .088)], 'bun', seg=22, density=.6); L.lathe((c, 1.180, z), [(.185, 0), (.15, .020), (0, .026)], m, seg=20, density=.5)
+            for k in range(7): a = k * .898; L.lathe((c + math.cos(a) * .125, 1.19, z + math.sin(a) * .125), [(0, 0), (.026, .008), (0, .040)], 'cream', seg=7, density=.2)
+        pendants = [pendant(L, c, z, 2.45, 4.6, 1, TUNG, 150, 'toy_red', .24) for z in (z0 + 1.0, z1 - 1.0)]
+    jukebox(L, 29.25, 15.3, -math.pi / 2, 1); burger(L, 9.1, 24.9, 1.05); shake(L, 22.9, 25.0, 2.35); L.light((9.1, 3.9, 24.9), (.5, .5), 190, (1, .82, .60), 1); L.light((22.9, 3.9, 25.0), (.5, .5), 190, (1, .70, .74), 1)
+    for x in (8.0, 16.0, 24.0): L.box((x - .07, 4.36, 14.2 if x < 8.1 or x > 23.9 else 10.2), (x + .07, 4.60, 29.85), 'brushed', None, bevel=.02, density=.4)
+def stool_(L, x, z): L.lathe((x, 0, z), [(.20, 0), (.20, .02), (.04, .06), (.04, .50), (.16, .52), (.195, .56), (.185, .62), (0, .64)], 'booth', seg=16, surf='metal', density=.5)
+MATS.update(bun=dict(tex='plaster', tint=(1.05, .60, .24), rough=-.22), patty=dict(tex='plaster', tint=(.26, .13, .075), rough=-.05), navy=dict(tex='plaster', tint=(.085, .115, .165), rough=-.1)); UVS.update(bun=1.4, patty=1.0, navy=2.4)
+
 def make():
     L = Level('kitchen', UVS); P = Plan(16, 16); rng = np.random.default_rng(17); pr = L.prop; DIN, KIT, PAN, CLD = 1, 2, 3, 4
     t = dict(wall='plaster_warm', wsurf='concrete', floor='checker', fsurf='tile', ceil='ceiltile_d', trim='brushed', base=(.12, 'gloss_black'), casing=True, fog=.012, fogColor=(.105, .062, .036), ambience='hum', reverb='hall')
-    Z = {DIN: dict(t, name='The Hot Potato', h=4.6, dado=(1.25, 'pooltile_aqua', 'brushed'), cap='brushed', panel='pooltile_aqua'), KIT: dict(t, name='The Kitchen', h=4.0, wall='pooltile', wsurf='tile', floor='terrazzo_dark', dado=(2.2, 'pooltile', 'metal_red'), base=None, reverb='metal', fog=.018, fogColor=(.12, .075, .045), ambience='machine'), PAN: dict(t, name='The Potato Store', h=3.4, wall='brick_cream', floor='plank', fsurf='wood', ceil='plank', trim='paint_brown', base=None, reverb='room', fog=.020, fogColor=(.075, .050, .028), ambience='dark'),
+    Z = {DIN: dict(t, name='The Hot Potato', h=4.6, ceil='navy', dado=(1.25, 'pooltile_aqua', 'brushed'), cap='brushed', panel='pooltile_aqua'), KIT: dict(t, name='The Kitchen', h=4.0, wall='pooltile', wsurf='tile', floor='terrazzo_dark', dado=(2.2, 'pooltile', 'metal_red'), base=None, reverb='metal', fog=.018, fogColor=(.12, .075, .045), ambience='machine'), PAN: dict(t, name='The Potato Store', h=3.4, wall='brick_cream', floor='plank', fsurf='wood', ceil='plank', trim='paint_brown', base=None, reverb='room', fog=.020, fogColor=(.075, .050, .028), ambience='dark'),
          CLD: dict(t, name='The Cold Room', h=3.2, wall='metal_cream', wsurf='metal', floor='poolfloor', ceil='metal_cream', base=None, trim='brushed', reverb='metal', fog=.030, fogColor=(.085, .130, .165), ambience='drip')}
     L.zdefs = Z; P.room(1, 7, 15, 15, DIN); P.z[5:7, 4:12] = DIN; P.room(4, 1, 12, 5, KIT); P.room(12, 1, 15, 7, PAN); P.room(1, 1, 4, 7, CLD); D = P.wall
     for z in (5, 6): D(4, z, 4, z + 1); D(12, z, 12, z + 1)
@@ -147,10 +197,11 @@ def make():
     for i, (x, z, a) in enumerate(((2.8, 12.7, 1.5), (7.2, 3.0, .2), (7.3, 8.6, 1.6))): crate(L, x, 0, z, a, 90 + i, fill=i != 2)
     pr('steel_frame_shelves_01', (7.55, 0, 11.2), -math.pi / 2); pr('plastic_crate_01', (2.7, 0, 5.6), .2); sign(L, (5, 2.80, 14.15), (0, 0, 1), 2.4, 'sb_cold', DIN, FROST, 24, 1.4); sign(L, (27, 2.80, 14.15), (0, 0, 1), 2.4, 'hp_store', DIN, TUNG, 24, 1.2)
 
+    night_shift(L, pr, rng)
     # ---------------------------------------------------------------- pipes to swing on, guests who never paid, and thirty years of grease
     for z in (13.6, 19.2, 24.8): L.tube([(2.15, 3.72, z), (29.85, 3.72, z)], .045, 'metal_red', 'climb', seg=8, cseg=6); [L.tube([(x, 3.72, z), (x, 4.6, z)], .016, 'steel_dark', None, seg=5, density=.4) for x in (6, 12, 20, 26)]
     pr('ClassicConsole_01', (25.2, 0, 29.2), math.pi, 1.0); pr('korean_public_payphone_01', (7.0, 0, 14.6), 0) if False else None; pr('boombox', (13.7, .98, 11.2), .2); pr('potted_plant_04', (27.6, 0, 29.0), 0); pr('potted_plant_04', (2.9, 0, 28.9), 1); pr('dartboard', (8.6, 1.9, 14.17), 0) if False else None
-    for x, z in ((9.0, 13.0), (23.0, 13.0), (9.0, 23.4), (16.0, 23.6), (23.0, 23.4), (16.0, 27.0), (6.8, 26.6), (25.6, 15.2)): L.box((x - .62, 4.545, z - .32), (x + .62, 4.60, z + .32), 'metal_cream', None, bevel=.01); L.emit((x - .55, 4.54, z - .25), (1.1, 0, 0), (0, 0, .5), 'plain', DIN, 1.6, (1, .84, .60)); L.light((x, 4.52, z), (1.1, .5), 74, (1, .84, .60), DIN)
+    for x, z in ((9.0, 13.0), (23.0, 13.0), (9.0, 23.4), (16.0, 23.6), (23.0, 23.4), (16.0, 27.0), (6.8, 26.6), (25.6, 15.2)): L.box((x - .62, 4.545, z - .32), (x + .62, 4.60, z + .32), 'metal_cream', None, bevel=.01); L.emit((x - .55, 4.54, z - .25), (1.1, 0, 0), (0, 0, .5), 'plain', DIN, .7, (1, .78, .52)); L.light((x, 4.52, z), (1.1, .5), 30, (1, .78, .52), DIN)
     W = Walls(L, ('plaster_warm', 'pooltile', 'brick_cream', 'metal_cream'), 6); DR.streaks(L, W, 16, (KIT, CLD, DIN))
     for c, w, zs in (('claw', .8, (CLD,)), ('tally', .7, (PAN,)), ('eye', .5, (DIN,)), ('poster1', .6, (DIN,)), ('claw', .7, (KIT,)), ('ape', .6, (PAN,)), ('t_real', 1.4, (CLD,))): W.decal(c, w, w if not c.startswith('t_') else w / 4, 1.8, zs)
     for _ in range(40): x, z = rng.uniform(2.6, 29.4), rng.uniform(2.6, 29.4); floor_decal(L, x, z, rng.uniform(.5, 1.5), str(rng.choice(['stain0', 'stain2', 'ring', 'scorch'])), rng.uniform(0, 6), .003, rng.uniform(.2, .5)) if P.zone(x, z) else None

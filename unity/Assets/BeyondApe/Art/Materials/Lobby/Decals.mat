@@ -46,7 +46,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _BumpScale: 0.15
-    - _LightScale: 2.160114
+    - _LightScale: 3.648368
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

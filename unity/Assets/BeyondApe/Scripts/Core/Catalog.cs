@@ -84,7 +84,12 @@ namespace BeyondApe.Core
             new MapInfo("The Yellow Halls", "Restore the power. Read the walls. Do not let it learn the way you run.", "The Lank", "YellowHalls", 15),
             new MapInfo("The Pipeworks", "It has no eyes. Every slap of your hands tells it where you are.", "The Hark", "Pipeworks", 15),
             new MapInfo("The Drowned Baths", "She only moves when nobody is looking. Count who is looking.", "The Bather", "DrownedBaths", 15),
+            new MapInfo("The Hollow Harvest", "Out in the corn, in the fog. It comes to the light. You will want to leave yours on.", "The Husk", "HollowHarvest", 15),
         };
+        /// <summary>The same places as <see cref="Maps"/>, in the same order, by their number.</summary>
+        public static readonly MapId[] Trips = { MapId.Yellow, MapId.Pipes, MapId.Baths, MapId.Harvest };
+        /// <summary>Which of the horror maps this is, or -1.</summary>
+        public static int TripOf(MapId m) => Array.IndexOf(Trips, m);
         /// <summary>The place to try everything out in. It is not one of the maps, so nobody can vote for it.</summary>
         public static readonly MapInfo Ground = new MapInfo("The Proving Ground", "Bring in anything. Break it. Do it again.", "Whatever you like", "Sandbox", 0);
         /// <summary>The big one, indoors and out. It was made for Be the Monster and is only ever played there.</summary>
@@ -97,7 +102,7 @@ namespace BeyondApe.Core
         public static readonly MapInfo[] Arenas =
         {
             new MapInfo("Studio Nine", "A quiz show that never went off the air. The audience is very quiet.", "Simon", "SimonSays", 0),
-            new MapInfo("Crossing Street", "Children learnt to cross the road here. The lights still work. So does she.", "The Bather", "RedLight", 0),
+            new MapInfo("Mother's Field", "The sky is painted on. The sand is real. She hears nothing, but she sees everything that moves.", "The Bather", "RedLight", 0),
             new MapInfo("The Crater", "Stairs of stone around a floor that will not stay down.", "The floor", "FloorIsLava", 0),
             new MapInfo("The Hot Potato Diner", "Open all night. Mind what is on the menu.", "Whoever has it", "HotPotato", 0),
         };
@@ -110,9 +115,9 @@ namespace BeyondApe.Core
         /// <summary>The four kinds of hunt, in the order they are voted on.</summary>
         public static readonly GameMode[] HuntModes = { GameMode.OnePlayer, GameMode.TwoPlayers, GameMode.Infection, GameMode.Shapeshifter };
         /// <summary>Any place a round can be in.</summary>
-        public static MapInfo Place(MapId m) => (int)m < Maps.Length ? Maps[(int)m] : m == MapId.Sanctuary ? Park : m == MapId.Party ? Hall : m == MapId.Night ? Lair : m >= MapId.Simon && (int)m - (int)MapId.Simon < Arenas.Length ? Arenas[(int)m - (int)MapId.Simon] : Ground;
+        public static MapInfo Place(MapId m) => TripOf(m) >= 0 ? Maps[TripOf(m)] : m == MapId.Sanctuary ? Park : m == MapId.Party ? Hall : m == MapId.Night ? Lair : m >= MapId.Simon && (int)m - (int)MapId.Simon < Arenas.Length ? Arenas[(int)m - (int)MapId.Simon] : Ground;
         /// <summary>Does this kind of round go with this place? Nobody explores the Sanctuary, the sandbox is only a sandbox, and every party game has its own.</summary>
-        public static bool Fits(GameMode g, MapId m) => g == GameMode.PartyRoom ? m == MapId.Party : g == GameMode.NightHouse ? m == MapId.Night : g == GameMode.Sandbox ? m == MapId.Sandbox : Party(g) ? m == ArenaOf(g) : g == GameMode.Expedition ? (int)m < Maps.Length : Array.IndexOf(Hunts, m) >= 0;
+        public static bool Fits(GameMode g, MapId m) => g == GameMode.PartyRoom ? m == MapId.Party : g == GameMode.NightHouse ? m == MapId.Night : g == GameMode.Sandbox ? m == MapId.Sandbox : Party(g) ? m == ArenaOf(g) : g == GameMode.Expedition ? TripOf(m) >= 0 : Array.IndexOf(Hunts, m) >= 0;
         /// <summary>One of the party games: played for fun, each in its own place, with a winner at the end.</summary>
         public static bool Party(GameMode g) => g >= GameMode.SimonSays && g <= GameMode.HotPotato;
         /// <summary>The three kinds of lobby, where nothing is being played yet: the Canopy, the Party Room, and the Night House.</summary>
@@ -134,7 +139,7 @@ namespace BeyondApe.Core
             new ModeInfo("Shapeshifter", "Wear a friend\u2019s face.", 7, 1, 5, "You look like one of them", "Drop the disguise to kill", "A lamp held on your eyes burns it off"),
             new ModeInfo("Sandbox", "Nobody keeps score.", 0, 0, 0),
             new ModeInfo("Simon Says", "Do what Simon says. Only when Simon says it.", 6, 0, 6, "He tells you what to do", "Never move unless he says \u201cSimon says\u201d", "Three mistakes and he comes over"),
-            new ModeInfo("Red Light, Green Light", "Go when her back is turned. Stop before she looks.", 4, 0, 8, "On green, swing to the far line and back", "On red, do not move at all", "Get caught three times and she takes you"),
+            new ModeInfo("Red Light, Green Light", "Go when her back is turned. Stop before she looks.", 4, 0, 8, "On green, swing for the far line", "On red, do not move at all", "Get caught three times and she takes you"),
             new ModeInfo("The Floor Is Lava", "Climb. It gets higher every time.", 6, 0, 6, "Get off the floor before it rises", "Come down to the ring in between", "In the end only the tallest pillars are left"),
             new ModeInfo("Hot Potato", "It is ticking. Give it to somebody else.", 6, 0, 6, "Touch somebody to pass it on", "It cannot come straight back", "Do not be holding it when it goes off"),
             new ModeInfo("Party Room", "Everybody votes. Then everybody plays.", 0, 0, 0),
@@ -217,6 +222,10 @@ namespace BeyondApe.Core
             T("b1", MapId.Baths, "Tape 10: Blinking", "We took turns. One watches, two walk. It worked until someone wanted to see what we were all looking at."),
             T("b2", MapId.Baths, "Tape 11: Four Notes", "The floor sings four notes. Sing them back. The drain listens better than we do."),
             T("b3", MapId.Baths, "Tape 12: The Canopy", "If you hear birds, follow them. There is a tree at the top of all this. I left you a banana."),
+            T("h0", MapId.Harvest, "Tape 13: Counting Them", "There were eleven scarecrows when we got here. I counted again after supper. Eleven scarecrows. Twelve posts."),
+            T("h1", MapId.Harvest, "Tape 14: Moths", "It is not you that it wants, it is the lamp. Put it out and stand still. Then put it out of your mind that you heard the corn move."),
+            T("h2", MapId.Harvest, "Tape 15: The Bells", "Two bells, and both at once. My brother took the mill. I heard his. I hope he heard mine."),
+            T("h3", MapId.Harvest, "Tape 16: Straw", "I hit it and it came apart in my hands. Straw, all of it. So what was screaming?"),
         };
         private static Tape T(string id, MapId map, string title, string text) => new Tape { id = id, map = map, title = title, text = text };
 

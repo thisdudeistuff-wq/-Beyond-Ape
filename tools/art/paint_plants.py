@@ -10,10 +10,10 @@ from common import CACHE
 S = 1024
 
 def _canvas(): return Image.new('L', (S, S)), np.zeros((S, S, 3), 'f4')
-def _save(name, a, c):
+def _save(name, a, c, px=512):
     """Colour spreads out under the transparent parts, so edges never pick up a dark fringe."""
     a = np.asarray(a, 'f4') / 255; k = a > .5; i = ndi.distance_transform_edt(~k, return_distances=False, return_indices=True); c = c[tuple(i)]; d = f'{CACHE}/models/{name}/textures'; os.makedirs(d, exist_ok=True)
-    Image.fromarray((np.dstack([np.clip(c, 0, 1), a]) * 255 + .5).astype('u1')).resize((512, 512), Image.LANCZOS).save(f'{d}/{name}_diff.png')
+    Image.fromarray((np.dstack([np.clip(c, 0, 1), a]) * 255 + .5).astype('u1')).resize((px, px), Image.LANCZOS).save(f'{d}/{name}_diff.png')
 def _blade(d, col, C, x, y, a, l, w, bend, tone, n=14, mid=True):
     """One tapering, bending leaf of grass."""
     L, R = [], []
@@ -39,10 +39,10 @@ def _cards(n, w, h, lean=.25, base=0.0, off=.0, bow=.0):
         out.append((rows, uv, (0, 1, 0)))
     return out
 
-def grass():
+def grass(name='grass_tuft', share=.25, straw=(.36, .31, .17)):
     r = np.random.default_rng(5); im, C = _canvas(); d = ImageDraw.Draw(im)
-    for _ in range(120): x = r.uniform(120, 904); g = r.uniform(.75, 1.2); dry = r.random() < .25; _blade(d, None, C, x, S + 4, -math.pi / 2 + (x - 512) / 900 + r.normal(0, .12), r.uniform(360, 900), r.uniform(5, 11), r.normal(0, .8), (np.array((.36, .31, .17)) if dry else np.array((.20, .27, .10))) * g)
-    _save('grass_tuft', im, C); _model('grass_tuft', _cards(3, .62, .46, .22))
+    for _ in range(120): x = r.uniform(120, 904); g = r.uniform(.75, 1.2); dry = r.random() < share; _blade(d, None, C, x, S + 4, -math.pi / 2 + (x - 512) / 900 + r.normal(0, .12), r.uniform(360, 900), r.uniform(5, 11), r.normal(0, .8), (np.array(straw) if dry else np.array((.20, .27, .10))) * g)
+    _save(name, im, C); _model(name, _cards(3, .62, .46, .22))
 def reeds():
     r = np.random.default_rng(6); im, C = _canvas(); d = ImageDraw.Draw(im)
     for _ in range(46): x = r.uniform(200, 824); _blade(d, None, C, x, S + 4, -math.pi / 2 + (x - 512) / 2200 + r.normal(0, .05), r.uniform(620, 1010), r.uniform(5, 9), r.normal(0, .35), np.array((.33, .32, .16)) * r.uniform(.7, 1.2))
@@ -79,7 +79,19 @@ def fringe():
             nx, ny = x + math.cos(a) * 26, y + math.sin(a) * 26; d.line((x, y, nx, ny), 255, 6); C[max(0, int(ny)):int(y) + 1, max(0, int(min(x, nx)) - 6):int(max(x, nx)) + 7] = (.12, .10, .055); x, y = nx, ny; a += r.normal(0, .12)
             for sd in (-1, 1): q = a + sd * 1.0; s = r.uniform(15, 25); cx, cy = x + math.cos(q) * s, y + math.sin(q) * s; p = [(cx + math.cos(q + t) * s * m, cy + math.sin(q + t) * s * m) for t, m in ((0, 1), (.8, .55), (2.34, .55), (3.14, 1), (3.94, .55), (5.48, .55))]; d.polygon(p, 255); m = Image.new('L', (S, S)); ImageDraw.Draw(m).polygon(p, 255); C[np.asarray(m) > 0] = np.array((.10, .165, .055)) * r.uniform(.55, 1.5)
     _save('hedge_shoots', im, C); _model('hedge_shoots', _cards(2, 1.1, .42, .3, -.06))
-PLANTS = dict(grass_tuft=grass, reed_clump=reeds, twig_fan=twigs, ivy_hang=ivy, hedge_shoots=fringe)
+def _corn(name, px, plants, top, seed):
+    """Corn stalks as cut-outs. top: only the upper end of the plants, for the edge of a wall of corn."""
+    from materials import strip, husks
+    r = np.random.default_rng(seed); C = np.zeros((S, S, 3), 'f4'); cut = np.zeros((S, S), 'f4'); k = 1.0 if top else .62
+    for x in np.linspace(S * (.12 if top else .40), S * (.88 if top else .60), plants) + r.uniform(-26, 26, plants):
+        y0, y1 = S + 4, r.uniform(200, 380) if top else r.uniform(120, 210); lean = r.normal(0, .03); tone = np.array((.27, .24, .12)) * r.uniform(.75, 1.15); strip(C, None, None, x, y0, -math.pi / 2 + lean, y0 - y1, 8.5 * k, 0, tone, 0, 0, cut=cut, tip=.6)
+        for y in np.arange(y1 + 30, S - 20, 92 if top else 74): s_ = r.choice([-1, 1]); strip(C, None, None, x + (y0 - y) * lean, y, -math.pi / 2 + s_ * r.uniform(.3, .75), r.uniform(230, 400) * k * (1 if top else 1.25), r.uniform(10, 16) * k, s_ * r.uniform(.4, 1.0), husks(r) * (.5 + .6 * (1 - y / S)), 0, droop=s_ * r.uniform(.7, 2.0), cut=cut)
+        xt = x + (y0 - y1) * lean
+        for _ in range(9): strip(C, None, None, xt, y1 + 8, -math.pi / 2 + r.normal(0, .34), r.uniform(90, 190) * (1 if top else .7), 3.6 * (1 if top else .8), r.normal(0, .5), np.array((.34, .25, .13)) * r.uniform(.7, 1.15), 0, 0, cut=cut, tip=.5)
+    _save(name, cut * 255, C, px)
+def corn_top(): _corn('corn_top', 512, 6, True, 11); _model('corn_top', _cards(1, 1.55, 1.25, .10) + _cards(1, 1.5, 1.1, -.16))
+def corn_stand(): _corn('corn_stand', 1024, 3, False, 12); _model('corn_stand', _cards(3, 1.5, 2.75, .05))
+PLANTS = dict(corn_top=corn_top, corn_stand=corn_stand, grass_tuft=grass, grass_dry=lambda: grass('grass_dry', .94, (.66, .53, .28)), reed_clump=reeds, twig_fan=twigs, ivy_hang=ivy, hedge_shoots=fringe)
 def ensure():
     for n, f in PLANTS.items():
         if not os.path.exists(f'{CACHE}/models/{n}/{n}.gltf'): print('painting', n, flush=True); f()

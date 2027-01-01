@@ -16,7 +16,7 @@ namespace BeyondApe.Core
         private readonly IWorldQuery world; private readonly Action<Item> tell; private readonly List<Item> items = new List<Item>(); private readonly List<int> owners = new List<int>(); private readonly List<float> born = new List<float>(); private readonly HashSet<int> eaten = new HashSet<int>(); private readonly Dictionary<int, float> next = new Dictionary<int, float>(); private int made;
         public IReadOnlyList<Item> Items => items;
         /// <summary>Where the Crusher swallows things, if there is one here, and what to do when it has.</summary>
-        public Func<Vector3?> mouth; public Action<Item> swallowed;
+        public Func<Vector3, Vector3?> mouth; public Action<Item> swallowed;
 
         public Loot(IWorldQuery world, Action<Item> tell) { this.world = world; this.tell = tell; }
 
@@ -81,7 +81,7 @@ namespace BeyondApe.Core
         private static Vector3 Where(Item i, float now) => i.state != ItemState.Air || i.way == null || i.way.Count == 0 ? i.pos : i.way[Mathf.Clamp(Mathf.RoundToInt((now - (i.lands - i.flight)) * 60), 0, i.way.Count - 1)];
         private void Send(Item i, Vector3 at, Vector3 vel, float now)
         {
-            var way = new List<Vector3>(); Vector3 land = Toys.Path(i.kind, world, at, vel, out float t, out _, way) + Vector3.down * Toys.Of(i.kind).girth; eaten.Remove(i.id); Vector3? m = mouth?.Invoke();
+            var way = new List<Vector3>(); Vector3 land = Toys.Path(i.kind, world, at, vel, out float t, out _, way) + Vector3.down * Toys.Of(i.kind).girth; eaten.Remove(i.id); Vector3? m = mouth?.Invoke(at);
             if (m.HasValue) for (int k = 0; k < way.Count; k++) { Vector3 d = way[k] - m.Value; if (Mathf.Abs(d.y) > 0.45f || d.x * d.x + d.z * d.z > 0.55f) continue; t = k / 60f; land = way[k]; eaten.Add(i.id); break; }
             i.state = ItemState.Air; i.by = 0; i.from = at; i.vel = vel; i.pos = land; i.way = way; i.flight = t; i.lands = now + t; tell(i);
         }

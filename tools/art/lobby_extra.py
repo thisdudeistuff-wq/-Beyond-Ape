@@ -3,8 +3,8 @@ from dress import *
 from place import television, tidy, stock
 RED = (1.0, .10, .04); EMBER = (1.0, .42, .13); CANDLE = (1.0, .62, .25); TUNG = (1.0, .76, .48); COLD = (.62, .80, 1.0)
 MATS.update(brick_dark=dict(tex='brick', tint=(.40, .31, .30)), concrete_wet=dict(tex='concrete_floor', tint=(.62, .54, .52), rough=-.42), gum=dict(tex='plaster', tint=(.50, .055, .045), rough=-.50), flesh=dict(tex='bark', tint=(.80, .13, .10), rough=-.40), bone=dict(tex='plaster', tint=(1.0, .90, .70), rough=-.34),
-    terrazzo_fine=dict(tex='terrazzo', tint=(.52, .47, .43), rough=-.46), line_orange=dict(tex='plaster', tint=(.95, .34, .08), rough=-.45), line_aqua=dict(tex='plaster', tint=(.20, .74, .78), rough=-.45), line_red=dict(tex='plaster', tint=(.74, .05, .04), rough=-.45), line_yellow=dict(tex='plaster', tint=(.98, .72, .16), rough=-.45))
-UVS.update(brick_dark=2.0, concrete_wet=3.2, gum=.9, flesh=1.1, bone=1.1, terrazzo_fine=2.0, line_orange=1.2, line_aqua=1.2, line_red=1.2, line_yellow=1.2)
+    terrazzo_fine=dict(tex='terrazzo', tint=(.52, .47, .43), rough=-.46), line_orange=dict(tex='plaster', tint=(.95, .34, .08), rough=-.45), line_aqua=dict(tex='plaster', tint=(.20, .74, .78), rough=-.45), line_straw=dict(tex='plaster', tint=(.66, .78, .22), rough=-.45), line_red=dict(tex='plaster', tint=(.74, .05, .04), rough=-.45), line_yellow=dict(tex='plaster', tint=(.98, .72, .16), rough=-.45))
+UVS.update(brick_dark=2.0, concrete_wet=3.2, gum=.9, flesh=1.1, bone=1.1, terrazzo_fine=2.0, line_orange=1.2, line_straw=1.2, line_aqua=1.2, line_red=1.2, line_yellow=1.2)
 DEN = dict(name='The Den', h=4.6, wall='brick_dark', wsurf='concrete', floor='concrete_wet', fsurf='wet', ceil='flesh', trim='steel_dark', base=None, casing=False, fog=.024, fogColor=(.17, .025, .015), ambience='den', reverb='room')
 
 def curve(pts, n=6):
@@ -101,7 +101,7 @@ def finish(L, ATR, SHP, MIR, LNG, GYM, DEP, ENT):
     # ---- the floor: a dark border with brass edges, and four lines that lead from the tree to the four doors
     for x0, z0, x1, z1 in ((15.14, 10.4, 15.56, 27.34), (30.44, 10.4, 30.86, 27.34), (15.56, 26.92, 21.45, 27.34), (24.55, 26.92, 30.44, 27.34)): q(x0, z0, x1, z1, 'terrazzo_dark', .0030)
     for x in (15.12, 15.56, 30.44, 30.86): q(x - .014, 10.4, x + .014, 27.34, 'brass')
-    line(L, [(22.67, 12.5), (22.67, 11.3), (16.0, 11.3), (16.0, 4.5)], 'line_yellow'); line(L, [(22.89, 12.5), (22.89, 9.24)], 'line_orange'); line(L, [(23.0, 5.36), (23.0, 4.5)], 'line_orange'); line(L, [(23.11, 12.5), (23.11, 11.0), (30.0, 11.0), (30.0, 4.5)], 'line_aqua'); line(L, [(23.33, 12.5), (23.33, 11.3), (31.6, 11.3), (31.6, 6.0), (33.3, 6.0)], 'line_red')
+    line(L, [(22.67, 12.5), (22.67, 11.3), (15.0, 11.3), (15.0, 4.5)], 'line_yellow'); line(L, [(22.84, 12.5), (22.84, 11.0), (20.33, 11.0), (20.33, 4.5)], 'line_orange'); line(L, [(23.01, 12.5), (23.01, 11.0), (25.67, 11.0), (25.67, 4.5)], 'line_aqua'); line(L, [(23.18, 12.5), (23.18, 11.3), (31.0, 11.3), (31.0, 4.5)], 'line_straw'); line(L, [(23.35, 12.5), (23.35, 11.6), (32.75, 11.6), (32.75, 6.0), (33.3, 6.0)], 'line_red')
     # ---- a carpet from Arrivals to the tree
     L.box((21.72, 0, 27.5), (24.28, .014, 38.2), 'velour', 'carpet', skip='y-', bevel=.005); [L.box((x - .03, 0, 27.5), (x + .03, .017, 38.2), 'brass', 'metal', skip='y-', bevel=.004, density=.5) for x in (21.72, 24.28)]
     for s in (-1, 1):
@@ -121,9 +121,8 @@ def finish(L, ATR, SHP, MIR, LNG, GYM, DEP, ENT):
         x, y, z = seat(a, 2.38); yaw = math.pi / 2 - a; b = PR_box(n); L.prop(n, (x, y - b[0][1] * .62, z), 0, R=roty(yaw) @ rotx(-.30) * .62); L.props[-1]['fixed'] = True
     # ---- green along the galleries, warm light under their edges
     b = PR_box('planter_box_01')
-    for x, z, a in ((13.95, 12.4, math.pi / 2), (13.95, 19.4, math.pi / 2), (13.95, 25.6, math.pi / 2), (32.05, 12.4, math.pi / 2), (32.05, 19.4, math.pi / 2), (32.05, 26.4, math.pi / 2), (18.6, 28.05, 0), (27.4, 28.05, 0)): pr('planter_box_01', (x, 4.3 - b[0][1], z), a); L.props[-1]['fixed'] = True; pr('fern_far', (x, 4.3 + (b[1] - b[0])[1] * .82, z), a + 1, 1.15)
+    for x, z, a in ((13.95, 12.4, math.pi / 2), (13.95, 22.4, math.pi / 2), (13.95, 25.6, math.pi / 2), (32.05, 12.4, math.pi / 2), (32.05, 16.4, math.pi / 2), (32.05, 26.4, math.pi / 2)): pr('planter_box_01', (x, 4.3 - b[0][1], z), a); L.props[-1]['fixed'] = True; pr('fern_far', (x, 4.3 + (b[1] - b[0])[1] * .82, z), a + 1, 1.15)
     for x in (14.34, 31.66): L.emit((x - .03, 3.975, 10.4), (.06, 0, 0), (0, 0, 17.0), 'plain', ATR, 1.7, TUNG); L.light((x, 3.95, 18.9), (.08, 16.5), 95, TUNG, ATR)
-    L.emit((14.6, 3.975, 27.64), (16.8, 0, 0), (0, 0, .06), 'plain', ATR, 1.7, TUNG); L.light((23, 3.95, 27.67), (16.4, .08), 80, TUNG, ATR)
     for x, z in ((14.6, 17.2), (14.6, 22.8), (31.4, 17.5), (31.4, 22.3)):
         s = 1 if x < 20 else -1; L.lathe((x + s * .62, 0, z), [(.09, 0), (.10, .02), (.10, .10), (.075, .11)], 'steel_dark', seg=12, surf='metal'); L.disc((x + s * .62, .105, z), (0, 1, 0), .078, 'brass', 12); L.light((x + s * .62, .16, z), (.07,), 30, TUNG, ATR, 'spot', dir=(-s * .22, 1, 0), angle=.7); L.emit((x + s * .62 - .05, .112, z + .05), (.10, 0, 0), (0, 0, -.10), 'plain', ATR, 4, TUNG)
     # ---- Departures: steel overhead

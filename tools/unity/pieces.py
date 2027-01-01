@@ -60,7 +60,7 @@ def sprites():
         w = Image.open(f'{WEB}/ui/{f}.webp'); s = w.width // len(names)
         for i, n in enumerate(names): put(w.crop((i * s, 0, i * s + s, w.height)), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
     here = os.path.dirname(os.path.abspath(__file__))
-    for f, n in (('lobby', 'MapLobby'), ('sanctuary', 'MapSanctuary'), ('hunt1', 'HuntOne'), ('hunt2', 'HuntTwo'), ('hunt3', 'HuntInfection'), ('hunt4', 'HuntShapeshifter'), ('beast1', 'BeastHowler'), ('beast2', 'BeastSkulk')): put(Image.open(f'{here}/{f}.jpg'), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
+    for f, n in (('lobby', 'MapLobby'), ('sanctuary', 'MapSanctuary'), ('harvest', 'MapHollowHarvest'), ('hunt1', 'HuntOne'), ('hunt2', 'HuntTwo'), ('hunt3', 'HuntInfection'), ('hunt4', 'HuntShapeshifter'), ('beast1', 'BeastHowler'), ('beast2', 'BeastSkulk')): put(Image.open(f'{here}/{f}.jpg'), f'{UI}/Pictures/{n}', wrap=1, aniso=2, android=49, sprite=True)
 SHEET, CUT = UI + '/Interface.png', set()
 def icon(n):
     n = X.pascal(n); assert n in CUT, n; return cut(SHEET, n)
@@ -114,7 +114,7 @@ def shapes():
         for i in range(n): a, b = np.pi * j / m, 2 * np.pi * i / n; P.append([.6 * np.sin(a) * np.cos(b), .6 * np.cos(a), .6 * np.sin(a) * np.sin(b)])
     for j in range(m):
         for i in range(n): a, b = j * n + i, j * n + (i + 1) % n; I += [a, a + n, b, b, a + n, b + n]
-    r['ball'] = flat(F, 'Veil Ball', P, -np.array(P) / .6, np.zeros((len(P), 2)), I); r['caps'] = from_web(F, 'Keycaps', d['caps'], readable=1); r['leaf'] = {k: from_web(F, f'Lift Door {LEVELS[k]}', v) for k, v in d['leaf'].items()}; w = {**d['leaf']['baths']}; w['p'] = [q * (1.93 / 1.97 if i % 3 == 0 else 1) for i, q in enumerate(w['p'])]; r['leaf']['sanctuary'] = from_web(F, 'Lift Door Sanctuary', w); r['sky'] = dome(F)
+    r['ball'] = flat(F, 'Veil Ball', P, -np.array(P) / .6, np.zeros((len(P), 2)), I); r['caps'] = from_web(F, 'Keycaps', d['caps'], readable=1); r['leaf'] = {k: from_web(F, f'Lift Door {LEVELS[k]}', v) for k, v in d['leaf'].items()}; w = {**d['leaf']['baths']}; w['p'] = [q * (1.93 / 1.97 if i % 3 == 0 else 1) for i, q in enumerate(w['p'])]; r['leaf']['sanctuary'] = r['leaf']['harvest'] = from_web(F, 'Lift Door Sanctuary', w); r['sky'] = dome(F)
     r['water'] = {}
     for k in LEVELS:
         L = Lvl(k)
@@ -125,16 +125,17 @@ def shapes():
 
 SIDES = [((0, 0, -1), (1, 0, 0), (0, 1, 0)), ((1, 0, 0), (0, 0, 1), (0, 1, 0)), ((0, 0, 1), (-1, 0, 0), (0, 1, 0)), ((-1, 0, 0), (0, 0, -1), (0, 1, 0)), ((0, 1, 0), (1, 0, 0), (0, 0, 1)), ((0, -1, 0), (1, 0, 0), (0, 0, -1))]
 def loading():
-    """The three places you can stand in while the game loads. Returns {map: (shell mesh, shell material, figure material, header)}."""
+    """The places you can stand in while the game loads. Returns {map: (shell mesh, shell material, figure material, header)}."""
     F = MeshFile(f'{G}/LoadingRooms.asset'); r = {}
     for k, U in LEVELS.items():
-        if not os.path.exists(f'{WEB}/load/{k}.bin'): continue
-        b = open(f'{WEB}/load/{k}.bin', 'rb').read(); n = struct.unpack('<I', b[:4])[0]; h = json.loads(b[4:4 + n]); o = 4 + n; nv = sum(s[0] for s in h['sides']); ni = sum(s[1] for s in h['sides']); src = np.frombuffer(b, '<u2', nv * 3, o).reshape(-1, 3).astype('f8'); tri = np.frombuffer(b, '<u2', ni, o + nv * 6).astype('i8'); P, R, C, I = [], [], [], []; v = t = 0
+        at = next((d for d in (f'{WEB}/load', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loading')) if os.path.exists(f'{d}/{k}.bin')), None)      # the farm only exists in this game, so its place is kept with the generator
+        if not at: continue
+        b = open(f'{at}/{k}.bin', 'rb').read(); n = struct.unpack('<I', b[:4])[0]; h = json.loads(b[4:4 + n]); o = 4 + n; nv = sum(s[0] for s in h['sides']); ni = sum(s[1] for s in h['sides']); src = np.frombuffer(b, '<u2', nv * 3, o).reshape(-1, 3).astype('f8'); tri = np.frombuffer(b, '<u2', ni, o + nv * 6).astype('i8'); P, R, C, I = [], [], [], []; v = t = 0
         for s, (f, rt, up) in enumerate(SIDES):
             f, rt, up = map(np.array, (f, rt, up)); c, l = h['sides'][s]; q = src[v:v + c]; a, e = q[:, 0] / h['n'] * 2 - 1, q[:, 1] / h['n'] * 2 - 1; D = f + a[:, None] * rt + e[:, None] * up; D = D / np.linalg.norm(D, axis=1)[:, None] * (h['near'] / np.maximum(1e-4, q[:, 2] / 65535))[:, None]; w = D @ f
             P.append(D * [1, 1, -1]); R.append(np.c_[.5 * a * w / h['k'], .5 * e * w / h['k'], w]); C.append(np.tile([s % 3 + .5, 1.5 - s // 3], (c, 1))); I.append(tri[t:t + l] + v); v += c; t += l
         P, R, C = map(np.concatenate, (P, R, C)); I = np.concatenate(I).reshape(-1, 3)[:, ::-1]; mesh = F.add(U, {POS: (F32, P, 0), UV0: (F32, R, 0), UV1: (F32, C, 0)}, I)
-        room = put(Image.open(f'{WEB}/load/{k}.webp'), f'{T}/Loading/{U}', quality=93, mips=0, wrap=1, aniso=1, android=50); who = put(Image.open(f'{WEB}/load/{k}_who.webp'), f'{T}/Loading/{U}Figure', wrap=1, aniso=1, android=48, png=True)
+        room = put(Image.open(f'{at}/{k}.webp'), f'{T}/Loading/{U}', quality=93, mips=0, wrap=1, aniso=1, android=50); who = put(Image.open(f'{at}/{k}_who.webp'), f'{T}/Loading/{U}Figure', wrap=1, aniso=1, android=48, png=True)
         r[k] = (mesh, material(f'{M}/Loading/{U}.mat', shader('LoadingRoom'), dict(_BaseMap=tex(room)), dict(_Power=1, _Fade=1)), material(f'{M}/Loading/{U}Figure.mat', shader('LoadingFigure'), dict(_BaseMap=tex(who)), dict(_Power=1, _Fade=1)), h)
     F.save(); return r
 
@@ -228,6 +229,7 @@ def materials():
     r['splat'] = material(E + 'Splat.mat', shader('Splat'), dict(_BaseMap=tex(put(stains(), f'{T}/Effects/Stains', wrap=1, aniso=4, android=50, png=True))), dict(_Shine=1), dict(_Color=(.46, .021, .017, 1), _Dry=(.27, .060, .040, 1))); r['sense'] = material(E + 'Sense.mat', shader('Sense'), colors=dict(_Color=(1.4, .05, .02, 1)))
     s = tex(put(Image.open(PICS + '/scrawls.png'), f'{T}/Characters/Scrawls', wrap=1, aniso=6, android=48)); r['scrawl'] = material(f'{M}/Props/Scrawl.mat', shader('Character'), dict(_BaseMap=s), dict(_MetallicOffset=-1, _AlphaBlend=1, _SrcBlend=5, _DstBlend=10, _ZWrite=0), dict(_BaseColor=(1, 1, 1, 1), _EmissionColor=(0, 0, 0, 1)), keywords=['_ALPHABLEND'], queue=2960)
     r['sky'] = material(E + 'NightSky.mat', shader('Sky'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Strength=1, _Trees=.10), dict(_Moon=(.42, .62, .66, .030), _MoonColor=(.95, .98, 1, 1), _High=(.05, .08, .14, 1), _Low=(.12, .16, .22, 1)))
+    r['fogsky'] = material(E + 'FogSky.mat', shader('Sky'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Strength=1, _Trees=.10, _Veil=1), dict(_Moon=(-.423, .698, .550, .034), _MoonColor=(.95, .98, 1, 1), _High=(.05, .08, .14, 1), _Low=(.12, .16, .22, 1)))
     r['door'] = material(f'{M}/Props/LiftDoor.mat', shader('Character'), tex3(T + '/Surfaces/PaintMetal'), dict(_RoughnessOffset=-.1, _MetallicOffset=.35), dict(_BaseColor=screen((.78, .8, .79)), _EmissionColor=(0, 0, 0, 1)))
     # what it looks like where it is thin and where it is deep, how high it waves, how much a metre hides, how much light dances on the floor, foam
     look = dict(puddle=('1d1a0c', '070603', .22, 5, 0, 0), dark=('0a2a30', '010a0c', .7, 1.5, .35, .25), lake=('123034', '020b0e', .85, 1.1, .45, .35), pond=('1c3a28', '040d08', .3, 1.5, .3, .35)); look = {('sandbox', 'pool'): ('35a8ac', '0a5562', .8, .20, .9, .2), ('sandbox', 'pond'): ('2c7a62', '08301f', .55, .75, .9, .8), **{(k, n): v for n, v in look.items() for k in LEVELS if (k, n) != ('sandbox', 'pond')}}; r['water'] = {}

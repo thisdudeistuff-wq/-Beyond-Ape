@@ -303,7 +303,7 @@ namespace BeyondApe
         private void Close()
         {
             Tally(); Verdict m = Ballot.Decide(mapVotes, luck), l = Ballot.Decide(levelVotes, luck); if (m.choice < 0 && l.choice < 0) { Stop(); Announce("Nobody voted, so everyone stays here.", Tone.Dim); return; }
-            int pick = m.choice < 0 ? luck.Range(Choices) : m.choice; bool hall = info.Value.Hall, lair = info.Value.Lair; GameMode mode = hall ? Catalog.PartyGames[pick] : lair ? Catalog.HuntModes[l.choice < 0 ? luck.Range(Kinds) : l.choice] : info.Value.mode; MapId map = hall ? Catalog.ArenaOf(mode) : lair ? Catalog.Hunts[pick] : (MapId)pick; byte level = l.choice < 0 ? info.Value.difficulty : (byte)l.choice;
+            int pick = m.choice < 0 ? luck.Range(Choices) : m.choice; bool hall = info.Value.Hall, lair = info.Value.Lair; GameMode mode = hall ? Catalog.PartyGames[pick] : lair ? Catalog.HuntModes[l.choice < 0 ? luck.Range(Kinds) : l.choice] : info.Value.mode; MapId map = hall ? Catalog.ArenaOf(mode) : lair ? Catalog.Hunts[pick] : Catalog.Trips[pick]; byte level = l.choice < 0 ? info.Value.difficulty : (byte)l.choice;
             if (lair) { int s = Ballot.Decide(scareVotes, luck).choice; level = s < 0 ? (byte)1 : (byte)s; Draw(mode); }
             countAt = Time.time; Room(v => { v.mode = mode; v.map = map; v.difficulty = level; v.phase = Phase.Countdown; v.count = (sbyte)(lair ? DrawFor : 5); return v; }); DecidedRpc(mode, map, level, (byte)m.votes, (byte)m.cast, m.tie);
         }

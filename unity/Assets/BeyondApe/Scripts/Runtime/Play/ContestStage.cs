@@ -16,7 +16,8 @@ namespace BeyondApe
         [Tooltip("The thing that is ticking, and its burning end.")] public Transform bomb, spark; public Light fuse;
         [Tooltip("The painted ring, lit up while everybody has to be in it.")] public Renderer ring;
         [Tooltip("The four glasses of Simon's wheel, lit from behind one at a time.")] public Renderer[] panes = new Renderer[0];
-        [Tooltip("Every red glass of the street, every amber one and every green one, and the light that falls on the road.")] public Renderer[] lamps = new Renderer[0]; public Light signal; public Color[] colours = new Color[0];
+        [Tooltip("Every red glass of the field, every amber one and every green one, and the light that falls on the sand.")] public Renderer[] lamps = new Renderer[0]; public Light signal; public Color[] colours = new Color[0];
+        [Tooltip("The giant toy behind the far line: the head that turns, the key in her back, and her eyes.")] public Transform motherHead, motherKey; public Renderer motherEyes; public Light stare;
         private MaterialPropertyBlock block; private static readonly int Tint = Shader.PropertyToID("_EmissionColor"); private Color ringLit; private float heatFull, fuseFull, bombAt, tick, seenLava; private int serial = -1, holder, pane = -1; private float signalFull; private Loop tune, boil, hiss; private GameDirector d; private Vector3 bombPos;
         private static PlayerRig P => PlayerRig.Instance; private static RoomState R => RoomState.Instance;
 
@@ -40,11 +41,11 @@ namespace BeyondApe
         {
             ContestNet n = News; int me = R.MySeat; float left = n.Left; clock = ""; urgent = false; string Seconds() => Mathf.Max(0, Mathf.CeilToInt(left)).ToString();
             if (n.act == Act.Crown) return n.seat == 0 ? "That was it" : n.seat == me ? "You win!" : R.NameOf(n.seat) + " wins!"; if (n.act == Act.Ready || n.act == Act.None) { clock = n.act == Act.Ready ? Seconds() : ""; return "Get ready"; }
-            if (n.Home(me)) return "You are home. Watch the others"; if (n.Chances(me) == 0) return "You are out. Watch the others"; bool done = n.Done(me);
+            if (n.Home(me)) return "You made it. Watch the others"; if (n.Chances(me) == 0) return "You are out. Watch the others"; bool done = n.Done(me);
             switch (n.act)
             {
                 case Act.Order: clock = Seconds(); urgent = left < 1.5f && n.said && !done; return done && n.said && n.order != Order.Freeze ? "Good. Wait for the next one" : n.said ? "Simon says: " + Phrase(n.order) : Big(Phrase(n.order)) + "!";
-                case Act.Judge: return "Wait for it"; case Act.Green: return done ? "Go! Get back to the start" : "Go! Touch the far line"; case Act.Turning: urgent = true; return "Stop!"; case Act.Red: urgent = true; return "Do not move";
+                case Act.Judge: return "Wait for it"; case Act.Green: return "Go! Get to the far line"; case Act.Turning: urgent = true; return "Stop!"; case Act.Red: urgent = true; return "Do not move";
                 case Act.Calm: clock = Seconds(); urgent = !done && left < 4; return done ? "You touched the ring. Catch your breath" : "Get back to the ring"; case Act.Warn: clock = Seconds(); urgent = left < 3; return $"Climb! It comes up to {n.level:0.0} m"; case Act.Lava: clock = Seconds(); return "Stay above it";
                 case Act.Potato: urgent = n.seat == me; clock = urgent ? "!" : ""; return urgent ? "You have it! Touch somebody" : R.NameOf(n.seat) + " has it. Stay away"; case Act.Rest: clock = Seconds(); return "Catch your breath";
             }
@@ -53,7 +54,7 @@ namespace BeyondApe
         /// <summary>One word about somebody, for the scoreboard.</summary>
         public static string State(int seat)
         {
-            ContestNet n = News; if (!Running) return "Here"; if (n.Home(seat)) return "Home"; if (n.Chances(seat) == 0) return "Out"; if (n.act == Act.Potato && n.seat == seat) return "Has it"; if (R.Info.mode == GameMode.RedLight) return n.Done(seat) ? "On the way back" : "On the way"; if (n.act is Act.Order or Act.Calm && n.Done(seat) && (n.said || n.act == Act.Calm)) return "Did it"; return "Still in";
+            ContestNet n = News; if (!Running) return "Here"; if (n.Home(seat)) return "Made it"; if (n.Chances(seat) == 0) return "Out"; if (n.act == Act.Potato && n.seat == seat) return "Has it"; if (R.Info.mode == GameMode.RedLight) return "On the way"; if (n.act is Act.Order or Act.Calm && n.Done(seat) && (n.said || n.act == Act.Calm)) return "Did it"; return "Still in";
         }
         private static bool Me(int seat) => seat > 0 && R && seat == R.MySeat;
         private static bool Playing => News.Chances(R.MySeat) > 0;
@@ -62,8 +63,8 @@ namespace BeyondApe
         // ---- the clock ---------------------------------------------------------------------------------------------------------
         private void LateUpdate()
         {
-            GameDirector g = Here; Hook(g); if (!g || !P) { if (heat && lavaSheet.enabled) lavaSheet.enabled = heat.enabled = false; if (bomb && bomb.gameObject.activeSelf) { bomb.gameObject.SetActive(false); fuse.enabled = false; } if (ring) ring.enabled = false; Wheel(default); Glow(0); Quiet(); return; }
-            ContestNet n = g.Contest; if (n.serial != serial && App.Instance.There) { bool first = serial < 0; serial = n.serial; Enter(g, n, first); } if (heat) Lava(g, n); if (bomb) Potato(n); Wheel(n); if (lamps.Length > 2) Glow(n.act == Act.Green || n.act == Act.Crown ? 2 : n.act == Act.Turning ? 1 : 0); bool lit = n.act == Act.Calm || n.act == Act.Order && n.order is Order.Ring or Order.OutOfRing; if (ring) { ring.enabled = lit; if (lit) { block.SetColor(Tint, ringLit * (0.7f + 0.5f * Mathf.Sin(Time.time * 6))); ring.SetPropertyBlock(block); } }
+            GameDirector g = Here; Hook(g); if (!g || !P) { if (heat && lavaSheet.enabled) lavaSheet.enabled = heat.enabled = false; if (bomb && bomb.gameObject.activeSelf) { bomb.gameObject.SetActive(false); fuse.enabled = false; } if (ring) ring.enabled = false; Wheel(default); Glow(0); Quiet(); if (motherHead) Mother(default); return; }
+            ContestNet n = g.Contest; if (n.serial != serial && App.Instance.There) { bool first = serial < 0; serial = n.serial; Enter(g, n, first); } if (heat) Lava(g, n); if (bomb) Potato(n); Wheel(n); if (lamps.Length > 2) Glow(n.act == Act.Green || n.act == Act.Crown ? 2 : n.act == Act.Turning ? 1 : 0); if (motherHead) Mother(n); bool lit = n.act == Act.Calm || n.act == Act.Order && n.order is Order.Ring or Order.OutOfRing; if (ring) { ring.enabled = lit; if (lit) { block.SetColor(Tint, ringLit * (0.7f + 0.5f * Mathf.Sin(Time.time * 6))); ring.SetPropertyBlock(block); } }
             if (tune != null) tune.pos = Voice(g.Mode); Level l = Level.Current; if (l) { l.Mood(g.Mode == GameMode.Lava && n.act == Act.Lava ? 0.55f : g.Mode == GameMode.SimonSays ? 0.8f : 1); l.Alarm(n.act == Act.Red || n.act == Act.Warn); }
         }
         /// <summary>Something new begins.</summary>
@@ -93,6 +94,17 @@ namespace BeyondApe
         private void Glow(int k)
         {
             if (shown == k || lamps.Length < 3) return; shown = k; for (int i = 0; i < 3; i++) lamps[i].enabled = i == k; if (signal) { signal.color = colours[k]; signal.intensity = signalFull * (k == 1 ? 0.6f : 1); }
+        }
+        private float faces = 180, gaze; private bool saw;
+        /// <summary>
+        /// The giant toy. While it is green she looks at her tree. Then her head comes around, and from there on she looks at you: everybody sees her look at them.
+        /// </summary>
+        private void Mother(ContestNet n)
+        {
+            float dt = Time.deltaTime; bool away = n.act == Act.Green, turning = n.act == Act.Turning, red = n.act == Act.Red; Vector3 at = motherHead.position; float to = away ? 180 : 0; if (red && P) { Vector3 v = motherHead.parent.InverseTransformPoint(P.Head) - motherHead.localPosition; to = Mathf.Clamp(Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg, -75, 75); }
+            if (turning && !saw) { saw = true; Sound.Play("mill_creak", at, 1, 1.55f, 14, 120); } else if (away && saw) { saw = false; Sound.Play("mill_creak", at, 0.7f, 1.2f, 12, 110); }
+            float pace = turning ? 260 : away ? 190 : red ? 70 : 120; faces = Mathf.MoveTowards(faces, to, pace * dt); /* wood on wood: it goes in little jerks */ float step = turning || away ? 7.5f : 1.2f; motherHead.localRotation = Quaternion.Euler(0, Mathf.Round(faces / step) * step, red ? 2.5f * Mathf.Sin(Time.time * 0.9f) : 0);
+            if (away || n.act == Act.Crown) motherKey.localRotation *= Quaternion.Euler(0, 0, 95 * dt); gaze = Mathf.MoveTowards(gaze, red ? 1 : turning ? 0.35f : 0, dt * 5); block.SetColor(Tint, Color.Lerp(new Color(0.10f, 0.06f, 0.02f), new Color(6.5f, 0.55f, 0.20f), gaze)); motherEyes.SetPropertyBlock(block); stare.enabled = gaze > 0.02f; stare.intensity = 60 * gaze;
         }
         private static int Won(ContestNet n) { int k = 0; for (int s = 1; s < 15; s++) if (n.Chances(s) > 0) k++; return k; }
 
@@ -135,7 +147,7 @@ namespace BeyondApe
                 case Fx.Wrong:
                     if (zone == (int)Slip.Burnt) Sound.Play("lava_burn", pos, 1, 1, 2, 34); else Sound.Play("strike", pos, me ? 1 : 0.6f, 1, 2, 30); if (Effects.Instance) Effects.Instance.Sparks(pos + Vector3.down * 0.2f, me ? 4 : 9);
                     if (me) { P.hurt = 0.8f; P.Buzz(1, 0.25f); App.Title(Why[Mathf.Clamp(zone, 0, Why.Length - 1)], n > 1 ? $"{n} chances left" : n == 1 ? "One chance left" : "That was your last chance", 2.4f); } else if (n == 0) App.Say($"{R.NameOf(about)} is out", Tone.Bad); break;
-                case Fx.Right: if (zone > 0 && !me) { if (zone == 1) App.Say($"{R.NameOf(about)} is home", Tone.Good); break; } if (!me) break; Sound.Ui("right", 0.8f); P.Buzz(0.4f, 0.06f); if (zone == 2) App.Title("Now get back", "The way home is the hard part: you cannot see her", 3); else if (zone == 1) App.Title(n == 1 ? "Home first!" : "You are home", n == 1 ? "" : $"Place {n}", 3); break;
+                case Fx.Right: if (zone > 0 && !me) { if (zone == 1) App.Say($"{R.NameOf(about)} is over the line", Tone.Good); break; } if (!me) break; Sound.Ui("right", 0.8f); P.Buzz(0.4f, 0.06f); if (zone == 1) App.Title(n == 1 ? "First over the line!" : "You made it", n == 1 ? "" : $"Place {n}", 3); break;
                 case Fx.Passed: Sound.Play("potato_pass", pos, 1, 1, 2.5f, 34); if (me) { App.Title("You have it!", "Touch somebody", 1.8f); P.Buzz(1, 0.2f); } else if (Me(n)) App.Title("It is gone", "Run", 1.2f); break;
                 case Fx.Crown: Sound.Ui(n > 0 ? "m_win" : "m_lose", 0.8f); if (n > 0) { Sound.Play("cheer0", pos + Vector3.up * 2, 0.9f, 1, 10, 80); if (Effects.Instance) for (int i = 0; i < 8; i++) Effects.Instance.Sparks(pos + new Vector3(Mathf.Sin(i * 0.785f) * 3, 2.5f, Mathf.Cos(i * 0.785f) * 3), 6); } break;
                 case Fx.Stray: if (me) { App.Say("Stay in the room, or you will be brought back.", Tone.Bad); Sound.Ui("ui_bad", 0.6f); } break;

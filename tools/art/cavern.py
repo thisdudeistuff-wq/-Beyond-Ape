@@ -7,43 +7,52 @@ from scipy.sparse.csgraph import connected_components
 from dress import *
 from outdoor import fbm
 from lobby_extra import curve, candles, chain, line, PR_box, TUNG, EMBER, CANDLE, COLD
-MKT, MIN, SLV, HRT = 11, 12, 13, 14
+MKT, MIN, SLV, HRT, GRT = 11, 12, 13, 14, 15
 NEON = dict(green=(.25, 1.0, .55), pink=(1.0, .25, .62), blue=(.30, .62, 1.0), gold=(1.0, .72, .22)); VIOLET = (.46, .26, 1.0); HEART = (1.0, .34, .08)
-MATS.update(setts=dict(tex='cobble', tint=(.62, .58, .56), rough=-.30), awning_red=dict(tex='velour', tint=(1.1, .9, .9)), awning_pale=dict(tex='plaster', tint=(.92, .84, .70)), awning_blue=dict(tex='plaster', tint=(.10, .23, .42)), ebony=dict(tex='woodslat', tint=(.20, .15, .13), rough=-.35), ivory=dict(tex='plaster', tint=(.95, .88, .72), rough=-.45)); UVS.update(setts=2.2, awning_red=1.0, awning_pale=1.2, awning_blue=1.2, ebony=1.0, ivory=1.2)
-ZONES = {MKT: dict(name='The Night Market', h=8.0, wall='brick_dark', wsurf='concrete', dado=(3.95, 'oldstone', 'brass'), floor='setts', fsurf='concrete', ceil='concrete_dark', trim='brass', base=(.16, 'concrete_dark'), casing=False, fog=.009, fogColor=(.13, .085, .06), ambience='lobby', reverb='hall'),
+MATS.update(setts=dict(tex='cobble', tint=(.62, .58, .56), rough=-.30), awning_red=dict(tex='velour', tint=(1.1, .9, .9)), awning_pale=dict(tex='plaster', tint=(.92, .84, .70)), awning_blue=dict(tex='plaster', tint=(.10, .23, .42)), ebony=dict(tex='woodslat', tint=(.20, .15, .13), rough=-.35), ivory=dict(tex='plaster', tint=(.95, .88, .72), rough=-.45)); MATS.update(mushcap=dict(tex='plaster', tint=(.16, .30, .36), rough=-.42), mushstem=dict(tex='plaster', tint=(.62, .58, .48))); UVS.update(mushcap=1.0, mushstem=.8, setts=2.2, awning_red=1.0, awning_pale=1.2, awning_blue=1.2, ebony=1.0, ivory=1.2)
+ZONES = {MKT: dict(name='The Night Market', h=8.0, wall='brick_warm', wsurf='concrete', dado=(3.95, 'oldstone', 'brass'), floor='setts', fsurf='concrete', ceil='concrete_dark', trim='brass', base=(.16, 'concrete_dark'), casing=False, fog=.009, fogColor=(.13, .085, .06), ambience='lobby', reverb='hall'),
     MIN: dict(name='The Upper Gallery', h=4.2, wall='oldstone', wsurf='concrete', floor=None, ceil=None, base=None, casing=False, fog=.020, fogColor=(.075, .055, .040), ambience='mine', reverb='tunnel'),
     SLV: dict(name='The Silver Drift', h=4.2, wall='oldstone', wsurf='concrete', floor=None, ceil=None, base=None, casing=False, fog=.026, fogColor=(.045, .055, .070), ambience='mine', reverb='tunnel'),
-    HRT: dict(name='The Heart', h=4.2, wall='oldstone', wsurf='concrete', floor=None, ceil=None, base=None, casing=False, fog=.022, fogColor=(.085, .035, .060), ambience='mine', reverb='shaft')}
+    HRT: dict(name='The Heart', h=4.2, wall='oldstone', wsurf='concrete', floor=None, ceil=None, base=None, casing=False, fog=.022, fogColor=(.085, .035, .060), ambience='mine', reverb='shaft'),
+    GRT: dict(name='The Great Cavern', h=4.2, wall='oldstone', wsurf='concrete', floor=None, ceil=None, base=None, casing=False, fog=.013, fogColor=(.030, .070, .085), ambience='mine', reverb='shaft')}
 
 def plan(P, Z):
     """Rooms and cave squares. Call before the walls are built; `hollow` afterwards."""
-    Z.update(ZONES); P.room(4, 19, 19, 29, MKT); P.z[29:43, 2:8] = SLV; P.z[29:43, 8:15] = MIN; P.z[29:43, 15:23] = HRT; edges = P.edges
+    Z.update(ZONES); P.room(4, 19, 19, 29, MKT); P.z[29:43, 2:8] = SLV; P.z[29:43, 8:15] = MIN; P.z[29:43, 15:23] = HRT; P.z[29:31, 14:23] = GRT; P.z[20:33, 23:37] = GRT; P.z[34:43, 23:37] = HRT; edges = P.edges
     for x in (10, 11, 12): P.wall(x, 19, x + 1, 19, None); P.wall(x, 29, x + 1, 29, None)
-    P.edges = lambda: [e for e in edges() if not (e[0] == 'V' and e[2] >= 29) and not (e[0] == 'H' and (e[2] > 29 or e[2] == 29 and not 4 <= e[1] < 19))]
+    P.edges = lambda: [e for e in edges() if not (e[1] >= 23 and e[2] >= 20) and not (e[0] == 'V' and e[2] >= 29) and not (e[0] == 'H' and (e[2] > 29 or e[2] == 29 and not 4 <= e[1] < 19))]
 def hollow(Z):
-    for z, h in ((MIN, 6.8), (SLV, 5.6), (HRT, 8.6)): Z[z]['h'] = h; Z[z]['ground'] = floor
+    for z, h in ((MIN, 6.8), (SLV, 5.6), (HRT, 8.6), (GRT, 12.4)): Z[z]['h'] = h; Z[z]['ground'] = floor
 
 # ================================================================================================ the rock
 smin = lambda a, b, k: (lambda h: b * (1 - h) + a * h - k * h * (1 - h))(np.clip(.5 + .5 * (b - a) / k, 0, 1)); smax = lambda a, b, k: -smin(-a, -b, k)
 S01 = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, 'f8') - a) / (b - a), 0, 1))
 POOL = (38.6, 78.2, 3.9, -1.78)          # where the water is: x, z, radius, height
+LAKE = (62.2, 49.2, 5.0, -1.84); PAD = (56.6, 61.2, 2.7)      # the lake of the Great Cavern, and level ground for the second machine
+SHELF = ((53.6, 46.9, 1.9, 3.5), (69.3, 50.2, 2.1, 4.1), (66.3, 60.4, 2.3, 1.8), (55.9, 50.4, 1.0, 1.5), (51.0, 52.6, 1.3, 1.1), (69.7, 55.2, 1.2, 2.2), (60.6, 56.4, 1.1, .8), (55.0, 73.6, 1.5, 1.2), (64.2, 78.4, 1.8, 2.0), (59.0, 81.6, 1.3, .9))      # rock to stand on: x, z, radius, how high
 def floor(x, z):
     """How high the ground of the mine is."""
     x, z = np.asarray(x, 'f8'), np.asarray(z, 'f8'); calm = 1 - S01(61.5, 64.5, z); way = np.minimum(np.abs(x - 16), np.abs(x - 30)); calm = np.maximum(calm, 1 - S01(1.2, 2.8, way)); h = fbm(x, z, 5, 7.5) * .16 * (1 - calm); rail = 1 - S01(.7, 1.6, np.abs(x - 23)); h = h * (1 - rail * (z < 72))
-    h = h + .75 * S01(13.4, 8.5, x); h = h - 1.62 * S01(32.0, 35.6, x); d = np.hypot(x - POOL[0], z - POOL[1]); h = h - 1.15 * S01(4.3, 2.5, d) + .10 * np.exp(-((d - 4.6) / .8) ** 2) * (x > 31); r = float(h) if h.ndim == 0 else h; return r
+    h = h + .75 * S01(13.4, 8.5, x); h = h - 1.62 * S01(32.0, 35.6, x); far = S01(45.5, 49, x); h = h + far * (fbm(x, z, 6, 9.0) * .46 * S01(0, 2.2, np.hypot(x - PAD[0], z - PAD[1]) - PAD[2]) * S01(1.2, 3.0, np.abs(z - 60.55) + 9 * S01(49, 52, x)))
+    for sx, sz, sr, sh in SHELF: h = np.maximum(h, h * 0 - 1.62 + (sh + .10 * np.sin(x * 2.1 + z)) * (1 - S01(sr, sr + .75, np.hypot(x - sx, z - sz) + .22 * np.sin(np.arctan2(z - sz, x - sx) * 3 + sx))) - 9 * (np.hypot(x - sx, z - sz) > sr + .8))
+    h = h - 1.30 * S01(LAKE[2] + .5, LAKE[2] - 1.6, np.hypot(x - LAKE[0], z - LAKE[1])) * (h < -1.0); d = np.hypot(x - POOL[0], z - POOL[1]); h = h - 1.15 * S01(4.3, 2.5, d) + .10 * np.exp(-((d - 4.6) / .8) ** 2) * (x > 31); r = float(h) if h.ndim == 0 else h; return r
 def ell(X, c, r): q = np.sqrt(sum(((X[i] - c[i]) / r[i]) ** 2 for i in range(3))); return (q - 1) * min(r)
 def cap(X, a, b, r): a, b = A(*a), A(*b); d = b - a; t = np.clip(sum((X[i] - a[i]) * d[i] for i in range(3)) / (d @ d), 0, 1); return np.sqrt(sum((X[i] - a[i] - d[i] * t) ** 2 for i in range(3))) - r
 class Rock:
     """The air in the mine as a field of distances: below nought is air, above it is stone."""
-    st = .5; lo = A(2.5, -4.0, 58.1); n = (85, 29, 58)
+    st = .5; lo = A(2.5, -4.0, 40.1); n = (145, 35, 94); cut = 58.1; tile = 6.5
     def __init__(s):
         g = [s.lo[i] + np.arange(s.n[i]) * s.st for i in range(3)]; X = s.X = np.meshgrid(*g, indexing='ij')
-        d = cap(X, (23, 1.55, 55), (23, 1.7, 65.5), 2.45); parts = [ell(X, (23, 1.6, 71.6), (6.9, 5.2, 7.6)), ell(X, (19.6, 1.2, 76.4), (3.7, 4.0, 4.6)), ell(X, (26.8, 1.4, 67.4), (3.4, 3.4, 4.0)), cap(X, (18.5, 1.25, 71), (13.0, 1.35, 71), 1.75), ell(X, (9.6, 1.9, 71.0), (5.0, 3.9, 6.2)), ell(X, (8.2, 2.0, 78.2), (3.7, 3.2, 4.0)), ell(X, (11.0, 1.8, 65.2), (2.7, 2.7, 3.0)), cap(X, (27.5, 1.25, 71.5), (33.6, .9, 71.5), 1.8), ell(X, (37.2, .9, 74.6), (7.0, 7.4, 8.0)), ell(X, (36.0, -.2, 66.6), (3.9, 3.4, 3.9)), ell(X, (41.0, -.2, 81.0), (3.2, 3.4, 3.4))]
+        d = cap(X, (23, 1.55, 55), (23, 1.7, 65.5), 2.45); parts = [ell(X, (23, 1.6, 71.6), (6.9, 5.2, 7.6)), ell(X, (19.6, 1.2, 76.4), (3.7, 4.0, 4.6)), ell(X, (26.8, 1.4, 67.4), (3.4, 3.4, 4.0)), cap(X, (18.5, 1.25, 71), (13.0, 1.35, 71), 1.75), ell(X, (9.6, 1.9, 71.0), (5.0, 3.9, 6.2)), ell(X, (8.2, 2.0, 78.2), (3.7, 3.2, 4.0)), ell(X, (11.0, 1.8, 65.2), (2.7, 2.7, 3.0)), cap(X, (27.5, 1.25, 71.5), (33.6, .9, 71.5), 1.8), ell(X, (37.2, .9, 74.6), (7.0, 7.4, 8.0)), ell(X, (36.4, -.4, 67.7), (3.6, 3.2, 3.4)), ell(X, (41.0, -.2, 81.0), (3.2, 3.4, 3.4)), cap(X, (43.0, -.5, 75.2), (51.0, -.5, 76.2), 1.9), ell(X, (58.2, .3, 76.6), (9.4, 6.0, 7.2)), ell(X, (52.6, -.1, 73.0), (3.6, 3.4, 3.6)),
+            cap(X, (23.5, 1.35, 60.55), (30.5, 1.30, 60.55), 1.70), cap(X, (30.5, 1.30, 60.55), (36.5, -.34, 60.55), 1.70), cap(X, (36.5, -.34, 60.55), (50.0, -.20, 60.3), 1.75), ell(X, (60.0, 1.5, 54.0), (12.2, 9.4, 10.8)), ell(X, (52.0, .8, 48.0), (4.6, 4.4, 4.8)), ell(X, (67.6, 1.0, 60.0), (4.8, 4.6, 4.8)), cap(X, (60.2, 8.0, 54.6), (60.2, 14.0, 54.6), 1.55)]
         for p in parts: d = smin(d, p, .9)
-        r = np.random.default_rng(12); w = lambda a: (lambda v: (v - v.mean()) / v.std())(ndi.gaussian_filter(r.random(s.n), a)); calm = S01(58.4, 61.8, X[2]); gate = np.minimum(np.hypot(X[0] - 16, (X[2] - 71)), np.hypot(X[0] - 30, X[2] - 71.5)); calm = calm * (.25 + .75 * S01(1.6, 3.6, gate)); ledge = np.sin((X[1] + .35 * w(4)) * 3.4) * .13
+        r = np.random.default_rng(12); w = lambda a: (lambda v: (v - v.mean()) / v.std())(ndi.gaussian_filter(r.random(s.n), a)); calm = np.maximum(S01(58.4, 61.8, X[2]), S01(45, 48, X[0])); gate = np.minimum(np.hypot(X[0] - 16, (X[2] - 71)), np.hypot(X[0] - 30, X[2] - 71.5)); calm = calm * (.25 + .75 * S01(1.6, 3.6, gate)); ledge = np.sin((X[1] + .35 * w(4)) * 3.4) * .13
         d = d + calm * (w(3.2) * .34 + w(1.25) * .13 + ledge)
-        for x, z, a, b in ((20.0, 69.2, .95, .55), (26.2, 74.8, 1.1, .6), (34.0, 78.6, .9, .5), (7.0, 73.6, .8, .5)): q = np.hypot(X[0] - x, X[2] - z) - (b + (a - b) * np.abs((X[1] - 2.2) / 3.6) ** 1.6 * 1.4 + .12 * w(1.6)); d = smax(d, -q, .5)      # pillars the miners left standing
-        for i, hi in ((0, 1), (0, 0), (1, 1), (2, 1)): e = X[i].max() - .8 if hi else X[i].min() + .8; d = smax(d, X[i] - e if hi else e - X[i], .6)      # the rock is closed on every side but the mouth
+        for x, z, a, b in ((20.0, 69.2, .95, .55), (26.2, 74.8, 1.1, .6), (34.0, 78.6, .9, .5), (7.0, 73.6, .8, .5), (64.9, 56.0, 1.0, .6), (54.0, 55.4, .9, .5), (56.0, 78.6, .9, .5)): q = np.hypot(X[0] - x, X[2] - z) - (b + (a - b) * np.abs((X[1] - 2.2) / 3.6) ** 1.6 * 1.4 + .12 * w(1.6)); d = smax(d, -q, .5)      # pillars the miners left standing
+        d = np.where((X[0] < 45.5) & (np.abs(X[0] - 23) > 3), np.maximum(d, 58.62 - X[2]), d)
+        for i, hi in ((0, 1), (0, 0), (1, 1), (2, 1), (2, 0)):
+            if (i, hi) == (2, 0): d = np.where(X[0] > 45.5, smax(d, X[2].min() + .8 - X[2], .6), d); continue
+            e = X[i].max() - .8 if hi else X[i].min() + .8; d = smax(d, X[i] - e if hi else e - X[i], .6)      # the rock is closed on every side but the mouth
         s.f = smax(d, floor(X[0], X[2]) - X[1], .30); s.g = np.gradient(s.f, s.st)
     def at(s, p, a=None): q = ((np.atleast_2d(p) - s.lo) / s.st).T; f = lambda v: ndi.map_coordinates(v, q, order=1, mode='nearest'); return f(s.f) if a is None else np.stack([f(v) for v in s.g], 1)
     def hit(s, o, d, far=14.0):
@@ -53,13 +62,13 @@ class Rock:
         p = o + d * t[max(k - 1, 0)]; n = -s.at(p, 1)[0]; return p, norm(n)
     def surface(s, L):
         from skimage.measure import marching_cubes
-        P, I, _, _ = marching_cubes(s.f, 0.0, spacing=(s.st,) * 3); P = P + s.lo; N = -s.at(P, 1); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; T = P[I]; fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(fn, axis=1); ok = ar > 1e-7; I, T, fn, ar = I[ok], T[ok], fn[ok], ar[ok]; flip = (fn * N[I].sum(1)).sum(1) < 0; I[flip] = I[flip][:, ::-1]; fn[flip] *= -1; fn /= ar[:, None]
+        P, I, _, _ = marching_cubes(s.f, 0.0, spacing=(s.st,) * 3); P = P + s.lo; N = -s.at(P, 1); N /= np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]; T = P[I]; fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); ar = np.linalg.norm(fn, axis=1); ok = (ar > 1e-7) & ~((T[:, :, 2].mean(1) < s.cut) & (T[:, :, 0].mean(1) < 45.5)); I, T, fn, ar = I[ok], T[ok], fn[ok], ar[ok]; flip = (fn * N[I].sum(1)).sum(1) < 0; I[flip] = I[flip][:, ::-1]; fn[flip] *= -1; fn /= ar[:, None]
         # one connected surface: drop bubbles nobody can reach
         n = len(P); e = np.r_[I[:, [0, 1]], I[:, [1, 2]]]; _, c = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), directed=False); big = np.bincount(c[I[:, 0]]).argmax(); k = c[I[:, 0]] == big; I, fn = I[k], fn[k]; C = P[I].mean(1)
         # which way each piece is unwrapped: up, down or along one of the walls, evened out so there are few small pieces
         m = N[I].mean(1); m[:, 1] *= 1.12; V = np.concatenate([np.maximum(m, 0), np.maximum(-m, 0)], 1); E = np.sort(np.r_[I[:, [0, 1]], I[:, [1, 2]], I[:, [2, 0]]], 1); f = np.tile(np.arange(len(I)), 3); o = np.lexsort((E[:, 1], E[:, 0])); E, f = E[o], f[o]; j = np.flatnonzero((E[1:] == E[:-1]).all(1)); a, b = f[j], f[j + 1]
         for _ in range(7): W = V.copy(); np.add.at(W, a, V[b]); np.add.at(W, b, V[a]); V = W / 4 + .0
-        V = np.where(np.concatenate([fn, -fn], 1) > .12, V, -1); d = V.argmax(1); cell = np.floor(C / 4 + 1e-6).astype(int); key = d * 1000003 + cell[:, 0] * 10007 + cell[:, 2] * 101 + np.where(np.isin(d, (1, 4)), 0, cell[:, 1]); same = key[a] == key[b]; k, lab = connected_components(coo_matrix((np.ones(same.sum()), (a[same], b[same])), (len(I),) * 2), directed=False)
+        V = np.where(np.concatenate([fn, -fn], 1) > .12, V, -1); d = V.argmax(1); cell = np.floor(C / s.tile + 1e-6).astype(int); key = d * 1000003 + cell[:, 0] * 10007 + cell[:, 2] * 101 + np.where(np.isin(d, (1, 4)), 0, cell[:, 1]); same = key[a] == key[b]; k, lab = connected_components(coo_matrix((np.ones(same.sum()), (a[same], b[same])), (len(I),) * 2), directed=False)
         order = np.argsort(lab, kind='stable'); cut = np.r_[0, np.flatnonzero(np.diff(lab[order])) + 1, len(order)]; got = 0
         for x0, x1 in zip(cut, cut[1:]):
             t = order[x0:x1]; v, i = np.unique(I[t], return_inverse=True); ax = d[t[0]]; p = P[v]; mat = 'cavefloor' if ax == 1 else 'cavestone'; u = {0: p[:, [2, 1]], 1: p[:, [0, 2]] * [1, -1], 2: p[:, [0, 1]]}[ax % 3]; lo, hi = u.min(0), u.max(0); w = np.maximum(hi - lo, .05); c = C[t].mean(0); z = L.zone_at(c[0], c[2]) or MIN
@@ -109,15 +118,53 @@ def props_timber(L, x, z, w, h, along, zone, y=0.0):
     for s in (-1, 1): c = A(x, y, z) + d * s * w / 2; L.box(c - e * [1, 0, 1] - A(0, .2, 0), c + e * [1, 0, 1] + A(0, h, 0), 'plank', 'climb', bevel=.025, zone=zone, density=.7); q = c - d * s * .30 + A(0, h - .30, 0); L.tube([c + A(0, h - .72, 0), c - d * s * .62 + A(0, h, 0)], .06, 'plank', None, seg=6, zone=zone, density=.5)
     c = A(x, y + h, z); L.box(c - d * (w / 2 + .32) - e * (1 - np.abs(d)), c + d * (w / 2 + .32) + e * (1 - np.abs(d)) + A(0, .12, 0), 'plank', 'climb', bevel=.025, zone=zone, density=.7)
 def lantern(L, p, zone, power=26, col=(1.0, .62, .22), drop=.5):
-    x, y, z = p; L.prop('lantern_far', (x, y, z), x, 1.4); L.props[-1]['fixed'] = True; L.tube([(x, y + .42, z), (x, y + .42 + drop, z)], .006, 'steel_dark', None, seg=4, zone=zone); L.light((x, y + .15, z), (.06,), power * 3.6, col, zone, 'point')
+    x, y, z = p; L.prop('lantern_far', (x, y, z), x, 1.4); L.props[-1]['fixed'] = True; L.tube([(x, y + .42, z), (x, y + .42 + drop, z)], .006, 'steel_dark', None, seg=4, zone=zone); L.light((x, y + .15, z), (.06,), power * 5.2, col, zone, 'point')
     for s in (-1, 1): L.emit((x - .028 * s, y + .08, z), (.056 * s, 0, 0), (0, .11, 0), 'plain', zone, 4, col); L.emit((x, y + .08, z - .028 * s), (0, 0, .056 * s), (0, .11, 0), 'plain', zone, 4, col)
 
+def shine(L, t, r, zone, col):
+    """The skin of a cap, with the light inside it: brightest at the rim."""
+    K = ((1.005, .0), (1.025, .07), (.905, .247), (.625, .378), (.283, .438), (0, .449)); n = 20; e = lambda a, k: t + A(math.cos(a) * r * k[0], r * k[1] + .004, math.sin(a) * r * k[0])
+    for j, (u, v) in enumerate(zip(K, K[1:])):
+        for i in range(n): a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; glow(L, [e(b, u), e(a, u), e(a, v), e(b, v)], zone, (.95, .62, .44, .34, .30)[j] * (1.10 if i % 2 else .92), col)
+def mushroom(L, x, y, z, h, r, zone, col, seed, power=24):
+    """A mushroom that glows from below, and throws back whoever lands on it."""
+    g = np.random.default_rng(seed); q = g.random() * 6.28; lean = A(math.cos(q), 0, math.sin(q)) * h * .10; b = A(x, y - .12, z); t = b + A(0, h + .04, 0) + lean; L.tube(curve([b, b + A(0, h * .5, 0) + lean * .1, t], 4), r * .16, 'mushstem', 'concrete', seg=10, radii=list(np.linspace(r * .24, r * .13, 9)), cseg=6)
+    L.lathe(t, [(r, -.02), (r * 1.02, r * .07), (r * .90, r * .24), (r * .62, r * .37), (r * .28, r * .43), (0, r * .44)], 'mushcap', seg=22, surf='bouncy', density=.8); shine(L, t, r, zone, col); L.lathe(t, [(r * 1.0, -.02), (r * .97, -r * .07), (r * .55, r * .02), (r * .14, r * .05)], 'mushstem', seg=22, density=.4); L.mark('bouncy', tuple(t + A(0, r * .44, 0))); n = 18
+    for i in range(n): a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + .62) / n; d = lambda a, k, v: t + A(math.cos(a) * r * k, v, math.sin(a) * r * k); glow(L, [d(a0, .22, -.008), d(a1, .22, -.008), d(a1, .93, -r * .078), d(a0, .93, -r * .078)], zone, 1.15, col)
+    for i in range(7): a = g.random() * 6.28; k = g.uniform(.25, .80); hh = r * (.44 - .30 * k * k) + .012; v = r * g.uniform(.05, .10); c = t + A(math.cos(a) * r * k, hh, math.sin(a) * r * k); glow(L, [c + A(v, -v * k * .5, v), c + A(v, -v * k * .5, -v), c + A(-v, v * .3 * k, -v), c + A(-v, v * .3 * k, v)], zone, .9, col)
+    L.light(t - A(0, r * .16, 0), (r * .8, r * .8), power, col, zone)
+def cavern(L, R, g):
+    """The Great Cavern and the Deep Heart: big enough to get lost in, with something to climb wherever you look."""
+    import hub as HB; y = lambda x, z: floor(x, z); AQ, PK, LM = (.10, .90, .78), (1.0, .22, .55), (.45, 1.0, .30); lx, lz, lr, ly = LAKE
+    for s, k, back in ((-1.42, 'wy_gcav', 'wy_out'),): HB.board(L, k, (23, 2.60, 62.70), (0, 0, -1), 2.9, MIN, HB.TEAL, 1.1, 12, back, .46); [L.tube([(23 + e * 1.1, 2.80, 62.70), (23 + e * 1.1, 3.05, 62.78)], .012, 'steel_dark', None, seg=5) for e in (-1, 1)]
+    for x in (26.6, 31.4, 36.4, 41.2, 45.8): h = y(x, 60.55); props_timber(L, x, 60.55, 2.7, 2.55, 'x', GRT, h); lantern(L, (x + .1, h + 2.10, 60.55 + (.70 if x % 2 > 1 else -.70)), GRT, 30, drop=.34)
+    rails(L, [(u, y(u, w), w) for u, _, w in ((23.6, 0, 60.55), (30, 0, 60.55), (32.2, 0, 60.55), (34, 0, 60.55), (35.6, 0, 60.55), (40, 0, 60.55), (47, 0, 60.55), (50.4, 0, 60.2), (52.6, 0, 59.0), (54.4, 0, 58.6))], None); cart(L, 52.4, y(52.4, 59.2), 59.15, 2.1, ('rock', 'brass', 'concrete_dark'), 6)
+    # ---- the lake, what falls into it, and a hole in the roof with the night above it
+    L.water.append(dict(x0=lx - lr - 1.0, z0=lz - lr - 1.0, x1=lx + lr + 1.0, z1=lz + lr + 1.0, y=ly, kind='pond', zone=GRT)); t = R.hit((lx, 4.6, lz), (0, 0, -1), 16)
+    if t: w = t[0]; top = 5.4; L.mark('falls', (lx, top, float(w[2]) + .55), 0, h=round(top - ly, 3), w=2.1); L.light((lx, 3.2, float(w[2]) + 1.6), (1.6, .6), 130, (.45, .85, 1.0), GRT, dir=(0, -1, .4)); L.lathe((lx, top - .10, float(w[2]) + .1), [(1.5, -.35), (1.6, 0), (1.2, .22), (0, .26)], 'cavestone', seg=14, surf='concrete')
+    L.emit((58.7, 12.62, 53.1), (3, 0, 0), (0, 0, 3), 'sky', GRT, .9, (.55, .78, 1.0)); L.light((60.2, 12.2, 54.6), (2.4, 2.4), 1700, (.50, .74, 1.0), GRT); L.light((60, 9.0, 54), (9, 7), 460, (.40, .62, .78), GRT); L.light((66, 6.5, 57), (4, 4), 130, (.80, .50, .70), GRT); L.light((52.5, 5.0, 50), (4, 4), 130, (.40, .80, .78), GRT); L.light((58.2, 5.6, 76.6), (8, 6), 330, (.62, .48, .92), HRT); L.mark('shaft', (60.2, 9.6, 54.6), 0, w=2.4, d=2.4, drop=10.6, spread=1.5, color=[.42, .68, 1.0], power=.9, zone=GRT)
+    # ---- over the water: a bridge between the two high rocks
+    a, b = (55.2, y(53.6, 46.9), 47.25), (67.5, y(69.3, 50.2), 49.85); HB.bridge(L, a, b, GRT, 1.15, .42)
+    for x, z, rr, p in ((53.0, 46.2, .9, 46), (69.9, 49.6, .9, 46), (66.6, 61.2, .9, 42), (51.2, 52.6, .8, 30), (57.4, 57.6, .8, 46), (63.0, 58.4, .8, 42), (52.0, 74.4, .8, 40), (64.2, 78.4, .8, 40), (59.4, 72.6, .8, 36)):      # lamps on posts
+        h = y(x, z); q = HRT if z > 67 else GRT; L.tube([(x, h - .1, z), (x, h + 1.95, z)], .05, 'plank', 'climb', seg=7, cseg=5, caps=True, density=.5); L.tube([(x, h + 1.86, z), (x + .42, h + 1.90, z)], .025, 'plank', None, seg=6, density=.4); lantern(L, (x + .38, h + 1.50, z), q, p, drop=.38)
+    # ---- mushrooms, as steps up to the high rocks and along the shore
+    for i, (x, z, h, r, c, p) in enumerate(((57.6, 47.6, .9, .85, AQ, 40), (56.9, 45.4, 1.9, .70, AQ, 34), (67.9, 47.2, 1.3, .80, PK, 38), (70.4, 52.9, 1.1, .75, PK, 34), (66.9, 53.6, .6, .95, AQ, 42), (62.6, 60.6, .8, .90, LM, 38), (64.0, 62.2, 1.7, .70, LM, 32), (52.3, 55.2, .6, .80, AQ, 36), (50.4, 49.6, 1.5, .75, PK, 34), (58.4, 44.9, 2.8, .62, AQ, 28), (71.0, 57.9, .7, .6, PK, 24))): mushroom(L, x, y(x, z), z, h, r, GRT, c, 300 + i, p)
+    for i in range(150):      # little ones, in rings
+        cx, cz, c = ((57.6, 47.6, AQ), (67.9, 47.2, PK), (62.6, 60.6, LM), (52.3, 55.2, AQ), (50.4, 49.6, PK), (66.9, 53.6, AQ))[i % 6]; q = g.random() * 6.28; rr = g.uniform(.9, 1.9); x, z = cx + math.cos(q) * rr, cz + math.sin(q) * rr; h = y(x, z); k = g.uniform(.05, .13)
+        if h < ly + .12 or float(R.at(A(x, h + .5, z))[0]) > -.15: continue
+        L.tube([(x, h - .03, z), (x + k * .2, h + k * 1.5, z)], k * .20, 'mushstem', None, seg=5, density=.3); L.lathe((x + k * .2, h + k * 1.45, z), [(k, 0), (k * .8, k * .34), (k * .3, k * .56), (0, k * .58)], 'mushcap', seg=8, density=.3); glow(L, [(x + k * .2 + math.cos(v) * k * .9, h + k * 1.44, z + math.sin(v) * k * .9) for v in (0, 1.57, 3.14, 4.71)], GRT, 1.2, c)
+    for i, (o, d, n, s, zn, c, e) in enumerate((((51, .8, 46), (-.7, .1, -.6), 7, 1.1, GRT, (.20, .90, 1.0), 44), ((70, 2.6, 52), (1, .1, .1), 7, 1.2, GRT, (.20, .90, 1.0), 46), ((68, .6, 61), (.6, .2, .8), 7, 1.1, GRT, (.95, .30, .80), 40), ((60, 3, 60), (.1, .25, 1), 7, 1.1, GRT, (.20, .90, 1.0), 44), ((50, 1.5, 56), (-1, .2, .1), 6, 1.0, GRT, (.95, .30, .80), 34), ((65, 4, 46), (.5, .5, -1), 7, 1.3, GRT, (.45, .55, 1.0), 48), ((57, 5, 50), (-.5, 1, -.3), 8, 1.4, GRT, (.45, .55, 1.0), 52), ((66, 5, 57), (.5, 1, .4), 8, 1.3, GRT, (.95, .30, .80), 46),
+        ((60, .5, 80), (.1, .1, 1), 7, 1.2, HRT, VIOLET, 46), ((65, 1, 75), (1, .1, -.1), 7, 1.1, HRT, VIOLET, 44), ((58, 2.5, 76), (.1, 1, .1), 9, 1.4, HRT, VIOLET, 60), ((57, .5, 72), (.1, .1, -1), 6, 1.0, HRT, HEART, 36), ((52, .5, 79), (-.6, .1, .8), 6, 1.0, HRT, HEART, 38), ((62, 1, 72), (.5, .2, -1), 6, 1.0, HRT, VIOLET, 36))): cluster(L, R, o, d, n, s, zn, c, 120 + i, 1.0, e * 1.9)
+    for x, z, p in ((58.2, 76.6, 150), (53.0, 73.2, 60), (48.0, 75.9, 34)): L.light((x, y(x, z) + 3.1, z), (.3,), p, (1.0, .52, .36), HRT, 'point')
+    L.mark('refinery', (PAD[0], y(PAD[0], PAD[1]), PAD[1] + .9), math.pi); L.light((PAD[0], y(*PAD[:2]) + 3.9, PAD[1] - .9), (1.2, .4), 150, TUNG, GRT, dir=(0, -1, .35)); L.box((PAD[0] - 2.0, y(*PAD[:2]) - .2, PAD[1] - 1.3), (PAD[0] + 2.0, y(*PAD[:2]) + .012, PAD[1] + 1.75), 'steel_dark', 'metal', bevel=.01, skip='y-')
+    for n_, x, z, a, k in (('wooden_crate_01', 53.9, 60.9, .5, 1), ('barrel_03', 54.2, 61.9, 0, 1), ('wooden_crate_02', 59.6, 61.8, 1.2, 1), ('portable_generator', 59.9, 60.5, -2.0, 1), ('ladder_sectioned_01', 51.9, 47.9, .8, 1), ('metal_jerrycan', 59.3, 60.3, .4, 1), ('wooden_crate_01', 65.4, 61.3, .9, 1), ('hand_truck', 50.2, 58.4, 1.1, 1), ('vintage_suitcase', 69.9, 51.0, 2, 1), ('Barrel_01', 54.0, 79.0, 0, 1), ('wooden_crate_02', 62.9, 79.0, .2, 1)): L.prop(n_, (x, y(x, z) + .01, z), a, k)
 def mine(L):
     R = Rock().surface(L); g = np.random.default_rng(7); y = lambda x, z: floor(x, z); air = lambda *p: float(R.at(A(*p))[0])
     # ---- the mouth: dressed stone round the opening, timber behind it
     for a, b in (((20.0, 0, 57.72), (20.72, 4.2, 58.9)), ((25.28, 0, 57.72), (26.0, 4.2, 58.9)), ((20.0, 3.55, 57.72), (26.0, 4.2, 58.9))): L.box(a, b, 'oldstone', 'concrete', bevel=.05)
     L.box((19.9, -.40, 57.85), (26.1, .018, 59.05), 'oldstone', 'concrete', bevel=.012, zone=MIN)      # the sill
-    for z in (59.2, 61.9, 64.6): props_timber(L, 23, z, 4.0, 3.15 if z < 60 else 3.25, 'z', MIN); lantern(L, (23 + (.95 if z != 61.9 else -.95), 2.45, z), MIN, 30, drop=.30)
+    for z in (59.0, 62.9, 65.4): props_timber(L, 23, z, 4.0, 3.15 if z < 60 else 3.25, 'z', MIN); lantern(L, (23 + (.95 if z != 62.9 else -1.25), 2.45, z), MIN, 30, drop=.30)
+    cavern(L, R, g)
     rails(L, [(23, .0, 77.0), (23, 0, 70), (23, 0, 64), (23, 0, 58.5), (23.2, 0, 56.4), (24.4, 0, 54.9), (26.6, 0, 54.5), (28.4, 0, 54.5)], None); L.box((22.55, 0, 77.1), (23.45, .55, 77.3), 'plank', 'wood', bevel=.03); cart(L, 23, 0, 75.4, 0, ('rock', 'brass', 'concrete_dark'), 3); cart(L, 27.6, 0, 54.5, math.pi / 2, ('rock', 'rust', 'brass'), 4)
     # ---- the two ways on: walls of stone with a gate in them
     for x, z, a, k in ((16.0, 71.0, 1, -1), (30.0, 71.5, 2, 1)):
@@ -135,9 +182,9 @@ def mine(L):
     for i, (w, l, r) in enumerate((((.02, 1, .03), 3.3, .46), ((.45, 1, .25), 2.0, .27), ((-.5, 1, .2), 1.8, .25), ((.1, 1, -.55), 1.9, .24), ((-.25, 1, -.45), 1.3, .19), ((.75, 1, -.2), 1.1, .16), ((-.2, 1, .75), 1.2, .17))): crystal(L, b + A(w[0], 0, w[2]) * .55, w, l, r, HRT, HEART, 200 + i, 1.5)
     L.light((px, py + 2.2, pz), (.45,), 330, HEART, HRT, 'point'); L.light((px + .9, py + .5, pz - .9), (.2,), 60, HEART, HRT, 'point'); L.mark('heart', (px, py + 1.7, pz)); L.water.append(dict(x0=px - 4.5, z0=pz - 4.5, x1=px + 4.5, z1=pz + 4.5, y=py, kind='pond', zone=HRT))
     # ---- stone that has been dripping for a long time
-    for _ in range(420):
-        z0 = L.zone_at(x := g.uniform(5, 44), z := g.uniform(63, 84))
-        if len(L.markers['drip']) >= 34 or not z0 or air(x, y(x, z) + 1.6, z) > -.5 or min(abs(x - 16), abs(x - 30)) < 2.4 or any(math.hypot(x - m['pos'][0], z - m['pos'][2]) < 1.5 for m in L.markers['drip']): continue
+    for _ in range(1500):
+        z0 = L.zone_at(x := g.uniform(5, 73), z := g.uniform(43, 84))
+        if len(L.markers['drip']) >= 62 or not z0 or z < 63 and x < 47 or air(x, y(x, z) + 1.6, z) > -.5 or min(abs(x - 16), abs(x - 30)) < 2.4 or abs(x - 60.2) + abs(z - 54.6) < 3.4 or any(math.hypot(x - m['pos'][0], z - m['pos'][2]) < 1.5 for m in L.markers['drip']): continue
         t = R.hit((x, y(x, z) + 1.6, z), (0, 1, 0))
         if not t or t[1][1] > -.6: continue
         l = g.uniform(.35, 1.25) * min(1, (t[0][1] - y(x, z) - 2.2) / 1.6)
@@ -145,27 +192,27 @@ def mine(L):
         w = l * g.uniform(.13, .20); L.lathe(t[0] + A(0, .12, 0), [(0, -l), (w * .22, -l * .78), (w * .5, -l * .4), (w, -.10), (w * 1.7, .14)], 'cavestone', seg=8, density=.5); L.mark('drip', t[0] - A(0, l, 0))
         if g.random() < .4 and abs(x - 23) > 1.6: k = l * .55; L.lathe((x, y(x, z) - .08, z), [(w * 1.9, 0), (w * 1.1, k * .3), (w * .5, k * .75), (0, k)], 'cavestone', seg=8, surf='concrete', density=.5)
     # ---- where the ore is
-    n = {0: 0, 1: 0, 2: 0}; want = {0: 15, 1: 9, 2: 10}; cen = {0: ((23, 71.5), (20, 76), (26.5, 67.5)), 1: ((9.6, 71), (8.2, 78), (11, 65.4)), 2: ((37, 73), (36, 67), (40.4, 80), (35.0, 77))}
-    for a in (0, 1, 2):
-        for _ in range(1600):
-            if n[a] >= want[a]: break
-            x, z = cen[a][g.integers(len(cen[a]))]; o = A(x + g.normal() * 1.2, y(x, z) + g.uniform(.75, 1.75), z + g.normal() * 1.2); q = g.random() * 6.283
-            if air(*o) > -.4: continue
+    n = [0] * 5; GR = ((0, MIN, 15, ((23, 71.5), (20, 76), (26.5, 67.5))), (1, SLV, 12, ((9.6, 71), (8.2, 78), (11, 65.4))), (2, HRT, 9, ((37, 73), (36.4, 67.7), (40.4, 80), (35.0, 77))), (0, GRT, 15, ((52, 48), (56, 52), (68, 59), (68, 51), (58, 61), (51, 57), (62, 60), (66, 62))), (2, HRT, 9, ((53, 73), (58, 80), (64, 76), (60, 72), (52.5, 78))))
+    for k, (a, zn, want, cen) in enumerate(GR):
+        for _ in range(2400):
+            if n[k] >= want: break
+            x, z = cen[g.integers(len(cen))]; w = 1.2 if k < 3 else 1.9; x, z = x + g.normal() * w, z + g.normal() * w; o = A(x, y(x, z) + g.uniform(.75, 1.75), z); q = g.random() * 6.283
+            if x < 46 and k > 2 or x > 45 and k < 3 or air(*o) > -.4: continue
             t = R.hit(o, (math.cos(q), g.uniform(-.12, .12), math.sin(q)))
             if not t or abs(t[1][1]) > .50: continue
             p, m = t; f = p + m * .9
-            if L.zone_at(p[0], p[2]) != (MIN, SLV, HRT)[a] or p[2] < 64.2 or min(math.hypot(p[0] - 16, p[2] - 71), math.hypot(p[0] - 30, p[2] - 71.5)) < 3.1 or air(f[0], y(f[0], f[2]) + .9, f[2]) > -.30 or not .45 < p[1] - y(f[0], f[2]) < 2.0: continue
-            if a == 2 and math.hypot(f[0] - px, f[2] - pz) < 3.6 or any(np.linalg.norm(p - A(*v['pos'])) < 1.9 for v in L.markers['vein']): continue
-            m = norm(m * [1, .6, 1]); L.mark('vein', p - m * .05, math.atan2(m[0], m[2]), area=a, tilt=round(float(-math.asin(m[1])), 4)); n[a] += 1
+            if L.zone_at(p[0], p[2]) != zn or k < 3 and p[2] < 64.2 or min(math.hypot(p[0] - 16, p[2] - 71), math.hypot(p[0] - 30, p[2] - 71.5)) < 3.1 or air(f[0], y(f[0], f[2]) + .9, f[2]) > -.30 or not .45 < p[1] - y(f[0], f[2]) < 2.0: continue
+            if k == 2 and math.hypot(f[0] - px, f[2] - pz) < 3.6 or k == 3 and (y(f[0], f[2]) < LAKE[3] + .1 or math.hypot(f[0] - PAD[0], f[2] - PAD[1]) < 2.6) or any(np.linalg.norm(p - A(*v['pos'])) < 1.9 for v in L.markers['vein']): continue
+            m = norm(m * [1, .6, 1]); L.mark('vein', p - m * .05, math.atan2(m[0], m[2]), area=a, tilt=round(float(-math.asin(m[1])), 4)); n[k] += 1
     print('veins', n)
     # ---- what the miners left
     pr = L.prop
-    for q in (('wooden_crate_01', (20.4, 0, 65.6), .4), ('wooden_crate_02', (20.6, 0, 66.8), 1.2), ('barrel_03', (25.4, 0, 66.0), 0), ('ladder_sectioned_01', (18.6, 0, 78.6), .8), ('portable_generator', (25.9, 0, 77.6), -2.2), ('metal_jerrycan', (25.2, 0, 78.2), .4), ('hand_truck', (18.2, 0, 73.4), 1.8), ('Barrel_01', (12.6, .3, 67.0), 0), ('wooden_crate_02', (7.4, .75, 69.2), .7), ('drill_press_01', (11.8, .4, 74.6), 2.6), ('vintage_suitcase', (33.6, -.6, 70.2), .7), ('wooden_crate_01', (34.2, -1.2, 66.0), .3)): pr(q[0], (q[1][0], y(q[1][0], q[1][2]) + .01, q[1][2]), q[2])
+    for q in (('wooden_crate_01', (20.4, 0, 65.6), .4), ('wooden_crate_02', (20.6, 0, 66.8), 1.2), ('barrel_03', (25.4, 0, 66.0), 0), ('ladder_sectioned_01', (18.6, 0, 78.6), .8), ('portable_generator', (25.9, 0, 77.6), -2.2), ('metal_jerrycan', (25.2, 0, 78.2), .4), ('hand_truck', (18.2, 0, 73.4), 1.8), ('Barrel_01', (12.6, .3, 67.0), 0), ('wooden_crate_02', (7.4, .75, 69.2), .7), ('drill_press_01', (11.8, .4, 74.6), 2.6), ('vintage_suitcase', (33.6, -.6, 70.2), .7), ('wooden_crate_01', (35.0, -1.2, 67.4), .3)): pr(q[0], (q[1][0], y(q[1][0], q[1][2]) + .01, q[1][2]), q[2])
     g2 = np.random.default_rng(3)
-    for _ in range(300):
-        if len([1 for p in L.props if p['name'] in ('rock_07', 'rock_09')]) >= 26: break
-        x, z = g2.uniform(5, 44), g2.uniform(64, 84)
-        if not L.zone_at(x, z) or not -1.0 < air(x, y(x, z) + .5, z) < -.15 or abs(x - 23) < 1.3 or min(abs(x - 16), abs(x - 30)) < 2: continue
+    for _ in range(900):
+        if len([1 for p in L.props if p['name'] in ('rock_07', 'rock_09')]) >= 52: break
+        x, z = g2.uniform(5, 73), g2.uniform(43, 84)
+        if not L.zone_at(x, z) or x < 47 and z < 64 or math.hypot(x - PAD[0], z - PAD[1]) < 2.8 or not -1.0 < air(x, y(x, z) + .5, z) < -.15 or abs(x - 23) < 1.3 or min(abs(x - 16), abs(x - 30)) < 2: continue
         pr(('rock_07', 'rock_09')[g2.integers(2)], (x, y(x, z) - .03, z), g2.uniform(0, 6), g2.uniform(.6, 1.5)); L.props[-1]['fixed'] = True
     return R
 
@@ -193,7 +240,7 @@ def market(L):
     pr = L.prop; q = lambda x0, z0, x1, z1, m, y=.004: L.quad((x0, y, z1), (x1 - x0, 0, 0), (0, 0, z0 - z1), m, None, density=.7); W0, W1, N_, S_ = 8.15, 37.85, 38.15, 57.85
     # ---- the way in from Arrivals
     for x in (19.85, 26.15): L.box((x - .17, 0, 37.62), (x + .17, 3.9, 38.36), 'woodslat', 'climb', bevel=.02); [L.box((x - .19, y, 37.60), (x + .19, y + .05, 38.38), 'brass', None, bevel=.008, density=.5) for y in (.25, 1.10, 3.70)]
-    L.box((19.7, 3.62, 37.62), (26.3, 3.95, 38.36), 'paint_brown', 'wood', bevel=.02); L.box((21.30, 3.05, 37.56), (24.70, 3.60, 37.66), 'steel_dark', None, bevel=.015); L.emit((24.62, 3.06, 37.553), (-3.24, 0, 0), (0, .54, 0), 'sign_market', 7, 2.0); L.light((23, 3.0, 37.2), (2.8, .2), 26, NEON['gold'], 7, dir=(0, -1, -.6)); neon(L, 'way', (23, 4.55, 38.15), (0, 0, 1), 3.4, MKT, TUNG, 16)
+    L.box((19.7, 3.62, 37.62), (26.3, 3.95, 38.36), 'paint_brown', 'wood', bevel=.02); L.light((23, 3.0, 37.2), (2.8, .2), 26, NEON['gold'], 7, dir=(0, -1, -.6)); neon(L, 'way', (23, 4.55, 38.15), (0, 0, 1), 3.4, MKT, TUNG, 16)
     # ---- piers, galleries to climb along, a railing
     for x in (19.2, 26.8):
         for z in (43.0, 48.0, 53.0): L.box((x - .36, 0, z - .36), (x + .36, 8, z + .36), 'brick_dark', 'climb', bevel=.04); [L.box((x - .39, y, z - .39), (x + .39, y + d, z + .39), m, None, bevel=.02, density=.6) for y, d, m in ((0, .34, 'concrete_dark'), (4.05, .10, 'brass'), (7.55, .45, 'concrete_dark'))]
@@ -215,9 +262,9 @@ def market(L):
     for z in (40.2, 43.0, 48.0, 53.0, 57.6): L.box((W0, 7.45, z - .16), (W1, 8.0, z + .16), 'concrete_dark', 'concrete', skip='y+', bevel=.03, density=.6)
     for j, (z, y0) in enumerate(((41.6, 5.9), (45.4, 5.7), (50.4, 5.9), (55.0, 5.7))):
         P = [A(10.9 + 24.2 * t, y0 - 4 * .75 * t * (1 - t) + .0, z + .5 * math.sin(t * 6 + j)) for t in np.linspace(0, 1, 23)]; L.tube(P, .010, 'rubber', None, seg=4, density=.3)
-        for i, p in enumerate(P[1:-1]): c = ((1.0, .72, .34), (1.0, .72, .34), (1.0, .40, .30), (.45, .85, 1.0))[(i + j) % 4]; L.lathe(p - A(0, .115, 0), [(0, 0), (.034, .02), (.040, .055), (.018, .10)], 'brass', seg=6, density=.3); [glow(L, [p + (u * .052 * e - A(0, .075, 0)), p - A(0, .135, 0), p - (u * .052 * e + A(0, .075, 0)), p - A(0, .02, 0)], MKT, 9.0, c) for u in (A(1, 0, 0), A(0, 0, 1)) for e in (1, -1)]
+        for i, p in enumerate(P[1:-1]): c = ((1.0, .50, .10), (1.0, .50, .10), (1.0, .18, .12), (.16, .70, 1.0))[(i + j) % 4]; L.lathe(p - A(0, .115, 0), [(0, 0), (.034, .02), (.040, .055), (.018, .10)], 'brass', seg=6, density=.3); [glow(L, [p + (u * .052 * e - A(0, .075, 0)), p - A(0, .135, 0), p - (u * .052 * e + A(0, .075, 0)), p - A(0, .02, 0)], MKT, 1.7, c) for u in (A(1, 0, 0), A(0, 0, 1)) for e in (1, -1)]
         for x in (14.5, 23.0, 31.5): L.light((x, y0 - .75, z), (2.6, .5), 150, (1.0, .72, .42), MKT)
-    for x, z in ((15, 43.8), (23, 48.0), (31, 43.8), (15, 52.4), (31, 52.4), (23, 41.5), (23, 55.4)): L.light((x, 7.3, z), (2.2, 2.2), 210, (.70, .78, 1.0), MKT)
+    for x, z in ((15, 43.8), (23, 48.0), (31, 43.8), (15, 52.4), (31, 52.4), (23, 41.5), (23, 55.4)): L.light((x, 7.3, z), (2.2, 2.2), 250, (1.0, .80, .58), MKT)
     # ---- the aisle: a strip of dark stone between brass, straight on to the mine
     q(21.0, 38.2, 25.0, 57.7, 'terrazzo_dark', .0035); [q(x - .02, 38.2, x + .02, 57.7, 'brass', .0045) for x in (21.0, 25.0)]; line(L, [(23, 39.4), (23, 53.6)], 'line_orange', .14, .006)
     for z in (44.2, 50.6):      # trees in tubs, with seats round them
@@ -259,7 +306,7 @@ def market(L):
     for i, x in enumerate((17.4, 14.9)): lightbox(L, (x, 2.35, S_), (0, 0, -1), 1.7, 2.55, ('poster_mine', 'poster_map')[i], MKT, 24, (1, .86, .62))
     bench(L, 13.9, 57.1, 18.4, 57.6); pr('hand_truck', (19.3, 0, 57.3), 2.6); pr('wooden_crate_02', (12.4, 0, 57.0), .4); pr('barrel_03', (11.5, 0, 57.2), .1); pr('potted_plant_04', (26.9, 0, 57.3), 0, 1.15); [candles(L, x, 0, z, MKT, 5, 80 + i, .16, 5) for i, (x, z) in enumerate(((20.35, 57.35), (25.65, 57.35)))]
     for x, z in ((20.6, 40.0), (25.4, 40.0)): L.lathe((x, 0, z), [(.42, 0), (.48, .06), (.42, .5), (.5, .62), (.44, .62), (.4, .5)], 'concrete', seg=22, surf='concrete'); L.disc((x, .52, z), (0, 1, 0), .42, 'moss', 16); pr('pachira_aquatica_01', (x, .5, z), x, 1.05)
-    bench(L, 27.4, 46.6, 27.85, 48.6)
+    import hub as HB; HB.bazaar(L, MKT); L.box((19.72, 3.95, 37.90), (26.28, 7.95, 38.10), 'woodslat', 'wood', bevel=.02); HB.board(L, 'wy_market', (23, 5.2, 37.86), (0, 0, -1), 4.6, 7, HB.CORAL, 1.5, 50, None, .76)
     V = Walls(L, ('oldstone', 'brick_dark'), 17)
     for c, w, y in (('ape', .8, 2.4), ('poster0', .62, 1.8), ('poster2', .62, 1.7), ('poster3', .62, 1.9), ('arrow', .5, 1.6), ('t_banana', 1.5, 2.6), ('ape', .6, 5.6)): V.decal(c, w, w if not c.startswith('t_') else w / 4, y, (MKT,))
     rg = np.random.default_rng(77)

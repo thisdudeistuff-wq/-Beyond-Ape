@@ -9,6 +9,7 @@ Shader "Beyond Ape/Sky"
         _High("Sky overhead", Color) = (0.05, 0.08, 0.14, 1)
         _Low("Sky near the ground", Color) = (0.12, 0.16, 0.22, 1)
         _Strength("Brightness", Float) = 1
+        _Veil("Fog in front of it", Range(0, 1)) = 0
         _Trees("How far the trees reach up", Range(0, 0.4)) = 0.10
     }
     SubShader
@@ -25,7 +26,7 @@ Shader "Beyond Ape/Sky"
             #pragma multi_compile_instancing
             #include "Beyond.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _Moon; half4 _MoonColor, _High, _Low; float _Strength, _Trees;
+                float4 _Moon; half4 _MoonColor, _High, _Low; float _Strength, _Trees, _Veil;
             CBUFFER_END
             TEXTURE2D(_MacroMap); SAMPLER(sampler_MacroMap);
             struct In { float4 positionOS : POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
@@ -56,6 +57,8 @@ Shader "Beyond Ape/Sky"
                 // A forest all round, and the mist it stands in.
                 float turn = atan2(d.x, d.z) * 0.159155; float edge = _Trees * (0.42 + 0.62 * SAMPLE_TEXTURE2D_LOD(_MacroMap, sampler_MacroMap, float2(turn * 3.0, 0.21), 0).b + 0.32 * abs(frac(turn * 74.0) * 2.0 - 1.0) * SAMPLE_TEXTURE2D_LOD(_MacroMap, sampler_MacroMap, float2(turn * 9.0, 0.63), 0).b); float wood = smoothstep(edge + 0.012, edge - 0.004, d.y);
                 c = lerp(c * _Strength, float3(0.0025, 0.0035, 0.0045), wood); c = lerp(c, max(_AirColor.rgb, _Low.rgb * 0.10 * _Strength), saturate(exp(-max(d.y, 0.0) * 13.0) * 0.80));
+                // Standing in fog: no stars, no edge to the forest, and the moon only a pale patch that is brighter than the rest.
+                float veil = _Veil * (0.86 + 0.12 * exp(-max(d.y, 0.0) * 3.0)); c = lerp(c, _AirColor.rgb * (0.62 + 1.5 * wide + 0.35 * b.b) + _MoonColor.rgb * (glow * glow * 0.20 + glow * 0.055), veil);
                 if (_ProbeCapture < 0.5) { c = Film(c); c += (Hash12(i.positionCS.xy + frac(_Time.y) * 61.0) - 0.5) / 255.0; }
                 return half4(max(c, 0), 1);
             }

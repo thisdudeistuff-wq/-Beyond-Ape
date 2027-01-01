@@ -10,7 +10,8 @@ class Msh:
     def __init__(s, name):
         b = open(f'{OWN if os.path.exists(f"{OWN}/{name}.msh") else SRC}/{name}.msh', 'rb').read(); assert b[:4] == b'BAM1'; n = struct.unpack('<I', b[4:8])[0]; s.h = h = json.loads(b[8:8 + n]); a = lambda o, t, c, w: np.frombuffer(b, t, c * w, 8 + n + o).reshape(c, w); N = h['n']; s.name = name
         s.P = a(h['p'], '<f4', N, 3).astype('f8') * [1, 1, -1]; s.N = a(h['nr'], 'i1', N, 4)[:, :3] / 127.0 * [1, 1, -1]; s.N /= np.maximum(np.linalg.norm(s.N, axis=1), 1e-6)[:, None]; u = a(h['uv'], '<u2', N, 2) / 65535.0; s.uv = np.c_[u[:, 0], 1 - u[:, 1]]
-        s.skin = len(h['bones']) > 1; s.I = np.frombuffer(b, '<u4' if h['wide'] else '<u2', h['i'], 8 + n + h['idx']); s.bones = [(q['n'], q['p'], np.array(z(q['at']))) for q in h['bones']]
+        s.skin = len(h['bones']) > 1 and name != 'mother'; # she is wood: nothing of her bends
+        s.I = np.frombuffer(b, '<u4' if h['wide'] else '<u2', h['i'], 8 + n + h['idx']); s.bones = [(q['n'], q['p'], np.array(z(q['at']))) for q in h['bones']]
         if s.skin: s.si = a(h['si'], 'u1', N, 4); w = a(h['sw'], 'u1', N, 4).astype('f8'); s.sw = w / w.sum(1, keepdims=True)
     def path(s, i): n, p, _ = s.bones[i]; return n if p < 0 else s.path(p) + '/' + n
     def mesh(s, F, label, start, count):
@@ -60,7 +61,7 @@ def torn():
             o, c = d[f'c_{k}+']; I = s.I[o:o + c].reshape(-1, 3)[:, ::-1]; use, inv = np.unique(I, return_inverse=True); r[f'c_{k}+', l] = F.add('Cut ' + nice(k) + f' LOD{l}', {POS: (F32, s.P[use] - at, 0), NRM: (F32, s.N[use], 0), COL: (UN8, np.zeros((len(use), 4), 'u1'), 0), UV0: (F32, s.uv[use], 0)}, inv.reshape(-1))
         for g, (o, c) in ((g, v) for g, v in d.items() if g[2:-1] not in TN.HINGE): r[g, l] = s.mesh(F, 'Cut ' + g[2:].replace('+', ' Loose').replace('-', ' Left') + f' LOD{l}', o, c)
     F.save(); return s, r
-ALL = ['ape', 'beast', 'skulk', 'bather', 'hark', 'lank', 'chunks', 'computer', 'gear', 'idol', 'shard', 'wear']
+ALL = ['ape', 'beast', 'skulk', 'bather', 'hark', 'lank', 'husk', 'mother', 'chunks', 'computer', 'gear', 'idol', 'shard', 'wear']
 if __name__ == '__main__':
     for n in ALL: s, r = build(n); print(n, len(r), 'meshes')
     print('torn', len(torn()[1]), 'meshes')

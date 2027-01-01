@@ -43,21 +43,21 @@ namespace BeyondApe.Core
         /// <summary>The ring in the middle of the studio and of the crater. The diner has its big potato there. And where Simon stands to see everybody in it.</summary>
         public static readonly Vector3 Middle = new Vector3(16, 0, 16), Stage = new Vector3(16, 0.49f, 7.7f);
         public const float Ring = 4.1f;
-        /// <summary>The street is long and straight. The one who watches stands behind the finish, on an island in the middle of the road.</summary>
-        public static readonly Vector3 Post = new Vector3(52.2f, 0.16f, 14); public const float Start = 16, Finish = 46;
+        /// <summary>The field is a hundred metres long. The one who watches stands behind the far line, at the feet of a toy as tall as a house.</summary>
+        public static readonly Vector3 Post = new Vector3(93.2f, 0, 20); public const float Start = 17.2f, Finish = 87.3f;
         /// <summary>How high the lava comes, wave by wave. The last ones leave only the tallest pillars, and whatever you can hang on to.</summary>
         public static readonly float[] Waves = { 0.35f, 0.35f, 0.8f, 1.4f, 1.9f, 3.2f, 4.1f, 5.7f };
         public static bool Range(GameMode g) => g == GameMode.RedLight;
         /// <summary>Is this somewhere a player may be?</summary>
-        public static bool Inside(GameMode g, Vector3 p) => Range(g) ? p.x > 2.3f && p.x < 55.5f && p.z > 2.3f && p.z < 25.7f : p.x > 2 && p.x < 30 && p.z > 2 && p.z < 30;
+        public static bool Inside(GameMode g, Vector3 p) => Range(g) ? p.x > 2.3f && p.x < 101.6f && p.z > 2.3f && p.z < 37.7f : p.x > 2 && p.x < 30 && p.z > 2 && p.z < 30;
         /// <summary>Where somebody starts, and which way they look.</summary>
         public static (Vector3 at, float yaw) Seat(GameMode g, int n)
         {
-            n = Mathf.Max(0, n) % 12; if (Range(g)) return (new Vector3(n % 2 == 0 ? 15.0f : 13.9f, 0, 9.9f + n / 2 * 1.64f), Mathf.PI / 2);
+            n = Mathf.Max(0, n) % 12; if (Range(g)) return (new Vector3(n % 2 == 0 ? 14.9f : 13.1f, 0, 10 + n / 2 * 4), Mathf.PI / 2);
             float a = n * Mathf.PI * 2 / 12; Vector3 p = Middle + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 3.05f; return (p, Angle.Towards(p, g == GameMode.SimonSays ? Stage : Middle));
         }
-        /// <summary>The part of the road somebody keeps to on the way over, so that nobody runs in single file.</summary>
-        public static float Lane(int n) => 9.2f + n * 7 % 12 * 0.87f;
+        /// <summary>The part of the field somebody keeps to on the way over, so that nobody runs in single file.</summary>
+        public static float Lane(int n) => 8.5f + n * 7 % 12 * 2.1f;
 
         /// <summary>Where the lava stands, so many seconds into an act. The host and everybody watching work it out alike.</summary>
         public static float Lava(Act act, float into, float level) => act == Act.Lava ? Mathf.Lerp(Below, level, Mathf.SmoothStep(0, 1, into / Rises)) : act == Act.Calm || act == Act.Rest || act == Act.Crown ? Mathf.Lerp(level, Below, Mathf.SmoothStep(0, 1, into / Drains)) : act == Act.Warn ? Mathf.Lerp(Below, 0.02f, Mathf.Clamp01(into - 1)) : Below;
@@ -93,8 +93,6 @@ namespace BeyondApe.Core
         public int chances, place;
         /// <summary>Party games: rounds they were still there for, and whether they have crossed the finish.</summary>
         public int lasted; public bool finished;
-        /// <summary>Red light, green light: has touched the far line and is on the way home.</summary>
-        public bool turned;
         internal float outAt, doing, lost, coolUntil, lowest, watchAt; internal bool did, already; internal Vector3 heldHead, heldL, heldR, faced;
     }
 
@@ -177,7 +175,7 @@ namespace BeyondApe.Core
         /// <summary>Put somebody where they start. Everybody keeps their own spot.</summary>
         private void Place(GamePlayer p, int? n = null)
         {
-            if (n.HasValue) seats[p.pid] = n.Value; (Vector3 at, float yaw) = Arena.Seat(mode, seats.TryGetValue(p.pid, out int k) ? k : p.pid - 1); if (p.turned) { at.x = Arena.Finish + 0.6f; yaw = -yaw; } float y = Nav.Height(at.x, at.z); if (!float.IsNaN(y)) at.y = y; p.coolUntil = Time + 1.2f; p.watchAt = 0; p.lost = 0; p.prey.head = at + Vector3.up * 0.75f; p.prey.fwd = Angle.Forward(yaw); p.hands[0] = p.hands[1] = at; host.Placed(p.pid, at + Vector3.up * 0.75f, yaw);
+            if (n.HasValue) seats[p.pid] = n.Value; (Vector3 at, float yaw) = Arena.Seat(mode, seats.TryGetValue(p.pid, out int k) ? k : p.pid - 1); float y = Nav.Height(at.x, at.z); if (!float.IsNaN(y)) at.y = y; p.coolUntil = Time + 1.2f; p.watchAt = 0; p.lost = 0; p.prey.head = at + Vector3.up * 0.75f; p.prey.fwd = Angle.Forward(yaw); p.hands[0] = p.hands[1] = at; host.Placed(p.pid, at + Vector3.up * 0.75f, yaw);
         }
         /// <summary>Somebody arrives while it is already going on. They get one chance, so that leaving and coming back is no use to anybody.</summary>
         private void LateTo(GamePlayer p) { p.chances = 1; p.stray = false; Place(p, seats.Count); Mark(p); News(); }
@@ -188,7 +186,7 @@ namespace BeyondApe.Core
         private void News()
         {
             var n = new ContestNews { act = Doing, order = Asked, said = Said, seat = (byte)(Doing == Act.Crown ? winner : Holder), round = (byte)Mathf.Min(255, Wave), rounds = (byte)(mode == GameMode.SimonSays ? Orders : mode == GameMode.Lava ? Arena.Waves.Length : 0), into = Time - ActAt, lasts = ActEnds - ActAt, serial = acts, level = lavaTop };
-            foreach (GamePlayer p in players.Values) if (p.pid > 0 && p.pid < 15) { n.chances |= Mathf.Clamp(p.chances, 0, 3) << p.pid * 2; if (p.did || p.turned) n.done |= 1 << p.pid; if (p.finished) n.home |= 1 << p.pid; } host.ContestChanged(n);
+            foreach (GamePlayer p in players.Values) if (p.pid > 0 && p.pid < 15) { n.chances |= Mathf.Clamp(p.chances, 0, 3) << p.pid * 2; if (p.did) n.done |= 1 << p.pid; if (p.finished) n.home |= 1 << p.pid; } host.ContestChanged(n);
         }
 
         // ---- the clock -----------------------------------------------------------------------------------------------------
@@ -230,7 +228,7 @@ namespace BeyondApe.Core
         /// <summary>It is over. Whoever is left has won, and gets a moment to enjoy it.</summary>
         private void Crown()
         {
-            crowned = true; var l = new List<GamePlayer>(players.Values); float Rank(GamePlayer p) => p.finished ? 1e6f - p.outAt : p.chances > 0 && p.status <= PlayerState.Held ? mode == GameMode.RedLight ? 5e5f + (p.turned ? 100 - p.prey.head.x : p.prey.head.x) : 1e6f : p.outAt;
+            crowned = true; var l = new List<GamePlayer>(players.Values); float Rank(GamePlayer p) => p.finished ? 1e6f - p.outAt : p.chances > 0 && p.status <= PlayerState.Held ? mode == GameMode.RedLight ? 5e5f + p.prey.head.x : 1e6f : p.outAt;
             if (mode == GameMode.SimonSays || mode == GameMode.Lava) foreach (GamePlayer p in l) if (p.chances > 0) p.lasted = Wave; l.Sort((a, b) => Rank(b).CompareTo(Rank(a))); float last = float.NaN; int place = 0; for (int i = 0; i < l.Count; i++) { float r = Rank(l[i]); if (i == 0 || last - r > 0.05f) place = i + 1; last = r; l[i].place = place; }
             winner = 0; int first = 0; foreach (GamePlayer p in l) if (p.place == 1 && (p.finished || p.chances > 0)) { first++; winner = p.pid; } if (first > 1) winner = 0; Holder = 0; acts++; Doing = Act.Crown; ActAt = Time; ActEnds = Time + 5; News(); host.Cue(Fx.Crown, Arena.Range(mode) ? Arena.Post : Arena.Middle, first, 0, winner); After(5, () => Finish(first > 0));
         }
@@ -262,11 +260,10 @@ namespace BeyondApe.Core
                     p.doing = 0; p.coolUntil = Wave <= 3 ? ActEnds : Time + 3.6f; /* the first waves teach: they cost one chance at most */ Vector3 h = p.prey.head; h.y = Mathf.Max(h.y, y + 0.5f); Miss(p, Core.Slip.Burnt); if (p.chances > 0) Launch(p, h, Vector3.up * 6.4f + Angle.Forward(Angle.Towards(h, Arena.Middle)) * 1.2f, 0); return;
             }
         }
-        /// <summary>To the far line and back again. Whoever is home is safe.</summary>
+        /// <summary>Over the far line. Whoever is there is safe.</summary>
         private bool Home(GamePlayer p)
         {
-            if (!p.turned) { if (p.prey.head.x < Arena.Finish) return false; p.turned = true; host.Cue(Fx.Right, p.prey.head, 0, 2, p.pid); News(); return false; }
-            if (p.prey.head.x > Arena.Start) return false; p.finished = true; if (n0 == 0) { n0 = 1; limit = Mathf.Min(limit, Time + LastCall); } p.outAt = Time; p.lasted = Wave; int n = 0; foreach (GamePlayer q in players.Values) if (q.finished) n++; host.Cue(Fx.Right, p.prey.head, n, 1, p.pid); News(); return true;
+            if (p.prey.head.x < Arena.Finish) return false; p.finished = true; if (n0 == 0) { n0 = 1; limit = Mathf.Min(limit, Time + LastCall); } p.outAt = Time; p.lasted = Wave; int n = 0; foreach (GamePlayer q in players.Values) if (q.finished) n++; host.Cue(Fx.Right, p.prey.head, n, 1, p.pid); News(); return true;
         }
 
         // ---- Simon Says ------------------------------------------------------------------------------------------------------------

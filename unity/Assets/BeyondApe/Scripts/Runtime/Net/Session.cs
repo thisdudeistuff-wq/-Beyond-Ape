@@ -26,7 +26,7 @@ namespace BeyondApe
         public static Session Instance { get; private set; }
 
         [Tooltip("Spawned by the host: the player list, leader controls and match flow.")] public NetworkObject roomPrefab;
-        public const string Version = "13";
+        public const string Version = "14";
 
         /// <summary>Reaches the internet, not just this Wi-Fi.</summary>
         public bool Online => service != null && service.SignedIn;

@@ -19,7 +19,7 @@ namespace BeyondApe
 
         private void Update()
         {
-            RoomState r = RoomState.Instance; PlayerRig p = PlayerRig.Instance; if (!r || !r.IsSpawned || !p) return; Phase phase = r.Info.phase; int k = (int)map, votes = r.mapVotes[k]; bool voting = phase == Phase.Vote, go = phase == Phase.Countdown && r.Info.map == map, leads = voting && votes > 0 && votes == Mathf.Max(r.mapVotes); float t = Time.time, dt = Time.deltaTime, d = (p.Head - transform.position).magnitude;
+            RoomState r = RoomState.Instance; PlayerRig p = PlayerRig.Instance; if (!r || !r.IsSpawned || !p) return; Phase phase = r.Info.phase; int k = Mathf.Max(0, Catalog.TripOf(map)), votes = r.mapVotes[k]; bool voting = phase == Phase.Vote, go = phase == Phase.Countdown && r.Info.map == map, leads = voting && votes > 0 && votes == Mathf.Max(r.mapVotes); float t = Time.time, dt = Time.deltaTime, d = (p.Head - transform.position).magnitude;
             open += ((go ? 1.5f + Mathf.Sin(t * 9) * 0.3f : leads ? 0.85f : votes > 0 ? 0.5f : phase == Phase.Lobby ? 0.4f : 0.18f) - open) * Mathf.Min(1, dt * 3); m.SetFloat(Open, open); if (hum != null) hum.gain = go ? 1 : leads ? 0.6f : 0.3f;
             if (d < 12 && Effects.Instance && Random.value < dt * (go ? 40 : leads ? 8 : 2)) Effects.Instance.Ember(transform.TransformPoint(new Vector3((Random.value - 0.5f) * size.x, (Random.value - 0.5f) * size.y * 0.9f, -0.05f)), -transform.forward * (0.25f + Random.value * 0.5f) + Vector3.up * 0.1f, color * 2.4f);
             bool show = voting || go; if (show != shown) { shown = show; tally.SetActive(show); } int n = go ? r.Info.count : votes; if (show && n != last) { last = n; number.text = n.ToString(); word.text = go ? "until we leave" : n == 1 ? "vote" : "votes"; }
@@ -29,7 +29,7 @@ namespace BeyondApe
 
         private void Step(RoomState r, Phase phase)
         {
-            string name = Catalog.Maps[(int)map].title; r.Me(out PlayerRow me); byte vote = (byte)((int)map + 1);
+            string name = Catalog.Place(map).title; r.Me(out PlayerRow me); byte vote = (byte)(Catalog.TripOf(map) + 1);
             if (phase == Phase.Vote) { if (me.mapVote == vote) return; r.VoteRpc(vote, 0); App.Say($"You voted for {name}.", Tone.Good, "ui_info"); return; }
             if (phase != Phase.Lobby) return; if (r.Leader) r.StartRpc(); else if (!me.ready) { r.ReadyRpc(true); App.Say("You\u2019re ready. The vote starts when more than half of you are.", Tone.Good, "ui_info"); } r.VoteRpc(vote, 0);
         }

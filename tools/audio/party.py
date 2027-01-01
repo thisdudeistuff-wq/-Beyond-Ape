@@ -31,9 +31,9 @@ def _(d):
     for q, n in bass: tooth(n, .7, q * b); tooth(n + 7, .34, (q + 1) * b); tooth(n + 12, .34, (q + 2) * b)
     ratchet = np.zeros(len(x)); [put(ratchet, noise(.012, 2500, 9000) * env(.012, .0003, 420), k * b / 2, .05 + .02 * (k % 2)) for k in range(48)]; return norm(wrapverb(x + ratchet * 3, 1.8, .3, 5200), .8)
 # ---- right and wrong
-def bell(f, d, k): return modal(d, [f, f * 2, f * 3.01, f * 5.2], [k, k * 1.8, k * 3, k * 6], [1, .4, .18, .08])
+def ding_(f, d, k): return modal(d, [f, f * 2, f * 3.01, f * 5.2], [k, k * 1.8, k * 3, k * 6], [1, .4, .18, .08])
 @sfx('right')
-def _(i): x = box(1.1); put(x, bell(784, .8, 6), 0, .8); put(x, bell(1175, 1, 5), .085, 1); put(x, noise(.03, 3000, 9000) * env(.03, .0005, 160), 0, .2); return norm(fade(verb(x, .7, .16), .001, .3), .8)
+def _(i): x = box(1.1); put(x, ding_(784, .8, 6), 0, .8); put(x, ding_(1175, 1, 5), .085, 1); put(x, noise(.03, 3000, 9000) * env(.03, .0005, 160), 0, .2); return norm(fade(verb(x, .7, .16), .001, .3), .8)
 @sfx('strike')
 def _(i):
     d = .9; t = T(d); x = shape(saw(np.full(len(t), 118.) * (1 - .10 * np.minimum(1, t / .5))) + .8 * saw(np.full(len(t), 125.)), 2) * np.minimum(1, t / .004) * np.exp(-np.maximum(0, t - .34) * 16); x = filt(x, 90, 2600)
@@ -47,7 +47,7 @@ def _(d):
     for _q in range(130): s = noise(.018, 1800, 12000) * env(.018, .0003, R.uniform(180, 420)); k = (np.arange(len(s)) + R.integers(n)) % n; np.add.at(x, k, s * R.uniform(.5, 2.4))
     return norm(x, .7)
 @sfx('potato_pass')
-def _(i): return norm(fade(verb(lay(.9, (cc('slap-1.mp3', 1.15, 200, 6000), 0, 1), (noise(.34, 500, 5200) * np.hanning(int(.34 * SR + 1e-6)), .02, .5), (bell(392, .5, 9), .03, .20), (bell(523, .5, 9), .10, .22)), .5, .14), .0006, .25), .92)
+def _(i): return norm(fade(verb(lay(.9, (cc('slap-1.mp3', 1.15, 200, 6000), 0, 1), (noise(.34, 500, 5200) * np.hanning(int(.34 * SR + 1e-6)), .02, .5), (ding_(392, .5, 9), .03, .20), (ding_(523, .5, 9), .10, .22)), .5, .14), .0006, .25), .92)
 # ---- lava
 def blob(f, d=.34): t = T(d); return np.sin(TAU * osc(f * (.7 + 1.5 * (t / d) ** 2))) * np.minimum(1, t / .02) * np.exp(-t * 11) + filt(R.normal(size=len(t)), 120, 900) * np.exp(-t * 26) * .5
 @loop('lava_boil', 9.0)

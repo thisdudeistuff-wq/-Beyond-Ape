@@ -4,7 +4,7 @@ from multiprocessing import Pool
 import numpy as np
 from uy import *
 spec = importlib.util.spec_from_file_location('make', os.path.join(ROOT, 'tools', 'audio', 'make.py')); M = importlib.util.module_from_spec(spec); spec.loader.exec_module(M)
-for n in ('horror.py', 'dread.py', 'mine.py', 'play.py', 'real.py', 'party.py'):
+for n in ('horror.py', 'dread.py', 'farm.py', 'mine.py', 'play.py', 'real.py', 'party.py'):
     with open(os.path.join(ROOT, 'tools', 'audio', n)) as fh: exec(compile(fh.read(), n, 'exec'), M.__dict__)      # sounds only this version has
 FROM = lambda *f: [n for n in [*M.SFX, *M.LOOPS] if {**M.SFX, **M.LOOPS}[n][0].__code__.co_filename in f]; M.NEW = FROM('party.py'); M.MINE = set(FROM('real.py', 'party.py')); A = BASE + '/Art/Audio'
 def job(q):

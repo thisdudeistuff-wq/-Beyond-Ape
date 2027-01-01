@@ -31,7 +31,7 @@ def pillar(L, x, z, y, low, mat, seed, base=-.5):
 
 class Chimney(CV.Rock):
     """The hollow the pillars stand in: a round shaft that narrows towards the sky."""
-    st = .5; lo = A(.25, -1.25, .25); n = (64, 34, 64)
+    st = .5; lo = A(.25, -1.25, .25); n = (64, 34, 64); cut = -99.0; tile = 4.0
     def __init__(s):
         g = [s.lo[i] + np.arange(s.n[i]) * s.st for i in range(3)]; X = s.X = np.meshgrid(*g, indexing='ij'); d = np.hypot(X[0] - MID[0], X[2] - MID[1]); a = np.arctan2(X[2] - MID[1], X[0] - MID[0]); y = X[1]
         wide = 13.3 - 1.1 * CV.S01(4.5, 9.5, y) - 6.6 * CV.S01(8.5, 13.6, y) + .45 * np.sin(a * 3 + 1.0) + .30 * np.sin(a * 7 + y * .5); f = d - wide
@@ -39,6 +39,38 @@ class Chimney(CV.Rock):
         r = np.random.default_rng(3); w = lambda k: (lambda v: (v - v.mean()) / v.std())(ndi.gaussian_filter(r.random(s.n), k)); f = f + (w(3.0) * .30 + w(1.2) * .13 + np.sin((y + .3 * w(4)) * 2.9) * .12) * CV.S01(4.8, 7.5, d)
         for i in (0, 2): f = CV.smax(f, X[i] - (X[i].max() - .7), .5); f = CV.smax(f, (X[i].min() + .7) - X[i], .5)
         h = fbm(X[0], X[2], 5, 5.0) * .16 * CV.S01(5.0, 7.5, d); s.f = CV.smax(f, h - y, .10); s.f = CV.smax(s.f, y - (X[1].max() - .7), .3); s.g = np.gradient(s.f, s.st)
+
+def skull(L, c, yaw, size, zone, mat='basalt'):
+    """The mountain has a face. Somebody cut it out of the rock a very long time ago, and the fire still comes out of its mouth."""
+    from sdf import Sculpt, simplify
+    S = Sculpt(); e = S.ell
+    e((0, .55, -.35), (1.02, .95, .80), .05).ell((0, .42, .20), (.94, .34, .40), .14).ell((0, -.12, .05), (.80, .55, .62), .20)
+    for s in (-1, 1):
+        S.cone((s * .86, .40, .30), (s * .16, .30, .62), .15, .13, .10).cone((s * .84, -.02, .22), (s * .46, -.20, .60), .17, .13, .12).ell((s * .95, -.05, -.10), (.20, .42, .30), .12)
+        e((s * .42, .10, .58), (.27, .22, .34), .05, cut=True).cone((s * .075, -.26, .86), (s * .11, -.10, .80), .070, .050, .03, cut=True)
+    e((0, -.46, .48), (.50, .34, .44), .12).ell((0, -.98, .26), (.62, .24, .48), .10).cone((-.66, -.40, -.05), (-.60, -.95, .10), .16, .17, .10).cone((.66, -.40, -.05), (.60, -.95, .10), .16, .17, .10)
+    e((0, -.745, .42), (.47, .150, .60), .035, cut=True)
+    for k in range(-3, 4): h = .20 if abs(k) == 2 else .115; z = .86 - .035 * k * k; S.cone((k * .125, -.60, z - .04), (k * .125, -.60 - h, z), .062, .018 if abs(k) == 2 else .045, .02); h = .22 if abs(k) == 2 else .10; S.cone((k * .125, -.90, z - .16), (k * .125, -.90 + h, z - .12), .062, .018 if abs(k) == 2 else .045, .02)
+    for k in range(5): x = -.5 + .25 * k; S.cone((x, .84 - .30 * x * x, .36), (x * 1.06, 1.20 - .3 * x * x, .10), .012, .012, .03, cut=True)      # cracks over the brow
+    P, I = S.mesh(.030); P, I = simplify(P, I, 7000); keep = (P[I].mean(1)[:, 2] > -.30); I = I[keep]; u_, I = np.unique(I, return_inverse=True); I = I.reshape(-1, 3); P = P[u_]
+    h = np.zeros(len(P)); g = np.zeros_like(P); f = np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]); [np.add.at(g, I[:, j], f) for j in range(3)]; N = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9); M = roty(yaw); W = A(*c) + (P * size) @ M.T; n = N @ M.T
+    lo, hi = P.min(0), P.max(0); UV = np.stack([(P[:, 0] + .55 * P[:, 2]) * size, (P[:, 1] + .35 * P[:, 2]) * size], 1) / 1.0; LM = (P[:, :2] - lo[:2]) / (hi[:2] - lo[:2]); L.patch(mat, W, n, UV, LM, I.ravel(), ((hi[0] - lo[0]) * size * 1.3, (hi[1] - lo[1]) * size * 1.3), zone, surf='concrete'); at = lambda *q: A(*c) + M @ (A(*q) * size); d = M @ A(0, 0, 1); r = M @ A(1, 0, 0)
+    for s in (-1, 1): q = at(s * .42, .10, .36); w = .19 * size; [L.emit(q + d * .03 * j - r * w * g - A(0, w * .8 * g, 0), r * 2 * w * g, A(0, 1.6 * w * g, 0), 'plain', zone, v, u) for j, (g, v, u) in enumerate(((1, .85, (1, .16, .02)), (.60, 1.5, (1, .34, .05)), (.24, 2.6, HOT)))]; L.light(at(s * .42, .10, .46), (.4, .4), 210, EMB, zone, dir=tuple(d))
+    q = at(0, -.75, .10); w = .44 * size; L.emit(q - r * w - A(0, .13 * size, 0), r * 2 * w, A(0, .26 * size, 0), 'plain', zone, 1.5, (1, .36, .05)); L.light(at(0, -.76, .62), (1.3, .5), 620, HOT, zone, dir=tuple(d - A(0, .5, 0))); L.light(at(0, -.2, 1.9), (1.2, 1.2), 420, EMB, zone, dir=tuple(-d)); return at(0, -.86, .92)
+def depths(L, rng):
+    """Fire under the grating around the ring, the face in the wall, iron spikes with lamps, and warm light where it was black."""
+    C = A(16, 0, 16); n = 150; [L.box(C + A(-.034, .016, 4.44), C + A(.034, .050, 5.12), 'rust', None, skip='y-', R=roty(2 * math.pi * k / n), at=C, density=.4, collide=False) for k in range(n)]; L.lathe(C, [(4.80, .046), (4.80, .060), (4.76, .060), (4.76, .046)], 'rust', seg=64, surf=None, density=.4)      # real bars, so that the fire shows between them
+    for r0, r1 in ((4.36, 4.46), (5.10, 5.22)): L.lathe(C, [(r1, 0), (r1, .07), (r0, .07), (r0, 0)], 'rust', seg=64, surf='metal', density=.5)
+    for k in range(64):
+        a, b = 2 * math.pi * k / 64, 2 * math.pi * (k + 1) / 64; q = [C + A(math.cos(t) * r, .012, math.sin(t) * r) for t, r in ((a, 4.46), (b, 4.46), (b, 5.10), (a, 5.10))]; q = q if np.cross(q[1] - q[0], q[3] - q[0])[1] > 0 else q[::-1]; L.emissive.append(dict(P=q, N=A(0, 1, 0), tex='plain', zone=13, strength=float(.62 + .34 * math.sin(k * .9) * math.sin(k * .37)), color=(1, .17, .02)))
+        if k % 4 == 0: m = C + A(math.cos(a) * 4.8, .30, math.sin(a) * 4.8); L.light(m, (.7, .7), 92, HOT, 13, dir=(0, 1, 0))
+    a = math.radians(159); d = A(math.cos(a), 0, math.sin(a)); p = A(16, 8.60, 16) + d * 11.75; y = math.atan2(-d[0], -d[2]); m = skull(L, p, y, 2.55, 13); L.mark('lavafall', (m[0], (m[1] + .3) / 2, m[2]), y, w=1.35, h=round(float(m[1]) - .3, 2)); L.light(m - d * .5 - A(0, 2.6, 0), (1.0, 4.4), 420, HOT, 13, dir=tuple(-d))
+    for k in range(10):     # braziers driven into the rock, all the way round
+        t = math.radians(k * 36 + 22)
+        if min(abs((math.degrees(t) - v + 180) % 360 - 180) for v in (5, 125, 245)) < 15 or abs(math.degrees(t) - 159) < 24: continue
+        d = A(math.cos(t), 0, math.sin(t)); q = C + d * 11.3; near = [v[2] for v in pillars().values() if math.hypot(v[0] - q[0], v[1] - q[2]) < 1.5]; q = q + A(0, max([7.1 + .6 * math.sin(k * 2.1)] + [v + 2.1 for v in near]), 0); L.tube([q + d * 1.8 + A(0, -.5, 0), q], .045, 'rust', 'climb', seg=7, cseg=5, density=.4); L.lathe(q, [(.05, -.12), (.20, .0), (.30, .22), (.33, .24), (.27, .22), (.0, .14)], 'rust', seg=14, surf='metal', density=.5)
+        for j in range(3): u = A(math.cos(j * 1.05), 0, math.sin(j * 1.05)) * .17; n = norm(np.cross(u, (0, 1, 0))); [L.emissive.append(dict(P=[q + A(0, .16, 0) - u * g, q + A(0, .16, 0) + u * g, q + A(0, .72, 0) + u * g * .12, q + A(0, .72, 0) - u * g * .12], N=n * g, tex='plain', zone=13, strength=1.9, color=(1, .40, .07))) for g in (1, -1)]
+        L.light(q + A(0, .7, 0) - d * .2, (.25,), 520, (1, .56, .22), 13, 'point')
 
 def make():
     L = Level('lava', UVS); P = Plan(16, 16); rng = np.random.default_rng(21); pr = L.prop; CRA = 13; L.lm_density = 10.0     # 13: a zone of the rock
@@ -61,7 +93,7 @@ def make():
         W = [w * math.sin(math.pi * (i + .35) / (n + .7)) * g.uniform(.6, 1.2) for i in range(n + 1)]
         for i in range(n):
             d = norm(pts[i + 1] - pts[i]); s = A(-d[2], 0, d[0]); y = [float(max(0, fbm(q[0], q[2], 5, 5.0) * .16 * CV.S01(5.0, 7.5, math.hypot(q[0] - 16, q[2] - 16)))) + .014 for q in (pts[i], pts[i + 1])]
-            q = [pts[i] - s * W[i] + A(0, y[0], 0), pts[i] + s * W[i] + A(0, y[0], 0), pts[i + 1] + s * W[i + 1] + A(0, y[1], 0), pts[i + 1] - s * W[i + 1] + A(0, y[1], 0)]; q = q if np.cross(q[1] - q[0], q[3] - q[0])[1] > 0 else q[::-1]; L.emissive.append(dict(P=q, N=A(0, 1, 0), tex='plain', zone=CRA, strength=g.uniform(1.3, 2.6), color=EMB))
+            q = [pts[i] - s * W[i] + A(0, y[0], 0), pts[i] + s * W[i] + A(0, y[0], 0), pts[i + 1] + s * W[i + 1] + A(0, y[1], 0), pts[i + 1] - s * W[i + 1] + A(0, y[1], 0)]; q = q if np.cross(q[1] - q[0], q[3] - q[0])[1] > 0 else q[::-1]; L.emissive.append(dict(P=q, N=A(0, 1, 0), tex='plain', zone=CRA, strength=g.uniform(.55, 1.0), color=(1, .20, .02)))
         m = pts[n // 2]; L.light((m[0], .20, m[2]), (.5, .5), 15 * l, EMB, CRA, dir=(0, 1, 0))
     for k in range(16): a = k * 2 * math.pi / 16 + rng.uniform(-.1, .1); r0 = rng.uniform(4.5, 5.0); crack(16 + math.cos(a) * r0, 16 + math.sin(a) * r0, a + rng.choice([-1.35, 1.35]), rng.uniform(1.2, 2.1), .035, 60 + k)
     for x, z, a, l in ((14.7, 13.6, .4, 1.6), (18.4, 17.6, 2.2, 1.5), (13.5, 17.9, -.9, 1.4)): crack(x, z, a, l, .020, int(x * 9))
@@ -113,5 +145,6 @@ def make():
     for _ in range(16): a, r = rng.uniform(0, 6.283), rng.uniform(0, 3.2); floor_decal(L, 16 + math.cos(a) * r, 16 + math.sin(a) * r, rng.uniform(.7, 1.6), str(rng.choice(['scorch', 'scorch', 'ring', 'stain2'])), rng.uniform(0, 6), .012, rng.uniform(.3, .7))
     for x, z, y in sorted(H.values(), key=lambda v: v[2]):       # tops with room for somebody: nothing on them, and not half inside the wall
         if (round(x, 2), round(z, 2)) not in full and math.hypot(x - 16, z - 16) < 11.6: L.mark('perch', (round(x, 2), y, round(z, 2)), 0)
-    spawns(L, MID); return done(L, P, Z, 'The Crater', gain=1.6, sky=(0, 0, 0), probe_y=[.5, 2.0, 4.2, 7.0, 10.5], spp=30)
+    depths(L, rng)
+    spawns(L, MID); return done(L, P, Z, 'The Crater', gain=1.55, sky=(0, 0, 0), probe_y=[.5, 2.0, 4.2, 7.0, 10.5], spp=30)
 if __name__ == '__main__': run(make)

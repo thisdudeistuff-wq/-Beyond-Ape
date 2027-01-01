@@ -161,7 +161,7 @@ namespace BeyondApe
             RoomState.Instance.SetStatus(pid, Status.Alive); foreach (Stray s in strays) if (s.pid == pid) s.Put(new Vector3(head.x, Level.Current.Nav.Height(head.x, head.z) is float y && !float.IsNaN(y) ? y : head.y - 0.75f, head.z), yaw); ReturnedRpc((byte)pid, (byte)by, head, yaw);
         }
         void IGameHost.Escaped(int pid) { RoomState.Instance.SetStatus(pid, Status.Escaped); EscapedRpc((byte)pid); }
-        void IGameHost.MonsterAppeared(Monster m) { NetworkObject o = Instantiate(monsterPrefabs[m.Kind == MonsterKind.Duplicate ? 3 : (int)m.Kind], m.pos, Quaternion.Euler(0, m.yaw * Mathf.Rad2Deg, 0)); MonsterActor a = o.GetComponent<MonsterActor>(); actors[m.id] = a; a.Drive(m); o.Spawn(true); }
+        void IGameHost.MonsterAppeared(Monster m) { NetworkObject o = Instantiate(monsterPrefabs[m.Kind == MonsterKind.Duplicate ? 3 : m.Kind == MonsterKind.Husk ? 4 : (int)m.Kind], m.pos, Quaternion.Euler(0, m.yaw * Mathf.Rad2Deg, 0)); MonsterActor a = o.GetComponent<MonsterActor>(); actors[m.id] = a; a.Drive(m); o.Spawn(true); }
         void IGameHost.MonsterGone(Monster m) { if (actors.TryGetValue(m.id, out MonsterActor a) && a && a.IsSpawned) a.NetworkObject.Despawn(); actors.Remove(m.id); }
         int IGameHost.Newcomer(Vector3 at, float yaw, BeastKind? kind) { int seat = RoomState.Instance.Newcomer(kind); if (seat > 0) strays.Add(new Stray(seat, Level.Current.Nav, at, yaw, Environment.TickCount + seat * 77) { game = game }); return seat; }
         void IGameHost.Sent(int pid) { strays.RemoveAll(s => s.pid == pid); RoomState.Instance.Send(pid); }

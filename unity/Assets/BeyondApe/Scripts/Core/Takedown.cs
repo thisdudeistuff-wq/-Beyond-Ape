@@ -78,6 +78,7 @@ namespace BeyondApe.Core
             {
                 case MonsterKind.Lank: return r < 0.24f ? Takedown.Head : r < 0.36f ? Takedown.ArmL : r < 0.48f ? Takedown.ArmR : r < 0.62f ? Takedown.Split : r < 0.74f ? Takedown.Arms : Takedown.Open;
                 case MonsterKind.Hark: return r < 0.46f ? Takedown.Head : r < 0.60f ? Takedown.Slam : r < 0.76f ? Takedown.Waist : r < 0.82f ? Takedown.ArmL : r < 0.88f ? Takedown.ArmR : Takedown.Open; // the face closes over whatever is nearest
+                case MonsterKind.Husk: return r < 0.24f ? Takedown.Arms : r < 0.46f ? Takedown.Split : r < 0.68f ? Takedown.Open : r < 0.82f ? Takedown.Waist : Takedown.Head; // it wants to know what you are stuffed with
                 case MonsterKind.Bather: return r < 0.28f ? Takedown.Waist : r < 0.50f ? Takedown.Head : r < 0.64f ? Takedown.Arms : r < 0.76f ? Takedown.Slam : Takedown.Open;
                 default: return Any(dice);
             }

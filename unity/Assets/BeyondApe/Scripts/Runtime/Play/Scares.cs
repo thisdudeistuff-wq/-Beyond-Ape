@@ -11,7 +11,7 @@ namespace BeyondApe
     /// </summary>
     public static class Scares
     {
-        private static readonly string[] Names = { "lank", "hark", "bather" };
+        private static readonly string[] Names = { "lank", "hark", "bather", "husk" };
         private static readonly List<Coroutine> running = new List<Coroutine>(); private static Phantom figure; private static Loop breath, buzz, hum; private static GameDirector d;
         private static float darkUntil, shyAt, alone, buzzWas, aura, whispering; private static Vector3 auraAt; private static bool rolling, lampOut;
         private static PlayerRig P => PlayerRig.Instance; private static Level L => Level.Current; private static bool Soft => Settings.Data.softScares;
@@ -36,7 +36,7 @@ namespace BeyondApe
         private static bool Safe => !P || P.spirit > 0 || Hunter.Is;
         private static float Looking(Vector3 at) => Vector3.Dot(P.Forward, (at - P.Head).normalized);
         private static Vector3 Floor(Vector3 p) { float y = L.Nav.Height(p.x, p.z); return new Vector3(p.x, float.IsNaN(y) ? p.y : y, p.z); }
-        private static Phantom Make(int kind, Vector3 at, Haunt way) { if (figure) Object.Destroy(figure.gameObject); figure = Object.Instantiate(Library.Active.Prop("phantom_" + Names[Mathf.Clamp(kind, 0, 2)]), at, Quaternion.identity).GetComponent<Phantom>(); figure.way = way; return figure; }
+        private static Phantom Make(int kind, Vector3 at, Haunt way) { if (figure) Object.Destroy(figure.gameObject); figure = Object.Instantiate(Library.Active.Prop("phantom_" + Names[Mathf.Clamp(kind, 0, 3)]), at, Quaternion.identity).GetComponent<Phantom>(); figure.way = way; return figure; }
 
         /// <summary>The host has asked for one.</summary>
         public static bool Play(Fx k, Vector3 p, int n, int zone, int about)
@@ -77,7 +77,7 @@ namespace BeyondApe
         }
         private static void Lunge(Phantom f, int kind)
         {
-            Sound.Hush(0); Vector3 at = f.transform.position + Vector3.up * 1.7f; Sound.Play("sting", at, 1.25f, 1, 6, 60, 0.3f); Sound.Play(Names[Mathf.Clamp(kind, 0, 2)] + "_grab", at, 0.8f, 1.1f, 4); P.Buzz(1, 0.45f); P.hurt = Mathf.Max(P.hurt, 0.35f);
+            Sound.Hush(0); Vector3 at = f.transform.position + Vector3.up * 1.7f; Sound.Play("sting", at, 1.25f, 1, 6, 60, 0.3f); Sound.Play(Names[Mathf.Clamp(kind, 0, 3)] + "_grab", at, 0.8f, 1.1f, 4); P.Buzz(1, 0.45f); P.hurt = Mathf.Max(P.hurt, 0.35f);
         }
         /// <summary>It runs across the far end of the corridor, out of one doorway and into another.</summary>
         private static void Cross(int kind, Vector3 mid, int about)
@@ -168,7 +168,7 @@ namespace BeyondApe
             bool fine = Safe || Soft || chased || d.Sandbox || d.Mode != GameMode.Expedition || !NetPlayer.Mine; if (!fine) foreach (NetPlayer q in NetPlayer.All) if (!q.Local && q.HasShown && (q.Shown.head - P.Head).sqrMagnitude < 81) fine = true; bool black = !fine && !P.torch && NetPlayer.Mine.body.lighting.Brightness < 0.05f;
             alone = fine ? 0 : alone + dt; whispering = Mathf.MoveTowards(whispering, black ? 1 : 0, dt * (black ? 0.05f : 0.35f)); if (whispering > 0.02f && !Soft && !Safe) Sound.Layer("whispers", whispering * 0.5f);
             if (fine || alone < 25 || near < 14 || figure || rolling || running.Count > 0 && breath != null || Time.time < shyAt) return; shyAt = Time.time + (black ? 32 : 55) + Random.value * 50; Vector3 head = P.Head, f = P.Forward; Rng r = new Rng((int)(Time.time * 977));
-            Vector3? q2 = L.Nav.Spot(r, head, 4.2f, 9, p => { Vector3 v = p + Vector3.up * 1.6f - head; float k = Vector3.Dot(v.normalized, f); return k > 0.05f && k < 0.62f && L.Nav.Sees(head, p + Vector3.up * 1.6f); }, 160); if (q2.HasValue) Make((int)d.Map, q2.Value, Haunt.Shy);
+            Vector3? q2 = L.Nav.Spot(r, head, 4.2f, 9, p => { Vector3 v = p + Vector3.up * 1.6f - head; float k = Vector3.Dot(v.normalized, f); return k > 0.05f && k < 0.62f && L.Nav.Sees(head, p + Vector3.up * 1.6f); }, 160); if (q2.HasValue) Make(Mathf.Max(0, Catalog.TripOf(d.Map)), q2.Value, Haunt.Shy);
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Clear() { d = null; figure = null; breath = buzz = hum = null; running.Clear(); Shown.Clear(); rolling = lampOut = false; darkUntil = shyAt = alone = buzzWas = aura = whispering = 0; }
     }

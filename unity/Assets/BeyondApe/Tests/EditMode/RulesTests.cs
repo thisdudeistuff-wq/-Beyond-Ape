@@ -98,7 +98,7 @@ namespace BeyondApe.Tests
         }
 
         // ================================================================================================ the power, and what comes with it
-        [Test] public void ThePowerFailsForTwoToThreeMinutes([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(3, 19, 64)] int seed)
+        [Test] public void ThePowerFailsForTwoToThreeMinutes([Values(MapId.Yellow, MapId.Pipes, MapId.Baths, MapId.Harvest)] MapId map, [Values(3, 19, 64)] int seed)
         {
             var r = new Run(map, 2, 1, seed); Game g = r.g; r.Wait(170, () => g.Outage); Assert.IsTrue(g.Outage, "it never happened"); float from = g.Time; Assert.GreaterOrEqual(from, 80); int lit = 0; r.Wait(14); for (int z = 0; z < g.power.Length; z++) if (g.Lit(z) > 0.5f) lit++; Assert.AreEqual(0, lit, "something stayed lit");
             r.Wait(200, () => !g.Outage); float took = g.Time - from; Assert.IsFalse(g.Outage, "it never came back"); Assert.GreaterOrEqual(took, Game.ShortOutage - 0.2f); Assert.LessOrEqual(took, Game.LongOutage + 0.2f); Assert.AreEqual(1, r.host.cues.FindAll(c => c.k == Fx.Outage).Count); Assert.AreEqual(1, r.host.cues.FindAll(c => c.k == Fx.Restored).Count);
@@ -155,12 +155,12 @@ namespace BeyondApe.Tests
         }
 
         [Test]
-        public void EveryMapCanBeFinished([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(0, 2)] int difficulty, [Values(5, 77)] int seed)
+        public void EveryMapCanBeFinished([Values(MapId.Yellow, MapId.Pipes, MapId.Baths, MapId.Harvest)] MapId map, [Values(0, 2)] int difficulty, [Values(5, 77)] int seed)
         {
             var r = new Run(map, 3, difficulty, seed); Game g = r.g;
             r.Go(1, r.E(EntityKind.Shard)); g.Use(1, r.E(EntityKind.Shard).id); Assert.AreEqual(1, r.E(EntityKind.Shard).state);
             r.Go(2, r.E(EntityKind.Tape)); g.Use(2, r.E(EntityKind.Tape).id); Assert.AreEqual(2, r.E(EntityKind.Tape).state);
-            if (map == MapId.Yellow) Yellow(r); else if (map == MapId.Pipes) Pipes(r); else Baths(r);
+            if (map == MapId.Yellow) Yellow(r); else if (map == MapId.Pipes) Pipes(r); else if (map == MapId.Harvest) Harvest(r); else Baths(r);
             Assert.IsFalse(r.host.finished); r.Wait(66, () => r.E(EntityKind.Exit).state == 1); Entity x = r.E(EntityKind.Exit); Assert.AreEqual(1, x.state, "the lift never came");
             for (int p = 1; p <= 3; p++) r.Warp(p, x.pos + new Vector3((p - 1) * 0.3f, 0.6f, 0));
             r.Wait(4); Assert.IsTrue(r.host.finished && r.host.win); Assert.IsTrue(r.host.rows.TrueForAll(q => q.escaped && q.coins > 60 && q.xp > 150)); Assert.AreEqual(1, r.host.tapes[3].Count, "tapes are shared by the group");
@@ -200,6 +200,43 @@ namespace BeyondApe.Tests
             Assert.AreEqual(2, r.host.goal.stage);
         }
 
+        private static void Harvest(Run r)
+        {
+            Game g = r.g; Assert.AreEqual(3, g.entities.Count(e => e.kind == EntityKind.Socket)); Assert.AreEqual(2, g.entities.Count(e => e.kind == EntityKind.Lever)); foreach (Entity s in g.entities.Where(e => e.kind == EntityKind.Socket)) Assert.Less(g.Lit(r.level.nav.ZoneAt(s.pos)), 0.3f, "it has to be dark until the fuel is in");
+            r.Carry(ItemKind.Canister, EntityKind.Socket); r.Wait(6); foreach (Entity s in g.entities.Where(e => e.kind == EntityKind.Socket)) Assert.Greater(g.Lit(r.level.nav.ZoneAt(s.pos)), 0.5f, "fuel brings the light back");
+            Entity a = r.E(EntityKind.Lever, 0), b = r.E(EntityKind.Lever, 1); Assert.Greater(Angle.Flat(a.pos, b.pos), 20, "the bells hang far apart"); r.Go(1, a); g.Use(1, a.id); r.Wait(7.5f); Assert.AreEqual(0, a.state, "one bell falls silent again"); g.Use(1, a.id); r.Go(2, b); g.Use(2, b.id); Assert.AreEqual(3, r.host.goal.stage);
+        }
+
+        // ---- the Husk
+        /// <summary>One player on the farm who can be put anywhere, look anywhere, and switch a lamp on and off.</summary>
+        private sealed class Field
+        {
+            public readonly Run r = new Run(MapId.Harvest, 1, 1, 8, false); public Husk h; public Vector3 at, look = Vector3.forward; public bool lamp; public Game g => r.g;
+            public Field() { at = r.At(1); Wait(30, () => g.monsters.Count > 0); h = (Husk)g.monsters[0]; }
+            public void Wait(float s, Func<bool> until = null) { for (float t = 0; t < s && !(until?.Invoke() ?? false); t += 1f / 24) { g.Pose(1, at, look.normalized, Vector3.zero, at, at, 0, lamp); g.Tick(1f / 24); } }
+            /// <summary>Somewhere on foot at this distance, with or without a clear view of it.</summary>
+            public Vector3 Near(Vector3 p, float from, float to, bool sees) { foreach (int seed in new[] { 4, 5, 6, 7 }) { Vector3? q = r.level.nav.Spot(new Rng(seed), p, from, to, c => r.level.nav.Sees(p + Vector3.up * 2.2f, c + Vector3.up * 0.9f) == sees, 6000); if (q.HasValue) return q.Value + Vector3.up * 0.9f; } throw new AssertionException($"nowhere to stand between {from} and {to} metres from {p}"); }
+        }
+        [Test] public void EveryPostOnTheFarmLooksOutOverSomething()
+        {
+            TestLevel l = TestLevels.Open(MapId.Harvest); var poor = new List<string>(); foreach (Marker m in l.markers.Where(m => m.kind == "perch")) { int seen = 0; var dice = new Rng(3); Vector3 eye = m.pos + Vector3.up * 2.2f; for (int i = 0; i < 400; i++) { Vector3? q = l.nav.Spot(dice, m.pos, 3, 14, null, 400); if (q.HasValue && l.nav.Sees(eye, q.Value + Vector3.up * 0.9f)) seen++; } Console.WriteLine($"   post at {m.pos}: {seen} of 400 places in view"); if (seen < 6) poor.Add($"{m.pos}"); } Assert.IsEmpty(poor);
+        }
+        [Test] public void TheHuskHangsAmongTheScarecrowsUntilALampFindsIt()
+        {
+            var f = new Field(); Assert.IsTrue(f.h.Still); Assert.IsTrue(((IMonsterWorld)f.g).Posts.Any(p => Angle.Flat(p.pos, f.h.pos) < 0.1f), "it hangs on a post"); f.at = f.Near(f.h.pos, 3.4f, 12, true); f.look = f.h.pos + Vector3.up * 1.8f - f.at; Vector3 was = f.h.pos; f.Wait(40);
+            Assert.IsTrue(f.h.Still, "looking at it in the dark does nothing"); Assert.AreEqual(was, f.h.pos, "and it does not move while it is being looked at"); f.lamp = true; f.Wait(6, () => !f.h.Still); Assert.AreEqual(MonsterState.Loom, f.h.state, "a lamp wakes it"); f.Wait(4, () => f.h.state == MonsterState.Chase); Assert.AreEqual(MonsterState.Chase, f.h.state);
+        }
+        [Test] public void TheHuskLosesYouInTheDark()
+        {
+            var f = new Field(); f.at = f.Near(f.h.pos, 3.4f, 12, true); f.look = f.h.pos + Vector3.up * 1.8f - f.at; f.lamp = true; f.Wait(9, () => f.h.state == MonsterState.Chase); Assert.AreEqual(MonsterState.Chase, f.h.state); f.lamp = false; f.at = f.Near(f.h.pos, 12, 18, false); f.look = f.at - f.h.pos;
+            f.Wait(12, () => f.h.state != MonsterState.Chase); Assert.AreNotEqual(MonsterState.Chase, f.h.state, "no lamp, nothing to follow"); f.Wait(90, () => f.h.Still); Assert.IsTrue(f.h.Still || f.g.players[1].status != PlayerState.Alive, "it goes back to being a scarecrow");
+        }
+        [Test] public void TheHuskChangesPostsOnlyWhileNobodyLooks([Values(2, 5, 9)] int turn)
+        {
+            var f = new Field(); Vector3 was = f.h.pos; int moves = 0; float a = 0; bool Seen(Vector3 p) { Vector3 h = p + Vector3.up * 1.7f, to = h - f.at; return to.magnitude < 25 && Vector3.Dot(to.normalized, f.look.normalized) > 0.5f && f.r.level.nav.Sees(f.at, h); }
+            for (int i = 0; i < 24 * 200; i++) { a += turn * 0.004f; f.look = Angle.Forward(a); bool old = Seen(was); f.Wait(0.04f); if (Angle.Flat(was, f.h.pos) > 3) { moves++; Assert.IsFalse(old, "it left while somebody was looking"); Assert.IsFalse(Seen(f.h.pos), "it arrived while somebody was looking"); } was = f.h.pos; if (!f.h.Still && f.h.state != MonsterState.Hidden) break; } Assert.Greater(moves, 0, "it never moved");
+        }
+
         // ---- the building itself
         private static readonly Fx[] Alone = { Fx.Whisper, Fx.Phantom, Fx.Breath, Fx.Prints, Fx.Mimic, Fx.Approach }, Frights = { Fx.Flicker, Fx.Blackout, Fx.Whisper, Fx.Phantom, Fx.Knock, Fx.Drag, Fx.Footsteps, Fx.Phone, Fx.Groan, Fx.Splash, Fx.Tannoy, Fx.Gloom, Fx.Approach, Fx.Cross, Fx.Prints, Fx.Mimic, Fx.Faces, Fx.Breath, Fx.Pound };
         /// <summary>A monster that does only what it is told.</summary>
@@ -209,7 +246,7 @@ namespace BeyondApe.Tests
         }
 
         [Test]
-        public void TheBuildingFrightensPeopleInManyWays([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map, [Values(1, 3)] int players)
+        public void TheBuildingFrightensPeopleInManyWays([Values(MapId.Yellow, MapId.Pipes, MapId.Baths, MapId.Harvest)] MapId map, [Values(1, 3)] int players)
         {
             var kinds = new HashSet<Fx>(); int told = 0; float time = 0;
             for (int seed = 1; seed < 15; seed++)
@@ -227,7 +264,7 @@ namespace BeyondApe.Tests
             for (int i = 0; i < 24 * 90; i++) { g.monsters.Clear(); g.monsters.Add(m); r.Wait(1f / 25); } foreach (var c in r.host.cues) CollectionAssert.DoesNotContain(Frights, c.k);
         }
         [Test]
-        public void SomethingThatNobodySeesComesCloserByItself([Values(MapId.Yellow, MapId.Pipes, MapId.Baths)] MapId map)
+        public void SomethingThatNobodySeesComesCloserByItself([Values(MapId.Yellow, MapId.Pipes, MapId.Baths, MapId.Harvest)] MapId map)
         {
             var r = new Run(map, 1, 1, calm: false); Game g = r.g; LevelNav nav = r.level.nav; var dice = new Rng(9); Vector3 far = nav.Spot(dice, r.At(1), 32, 99, null, 400).Value; var m = new Statue(g, far) { state = MonsterState.Roam }; bool hid = false;
             for (int i = 0; i < 24 * 110 && !hid; i++) { g.monsters.Clear(); g.monsters.Add(m); r.Wait(1f / 25); hid = m.state == MonsterState.Hidden; } Assert.IsTrue(hid, "it never moved"); Assert.AreEqual(far, m.pos, "nobody saw it leave, because it was still there"); for (int i = 0; i < 36; i++) { g.monsters.Clear(); g.monsters.Add(m); r.Wait(1f / 25); }
@@ -773,7 +810,7 @@ namespace BeyondApe.Tests
         }
 
         [Test]
-        public void EverythingYouNeedCanBeReached([Values(MapId.Yellow, MapId.Pipes, MapId.Baths, MapId.Sanctuary)] MapId map)
+        public void EverythingYouNeedCanBeReached([Values(MapId.Yellow, MapId.Pipes, MapId.Baths, MapId.Sanctuary, MapId.Harvest)] MapId map)
         {
             TestLevel l = TestLevels.Open(map); Vector3 from = Array.Find(l.markers, m => m.kind == "spawn").pos; int far = 0;
             foreach (Marker m in l.markers)
@@ -792,6 +829,7 @@ namespace BeyondApe.Tests
     {
         private sealed class Arena : IMonsterWorld
         {
+            public List<Marker> posts = new List<Marker>(); public HashSet<int> flood = new HashSet<int>(); IReadOnlyList<Marker> IMonsterWorld.Posts => posts; bool IMonsterWorld.Vacant(Vector3 at, Monster by) => true; bool IMonsterWorld.Floodlit(int z) => flood.Contains(z);
             public readonly LevelNav nav; public readonly List<Prey> prey = new List<Prey>(); public readonly List<Fx> log = new List<Fx>(); public readonly List<int> caught = new List<int>(); public float time; public int difficulty = 1; private readonly Rng rand = new Rng(7);
             public Arena(MapId m) { nav = TestLevels.Open(m).nav; }
             public LevelNav Nav => nav; public float Time => time; public Rng Rand => rand; public IReadOnlyList<Prey> Prey => prey; public int Difficulty => difficulty;
@@ -963,7 +1001,7 @@ namespace BeyondApe.Tests
         [Test]
         public void EveryPieceEndsUpWhereItBelongs([Values] MapId map)
         {
-            TestLevel l = TestLevels.Open(map); var dice = new Rng(77 + (int)map); int n = 0; for (int i = 0; i < 6000 && n < 240; i++)
+            TestLevel l = TestLevels.Open(map); var dice = new Rng(77 + (int)map); int n = 0; for (int i = 0; i < 12000 && n < 240; i++)
             {
                 Vector3? q = l.nav.Spot(dice, null, 0, 0); if (!q.HasValue) continue; Vector3 way = Angle.Forward(dice.Next() * 6.28f), o = q.Value; o.y = l.nav.Height(o.x, o.z) + 0.5f + dice.Next() * 0.9f; if (!l.world.Sweep(o, 0.15f, way * 1.2f, 0.02f, out SweepHit wall)) continue; o += way * Mathf.Max(0, wall.distance - 0.25f * dice.Next()); if (!l.world.Sweep(o, 0, Vector3.down * 2.4f, 0, out SweepHit floor)) continue;
                 n++; var p = (Piece)(i % ((int)Piece.Pierced + 1)); var r = new Ragdoll(p); float half = dice.Next() * 3; var turn = new Quaternion(0, Mathf.Sin(half), 0, Mathf.Cos(half)); r.Set(l.world, k => o + turn * (r.bind[k] - r.bind[r.core]), way * (dice.Next() * 7) + Vector3.up * 1.5f);

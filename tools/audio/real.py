@@ -74,8 +74,8 @@ def _(i): return fade(to(cc('drawKnife1.mp3', .82, 300, 9000), -27, .6), .002, .
 
 # ---------------------------------------------------------------------------------------------- how loud everything is
 # Every sound used to be turned up as far as it goes. Now each kind has a loudness of its own, and only the monsters and the worst moments are really loud.
-KINDS = [(r'scream|.*roar|jumpscare|tv_face|maul_|hark_screech|lank_charge|great_bell|boom|ready$', -14.5), (r'tear_|flesh|bite|grab_|slam_body|remains|splat|smack|punch|bones|flop|chew|cut|stab', -17), (r'ui_hover', -36), (r'ui_|keytone|chess_', -28), (r'key|mod_|denied|tape_get|pick_away|pick_out|insert', -26),
-    (r'coins|buy|score|lap|ring$|level|unlock|powerup|cheer|chime|yourturn|count|step_made|crush_done|valve_done|m_win|m_lose|role_|ready', -22), (r'toy_|squeak|quack|bounce|melon|boing', -22), (r'pick_|ore_|amber|pack_full|press_|crush|ratchet|lump', -21.5), (r'.*drip|.*drop|whisper|drag|nails|knock|tannoy|phone|park_|pool_far|yellow_|pipes_|pool_', -21), (r'heart|near_breath|dying|groan|strain', -20), (r'.*step\d', -18.5)]
+KINDS = [(r'scream|.*roar|jumpscare|tv_face|maul_|husk_scream|husk_grab|hark_screech|lank_charge|great_bell|church_bell|boom|ready$', -14.5), (r'tear_|flesh|bite|grab_|slam_body|remains|splat|smack|punch|bones|flop|chew|cut|stab', -17), (r'ui_hover', -36), (r'ui_|keytone|chess_', -28), (r'key|mod_|denied|tape_get|pick_away|pick_out|insert', -26),
+    (r'coins|buy|score|lap|ring$|level|unlock|powerup|cheer|chime|yourturn|count|step_made|crush_done|valve_done|m_win|m_lose|role_|ready', -22), (r'toy_|squeak|quack|bounce|melon|boing', -22), (r'pick_|ore_|amber|pack_full|press_|crush|ratchet|lump', -21.5), (r'.*drip|.*drop|whisper|drag|nails|knock|tannoy|phone|park_|corn_|crow|mill_|husk_rustle|pool_far|yellow_|pipes_|pool_', -21), (r'heart|near_breath|dying|groan|strain', -20), (r'.*step\d', -18.5)]
 def master(name, x):
     """Down to the loudness of its kind. Never up."""
     if name in MINE: return x

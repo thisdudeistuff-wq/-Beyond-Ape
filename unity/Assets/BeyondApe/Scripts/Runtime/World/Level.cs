@@ -24,6 +24,7 @@ namespace BeyondApe
         [Header("Visibility: what is drawn depends on where you stand")]
         public Renderer[] pieces = new Renderer[0];
         [Tooltip("For each piece, which square of the map it belongs to. -1 is always drawn.")] public int[] squares = new int[0];
+        [Tooltip("Groups of things that stay where they are: ore, stalls, scarecrows. They are hidden when their square of the map cannot be seen.")] public Transform[] things = new Transform[0];
         public ReflectionProbe probe;
 
         public LevelFile File { get; private set; }
@@ -48,6 +49,7 @@ namespace BeyondApe
             Current = this; if (Settle(transform)) { Physics.SyncTransforms(); Debug.Log($"Beyond Ape: {name} had been moved in the Scene view. The game has put it back for playing; your scene is not changed."); }
             PhysicsWorld.Learn(this); File = new LevelFile(grids.bytes); Nav = File.Nav(PhysicsWorld.Instance);
             foreach (LevelMarker m in markerRoot.GetComponentsInChildren<LevelMarker>(true)) { if (!markers.TryGetValue(m.kind, out var l)) markers[m.kind] = l = new List<LevelMarker>(); l.Add(m); }
+            Gather();
             for (int i = 0; i < Zones; i++) { power[i] = shown[i] = 1; tint[i] = Vector3.one; }
             foreach (Zone z in zones) if (z.dark && !lobby) power[z.id] = shown[z.id] = map == MapId.Yellow ? 0.03f : 0.06f;
             if (zones.Length > 0) Here = zones[0];
@@ -135,7 +137,27 @@ namespace BeyondApe
             int c = ShowAll ? -9 : File.Cell(head); if (c == cell && tier == Quality.Level) return; cell = c; tier = Quality.Level; float k = Speck[Mathf.Clamp(tier, 0, 2)]; k *= k; float far = tier == 0 ? Across * Across : float.PositiveInfinity;
             if (boxes == null) { boxes = new Bounds[pieces.Length]; big = new float[pieces.Length]; small = new bool[pieces.Length]; for (int i = 0; i < pieces.Length; i++) { boxes[i] = pieces[i].bounds; Material m = pieces[i].sharedMaterial; small[i] = m && squares[i] >= 0 && squares[i] < 65536 && m.name.StartsWith("Props", System.StringComparison.Ordinal); big[i] = m && m.shader && m.shader.name.EndsWith("World") ? boxes[i].extents.sqrMagnitude : float.PositiveInfinity; } }
             for (int i = 0; i < pieces.Length; i++) { bool on = c == -9 || squares[i] < 0 || File.Visible(c, squares[i]); if (on && c != -9) { float d = Off(boxes[i], head); on = big[i] >= k * d && (!small[i] || d < far); } if (pieces[i].forceRenderingOff == on) pieces[i].forceRenderingOff = !on; }
+            for (int i = 0; i < loose.Count; i++) { Renderer r = loose[i]; if (!r) continue; bool on = c < 0 || Any(c, spots[i]); if (r.forceRenderingOff == on) r.forceRenderingOff = !on; }
         }
+
+        private readonly List<Renderer> loose = new List<Renderer>(); private readonly List<int[]> spots = new List<int[]>();
+        /// <summary>The squares of the map, 8 m wide, that a box reaches into.</summary>
+        private int[] Squares(Bounds b)
+        {
+            var l = new List<int>(); int At(float v, int n) => Mathf.Clamp(Mathf.FloorToInt(v / 8), 0, n - 1); float z = 8 * File.chunksZ - File.sizeZ;
+            for (int j = At(b.min.z - 0.3f + z, File.chunksZ); j <= At(b.max.z + 0.3f + z, File.chunksZ); j++) for (int i = At(b.min.x - 0.3f, File.chunksX); i <= At(b.max.x + 0.3f, File.chunksX); i++) l.Add(j * File.chunksX + i);
+            return l.ToArray();
+        }
+        private void Gather()
+        {
+            foreach (Transform t in things) if (t) foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is ParticleSystemRenderer) continue;
+                Bounds b = r.bounds; if (!r.gameObject.activeInHierarchy || b.size.sqrMagnitude < 1e-6f) b = new Bounds(r.transform.position, Vector3.one * 1.5f); loose.Add(r); spots.Add(Squares(b));
+            }
+        }
+        /// <summary>Whether any of these squares can be seen from a cell, indoors or out: a map with a sky keeps a second list for what stands outside.</summary>
+        private bool Any(int c, int[] q) { int n = File.chunksX * File.chunksZ; bool two = File.pvsStride * 8 >= 2 * n; foreach (int i in q) if (File.Visible(c, i) || two && File.Visible(c, n + i)) return true; return false; }
 
         /// <summary>How far a point is outside a box, squared.</summary>
         private static float Off(Bounds b, Vector3 p) { Vector3 c = b.center, e = b.extents; float x = Mathf.Max(0, Mathf.Abs(p.x - c.x) - e.x), y = Mathf.Max(0, Mathf.Abs(p.y - c.y) - e.y), z = Mathf.Max(0, Mathf.Abs(p.z - c.z) - e.z); return x * x + y * y + z * z; }

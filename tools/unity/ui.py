@@ -47,17 +47,17 @@ def board():
 
 def vote():
     """Where to next and how scary: in front of every player while a vote runs."""
-    u = Ui('Vote Screen', (1240, 838), 1.16, 'VoteScreen', order=42, over=True, layer=FRONT, bga=.97); X, W = 36, u.w - 72; u.text('Where to next?', X, 58, 58, kind='Head'); voted = u.text('0 of 1 voted', u.w - 236, 58, 34, DIM, align='right', max=300, name='Voted'); sec = u.text('30', u.w - 164, 58, 68, ACCENT, 'Head', 'center', max=120, name='Seconds'); shut = u.button('', u.w - 104, 22, 72, 72, icon='cross', size=32, name='Close', silent=1)
-    left = u.bar(X, 110, W, 14, OFF, ACCENT, name='Time Left', at=.99); cw = (W - 32) / 3; M = []
-    for i, (p, t, m) in enumerate((('MapYellowHalls', 'Yellow Halls', 'The Lank'), ('MapPipeworks', 'Pipeworks', 'The Hark'), ('MapDrownedBaths', 'Drowned Baths', 'The Bather'))):
+    u = Ui('Vote Screen', (1480, 838), 1.30, 'VoteScreen', order=42, over=True, layer=FRONT, bga=.97); X, W = 36, u.w - 72; u.text('Where to next?', X, 58, 58, kind='Head'); voted = u.text('0 of 1 voted', u.w - 236, 58, 34, DIM, align='right', max=300, name='Voted'); sec = u.text('30', u.w - 164, 58, 68, ACCENT, 'Head', 'center', max=120, name='Seconds'); shut = u.button('', u.w - 104, 22, 72, 72, icon='cross', size=32, name='Close', silent=1)
+    left = u.bar(X, 110, W, 14, OFF, ACCENT, name='Time Left', at=.99); cw = (W - 48) / 4; lw = (W - 32) / 3; M = []; COL = MAPS[:3] + ['a9c46c']
+    for i, (p, t, m) in enumerate((('MapYellowHalls', 'Yellow Halls', 'The Lank'), ('MapPipeworks', 'Pipeworks', 'The Hark'), ('MapDrownedBaths', 'Drowned Baths', 'The Bather'), ('MapHollowHarvest', 'Hollow Harvest', 'The Husk'))):
         x, y = X + i * (cw + 16), 144; c = u.card(t, x, y, cw, 424, 18)
         with u.inside(c.node):
-            pic = u.picture(p, x + 10, y + 10, cw - 20, 178); pic.set(m_PreserveAspect=0); u.box(x + 10, y + 182, cw - 20, 6, MAPS[i], 3); q = dict(card=c, picture=pic, title=u.text(t, x + 22, y + 224, 35, kind='Head', max=cw - 150, name='Title'), votes=u.text('2 votes', x + cw - 20, y + 224, 34, ACCENT, align='right', max=130, name='Votes'), monster=u.text(m, x + 22, y + 266, 28, MAPS[i], max=cw - 40, name='Monster'), blurb=u.wrap('What to expect there.', x + 22, y + 304, cw - 42, 24, lead=29, lines=3, name='Blurb')); V = []; g = (cw - 44) / 12
+            pic = u.picture(p, x + 10, y + 10, cw - 20, 178); pic.set(m_PreserveAspect=0); u.box(x + 10, y + 182, cw - 20, 6, COL[i], 3); q = dict(card=c, picture=pic, title=u.text(t, x + 22, y + 224, 35, kind='Head', max=cw - 40, fit=.7, name='Title'), votes=u.text('2 votes', x + cw - 20, y + 266, 30, ACCENT, align='right', max=120, name='Votes'), monster=u.text(m, x + 22, y + 266, 28, COL[i], max=cw - 150, name='Monster'), blurb=u.wrap('What to expect there.', x + 22, y + 304, cw - 42, 24, lead=29, lines=3, name='Blurb')); V = []; g = (cw - 44) / 12
             for k in range(12):
                 ring = u.icon('dot', x + 22 + g * (k + .5), y + 398, 41, TEXT, f'Voter {k + 1}')
                 with u.inside(ring.node): V.append(u.icon('dot', x + 22 + g * (k + .5), y + 398, 33, '6b5038', 'Fur'))
             q['voters'] = V; M.append(q)
-    u.text('How scary?', X, 604, 34, DIM); L = [u.button(t, X + i * (cw + 16), 632, cw, 94, size=38, sub='A gentler start', name=t) for i, t in enumerate(('Uneasy', 'Dreadful', 'Nightmare'))]
+    u.text('How scary?', X, 604, 34, DIM); L = [u.button(t, X + i * (lw + 16), 632, lw, 94, size=38, sub='A gentler start', name=t) for i, t in enumerate(('Uneasy', 'Dreadful', 'Nightmare'))]
     say = u.text('Pick a map and how scary it gets. Most votes win.', X, 782, 32, max=W - 300, name='Say'); stop = u.button('Cancel vote', u.w - 36 - 260, 748, 260, 68, 'danger', 32)
     u.script.set(seconds=sec, voted=voted, say=say, left=left, maps=M, levels=L, close=shut, cancel=stop); return u
 
@@ -206,10 +206,10 @@ def wrist():
         by = Y + H - 100; S.set(code=code, digits=D, missionMic=u.button('Mic off', X, by, W * .32, 92, size=36, icon='muted', name='Mic'), exit=u.button('Leave expedition', X + W * .34, by, W * .66, 92, 'danger', 36, 'door', name='Exit'))
     with u.group('Players Page', active=False) as p2: S.set(people=troop(u, X, Y, W, H, True))
     with u.group('Tapes Page', active=False) as p3:
-        S.set(tapeCount=u.text('0 of 12 found', X, Y + 20, 34, DIM, name='Count')); T = []
-        for i in range(12):
-            cw = W / 3 - 8; x, y = X + i % 3 * (cw + 12), Y + 50 + i // 3 * 152; b = u.box(x, y, cw, 142, CARD, 12, LINE, name=f'Tape {i + 1}')
-            with u.inside(b.node): T.append(dict(icon=u.icon('tape', x + cw - 30, y + 27, 34, '3f4034', 'Tape'), title=u.text('Tape', x + 16, y + 28, 27, ACCENT, max=cw - 70, fit=.7, name='Title'), text=u.wrap('', x + 16, y + 57, cw - 30, 18.5, TEXT, 23, lines=4, name='Words'), unknown=u.text('Yellow Halls', x + cw / 2, y + 84, 27, DIM, align='center', max=cw - 30, name='Unknown')))
+        S.set(tapeCount=u.text('0 of 16 found', X, Y + 20, 34, DIM, name='Count')); T = []
+        for i in range(16):
+            cw = W / 4 - 9; x, y = X + i % 4 * (cw + 12), Y + 46 + i // 4 * 160; b = u.box(x, y, cw, 152, CARD, 12, LINE, name=f'Tape {i + 1}')
+            with u.inside(b.node): T.append(dict(icon=u.icon('tape', x + cw - 28, y + 23, 32, '3f4034', 'Tape'), title=u.text('Tape', x + 14, y + 24, 26, ACCENT, max=cw - 70, fit=.7, name='Title'), text=u.wrap('', x + 14, y + 50, cw - 24, 18, TEXT, 21.5, lines=5, name='Words'), unknown=u.text('Yellow Halls', x + cw / 2, y + 84, 27, DIM, align='center', max=cw - 30, name='Unknown')))
         S.set(tapes=T)
     with u.group('Settings Page', active=False) as p4:
         n = p4.node('Settings', rect=(0, 0, u.w, u.h)); n.abs = (0, 0); v = Ui('', (u.w, u.h), .4, 'SettingsScreen', over=True, bg=None, node=n); settings(v, X, Y, W, H)
@@ -322,7 +322,7 @@ def _keys(u, K, x, y, w, h, l, size, gap=10):
     bw = (w + gap) / len(l)
     for i, (t, a, n, *k) in enumerate(l): b = u.button(t, x + i * bw, y, bw - gap, h, k[0] if k else 'plain', size, k[1] if len(k) > 1 else None); K.append(dict(button=b, act=ACTS.index(a), n=n))
 APES = [('Stands there', 'Ape', 0), ('Walks around', 'Ape', 1), ('Runs away', 'Ape', 2), ('Fights back', 'Ape', 3), ('A crowd', 'Crowd', 9, 'plain', 'people')]
-OLD = [('The Lank', 'Monster', 0, 'plain', 'skull'), ('The Hark', 'Monster', 1, 'plain', 'skull'), ('The Bather', 'Monster', 2, 'plain', 'skull'), ('The Duplicate', 'Monster', 3, 'plain', 'skull')]
+OLD = [('The Lank', 'Monster', 0, 'plain', 'skull'), ('The Hark', 'Monster', 1, 'plain', 'skull'), ('The Bather', 'Monster', 2, 'plain', 'skull'), ('The Duplicate', 'Monster', 3, 'plain', 'skull'), ('The Husk', 'Monster', 4, 'plain', 'skull')]
 NEW = [('The Howler', 'Beast', 0, 'plain', 'claw'), ('The Skulk', 'Beast', 1, 'plain', 'claw')]
 SELF = [('An ape', 'Become', 0), ('The Howler', 'Become', 1), ('The Skulk', 'Become', 2)]
 WORLD_ = [('Freeze', 'Switch', 0), ('Slow motion', 'Switch', 1), ('Low gravity', 'Switch', 2), ('Lights out', 'Switch', 3), ('Fast hands', 'Switch', 4), ('Refill', 'Switch', 5)]
