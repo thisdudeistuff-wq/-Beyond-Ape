@@ -32,7 +32,7 @@ namespace BeyondApe.Tests
         }
         [Test] public void ToolsComeOneAfterTheOther()
         {
-            var a = new Account { amber = 100_000, xp = Wares.XpFor(40) }; Refused(a, Want(Ask.Pick, "", 5)); for (int i = 1; i < Wares.Picks.Length; i++) { int had = a.amber; Assert.IsTrue(Do(a, Want(Ask.Pick, "", i))); Assert.AreEqual(had - Wares.Picks[i].price, a.amber); } Refused(a, Want(Ask.Pick, "", 1)); Refused(a, Want(Ask.Pick, "", 6)); Refused(a, Want(Ask.Pack, "", -1)); Assert.IsTrue(Do(a, Want(Ask.Pack, "", 1))); Assert.AreEqual(24, a.Room);
+            var a = new Account { amber = 100_000, xp = Wares.XpFor(40) }; Refused(a, Want(Ask.Pick, "", 5)); for (int i = 1; i < Wares.Picks.Length; i++) { int had = a.amber; Assert.IsTrue(Do(a, Want(Ask.Pick, "", i))); Assert.AreEqual(had - Wares.Picks[i].price, a.amber); } Refused(a, Want(Ask.Pick, "", 1)); Refused(a, Want(Ask.Pick, "", 6)); Refused(a, Want(Ask.Pack, "", -1)); Assert.IsTrue(Do(a, Want(Ask.Pack, "", 1))); Assert.AreEqual(Wares.Packs[1].holds, a.Room);
             var poor = new Account { amber = 100_000 }; Assert.IsTrue(Do(poor, Want(Ask.Pick, "", 1))); StringAssert.Contains("level 4", Refused(poor, Want(Ask.Pick, "", 2)));
         }
         [Test] public void TheBackpackWorksAgainAfterSelling() { var a = new Account(); a.ore[0] = 3; Assert.IsTrue(Do(a, Want(Ask.Sell, "", 0, (int[])a.ore.Clone()))); Assert.AreEqual(Wares.Ores.Length, a.ore.Length); Assert.AreEqual(0, a.Load); Assert.Greater(a.Room, 0); a.ore[6]++; Assert.AreEqual(1, a.Load); }
@@ -79,5 +79,11 @@ namespace BeyondApe.Tests
             Ledger.Mend(a); Assert.AreEqual("hardhat,mod_1", string.Join(",", a.owned)); Assert.AreEqual("0||||", a.look); Assert.AreEqual("", a.finish); Assert.AreEqual(0, a.xp + a.amber + a.coins + a.monster + a.pack); Assert.AreEqual(Wares.MostLoad, a.Load); Assert.AreEqual(Wares.Ores.Length, a.ore.Length); string once = Print(a); Ledger.Mend(a); Assert.AreEqual(once, Print(a));
         }
         [Test] public void SecretsPayOnce() { var a = new Account { amber = 0 }; foreach (string e in Wares.Eggs) Assert.IsTrue(Do(a, Want(Ask.Egg, e))); Assert.AreEqual(Wares.Eggs.Length * Wares.EggAmber + Wares.AllEggsAmber, a.amber); Refused(a, Want(Ask.Egg, "cat")); Refused(a, Want(Ask.Egg, "dog")); }
+        [Test] public void CheckmatesAreBoughtAndChosen()
+        {
+            var a = new Account { amber = 1000, coins = 149 }; string storm = Wares.Mates[1].id, claw = Wares.Mates[4].id; StringAssert.Contains("not yours", Refused(a, Want(Ask.Mate, storm))); Assert.IsTrue(Do(a, Want(Ask.Buy, storm))); Assert.AreEqual(1000 - Wares.Mates[1].price, a.amber); Assert.AreEqual(1, Wares.MateOf(a.mate), "what was just bought is used"); Refused(a, Want(Ask.Buy, storm)); Refused(a, Want(Ask.Buy, claw));
+            a.coins = 150; Assert.IsTrue(Do(a, Want(Ask.Buy, claw))); Assert.AreEqual(0, a.coins); Assert.AreEqual(4, Wares.MateOf(a.mate)); Assert.IsTrue(Do(a, Want(Ask.Mate, storm))); Assert.AreEqual(1, Wares.MateOf(a.mate)); Assert.IsTrue(Do(a, Want(Ask.Mate, ""))); Assert.AreEqual(0, Wares.MateOf(a.mate)); Assert.IsTrue(Do(a, Want(Ask.Mate, Wares.Mates[0].id))); Refused(a, Want(Ask.Mate, "a_free_car"));
+            a.mate = Wares.Mates[6].id; Ledger.Mend(a); Assert.AreEqual(0, Wares.MateOf(a.mate), "one that was never paid for"); Assert.IsTrue(a.Owns(storm) && a.Owns(claw)); for (int i = 1; i < Wares.Mates.Length; i++) Assert.IsTrue(Wares.Mates[i].price > 0 ^ Wares.Mates[i].coins > 0);
+        }
     }
 }

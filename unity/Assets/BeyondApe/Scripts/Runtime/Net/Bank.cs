@@ -120,7 +120,7 @@ namespace BeyondApe
             catch (Exception e) { Debug.LogException(e); } finally { busy = false; }
         }
         /// <summary>What the account server says about somebody in the same lobby.</summary>
-        [Serializable] public sealed class Card { public string look = ""; public int level, escapes, mod, pick, pack, gallery, paint; } [Serializable] private sealed class CardCall { public string who, code, proof; } [Serializable] private sealed class CardReply { public Card output; }
+        [Serializable] public sealed class Card { public string look = ""; public int level, escapes, mod, pick, pack, gallery, paint, mate; } [Serializable] private sealed class CardCall { public string who, code, proof; } [Serializable] private sealed class CardReply { public Card output; }
         public static async Task<Card> Look(string who, string code, string proof) { if (!Trusted || string.IsNullOrEmpty(proof)) return null; string s = await Post("Look", JsonUtility.ToJson(new CardCall { who = who, code = code, proof = proof })); Card c = s == null ? null : JsonUtility.FromJson<CardReply>(s)?.output; return c == null || c.level < 1 ? null : c; }
         /// <summary>Proof for one lobby that this is really the owner of the account. It is no use in any other lobby.</summary>
         public static string Proof(string code) { Open(); return box.server.Length == 0 || string.IsNullOrEmpty(box.account.pass) ? "" : Ledger.Proof(box.account.pass, code); }

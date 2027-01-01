@@ -255,10 +255,6 @@ def nametag():
     lv = u.words(left('Level', 48, 60, 60, .5), '1', 40, ACCENT, 'Head', 'center', fit=.6); cr = u.graphic(left('Leader', 103, 36, 36, .5), m_Sprite=PC.icon('icon_crown'), m_PreserveAspect=1, m_Color=rgba(ACCENT)); nm = u.words(left('Name', 86, 330, 70), 'Ape', 54, dots=True); vo = u.graphic(left('Voice', 380, 40, 40, .5), m_Sprite=PC.icon('icon_mic'), m_PreserveAspect=1, m_Color=rgba(GOOD))
     u.script.set(canvas=u.canvas, group=g, box=b, edge=e, crown=cr, voice=vo, level=lv, label=nm, mic=PC.icon('icon_mic'), muted=PC.icon('icon_muted')); return u
 
-def loading_card():
-    """Not a Panel: the loading room drives it. Returns (root, group, title, tip, bar)."""
-    u = Ui('Card', (1200, 420), 1.2, None, order=45, over=True, bg='0e0f0b', bga=.80, r=34, rim=False, press=False); g = u.root.comp('CanvasGroup', m_Interactable=0, m_BlocksRaycasts=0); t = u.text('THE YELLOW HALLS', 600, 104, 124, ACCENT, 'Head', 'center', max=1120, fit=.4, name='Title'); p = u.wrap('A tip for the road.', 600, 222, 1010, 46, TEXT, 58, align='center', lines=2, name='Tip'); b = u.bar(120, 380, 960, 12, '4a4838', ACCENT, name='Progress', at=.02); return u, g, t, p, b
-
 # ================================================================================================ screens on things
 def plinth():
     u = Ui('Label', (440, 130), .56, None, bg=None); c = u.card('Pick', 0, 0, 440, 130, 24)
@@ -437,7 +433,7 @@ def contest_board():
         L.append(d)
     r = u.wrap('Do it only when Simon says so. If he does not say it, do nothing.', X, 836, W, 32, DIM, 42, 'Label', lines=2, name='Rules'); u.script.set(title=t, now=now, clock=c, rules=r, lines=L); return u
 
-SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, FormScreen=form_screen, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, ContestGate=contest_gate, ContestStand=contest_stand, LairGate=lair_gate, LairStand=lair_stand, LairBoard=lair_board, HallBoard=hall_board, WayHome=way_home, ContestBoard=contest_board, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess)
+SCREENS = dict(TroopBoard=board, VoteScreen=vote, PartyBoard=party, ShopScreen=shop, WardrobeScreen=wardrobe, SettingsScreen=settings_wall, WelcomeBoard=welcome, WristMenu=wrist, Results=results, Hud=hud, WatchFace=watch, NameTag=nametag, FormScreen=form_screen, HuntHud=hunt_hud, SandFloor=sand_floor, SandControl=sand_control, SandRange=sand_range, SandPress=sand_press, SandCopy=sand_copy, SandToys=sand_toys, ClimbBoard=climb_board, SandGate=sand_gate, ContestGate=contest_gate, ContestStand=contest_stand, LairGate=lair_gate, LairStand=lair_stand, LairBoard=lair_board, HallBoard=hall_board, WayHome=way_home, ContestBoard=contest_board, OutfitScreen=SH.outfit, CoinScreen=SH.coins, ModShopScreen=SH.modshop, CrusherScreen=SH.crusher, ChessScreen=SH.chess, LockPlate=SH.plate('Pick Plate', 640, 250, .315, 78), BanScreen=lambda: __import__('gloom').ban_screen(), LockPlateGate=SH.plate('Gate Plate', 1000, 380, 1.06, 118))
 def build():
     out = {}
     for k, f in SCREENS.items(): r = f(); out[k] = File(f'{FOLDER}/{(r if isinstance(r, Node) else r.root).name}.prefab', [r if isinstance(r, Node) else r.root]).save()

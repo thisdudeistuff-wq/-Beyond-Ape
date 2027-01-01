@@ -2,10 +2,10 @@
 import numpy as np
 from ub import *
 from levels import shader, tex3
-import machines as MC, pieces as PC, stills as ST, textures as X
+import forge as FG, machines as MC, pieces as PC, stills as ST, textures as X
 from machines import rx, rz
 from arms import tube
-F = None; KEPT = {}
+F = None; KEPT = {}; CELL, TOP = FG.CELL, FG.TOP
 class Form(MC.Form):
     def ref(s, name): KEPT[name] = (np.array(s.P), np.array(s.N), np.array(s.I)); return MC.Form.ref(s, name)
 V3 = lambda *a: np.array(a, 'f8')
@@ -41,17 +41,6 @@ def lump(f, c, r, seed, squash=(1, 1, 1)):
     for t in ConvexHull(q).simplices: n = np.cross(q[t[1]] - q[t[0]], q[t[2]] - q[t[0]]); facet(f, q[t] if n @ (q[t].mean(0) - c) > 0 else q[t][::-1])
     return f
 
-# ================================================================================================ the pickaxe: its handle along y, the fist at zero, its point towards +z
-def pick():
-    r = {}; q = np.linspace(0, 1, 9); s = lambda a, b, k=1.: a + (b - a) * q ** k; eye = lambda f: f.box((0, .668, 0), (.066, .088, .084), .010)
-    fr = lambda z, d=.075: np.c_[0 * q, .672 - d * q ** 1.9, .03 + (z - .03) * q]; bk = lambda z, d=.055: np.c_[0 * q, .672 - d * q ** 1.9, -.03 - (z - .03) * q]
-    f = Form(.5); eye(f); bar(f, fr(.345), s(.046, .007), s(.056, .010, 1.3)); bar(f, bk(.285), s(.046, .088, 2), s(.054, .009, .9)); r['head', 0] = f.ref('Pick Head Classic')
-    f = Form(.5); eye(f); f.box((0, .668, 0), (.082, .060, .105), .012); bar(f, fr(.355, .08), s(.062, .009), s(.072, .013, 1.6)); bar(f, bk(.15, .01), .058, .062); f.box((0, .664, -.190), (.092, .092, .085), .014); r['head', 1] = f.ref('Pick Head Heavy')
-    f = Form(.5); eye(f); bar(f, fr(.16, .012), s(.056, .070), s(.060, .072)); bar(f, bk(.13, .008), s(.056, .064), s(.060, .066)); a = V3(0, .650, .13); gem(f, a, V3(0, .598, .345) - a, .222, .036, 3); gem(f, a + V3(.018, .016, -.01), (.16, .10, 1), .115, .019, 4); gem(f, a + V3(-.018, .014, -.01), (-.2, .16, 1), .095, .017, 5); b = V3(0, .656, -.11); gem(f, b, (0, -.16, -1), .165, .034, 6); gem(f, b + V3(.014, .012, 0), (.3, .34, -1), .10, .018, 7); gem(f, b + V3(-.014, .012, 0), (-.34, .2, -1), .085, .016, 8); r['head', 2] = f.ref('Pick Head Crystal')
-    f = Form(.5); y = np.array([-.175, -.170, -.150, -.10, .05, .30, .55, .70, .716]); tube(f, np.c_[0 * y, y, 0 * y], [.012, .022, .0235, .0185, .0175, .0178, .0195, .022, .017], 12, .4, (1, 0, 0))
-    for h in np.arange(-.115, .115, .023): f.turn((0, h, 0), (0, 1, 0), [(.0185, 0), (.0228, .005), (.0185, .0155)], 8)
-    for h in (.612, .724): f.turn((0, h, 0), (0, 1, 0), [(.018, 0), (.029, 0), (.029, .014), (.018, .014)], 12)
-    r['handle'] = f.ref('Pick Handle'); return r
 def sack():
     """An open-topped miner's bag; its back is at z = 0, the wearer in front of it at +z."""
     r = {}; f = Form(.55); f.box((0, 0, -.085), (.30, .36, .17), .045).box((0, .165, -.092), (.318, .075, .188), .03).box((0, -.075, -.185), (.19, .16, .05), .022); [f.box((s * .165, -.06, -.085), (.05, .18, .11), .022) for s in (-1, 1)]; f.box((0, .10, -.178), (.24, .16, .02), .008); r['cloth'] = f.ref('Ore Sack')
@@ -92,8 +81,8 @@ def gate():
     r = dict(bars=f.ref('Gate Bars')); f = Form(.4)
     for y in (.30, .95, 1.60, 2.25):
         for x in np.linspace(-W / 2 + .14, W / 2 - .14, 8): f.turn((x, y, -.043), (0, 0, -1), [(.017, 0), (.014, .010), (0, .013)], 7)
-    r['rivets'] = f.ref('Gate Rivets'); f = Form(.4).box((0, 0, 0), (.24, .34, .13), .018).box((0, .02, -.068), (.17, .22, .012), .004).turn((0, -.045, -.074), (0, 0, -1), [(.034, 0), (.034, .012), (.020, .014), (.017, .004), (0, .004)], 16); tube(f, [(.0, .17, .01), (.0, .26, .01), (.0, .60, .03), (.0, .95, .05)], .014, 7, .4); r['lock'] = f.ref('Gate Lock')
-    r['bulb'] = Form(.3).turn((0, .095, -.070), (0, 0, -1), [(.036, 0), (.036, .012), (.026, .030), (0, .038)], 16).ref('Gate Lamp'); return r
+    r['rivets'] = f.ref('Gate Rivets')
+    r['bulb'] = Form(.3).turn((0, 0, 0), (0, 0, -1), [(.030, 0), (.030, .010), (.022, .025), (0, .032)], 16).ref('Gate Lamp'); return r
 
 # ================================================================================================ the Crusher: the wall behind it at z = .65, players in front of it at -z
 def crusher():
@@ -129,63 +118,32 @@ def crusher():
     for i in range(46): a, d = g.random() * 6.28, g.random() ** .6; p = V3(np.cos(a) * d * .52, .02 + .17 * (1 - d ** 1.6) + g.uniform(-.02, .02), np.sin(a) * d * .16); lump(f, p, g.uniform(.035, .068), 200 + i)
     r['heap'] = f.ref('Amber Heap'); r['lever'] = Form(.4).box((0, .02, 0), (.07, .10, .07), .012).turn((0, .04, 0), (0, 1, 0), [(.020, 0), (.017, .34), (.017, .36)], 12).turn((0, .36, 0), (0, 1, 0), [(.018, 0), (.040, .012), (.052, .040), (.048, .070), (.028, .092), (0, .098)], 16).ref('Crusher Lever'); r['bracket'] = Form(.4).box((0, -.06, .02), (.20, .14, .16), .018).box((-.075, .02, -.01), (.03, .12, .11), .01).box((.075, .02, -.01), (.03, .12, .11), .01).ref('Lever Bracket'); return r
 
-# ================================================================================================ chess: cells .13 wide
-CELL, TOP = .13, .34
-def chess():
-    r = {}; f = Form(.8); W = CELL * 8; f.turn((0, 0, 0), (0, 1, 0), [(0, 0), (.36, 0), (.36, .03), (.30, .055), (.16, .08), (.12, .14), (.13, .22), (.22, .27), (.40, .285), (.40, .30)], 30).box((0, TOP - .028, 0), (W + .20, .040, W + .20), .012)
-    for s in (-1, 1): f.box((s * (W / 2 + .035), TOP - .006, 0), (.070, .022, W + .14), .006).box((0, TOP - .006, s * (W / 2 + .035)), (W, .022, .070), .006)
-    r['table'] = f.ref('Chess Table'); L_, D_ = Form(.5), Form(.5)
-    for i in range(64): x, z = (i % 8 - 3.5) * CELL, (i // 8 - 3.5) * CELL; h = CELL / 2; o = np.random.default_rng(i).random(2); (D_ if (i % 8 + i // 8) % 2 == 0 else L_).tri([(x - h, TOP, z - h), (x + h, TOP, z - h), (x - h, TOP, z + h), (x + h, TOP, z + h)], [(0, 1, 0)] * 4, [o, o + (.26, 0), o + (0, .26), o + (.26, .26)], [(0, 2, 1), (1, 2, 3)])
-    r['light'], r['dark'] = L_.ref('Chess Light Squares'), D_.ref('Chess Dark Squares'); r['stool'] = Form(.6).turn((0, 0, 0), (0, 1, 0), [(0, 0), (.17, 0), (.18, .02), (.12, .05), (.11, .10), (.19, .13), (.20, .15), (0, .15)], 22).ref('Chess Stool'); r['cushion'] = Form(.6).turn((0, .15, 0), (0, 1, 0), [(.195, 0), (.21, .02), (.205, .05), (.17, .068), (.06, .072), (0, .068)], 22).ref('Chess Cushion')
-    P = dict(pawn=(.132, [(.30, 0), (.31, .06), (.24, .12), (.24, .16), (.13, .26), (.10, .50), (.20, .56), (.11, .60), (.19, .70), (.215, .80), (.17, .93), (.08, .99), (0, 1.0)]), rook=(.150, [(.29, 0), (.30, .06), (.24, .11), (.25, .15), (.165, .24), (.15, .62), (.22, .70), (.235, .72), (.235, .97), (.17, .97), (.17, .86), (0, .86)]), bishop=(.190, [(.235, 0), (.245, .05), (.195, .09), (.20, .12), (.125, .19), (.085, .48), (.155, .54), (.095, .58), (.145, .68), (.155, .74), (.115, .85), (.045, .93), (.05, .96), (.028, .995), (0, 1)]), queen=(.226, [(.215, 0), (.225, .05), (.175, .09), (.18, .12), (.12, .18), (.08, .48), (.145, .56), (.095, .60), (.11, .72), (.165, .88), (.13, .90), (.075, .925), (.045, .95), (.045, .985), (0, 1)]), king=(.246, [(.205, 0), (.215, .05), (.17, .09), (.175, .12), (.115, .18), (.08, .50), (.14, .57), (.09, .61), (.105, .72), (.155, .84), (.12, .87), (.05, .895), (0, .90)]))
-    for i, k in enumerate(('pawn', 'knight', 'bishop', 'rook', 'queen', 'king')):
-        f = Form(.3)
-        if k == 'knight':
-            h = .172; f.turn((0, 0, 0), (0, 1, 0), [(.043, 0), (.045, .009), (.036, .018), (.037, .025), (.030, .034), (0, .036)], 16); S = np.array([(-.030, .030), (.026, .030), (.030, .052), (.018, .078), (.024, .094), (.046, .092), (.060, .100), (.063, .116), (.044, .134), (.022, .150), (.012, .172), (.000, .156), (-.018, .148), (-.034, .122), (-.041, .086), (-.038, .056)])      # a horse's head, looking forward (+z)
-            w = np.array([.052, .052, .046, .040, .034, .028, .024, .024, .030, .034, .006, .030, .028, .026, .032, .044]); a = np.c_[w / 2, S[:, 1], S[:, 0]]; b = a * (-1, 1, 1); m = np.array([0, .098, .002])
-            for j in range(len(S)): q = (j + 1) % len(S); e = np.array([a[j], b[j], b[q], a[q]]); n = np.cross(e[1] - e[0], e[2] - e[0]); facet(f, e if n @ (e.mean(0) - m) > 0 else e[::-1])
-            from scipy.spatial import Delaunay; T = [t for t in Delaunay(S).simplices if within(S, S[t].mean(0))]
-            for q, sg in ((a, 1), (b, -1)):
-                for t in T: e = q[t]; n = np.cross(e[1] - e[0], e[2] - e[0]); facet(f, e if n[0] * sg > 0 else e[::-1])
-        else:
-            h, p = P[k]; f.turn((0, 0, 0), (0, 1, 0), [(a * h, b * h) for a, b in p], 14)
-            if k == 'king': f.box((0, h * .945, 0), (.011, .030, .011), .003).box((0, h * .950, 0), (.028, .010, .010), .003)
-            if k == 'queen': [f.box((np.cos(t) * .034, h * .885, np.sin(t) * .034), (.009, .014, .009), .003) for t in np.arange(8) * np.pi / 4]
-            if k == 'rook': [f.box((np.cos(t) * .0305, h * .985, np.sin(t) * .0305), (.013, .016, .013), .003) for t in np.arange(6) * np.pi / 3]
-        r['man', i] = PC.flat(F, f'Chess {k.title()}', f.P, f.N, f.U, f.I, readable=1)
-    return r
-def within(S, p): q = np.roll(S, -1, 0); c = (S[:, 1] > p[1]) != (q[:, 1] > p[1]); return bool(np.sum(c & (p[0] < (q[:, 0] - S[:, 0]) * (p[1] - S[:, 1]) / np.where(c, q[:, 1] - S[:, 1], 1) + S[:, 0])) % 2)
 def stands():
     r = {}; r['post'] = Form(.4).turn((0, 0, 0), (0, 1, 0), [(0, 0), (.16, 0), (.16, .012), (.05, .02), (.024, .035), (.024, 1), (0, 1)], 16).ref('Screen Post'); f = Form(.4).box((0, .27, 0), (.14, .54, .12), .014).box((0, .015, 0), (.30, .03, .30), .008); [f.turn((x, .03, z), (0, 1, 0), [(.018, 0), (.016, .010), (0, .013)], 8) for x in (-.11, .11) for z in (-.11, .11)]; r['pillar'] = f.ref('Lever Post')
     for k, w, h in (('chess', 1.20, .89), ('crusher', 1.38, .99)): f = Form(.6).box((0, 0, .032), (w, h, .036), .012); [f.box((x * w * .3, 0, .056), (.05, h - .10, .016), .005) for x in (-1, 1)]; r['back', k] = f.ref(f'{k.title()} Screen Back')
-    f = Form(.7).box((0, 0, -.018), (.62, .86, .036), .010); r['board'] = f.ref('Pick Board'); f = Form(.4); [f.turn((x, y, -.03), (0, -.25, -1), [(.017, 0), (.015, .10), (.022, .115), (.020, .13), (0, .134)], 10) for x, y in ((.13, .26), (.24, .16), (-.20, -.27))]; r['pegs'] = f.ref('Pick Pegs'); f = Form(.3); a, b = V3(-.27, .30, -.10), V3(.27, -.28, -.10); d = unit(b - a); n = 15; u = unit(np.cross(d, (0, 0, 1)))
-    w, h = .013, .020; t = np.linspace(0, np.pi, 3); q = np.r_[np.c_[w * np.cos(t), h + w * np.sin(t), 0 * t], np.c_[-w * np.cos(t), -h - w * np.sin(t), 0 * t]]     # one link of the chain
-    for i in range(n): c = a + (b - a) * (i + .5) / n + V3(0, -.05 * np.sin(np.pi * (i + .5) / n), -.02); s, w = (u, V3(0, 0, 1)) if i % 2 else (V3(0, 0, 1), u); tube(f, [c + s * x + d * y for x, y, _ in q], .0052, 4, .3, w, closed=1)
-    f.box((.02, -.06, -.135), (.075, .065, .026), .006); tube(f, [(-.005, -.03, -.135), (-.005, .005, -.135), (.02, .022, -.135), (.045, .005, -.135), (.045, -.03, -.135)], .006, 6, .3, (0, 0, 1)); r['chain'] = f.ref('Pick Chain'); return r
+    f = Form(.7).box((0, 0, -.018), (.62, .86, .036), .010); r['board'] = f.ref('Pick Board'); f = Form(.4); [f.turn((x, y, -.03), (0, -.25, -1), [(.017, 0), (.015, .10), (.022, .115), (.020, .13), (0, .134)], 10) for x, y in ((.13, .26), (.24, .16), (-.20, -.27))]; r['pegs'] = f.ref('Pick Pegs'); return r
 def step():
     f = Form(.5).turn((0, 0, 0), (0, 1, 0), [(0, -.03), (.20, -.03), (.235, -.012), (.235, .012), (.20, .03), (0, .03)], 6); return f.ref('Air Step')
 
 def pictures():
     """What the shops show: every pickaxe, backpack, gallery and paint, and Coins."""
-    h = lambda v: [((v >> 16 - 8 * i & 255) / 255) ** 2.2 for i in range(3)]; put = lambda n, im: PC.put(im, f'{PC.UI}/Pictures/{n}', png=True, wrap=1, aniso=2, android=49, sprite=True); G = lambda n, c, s=.3, g=0.: (*KEPT[n], c, s, g); kinds = ('Classic', 'Heavy', 'Crystal')
-    axe = lambda k, a, b, g=0.: ST.still([G('Pick Head ' + kinds[k], h(a), .75, g), G('Pick Handle', h(b), .25)], yaw=-68, pitch=8, roll=-32)
-    for i, (a, b, g) in enumerate(((0x7a4a30, 0x4a3a2c, 0), (0x8d949c, 0x6b4428, 0), (0xc3ccd6, 0x2f4f86, 0), (0x59646e, 0xd9882b, 0), (0x7fe6ee, 0x354a63, .25), (0xff7a2c, 0x2a1410, .9))): put(f'Pick{i + 1}', axe(i // 2, a, b, g))
+    h = lambda v: [((v >> 16 - 8 * i & 255) / 255) ** 2.2 for i in range(3)]; put = lambda n, im: PC.put(im, f'{PC.UI}/Pictures/{n}', png=True, wrap=1, aniso=2, android=49, sprite=True); G = lambda n, c, s=.3, g=0.: (*KEPT[n], c, s, g)
+    FG.pictures(put, FG.KEPT['Pick Handle'][:3], h)
     for i, c in enumerate((0x8a7350, 0x6f7a46, 0x4a6680, 0x7a4650, 0x45484e)): put(f'Pack{i + 1}', ST.still([G('Ore Sack', h(c), .1), G('Ore Sack Straps', h(0x4a3020), .2)] + ([G('Ore Frame', h(0x9a9ea4), .6)] if i > 1 else []), yaw=-28, pitch=14, fill=(.66, .72, .84, .88, .92)[i]))
     for i, (c, s, g) in enumerate(((0x2c2c33, .25, 0), (0xc56a34, .5, 0), (0x9a8478, .5, 0), (0xc9d2dc, .8, .05), (0xf2b630, .8, .08), (0x5b39d8, .7, .45), (0xff5a1f, .6, .8))): put(f'Ore{i + 1}', ST.still([G('Loose Crystals' if i > 4 else 'Loose Ore', h(c), s, g)], yaw=-24, pitch=16, fill=.86))
     rock = ('Ore Rock', h(0x6a5f54), .05)
     for i, (m, c, s, g) in enumerate((('Lumps', 0xc56a34, .5, 0), ('Lumps', 0xd9e0ea, .8, .05), ('Crystals', 0xff5a1f, .6, .8))): put(f'Gallery{i + 1}', ST.still([G(*rock), G(f'Ore {m} 3', h(c), s, g)], yaw=-24, pitch=16))
-    for i, (a, b, g) in enumerate(((0xe6dcc0, 0x8a7a5c, 0), (0x4f8a3a, 0x39492a, 0), (0xff4f7a, 0xfff1f4, .1), (0x35ff9a, 0x0b2a1a, .8), (0x7a3cff, 0x120a26, 1))): put(f'Paint{i + 1}', axe(0, a, b, g))
     gold = h(0xf2b630); one = Form().turn((0, 0, 0), (0, 0, 1), [(0, .012), (.70, .012), (.74, -.03), (.92, -.03), (.98, .02), (1, .08), (.98, .14), (.92, .19), (.74, .19), (.70, .148), (0, .148)], 30).box((0, 0, .01), (.52, .52, .07), .03, rz(np.pi / 4)); coin = (np.array(one.P), np.array(one.N), np.array(one.I)); put('Coin', ST.still([(*coin, gold, .8, .05)], yaw=-24, pitch=10, size=128)); g = np.random.default_rng(2)
     for i, stacks in enumerate((((0, 0, 3),), ((-1.05, .2, 4), (1.05, .4, 2), (.1, -1.5, 1)), ((-1.1, 1.0, 7), (1.1, 1.1, 5), (0, -.8, 3), (2.2, -.7, 2), (-2.1, -.9, 1)), ((-2.2, 1.6, 9), (0, 1.8, 12), (2.2, 1.5, 8), (-1.1, -.2, 6), (1.1, -.1, 7), (-3.1, -.4, 3), (3.2, -.3, 4), (.1, -2.0, 2)))):
         A = []
         for x, z, n in stacks:
             for k in range(n): a = rx(np.pi / 2) @ rz(g.random() * 6); A.append((coin[0] @ a.T + V3(x + g.uniform(-.05, .05), .20 * k + .19, z + g.uniform(-.05, .05)), coin[1] @ a.T, coin[2], gold, .8, .05))
         put(f'Coins{i + 1}', ST.still(A, yaw=18, pitch=30, over=2))
-def materials():
+def materials(made):
     T = X.T; c = lambda n, t, tint, rough=0, metal=0, glow=(0, 0, 0): material(f'{BASE}/Art/Materials/Mining/{n}.mat', shader('Character'), t, dict(_RoughnessOffset=rough, _MetallicOffset=metal, _Rim=.1), dict(_BaseColor=(*tint, 1), _EmissionColor=(*glow, 1)))
     paint, wood, rock, rust, cloth = (tex3(f'{T}/Surfaces/{n}') for n in ('PaintMetal', 'Woodslat', 'Rock', 'Rust', 'Cloth')); bare = {k: v for k, v in rock.items() if k != '_BaseMap'}      # ore has its own colour, only the grain comes from the stone
-    return dict(pick=c('PickHead', paint, (1, 1, 1), -.16, .5), handle=c('PickHandle', wood, (1, 1, 1), .05, -1), sack=c('OreSack', cloth, (1, 1, 1), .08, -1), straps=c('Straps', cloth, (.30, .20, .13), 0, -1), frame=c('PackFrame', paint, (.62, .64, .66), -.1, .4), rock=c('OreRock', rock, (.86, .78, .70), 0, -1), ore=c('Ore', bare, (.77, .42, .20), -.25, .2), teal=c('CrusherPaint', tex3(T + '/Surfaces/RustPaint'), (.50, .86, .80), -.06, 0), iron=c('CrusherIron', rust, (.50, .47, .46), 0, 0), bright=c('CrusherBright', paint, (1.05, .92, .66), -.2, .5), fire=c('CrusherFire', {}, (.9, .5, .15), 0, 0, (3.0, 1.15, .16)), dial=c('Dial', {}, (.86, .80, .64), -.3, -1), amber=c('AmberLumps', {}, (1.0, .50, .08), -.45, -1, (.55, .19, .015)),
-        table=c('ChessWood', wood, (.52, .34, .22), -.12, -1), light=c('ChessLight', wood, (1.35, 1.12, .82), -.22, -1), dark=c('ChessDark', wood, (.33, .19, .13), -.22, -1), white=c('ChessWhite', wood, (1.55, 1.36, 1.06), -.26, -1), black=c('ChessBlack', wood, (.17, .12, .11), -.30, -1), cushion=c('ChessCushion', tex3(T + '/Surfaces/Velour'), (.95, .30, .26), 0, -1), step=c('AirStep', {}, (.2, .5, .6), 0, 0, (.35, 1.6, 1.9)), heart=c('CoinGold', paint, (1.5, 1.05, .30), -.3, .7), **{f'ore{i}': c(f'Ore{n}', bare, rgb, -.2, .2) for i, (n, rgb) in enumerate((('Coal', (.14, .14, .165)), ('Copper', (.77, .42, .20)), ('Iron', (.60, .52, .47)), ('Silver', (.79, .82, .86)), ('Gold', (.95, .71, .19)), ('Nightglass', (.36, .22, .85)), ('Heartstone', (1, .35, .12))))})
+    return dict(**made, sack=c('OreSack', cloth, (1, 1, 1), .08, -1), straps=c('Straps', cloth, (.30, .20, .13), 0, -1), frame=c('PackFrame', paint, (.62, .64, .66), -.1, .4), rock=c('OreRock', rock, (.86, .78, .70), 0, -1), ore=c('Ore', bare, (.77, .42, .20), -.25, .2), teal=c('CrusherPaint', tex3(T + '/Surfaces/RustPaint'), (.50, .86, .80), -.06, 0), iron=c('CrusherIron', rust, (.50, .47, .46), 0, 0), bright=c('CrusherBright', paint, (1.05, .92, .66), -.2, .5), fire=c('CrusherFire', {}, (.9, .5, .15), 0, 0, (3.0, 1.15, .16)), dial=c('Dial', {}, (.86, .80, .64), -.3, -1), amber=c('AmberLumps', {}, (1.0, .50, .08), -.45, -1, (.55, .19, .015)),
+        step=c('AirStep', {}, (.2, .5, .6), 0, 0, (.35, 1.6, 1.9)), heart=c('CoinGold', paint, (1.5, 1.05, .30), -.3, .7), **{f'ore{i}': c(f'Ore{n}', bare, rgb, -.2, .2) for i, (n, rgb) in enumerate((('Coal', (.14, .14, .165)), ('Copper', (.77, .42, .20)), ('Iron', (.60, .52, .47)), ('Silver', (.79, .82, .86)), ('Gold', (.95, .71, .19)), ('Nightglass', (.36, .22, .85)), ('Heartstone', (1, .35, .12))))})
 def build():
     """Returns meshes and materials: {name: mesh}, {name: material}."""
-    global F; keep = MC.F; F = MC.F = MeshFile(f'{BASE}/Art/Meshes/Mining.asset'); r = {}; [r.update({(p, *k) if isinstance(k, tuple) else (p, k): v for k, v in d().items()}) for p, d in (('pick', pick), ('sack', sack), ('ore', ore), ('gate', gate), ('crusher', crusher), ('chess', chess), ('stand', stands))]; r['step'] = step(); pictures(); F.save(); MC.F = keep; return r, materials()
+    global F; keep = MC.F; F = MC.F = MeshFile(f'{BASE}/Art/Meshes/Mining.asset'); made = FG.materials(tex3(f'{X.T}/Surfaces/Woodslat')); r = {}; [r.update({(p, *k) if isinstance(k, tuple) else (p, k): v for k, v in d().items()}) for p, d in (('pick', FG.picks), ('lock', FG.locks), ('sack', sack), ('ore', ore), ('gate', gate), ('crusher', crusher), ('chess', FG.chess), ('mate', FG.mates), ('stand', stands))]; r['step'] = step(); pictures(); F.save(); MC.F = keep; return r, materials(made)

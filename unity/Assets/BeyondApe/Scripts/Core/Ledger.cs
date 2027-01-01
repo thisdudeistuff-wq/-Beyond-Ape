@@ -9,7 +9,7 @@ namespace BeyondApe.Core
     [Serializable]
     public sealed class Account
     {
-        public int format = Ledger.Format, rev; public string id = "", name = "", look = "0||||", finish = ""; /// <summary>Only the player and the account server know it.</summary>
+        public int format = Ledger.Format, rev; public string id = "", name = "", look = "0||||", finish = "", mate = ""; /// <summary>Only the player and the account server know it.</summary>
         public string pass = "";
         public int xp, amber = Wares.StartAmber, coins;
         /// <summary>The monster this player likes to be, the ones they have been told about, and what they use in the mine.</summary>
@@ -37,7 +37,7 @@ namespace BeyondApe.Core
         }
     }
 
-    public enum Ask : byte { Wear, Fur, Name, Monster, Met, Buy, Paint, Pick, Pack, Gallery, Sell, Egg, Tape, Round }
+    public enum Ask : byte { Wear, Fur, Name, Monster, Met, Buy, Paint, Pick, Pack, Gallery, Sell, Egg, Tape, Round, Mate }
 
     /// <summary>One thing a player wants. The game only ever asks; the rules in <see cref="Ledger"/> decide, on the account server when there is one.</summary>
     [Serializable]
@@ -82,6 +82,7 @@ namespace BeyondApe.Core
                 case Ask.Met: for (int i = 0; i < Wares.BeastLevels.Length; i++) if ((w.n & 1 << i) != 0 && level >= Wares.BeastLevels[i]) a.met |= 1 << i; return true;
                 case Ask.Buy: return Buy(a, w.what, level, out why);
                 case Ask.Paint: if (string.IsNullOrEmpty(w.what)) { a.finish = ""; return true; } if (Wares.FindFinish(w.what) == null || !a.Owns(w.what)) return No(out why, "That is not yours yet."); a.finish = w.what; return true;
+                case Ask.Mate: if (!string.IsNullOrEmpty(w.what) && Wares.FindMate(w.what) == null) return No(out why, "There is no such thing."); if (Wares.MateOf(w.what) == 0) { a.mate = ""; return true; } if (!a.Owns(w.what)) return No(out why, "That is not yours yet."); a.mate = w.what; return true;
                 case Ask.Pick: return Next(ref a.pick, w.n, Wares.Picks.Length, w.n < 0 || w.n >= Wares.Picks.Length ? 0 : Wares.Picks[w.n].price, w.n < 0 || w.n >= Wares.Picks.Length ? 0 : Wares.Picks[w.n].level, a, out why);
                 case Ask.Pack: return Next(ref a.pack, w.n, Wares.Packs.Length, w.n < 0 || w.n >= Wares.Packs.Length ? 0 : Wares.Packs[w.n].price, w.n < 0 || w.n >= Wares.Packs.Length ? 0 : Wares.Packs[w.n].level, a, out why);
                 case Ask.Gallery: return Next(ref a.gallery, w.n, Wares.Galleries.Length, w.n < 0 || w.n >= Wares.Galleries.Length ? 0 : Wares.Galleries[w.n].price, w.n < 0 || w.n >= Wares.Galleries.Length ? 0 : Wares.Galleries[w.n].level, a, out why);
@@ -102,11 +103,11 @@ namespace BeyondApe.Core
 
         private static bool Buy(Account a, string what, int level, out string why)
         {
-            why = ""; int amber = 0, coins = 0, needs = 1; Cosmetic c = Wares.Find(what); Finish f = Wares.FindFinish(what); int mod = Array.FindIndex(Wares.Mods, m => m.id == what);
-            if (c != null) { amber = c.price; coins = c.coins; needs = c.level; } else if (f != null) { amber = f.price; coins = f.coins; } else if (mod >= 0) { coins = ModPrice(a, mod); } else return No(out why, "That is not for sale.");
+            why = ""; int amber = 0, coins = 0, needs = 1; Cosmetic c = Wares.Find(what); Finish f = Wares.FindFinish(what); Mate e = Wares.MateOf(what) > 0 ? Wares.FindMate(what) : null; int mod = Array.FindIndex(Wares.Mods, m => m.id == what);
+            if (c != null) { amber = c.price; coins = c.coins; needs = c.level; } else if (f != null) { amber = f.price; coins = f.coins; } else if (e != null) { amber = e.price; coins = e.coins; } else if (mod >= 0) { coins = ModPrice(a, mod); } else return No(out why, "That is not for sale.");
             if (a.Owns(what) || mod >= 0 && a.ModTier > mod) return No(out why, "You already have that."); if (level < needs) return No(out why, $"Reach level {needs} first.");
             if (coins > 0 ? a.coins < coins : a.amber < amber) return No(out why, coins > 0 ? $"{coins - a.coins} more Coins needed." : $"{amber - a.amber} more amber needed.");
-            if (coins > 0) a.coins -= coins; else a.amber -= amber; a.owned.Add(what); if (c != null) { string[] p = Outfit(a.look); p[(int)c.slot + 1] = c.id; a.look = string.Join("|", p); } if (f != null) a.finish = f.id; return true;
+            if (coins > 0) a.coins -= coins; else a.amber -= amber; a.owned.Add(what); if (c != null) { string[] p = Outfit(a.look); p[(int)c.slot + 1] = c.id; a.look = string.Join("|", p); } if (f != null) a.finish = f.id; if (e != null) a.mate = e.id; return true;
         }
         /// <summary>What a mod menu costs this player: what they paid for a smaller one counts.</summary>
         public static int ModPrice(Account a, int mod) { int have = a.ModTier; return Math.Max(0, Wares.Mods[mod].coins - (have > 0 && have <= mod ? Wares.Mods[have - 1].coins : 0)); }
@@ -120,10 +121,10 @@ namespace BeyondApe.Core
                 if (lumps[i] < 0 || lumps[i] > Wares.MostLoad) return No(out why, "That does not fit into your backpack."); if (lumps[i] == 0) continue; Ore o = Wares.Ores[i]; if (o.power > pick.power + 0.001f || o.area > a.gallery) return No(out why, $"Your pickaxe cannot dig {o.name.ToLowerInvariant()}.");
                 n += lumps[i]; worth += o.worth * lumps[i]; xp += o.xp * lumps[i]; work += Work(o, pick) * lumps[i];
             }
-            if (n == 0) return No(out why, "Your backpack is empty."); if (n > Wares.MostLoad) return No(out why, "That does not fit into your backpack."); if (a.soldAt > 0 && now - a.soldAt < work * 0.6) return No(out why, "The machine is still busy. Try again in a moment.");
+            if (n == 0) return No(out why, "Your backpack is empty."); if (n > Wares.MostLoad) return No(out why, "That does not fit into your backpack."); if (a.soldAt > 0 && now - a.soldAt < work * 0.18) return No(out why, "The machine is still busy. Try again in a moment.");
             a.amber += worth; a.xp += xp; a.mined += n; a.soldAt = now; a.ore = new int[Wares.Ores.Length]; return true;
         }
-        /// <summary>Blows this pickaxe needs for one lump, and the least time that takes.</summary>
+        /// <summary>Blows this pickaxe needs for one lump without hitting a weak spot, and the time that takes. Clean hits are up to two and a half times as hard, and in an ore rush everything counts double.</summary>
         public static int Blows(Ore o, Pick p) => o.power > p.power + 0.001f ? 0 : Math.Max(1, (int)Math.Ceiling(o.tough / p.power - 0.001f));
         public static double Work(Ore o, Pick p) => Blows(o, p) * (double)p.gap;
         /// <summary>What a sale would bring.</summary>
@@ -157,10 +158,10 @@ namespace BeyondApe.Core
         /// <summary>Put right whatever cannot be: numbers out of range, things that do not exist, clothes that are not owned, the same thing twice.</summary>
         public static void Mend(Account a)
         {
-            a.id ??= ""; a.pass ??= ""; a.name ??= ""; a.finish ??= ""; a.ore ??= new int[0]; a.owned ??= new List<string>(); a.tapes ??= new List<string>(); a.eggs ??= new List<string>(); a.done ??= new List<string>(); a.bills ??= new List<string>(); a.format = Format;
+            a.id ??= ""; a.pass ??= ""; a.name ??= ""; a.finish ??= ""; a.mate ??= ""; a.ore ??= new int[0]; a.owned ??= new List<string>(); a.tapes ??= new List<string>(); a.eggs ??= new List<string>(); a.done ??= new List<string>(); a.bills ??= new List<string>(); a.format = Format;
             a.xp = Math.Max(0, a.xp); a.amber = Math.Max(0, a.amber); a.coins = Math.Max(0, a.coins); a.pick = Range(a.pick, Wares.Picks.Length); a.pack = Range(a.pack, Wares.Packs.Length); a.gallery = Range(a.gallery, Wares.Galleries.Length);
-            Once(a.owned, id => Wares.Find(id) != null || Wares.FindFinish(id) != null || Array.Exists(Wares.Mods, m => m.id == id)); Once(a.eggs, id => Array.IndexOf(Wares.Eggs, id) >= 0); Once(a.tapes, id => Array.IndexOf(Wares.Tapes, id) >= 0);
-            a.monster = Range(a.monster, Wares.BeastLevels.Length); if (a.Level < Wares.BeastLevels[a.monster]) a.monster = 0; if (a.finish.Length > 0 && (!a.Owns(a.finish) || Wares.FindFinish(a.finish) == null)) a.finish = "";
+            Once(a.owned, id => Wares.Find(id) != null || Wares.FindFinish(id) != null || Wares.MateOf(id) > 0 || Array.Exists(Wares.Mods, m => m.id == id)); Once(a.eggs, id => Array.IndexOf(Wares.Eggs, id) >= 0); Once(a.tapes, id => Array.IndexOf(Wares.Tapes, id) >= 0);
+            a.monster = Range(a.monster, Wares.BeastLevels.Length); if (a.Level < Wares.BeastLevels[a.monster]) a.monster = 0; if (a.finish.Length > 0 && (!a.Owns(a.finish) || Wares.FindFinish(a.finish) == null)) a.finish = ""; if (a.mate.Length > 0 && (!a.Owns(a.mate) || Wares.MateOf(a.mate) == 0)) a.mate = "";
             string[] p = Outfit(a.look); for (int i = 0; i < 4; i++) { Cosmetic c = Wares.Find(p[i + 1]); if (c == null || (int)c.slot != i || !a.Owns(c.id)) p[i + 1] = ""; } a.look = string.Join("|", p);
             var ore = new int[Wares.Ores.Length]; int left = Wares.MostLoad; for (int i = 0; i < ore.Length && i < a.ore.Length; i++) { ore[i] = Math.Max(0, Math.Min(left, a.ore[i])); left -= ore[i]; } a.ore = ore;
         }

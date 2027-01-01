@@ -22,6 +22,8 @@ namespace BeyondApe.Core
     public sealed class Gallery { public string name, line; public int price, level; }
     /// <summary>A coat of paint for a pickaxe. It looks different and does nothing else.</summary>
     public sealed class Finish { public string id, name, line; public int price, coins; public uint head, trim; public float glow; }
+    /// <summary>What happens on the board when this player checkmates somebody. Only a show: it changes nothing about the game.</summary>
+    public sealed class Mate { public string id, name, line; public int price, coins; }
     /// <summary>One of the three official mod menus.</summary>
     public sealed class ModPack { public string id, name, line; public int coins; public string[] does; }
     /// <summary>Coins, as the stores of Meta and Steam sell them.</summary>
@@ -54,13 +56,13 @@ namespace BeyondApe.Core
         /// <summary>In the order of how deep they lie. Area is the gallery they first turn up in.</summary>
         public static readonly Ore[] Ores =
         {
-            new Ore { name = "Coal", line = "It leaves marks on your hands.", power = 1, tough = 3, worth = 2, xp = 3, seconds = 25, area = 0, tint = 0x24242a },
-            new Ore { name = "Copper", line = "Green where the water got to it.", power = 1, tough = 4, worth = 4, xp = 5, seconds = 32, area = 0, tint = 0xc56a34 },
-            new Ore { name = "Iron", line = "It pulls at the nails in the props.", power = 1.6f, tough = 7, worth = 7, xp = 9, seconds = 40, area = 0, tint = 0x9a8478 },
-            new Ore { name = "Silver", line = "You can see your face in it. Mostly yours.", power = 2.4f, tough = 12, worth = 12, xp = 14, seconds = 52, area = 1, tint = 0xc9d2dc },
-            new Ore { name = "Gold", line = "Heavier than it has any right to be.", power = 3.4f, tough = 20, worth = 20, xp = 22, seconds = 70, area = 1, tint = 0xf2b630 },
-            new Ore { name = "Nightglass", line = "It is dark, and there is something behind it.", power = 4.8f, tough = 34, worth = 34, xp = 36, seconds = 95, area = 2, tint = 0x5b39d8, glow = 0.5f },
-            new Ore { name = "Heartstone", line = "Amber that is still warm. It beats.", power = 7, tough = 63, worth = 80, xp = 75, seconds = 180, area = 2, tint = 0xff5a1f, glow = 1 },
+            new Ore { name = "Coal", line = "It leaves marks on your hands.", power = 1, tough = 2, worth = 2, xp = 3, seconds = 12, area = 0, tint = 0x24242a },
+            new Ore { name = "Copper", line = "Green where the water got to it.", power = 1, tough = 3, worth = 4, xp = 5, seconds = 16, area = 0, tint = 0xc56a34 },
+            new Ore { name = "Iron", line = "It pulls at the nails in the props.", power = 1.6f, tough = 5, worth = 7, xp = 9, seconds = 20, area = 0, tint = 0x9a8478 },
+            new Ore { name = "Silver", line = "You can see your face in it. Mostly yours.", power = 2.4f, tough = 8, worth = 12, xp = 14, seconds = 26, area = 1, tint = 0xc9d2dc },
+            new Ore { name = "Gold", line = "Heavier than it has any right to be.", power = 3.4f, tough = 13, worth = 20, xp = 22, seconds = 34, area = 1, tint = 0xf2b630 },
+            new Ore { name = "Nightglass", line = "It is dark, and there is something behind it.", power = 4.8f, tough = 22, worth = 34, xp = 36, seconds = 45, area = 2, tint = 0x5b39d8, glow = 0.5f },
+            new Ore { name = "Heartstone", line = "Amber that is still warm. It beats.", power = 7, tough = 40, worth = 80, xp = 75, seconds = 80, area = 2, tint = 0xff5a1f, glow = 1 },
         };
         /// <summary>In the order they are bought. Everybody starts with the first.</summary>
         public static readonly Pick[] Picks =
@@ -74,11 +76,11 @@ namespace BeyondApe.Core
         };
         public static readonly Pack[] Packs =
         {
-            new Pack { name = "Small Backpack", line = "Holds 12 lumps.", holds = 12, price = 0, level = 1 },
-            new Pack { name = "Medium Backpack", line = "Holds 24 lumps.", holds = 24, price = 200, level = 1 },
-            new Pack { name = "Large Backpack", line = "Holds 40 lumps.", holds = 40, price = 750, level = 5 },
-            new Pack { name = "Advanced Backpack", line = "Holds 62 lumps.", holds = 62, price = 2200, level = 11 },
-            new Pack { name = "Deep Miner\u2019s Frame", line = "Holds 90 lumps.", holds = 90, price = 5600, level = 18 },
+            new Pack { name = "Small Backpack", line = "Holds 20 lumps.", holds = 20, price = 0, level = 1 },
+            new Pack { name = "Medium Backpack", line = "Holds 40 lumps.", holds = 40, price = 200, level = 1 },
+            new Pack { name = "Large Backpack", line = "Holds 70 lumps.", holds = 70, price = 750, level = 5 },
+            new Pack { name = "Advanced Backpack", line = "Holds 110 lumps.", holds = 110, price = 2200, level = 11 },
+            new Pack { name = "Deep Miner\u2019s Frame", line = "Holds 160 lumps.", holds = 160, price = 5600, level = 18 },
         };
         /// <summary>What fits into the biggest backpack. Anybody can borrow that one, so nobody can bring more than this to the Crusher.</summary>
         public static int MostLoad => Packs[Packs.Length - 1].holds;
@@ -99,6 +101,23 @@ namespace BeyondApe.Core
         /// <summary>A paint as a number that fits into a byte: 0 is none.</summary>
         public static int PaintOf(string id) => string.IsNullOrEmpty(id) ? 0 : Array.FindIndex(Finishes, f => f.id == id) + 1;
         public static Finish FindFinish(string id) { foreach (Finish f in Finishes) if (f.id == id) return f; return null; }
+
+        /// <summary>The first belongs to everybody.</summary>
+        public static readonly Mate[] Mates =
+        {
+            new Mate { id = "mate_fall", name = "The Long Fall", line = "The king goes down, and everybody hears it." },
+            new Mate { id = "mate_storm", name = "Thunderstruck", line = "Three bolts. The third one means it.", price = 900 },
+            new Mate { id = "mate_frost", name = "Cold Storage", line = "First it is quiet. Then it is in pieces.", price = 1600 },
+            new Mate { id = "mate_crown", name = "Coronation", line = "A crown, and far too many fireworks.", price = 3200 },
+            new Mate { id = "mate_claw", name = "Under The Board", line = "Something has been waiting down there.", coins = 150 },
+            new Mate { id = "mate_star", name = "Fallen Star", line = "It was only a matter of time before one landed here.", coins = 220 },
+            new Mate { id = "mate_void", name = "Black Hole", line = "It takes the whole army, one by one.", coins = 300 },
+        };
+        /// <summary>The one the Caretaker uses when it wins.</summary>
+        public const int CaretakersMate = 4;
+        public static Mate FindMate(string id) { foreach (Mate m in Mates) if (m.id == id) return m; return null; }
+        /// <summary>A checkmate as a number that fits into a byte: 0 is the one everybody has.</summary>
+        public static int MateOf(string id) => string.IsNullOrEmpty(id) ? 0 : Math.Max(0, Array.FindIndex(Mates, m => m.id == id));
 
         /// <summary>Each has everything the one before it has. They work in the lobby and in the sandbox, and nowhere else.</summary>
         public static readonly ModPack[] Mods =

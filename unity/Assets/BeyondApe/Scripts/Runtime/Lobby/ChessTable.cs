@@ -14,9 +14,9 @@ namespace BeyondApe
     {
         public static readonly List<ChessTable> All = new List<ChessTable>();
         public int index; [Tooltip("The middle of the board, with its top at zero.")] public Transform board; public float cell = 0.13f; [Tooltip("Pawn, knight, bishop, rook, queen, king.")] public Mesh[] men = new Mesh[6]; [Tooltip("What stands still is one mesh for each side.")] public MeshFilter[] sides = new MeshFilter[2]; public Material[] paint = new Material[2]; public ProbeLit lighting;
-        [Tooltip("Lights up squares. Shows the colour of each corner.")] public Material glow; [Tooltip("The board itself. Hands of players at the table go through it, so that nobody pushes themselves away.")] public Collider top;
+        [Tooltip("Lights up squares. Shows the colour of each corner.")] public Material glow; [Tooltip("The board itself. Hands of players at the table go through it, so that nobody pushes themselves away.")] public Collider top; public MateKit mate = new MateKit();
         private const float Reach = 0.15f, Slide = 0.32f; private readonly Mesh[] still = new Mesh[2]; private Transform loose; private MeshFilter looseShape; private MeshRenderer looseLook; private Mesh marks; private MeshRenderer marksLook;
-        private Chess game = new Chess(); private BoardNet net; private bool known, dirty = true; private int hand = -1, from = -1, over = -1, flying = -1; private float started, said; private Vector3 leftAt; private bool ours; private readonly List<CombineInstance> parts = new List<CombineInstance>(); private readonly List<Vector3> verts = new List<Vector3>(); private readonly List<Color> tones = new List<Color>(); private readonly List<Vector2> maps = new List<Vector2>(); private readonly List<int> tris = new List<int>();
+        private Checkmate show; private bool trying; private Chess game = new Chess(); private BoardNet net; private bool known, dirty = true; private int hand = -1, from = -1, over = -1, flying = -1; private float started, said; private Vector3 leftAt; private bool ours; private readonly List<CombineInstance> parts = new List<CombineInstance>(); private readonly List<Vector3> verts = new List<Vector3>(); private readonly List<Color> tones = new List<Color>(); private readonly List<Vector2> maps = new List<Vector2>(); private readonly List<int> tris = new List<int>();
 
         public Chess Game => game; public BoardNet Net => net;
         /// <summary>Which side I play here: 0 white, 1 black, -1 neither.</summary>
@@ -29,7 +29,7 @@ namespace BeyondApe
             for (int i = 0; i < 2; i++) { still[i] = new Mesh { name = i == 0 ? "White Men" : "Black Men" }; still[i].MarkDynamic(); sides[i].sharedMesh = still[i]; } var g = new GameObject("Moving Piece", typeof(MeshFilter), typeof(MeshRenderer)); loose = g.transform; loose.SetParent(board, false); looseShape = g.GetComponent<MeshFilter>(); looseLook = g.GetComponent<MeshRenderer>(); looseLook.shadowCastingMode = ShadowCastingMode.Off; looseLook.enabled = false;
             var m = new GameObject("Marks", typeof(MeshFilter), typeof(MeshRenderer)); m.transform.SetParent(board, false); marks = new Mesh { name = "Marks" }; marks.MarkDynamic(); m.GetComponent<MeshFilter>().sharedMesh = marks; marksLook = m.GetComponent<MeshRenderer>(); marksLook.sharedMaterial = glow; marksLook.shadowCastingMode = ShadowCastingMode.Off; marksLook.receiveShadows = false;
         }
-        private void OnDestroy() { foreach (Mesh m in still) if (m) Destroy(m); if (marks) Destroy(marks); }
+        private void OnDestroy() { show?.Free(); foreach (Mesh m in still) if (m) Destroy(m); if (marks) Destroy(marks); }
         private void OnEnable() { All.Add(this); Commons.Played += News; }
         private void OnDisable() { All.Remove(this); Commons.Played -= News; Drop(); }
         private void News() => dirty = true;
@@ -40,17 +40,24 @@ namespace BeyondApe
 
         private void LateUpdate()
         {
-            PlayerRig me = PlayerRig.Instance; if (!me) return; if (!Commons.Instance || !Commons.Instance.Board(index, out BoardNet b)) return; if (dirty || !known || !b.Equals(net)) Take(b); top.enabled = Side < 0; bool close = (me.Head - board.position).sqrMagnitude < 144; if (marksLook.enabled != close) { marksLook.enabled = close; sides[0].GetComponent<Renderer>().enabled = sides[1].GetComponent<Renderer>().enabled = close; } if (!close) { Drop(); return; }
+            PlayerRig me = PlayerRig.Instance; if (!me) return; if (!Commons.Instance || !Commons.Instance.Board(index, out BoardNet b)) return; if (dirty || !known || !b.Equals(net)) Take(b); top.enabled = Side < 0; bool close = (me.Head - board.position).sqrMagnitude < 144; if (marksLook.enabled != close) { marksLook.enabled = close; sides[0].GetComponent<Renderer>().enabled = sides[1].GetComponent<Renderer>().enabled = close; } if (!close) { Drop(); if (show != null && show.On) { show.Stop(); Rebuild(); } return; } if (show != null && show.On) { show.Tick(Time.deltaTime); if (show.Over && trying) { trying = false; show.Stop(); Rebuild(); } }
             if (flying >= 0) { float k = (Time.time - started) / Slide; if (k >= 1) { flying = -1; Rebuild(); if (hand < 0) looseLook.enabled = false; Down(game.Last.to, false); } else { k = k * k * (3 - 2 * k); loose.localPosition = Vector3.Lerp(leftAt, Place(flying), k) + Vector3.up * (0.09f * Mathf.Sin(k * Mathf.PI)); } } Hands(me);
         }
 
         // ---- what the host says
         private void Take(BoardNet b)
         {
-            dirty = false; string text = b.game.ToString(); bool fresh = !known || net.game != b.game; BoardNet was = net; net = b; int seat = RoomState.Instance ? RoomState.Instance.MySeat : 0; Side = seat == 0 ? -1 : b.white == seat ? 0 : b.black == seat ? 1 : -1;
+            dirty = false; string text = b.game.ToString(); bool fresh = !known || net.game != b.game; if (show != null && (fresh || b.end == ChessEnd.None)) { bool had = show.On || show.Over; trying = false; show.Stop(); if (had) Rebuild(); } BoardNet was = net; net = b; int seat = RoomState.Instance ? RoomState.Instance.MySeat : 0; Side = seat == 0 ? -1 : b.white == seat ? 0 : b.black == seat ? 1 : -1;
             if (fresh || game.Save() != text) { Chess old = game; bool mine = ours && old.Save() == text; ours = false; game = new Chess(text); if (known && !mine && !old.Save().Equals(text) && old.Turn != game.Turn && old.At(game.Last.from) != Man.None && old.Side(game.Last.from) == old.Turn && game.Moves - old.Moves <= 1) Glide(old, game.Last); else flying = -1; if (hand >= 0 && (game.Turn != Side || game.At(from) == Man.None)) Drop(); Rebuild(); }
-            game.Stop(b.end, b.winner); if (known && b.end != ChessEnd.None && was.end == ChessEnd.None && Near) Sound.Play("chess_end", board.position, 0.8f, 1, 2, 20); if (known && was.offer != b.offer && b.offer != 0 && Side >= 0 && b.offer != Side + 1) App.Say($"{Commons.Name(b.Who(1 - Side))} offers a draw"); if (known && game.Check && game.End == ChessEnd.None && fresh && Side == game.Turn) { Sound.Play("chess_check", board.position, 0.7f, 1, 1.5f, 12); } known = true;
+            game.Stop(b.end, b.winner); if (known && b.end != ChessEnd.None && was.end == ChessEnd.None && Near) { if (b.end == ChessEnd.Mate && b.winner >= 0) { Show(Style(b.Who(b.winner)), 1 - b.winner, flying >= 0 ? Slide + 0.35f : 0.35f); App.Cheer("Checkmate", board.position + Vector3.up * 0.75f, Side == 1 - b.winner ? Tone.Bad : Tone.Good); } else Sound.Play("chess_end", board.position, 0.8f, 1, 2, 20); } if (known && was.offer != b.offer && b.offer != 0 && Side >= 0 && b.offer != Side + 1) App.Say($"{Commons.Name(b.Who(1 - Side))} offers a draw"); if (known && game.Check && game.End == ChessEnd.None && fresh && Side == game.Turn) { Sound.Play("chess_check", board.position, 0.7f, 1, 1.5f, 12); } known = true;
         }
+        /// <summary>How the checkmates of whoever sits there look.</summary>
+        private static int Style(int seat) { if (seat == BoardNet.Caretaker) return Wares.CaretakersMate; RoomState r = RoomState.Instance; if (r) for (int i = 0; i < r.Count; i++) if (r.Row(i).seat == seat) return r.Row(i).mate; return 0; }
+        private void Show(int style, int loser, float wait) { Drop(); show ??= new Checkmate(this); show.Begin(style, game, loser, wait); }
+        /// <summary>Nobody is playing here, so a checkmate can be tried out. Only the player who tries it sees it.</summary>
+        public bool Idle => known && (!net.Full || game.End != ChessEnd.None);
+        public void Try(int style) { if (!Idle) return; trying = true; Show(style, 1, 0.1f); }
+        public void Redraw() => Rebuild();
         private bool Near => PlayerRig.Instance && (PlayerRig.Instance.Head - board.position).sqrMagnitude < 100;
         private void Glide(Chess old, ChessMove m) { flying = m.to; started = Time.time; leftAt = Place(m.from); Hold(old.Side(m.from), old.At(m.from)); loose.localPosition = leftAt; loose.localRotation = Facing(old.Side(m.from)); if (old.At(m.to) != Man.None) Puff(m.to); }
         private void Hold(int side, Man man) { looseShape.sharedMesh = men[(int)man - 1]; looseLook.sharedMaterial = sides[side].GetComponent<Renderer>().sharedMaterial; looseLook.enabled = true; }
@@ -60,7 +67,7 @@ namespace BeyondApe
         /// <summary>Everything that stands still, as one mesh for each side.</summary>
         private void Rebuild()
         {
-            int skip = hand >= 0 ? from : flying; for (int s = 0; s < 2; s++) { parts.Clear(); for (int q = 0; q < 64; q++) if (q != skip && game.Side(q) == s) parts.Add(new CombineInstance { mesh = men[(int)game.At(q) - 1], transform = Matrix4x4.TRS(Place(q), Facing(s), Vector3.one) }); still[s].Clear(); if (parts.Count > 0) still[s].CombineMeshes(parts.ToArray(), true, true); } Light();
+            int skip = hand >= 0 ? from : flying; for (int s = 0; s < 2; s++) { parts.Clear(); for (int q = 0; q < 64; q++) if (q != skip && game.Side(q) == s && (show == null || !show.Took(q))) parts.Add(new CombineInstance { mesh = men[(int)game.At(q) - 1], transform = Matrix4x4.TRS(Place(q), Facing(s), Vector3.one) }); still[s].Clear(); if (parts.Count > 0) still[s].CombineMeshes(parts.ToArray(), true, true); } Light();
         }
 
         // ---- my hands

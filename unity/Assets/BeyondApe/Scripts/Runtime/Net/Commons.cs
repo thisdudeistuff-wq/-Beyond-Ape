@@ -22,6 +22,8 @@ namespace BeyondApe
         public static event Action<int, Knock, int, Vector3> Struck;
         /// <summary>Somebody fed the machine: who, and how many lumps.</summary>
         public static event Action<int, int> Crushing;
+        /// <summary>An ore rush has begun in the mine. Until <see cref="RushUntil"/> every lump counts double.</summary>
+        public static event Action Rushed; public static float RushUntil { get; private set; } = -1; public static bool Rushing => Time.time < RushUntil;
         /// <summary>A line was drawn in the air, or somebody made a step to stand on.</summary>
         public static event Action<int, Vector3, Vector3, bool> Drawn; public static event Action<int, Vector3, Quaternion> Stepped;
         public static event Action Played;
@@ -42,7 +44,7 @@ namespace BeyondApe
 
         private void Update()
         {
-            if (IsSpawned) { if (IsServer) Piling(); Laying(); } if (!IsSpawned || !IsServer || !Level.Current || !Level.Current.lobby) return; if (mine == null) Dig(); if (mine != null && mine.Tick(Time.time, grown)) foreach (int i in grown) Show(i); for (int i = 0; i < Tables; i++) Caretaker(i); if ((look -= Time.deltaTime) > 0) return; look = 1; Wandered();
+            if (IsSpawned) { if (IsServer) Piling(); Laying(); } if (!IsSpawned || !IsServer || !Level.Current || !Level.Current.lobby) return; if (mine == null) Dig(); if (mine != null && mine.Tick(Time.time, grown)) foreach (int i in grown) Show(i); if (mine != null && mine.Rush(Time.time, Time.deltaTime)) RushRpc(Digging.RushFor); for (int i = 0; i < Tables; i++) Caretaker(i); if ((look -= Time.deltaTime) > 0) return; look = 1; Wandered();
         }
 
         // ================================================================================================ the mine
@@ -53,19 +55,21 @@ namespace BeyondApe
         }
         private void Show(int i) { Digging.Vein v = mine.veins[i]; veins[i] = new VeinNet { ore = (byte)v.ore, left = (byte)v.left }; }
         /// <summary>Say that my pickaxe hit a rock.</summary>
-        public void Hit(int vein, Vector3 at) { if (IsSpawned) StrikeRpc((byte)vein, at); }
+        public void Hit(int vein, Vector3 at, int spot = -1) { if (IsSpawned) StrikeRpc((byte)vein, at, (sbyte)spot); }
         [Rpc(SendTo.Server)]
-        private void StrikeRpc(byte vein, Vector3 at, RpcParams q = default)
+        private void StrikeRpc(byte vein, Vector3 at, sbyte spot, RpcParams q = default)
         {
-            ulong c = q.Receive.SenderClientId; if (mine == null || vein >= mine.veins.Count || !Player(c, out PlayerRow r, out Vector3 head)) return; Digging.Vein v = mine.veins[vein]; int ore = v.ore; Knock b = mine.Strike(c, vein, r.pick, r.gallery, head, Time.time); if (b == Knock.Nothing) return;
-            if (b == Knock.Lump || b == Knock.Broke) { Show(vein); GotRpc((byte)ore, vein, RpcTarget.Single(c, RpcTargetUse.Temp)); } StruckRpc(vein, (byte)b, r.seat, v.at + Vector3.ClampMagnitude(at - v.at, 0.8f));
+            ulong c = q.Receive.SenderClientId; if (mine == null || vein >= mine.veins.Count || !Player(c, out PlayerRow r, out Vector3 head)) return; Digging.Vein v = mine.veins[vein]; int ore = v.ore; OreNode n = spot >= 0 ? OreNode.Of(vein) : null; if (!n || (at - n.SpotAt(spot)).magnitude > Digging.Sweet + 0.03f) spot = -1;
+            Knock b = mine.Strike(c, vein, r.pick, r.gallery, head, Time.time, spot); if (b == Knock.Nothing) return;
+            if (b == Knock.Lump || b == Knock.Broke) { Show(vein); GotRpc((byte)ore, vein, (byte)(mine.Rushing(Time.time) ? 2 : 1), RpcTarget.Single(c, RpcTargetUse.Temp)); } StruckRpc(vein, (byte)b, r.seat, v.at + Vector3.ClampMagnitude(at - v.at, 0.8f));
         }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void StruckRpc(byte vein, byte what, byte seat, Vector3 at) => Struck?.Invoke(vein, (Knock)what, seat, at);
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        private void GotRpc(byte ore, byte vein, RpcParams to = default) { if (Bank.Pocket(ore) && Miner.Instance) Miner.Instance.Got(ore, vein); }
+        private void GotRpc(byte ore, byte vein, byte many, RpcParams to = default) { int n = 0; while (n < many && Bank.Pocket(ore)) n++; if (n > 0 && Miner.Instance) Miner.Instance.Got(ore, vein, n); }
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void RushRpc(float seconds) { RushUntil = Time.time + seconds; Rushed?.Invoke(); }
 
         /// <summary>Tell everybody that my ore is going through the machine. What it pays is between me and the account.</summary>
-        public void Crush(int lumps) { if (IsSpawned) CrushRpc((byte)Mathf.Clamp(lumps, 1, 99)); }
+        public void Crush(int lumps) { if (IsSpawned) CrushRpc((byte)Mathf.Clamp(lumps, 1, 250)); }
         [Rpc(SendTo.Server)] private void CrushRpc(byte lumps, RpcParams q = default) { if (Player(q.Receive.SenderClientId, out PlayerRow r, out _)) CrushedRpc(r.seat, lumps); }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)] private void CrushedRpc(byte seat, byte lumps) => Crushing?.Invoke(seat, lumps);
 
@@ -194,6 +198,6 @@ namespace BeyondApe
         /// <summary>Host only: everybody is leaving for a map, so the boards are cleared.</summary>
         public void Clear() { if (!IsServer) return; for (int t = 0; t < Tables; t++) { if (boards[t].white == 0 && boards[t].black == 0) continue; Fresh(t); Put(t, x => { x.white = x.black = x.offer = 0; return x; }); } }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Forget() { Instance = null; Struck = null; Crushing = null; Drawn = null; Stepped = null; Played = null; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void Forget() { Instance = null; Struck = null; Crushing = null; Drawn = null; Stepped = null; Played = null; Rushed = null; RushUntil = -1; }
     }
 }

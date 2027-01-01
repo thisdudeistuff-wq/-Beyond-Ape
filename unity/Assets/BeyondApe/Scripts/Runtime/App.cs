@@ -62,7 +62,13 @@ namespace BeyondApe
 
         private void Start()
         {
-            Debug.Log($"Beyond Ape {Version.ToLowerInvariant()}, Unity {Application.unityVersion}."); rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); slow = StartCoroutine(Slow()); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
+            Debug.Log($"Beyond Ape {Version.ToLowerInvariant()}, Unity {Application.unityVersion}."); rig.fade = rig.fadeTo = 0; loading.Open(RandomMap(), "Beyond Ape", Tip); string loader = Intruder.Find(); if (loader != null) { StartCoroutine(Caught(loader)); return; } slow = StartCoroutine(Slow()); if (Settings.Data.mic) mic.Enable(); StartCoroutine(Reports.Send()); _ = session.Begin();
+        }
+        /// <summary>This copy of the game has somebody else's mod loader in it. It never goes online: it loads for a moment, and then it seems to turn on whoever did that.</summary>
+        private IEnumerator Caught(string loader)
+        {
+            Debug.LogWarning($"Beyond Ape found {loader} in this copy of the game and will not start with it."); for (float t = 0; t < 4; t += Mathf.Min(0.1f, Time.unscaledDeltaTime)) { loading.Progress(t / 6); yield return null; }
+            BanScreen.Show($"This copy of the game has {loader} in it, which is used for mods that aren't ours. Take it out, or install the game again, and you can play.", true);
         }
         private string Progress() => $"Scene {SceneManager.GetActiveScene().name}; {(session.Busy ? "still connecting" : session.InRoom ? "connected" : "not connected")}; player {(NetPlayer.Mine ? "ready" : "missing")}, room {(RoomState.Instance ? "ready" : "missing")}.";
         /// <summary>

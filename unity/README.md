@@ -51,7 +51,7 @@ These keys work in the Editor and in development builds, not in a finished build
 
 ### If you can't move
 
-- **Look at the version first.** The loading screen starts with it, for example "Version 4.8". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
+- **Look at the version first.** It is at the bottom of the loading screen, for example "Version 4.9". If it shows an older number, or none, Unity has an old copy open: check the folder under the project's name in Unity Hub.
 - **You opened several maps at once and dragged them apart.** They all stand in the same place, so that looks like the natural thing to do, and up to version 1.6 it froze you in every map you had moved: the game believed you were outside the map and put you back many times a second. Since version 1.7 a moved map is put back in its place when you play, and your scene keeps the layout you gave it.
 - **Unity's physics may be off.** Unity can run a project with no physics at all, and then no floor or wall is solid. Open **Edit > Project Settings > Physics** and look at **GameObject SDK**. It must say **PhysX**. If you change it, close Unity and open the project again. Since version 1.5 the game checks this by itself, offers to repair it, and moves you with its own copy of the floors and walls until then.
 - **Click the game picture first.** Unity only sends keys to it once it has been clicked.
@@ -69,6 +69,8 @@ The lobby has a second hall. Walk through the wide opening to the **Night Market
 **Earn amber:** dig, sell, buy something better, dig deeper.
 
 1. **Dig.** In the mine a pickaxe hangs on your back. Squeeze the grip in the air to take it, then swing it at a rock with something shiny in it. On a keyboard, look at a rock and hold the left mouse button.
+   - **Aim for the glowing mark.** A clean hit counts for more, the mark jumps somewhere else, and five clean hits in a row break rocks more than twice as fast.
+   - **Ore rush.** After a few minutes of digging the whole mine lights up for 40 seconds: everything that was used up is back, and every lump counts double.
 2. **Carry.** Every lump goes into your backpack. When it is full you can't collect any more.
 3. **Sell.** Take it to the **Crusher** next to the mine and pull the lever. It pays amber and XP.
 4. **Upgrade** at the **Outfitter**. Harder ore only breaks under a better pickaxe.
@@ -79,9 +81,21 @@ The lobby has a second hall. Walk through the wide opening to the **Night Market
 | The Silver Drift | iron, silver, gold | 600 amber, level 5 |
 | The Heart | silver, gold, Nightglass, Heartstone | 3000 amber, level 14 |
 
-There are six pickaxes, five backpacks (12 to 90 lumps) and five paints. Rocks that are used up grow back. The host decides what every blow does, so all players see the same ore, and digging faster than your pickaxe allows gives nothing extra.
+There are six pickaxes, five backpacks (20 to 160 lumps) and five paints. Whatever you can't have yet is chained up, with a padlock and a plate that says what it needs. Rocks that are used up grow back. The host decides what every blow does, so all players see the same ore, and digging faster than your pickaxe allows gives nothing extra.
 
 **Chess.** Two tables, with the full rules. Take a chair on the screen next to the board, then pick a piece up with your hand and put it down; the squares it may go to light up. If nobody is around, press **Play the Caretaker** for a computer player.
+
+**Checkmates.** When you win with a checkmate, the board puts on a show that everybody at the table sees. Press **Checkmates** on the screen next to the board to watch all seven there, buy them and choose yours. The same list is on the **Checkmates** page of the mirror.
+
+| Checkmate | Costs |
+|---|---|
+| The Long Fall | free |
+| Thunderstruck | 900 amber |
+| Cold Storage | 1600 amber |
+| Coronation | 3200 amber |
+| Under The Board | 150 Coins (the Caretaker uses this one on you) |
+| Fallen Star | 220 Coins |
+| Black Hole | 300 Coins |
 
 **Spawning ore and backpacks.** Open the wrist menu, go to **Mods**, then **Spawn**. It is free for everybody, no mod menu needed. Press an ore or a backpack and it drops in front of you; everybody in the room sees it and can pick it up and throw it.
 
@@ -298,7 +312,7 @@ The **Beyond Ape** menu at the top of the Editor:
 
 - **Build And Run On Connected Quest:** needs developer mode on the headset (Meta Horizon phone app > your headset > Developer mode) and a USB cable.
 - **Build For Quest:** makes `Builds/Quest/BeyondApe.apk`, for Quest 2, 3 and 3S.
-- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.8`. Then press the build button again.
+- **"Prefab_command.bat", "CMake" or "path is too long"** in an error means that the folder is too deep for Windows. Before a Quest build the game notices this and offers **Copy And Open It**, which puts a copy right on your drive, for example `C:\BeyondApe-4.9`. Then press the build button again.
 - **Build For PC VR (Windows):** makes `Builds/PC/BeyondApe.exe`. Start SteamVR first, with SteamVR as the active OpenXR runtime.
 - **Share Quest Build With Friends:** builds for Quest, uploads the build to Meta and gives you a private link. See below.
 - **Check Project:** looks for missing scripts, broken references, shader errors and wrong settings, and lists what it finds in the Console.
@@ -389,7 +403,9 @@ One player's headset runs each lobby. If that player leaves, the others meet in 
 
 **Accounts.** Every player has a permanent Player ID, and level, amber, clothes and monsters belong to it, not to the name. Out of the box the account is kept on the player's own device. To keep accounts on a server that players cannot edit, follow [`Cloud/README.md`](Cloud/README.md). For that the project has to be linked to Unity Cloud: make one at [cloud.unity.com](https://cloud.unity.com), then **Edit > Project Settings > Services > Use an existing cloud project**. Internet play doesn't need this.
 
-**Cheating.** The player who runs the lobby checks what everybody else's headset claims: speed, reach, hits, and, with the account server on, level and unlocked monsters. Somebody who keeps moving faster than anybody can is taken out of the lobby with a message saying why.
+**Cheating and mods that aren't ours.** The player who runs the lobby checks what everybody else's headset claims: speed, reach, hits, and, with the account server on, level and unlocked monsters. Somebody who keeps moving faster than anybody can, or hangs in the open air for six seconds without one of the game's own mod menus, is banned from that lobby. The game itself also refuses to start with a known mod loader inside it (MelonLoader, LemonLoader, BepInEx, QuestLoader and a few more). It only looks at its own folder and its own memory.
+
+Whoever is caught gets the **ban screen**: for about nine seconds the game seems to have been taken over. It is only a picture, nothing on the headset or the computer is touched, and the last page says so and says why they were banned. With **soft scares** on, only the last page is shown. To see it in the Editor while the game runs, use **Beyond Ape > Show The Ban Screen**. Nobody can rule out cheating completely: a game on somebody's own headset can always be changed by them.
 
 **Player reports** are saved on the reporter's and the host's devices. To collect them yourself, put the address of a web service that accepts JSON into **Moderation Url** on the `App` prefab.
 

@@ -41,7 +41,10 @@ namespace BeyondApe.EditorTools
         private const string Help = "Beyond Ape/Copy Report For Help";
         /// <summary>For asking for help: what the game thinks is going on, ready to paste into a message.</summary>
         [MenuItem(Help, priority = 20)] private static void Copy() { string s = App.Instance.Report(); EditorGUIUtility.systemCopyBuffer = s; UnityEngine.Debug.Log("Beyond Ape: copied. Paste it wherever you are asking for help.\n" + s); }
+        private const string Scare = "Beyond Ape/Show The Ban Screen";
+        [MenuItem(Scare, priority = 21)] private static void ShowBan() => BanScreen.Show("You did nothing wrong: you only asked to see what somebody sees who brings a mod that isn't ours.");
         [MenuItem(Help, true)] private static bool Playing() => EditorApplication.isPlaying && App.Instance;
+        [MenuItem(Scare, true)] private static bool CanScare() => Playing();
 
         /// <summary>One of the game's scenes that is open right now, Boot if it is among them.</summary>
         private static Scene Ours()

@@ -111,7 +111,7 @@ namespace BeyondApe
         private void Introduce()
         {
             if (!IsSpawned) return; Account p = Profile.Data;
-            var w = new Introduction { proof = new FixedString64Bytes(Bank.Proof(info.Value.code.ToString())), id = new FixedString64Bytes(p.id), name = new FixedString64Bytes(p.name), look = new FixedString128Bytes(p.look), level = (ushort)Profile.Level, escapes = (ushort)Mathf.Min(65535, p.escapes), party = new FixedString32Bytes(Party.Code), kind = Profile.Monster, pick = (byte)p.pick, pack = (byte)p.pack, gallery = (byte)p.gallery, paint = (byte)Wares.PaintOf(p.finish), mods = (byte)(p.ModTier | (Mods.Trail ? 4 : 0)) }; if (w.Same(said)) return; said = w; IntroduceRpc(w);
+            var w = new Introduction { proof = new FixedString64Bytes(Bank.Proof(info.Value.code.ToString())), id = new FixedString64Bytes(p.id), name = new FixedString64Bytes(p.name), look = new FixedString128Bytes(p.look), level = (ushort)Profile.Level, escapes = (ushort)Mathf.Min(65535, p.escapes), party = new FixedString32Bytes(Party.Code), kind = Profile.Monster, pick = (byte)p.pick, pack = (byte)p.pack, gallery = (byte)p.gallery, paint = (byte)Wares.PaintOf(p.finish), mods = (byte)(p.ModTier | (Mods.Trail ? 4 : 0)), mate = (byte)Wares.MateOf(p.mate) }; if (w.Same(said)) return; said = w; IntroduceRpc(w);
         }
         [Rpc(SendTo.Server)]
         private void IntroduceRpc(Introduction w, RpcParams q = default)
@@ -121,7 +121,7 @@ namespace BeyondApe
         /// <summary>Write down who somebody is: what they say, as far as the account server agrees.</summary>
         private void Introduced(ulong c, Introduction w)
         {
-            if (c != NetworkManager.ServerClientId && Bank.Trusted) { if (cards.TryGetValue(c, out Bank.Card k) && k != null) { w.level = (ushort)Mathf.Min(w.level, k.level); w.escapes = (ushort)Mathf.Min(w.escapes, k.escapes); w.look = new FixedString128Bytes(k.look); w.pick = (byte)Mathf.Min(w.pick, k.pick); w.pack = (byte)Mathf.Min(w.pack, k.pack); w.gallery = (byte)Mathf.Min(w.gallery, k.gallery); w.paint = (byte)k.paint; w.mods = (byte)(Mathf.Min(w.mods & 3, k.mod) | w.mods & 4); } else { w.level = (ushort)Mathf.Min(w.level, Wares.BeastLevels[1] - 1); w.pick = w.pack = w.gallery = w.paint = w.mods = 0; } }
+            if (c != NetworkManager.ServerClientId && Bank.Trusted) { if (cards.TryGetValue(c, out Bank.Card k) && k != null) { w.level = (ushort)Mathf.Min(w.level, k.level); w.escapes = (ushort)Mathf.Min(w.escapes, k.escapes); w.look = new FixedString128Bytes(k.look); w.pick = (byte)Mathf.Min(w.pick, k.pick); w.pack = (byte)Mathf.Min(w.pack, k.pack); w.gallery = (byte)Mathf.Min(w.gallery, k.gallery); w.paint = (byte)k.paint; w.mate = (byte)k.mate; w.mods = (byte)(Mathf.Min(w.mods & 3, k.mod) | w.mods & 4); } else { w.level = (ushort)Mathf.Min(w.level, Wares.BeastLevels[1] - 1); w.pick = w.pack = w.gallery = w.paint = w.mods = w.mate = 0; } }
             string name = Words.Name(w.name.ToString()); int i = Index(c); PlayerRow r;
             if (i < 0)
             {
@@ -129,7 +129,7 @@ namespace BeyondApe
                 if (c != NetworkManager.ServerClientId) SayRpc(new FixedString128Bytes(name + " joined"), (byte)Tone.Dim, RpcTarget.ClientsAndHost);
             }
             else r = rows[i];
-            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; r.pick = (byte)Mathf.Min(w.pick, Wares.Picks.Length - 1); r.pack = (byte)Mathf.Min(w.pack, Wares.Packs.Length - 1); r.gallery = (byte)Mathf.Min(w.gallery, Wares.Galleries.Length - 1); r.paint = (byte)Mathf.Min(w.paint, Wares.Finishes.Length); r.mods = (byte)(((w.mods & 3) == 0 ? 0 : w.mods & 7) | r.mods & 56); if (!r.beast) r.kind = Catalog.Allowed(w.kind, w.level); if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
+            r.name = new FixedString64Bytes(name); r.look = w.look; r.level = w.level; r.escapes = w.escapes; r.party = w.party; r.pick = (byte)Mathf.Min(w.pick, Wares.Picks.Length - 1); r.pack = (byte)Mathf.Min(w.pack, Wares.Packs.Length - 1); r.gallery = (byte)Mathf.Min(w.gallery, Wares.Galleries.Length - 1); r.paint = (byte)Mathf.Min(w.paint, Wares.Finishes.Length); r.mate = (byte)Mathf.Min(w.mate, Wares.Mates.Length - 1); r.mods = (byte)(((w.mods & 3) == 0 ? 0 : w.mods & 7) | r.mods & 56); if (!r.beast) r.kind = Catalog.Allowed(w.kind, w.level); if (i < 0) rows.Add(r); else if (!r.Equals(rows[i])) rows[i] = r;
         }
         /// <summary>Host only: put a backpack from the Mods page on somebody’s back, counted from 1, or take it off with 0.</summary>
         public void Lend(int seat, int bag) { for (int i = 0; IsServer && i < rows.Count; i++) { PlayerRow r = rows[i]; if (r.seat != seat || r.Lent == bag) continue; r.Lent = bag; rows[i] = r; } }
@@ -149,11 +149,21 @@ namespace BeyondApe
             }
             catch (Exception e) { Debug.LogException(e); } finally { asking.Remove(c); }
         }
-        /// <summary>Host only: where somebody is now. Nobody is watched in the lobby or the sandbox, where flying is allowed.</summary>
+        /// <summary>Host only: where somebody is now. Whoever owns an official mod menu may fly in a lobby, and everybody may in the sandbox. Nobody may anywhere else.</summary>
         public void Watch(NetPlayer p, Vector3 head)
         {
-            ulong c = p.OwnerClientId; float now = Time.time; if (info.Value.phase != Phase.Game || info.Value.mode == GameMode.Sandbox || p.Row.status != Status.Alive || Killing.Bound(p.Seat)) { guard.Forgive(c, now); return; }
-            float push = p.Row.beast ? Catalog.Beasts[(int)p.Row.kind].push * (1 + (p.Size - 1) * 0.42f) : 1; if (!guard.Moved(c, head, 6.8f * push, now)) return; Debug.LogWarning($"{p.Row.name} moved faster than anybody can, again and again."); SayRpc(new FixedString128Bytes($"{p.Row.name} was removed for cheating"), (byte)Tone.Bad, RpcTarget.ClientsAndHost); Session.Instance.Ban(p.Row.id.ToString()); NetworkManager.DisconnectClient(c, "You moved in a way no ape can.");
+            ulong c = p.OwnerClientId; float now = Time.time; PlayerRow r = p.Row; bool game = info.Value.phase == Phase.Game; if (info.Value.mode == GameMode.Sandbox || !(game ? r.status == Status.Alive && !Killing.Bound(p.Seat) : Level.Current && Level.Current.lobby && arrived.Contains(c) && (r.mods & 3) == 0)) { guard.Forgive(c, now); return; }
+            if (!r.beast && guard.Due(c, now) && guard.Hung(c, Adrift(p, head), now)) { Expose(p, "is flying with a mod that isn't ours"); return; } if (!game) return;
+            float push = r.beast ? Catalog.Beasts[(int)r.kind].push * (1 + (p.Size - 1) * 0.42f) : 1; if (guard.Moved(c, head, 6.8f * push, now)) Expose(p, "moved faster than anybody can, again and again");
+        }
+        /// <summary>Nothing within reach of them: no wall, no floor, no water, nobody else who could be carrying them.</summary>
+        private static bool Adrift(NetPlayer p, Vector3 head)
+        {
+            if (!PhysicsWorld.Ready || PhysicsWorld.Instance.Closest(head, Guard.Near * Mathf.Max(1, p.Size), out _) || WaterVolume.HeightAt(head) > head.y - 1.5f) return false; foreach (NetPlayer q in NetPlayer.All) if (q != p && q.HasPose && (q.Latest.head - head).sqrMagnitude < 12) return false; return true;
+        }
+        private void Expose(NetPlayer p, string what)
+        {
+            string name = p.Row.name.ToString(); Debug.LogWarning($"{name} {what}."); SayRpc(new FixedString128Bytes($"{name} was banned for cheating"), (byte)Tone.Bad, RpcTarget.ClientsAndHost); Session.Instance.Ban(p.Row.id.ToString()); NetworkManager.DisconnectClient(p.OwnerClientId, Session.Cheat);
         }
         /// <summary>A real player is coming in: one of the strays makes room for them.</summary>
         private void Yield()

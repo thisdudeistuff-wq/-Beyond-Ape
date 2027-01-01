@@ -71,14 +71,14 @@ MonoBehaviour:
   look: {fileID: 4155052723472336771}
   stone: {fileID: 2049148762258887531}
   metal:
-  - {fileID: 4300016, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
-  - {fileID: 4300020, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
-  - {fileID: 4300024, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  - {fileID: 4300032, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  - {fileID: 4300036, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  - {fileID: 4300040, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
   gems:
-  - {fileID: 4300018, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
-  - {fileID: 4300022, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
-  - {fileID: 4300026, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
-  chip: {fileID: 4300032, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  - {fileID: 4300034, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  - {fileID: 4300038, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  - {fileID: 4300042, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  chip: {fileID: 4300048, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
   rock: {fileID: 2100000, guid: cdd156ff37819b335435686b83c7308c, type: 2}
   lighting: {fileID: 2069104234788589275}
 --- !u!1 &3533397756982084064
@@ -121,7 +121,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3533397756982084064}
-  m_Mesh: {fileID: 4300014, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  m_Mesh: {fileID: 4300030, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
 --- !u!23 &2049148762258887531
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -210,7 +210,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2002245622682317237}
-  m_Mesh: {fileID: 4300024, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
+  m_Mesh: {fileID: 4300040, guid: 9555694e84ae40981120ce64a6dc2141, type: 2}
 --- !u!23 &4155052723472336771
 MeshRenderer:
   m_ObjectHideFlags: 0

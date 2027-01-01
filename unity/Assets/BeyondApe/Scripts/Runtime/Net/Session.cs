@@ -26,7 +26,7 @@ namespace BeyondApe
         public static Session Instance { get; private set; }
 
         [Tooltip("Spawned by the host: the player list, leader controls and match flow.")] public NetworkObject roomPrefab;
-        public const string Version = "12";
+        public const string Version = "13";
 
         /// <summary>Reaches the internet, not just this Wi-Fi.</summary>
         public bool Online => service != null && service.SignedIn;
@@ -239,6 +239,8 @@ namespace BeyondApe
             if (!distant || !net.IsServer) { _ = service.Hide(); return; } if (why == null) { unheard = 0; told = now; toldAt = Time.realtimeSinceStartup; return; } news = true; tellAt += 5; if (++unheard == 2 && Code == at) App.Say("Friends can\u2019t find this lobby right now. " + why, Tone.Bad);
         }
         public void Ban(string id) => banned.Add(id);
+        /// <summary>What a host says to somebody it caught cheating. Whoever hears it gets to see the ban screen.</summary>
+        public const string Cheat = "You were banned from that lobby for cheating.";
 
         private void Queue(Func<Task> what)
         {
@@ -335,14 +337,14 @@ namespace BeyondApe
         {
             string[] p = q.Payload != null && q.Payload.Length < 200 ? Encoding.UTF8.GetString(q.Payload).Split('\n') : new string[0]; string why = null;
             if (q.ClientNetworkId != NetworkManager.ServerClientId)
-                why = p.Length < 2 || p[0] != Version ? "That lobby runs a different version of the game." : banned.Contains(p[1]) ? "You were removed from that lobby." : net.ConnectedClientsIds.Count >= Catalog.MaxPlayers ? "That lobby is full." : null;
+                why = p.Length < 2 || p[0] != Version ? "That lobby runs a different version of the game." : banned.Contains(p[1]) ? "You can't go back to that lobby." : net.ConnectedClientsIds.Count >= Catalog.MaxPlayers ? "That lobby is full." : null;
             r.Approved = why == null; r.Reason = why; r.CreatePlayerObject = r.Approved; r.Pending = false;
         }
         private void Gone(ulong client)
         {
             if (net.IsServer || client != net.LocalClientId && net.IsConnectedClient) return; string why = net.DisconnectReason;
             if (string.IsNullOrEmpty(why) || why[0] == '[') why = null; // Netcode's own notes start with a bracket and are not meant for players
-            if (Busy) { denied = why; return; } if (quitting) return; if (why != null) Alone(why); else Again("The connection to that lobby was lost.");
+            if (Busy) { denied = why; return; } if (quitting) return; if (why == Cheat) { BanScreen.Show("Somebody saw your ape do things no ape can do. That only happens with a mod that isn't ours, so you can't go back to that lobby."); Alone(); return; } if (why != null) Alone(why); else Again("The connection to that lobby was lost.");
         }
         private void Broken() { if (!Busy && !quitting) Again("The connection broke."); }
         private Lan.Found? Describe()

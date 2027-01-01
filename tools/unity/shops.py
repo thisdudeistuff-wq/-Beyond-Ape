@@ -8,7 +8,7 @@ def money(u, x, y, amber=True):
     return u.text('0', x - 36, y, 52, ACCENT if amber else COINC, 'Head', 'right', max=250, fit=.6, name='Amber' if amber else 'Coins')
 
 def outfit():
-    u = Ui('Outfit Screen', (1500, 900), 3.2, 'OutfitScreen'); S = u.script; u.text('Outfitter', 40, 62, 62, kind='Head'); S.set(amber=money(u, u.w - 62, 62), coins=money(u, u.w - 372, 62, False)); S.set(tabs=u.choice(('Pickaxes', 'Backpacks', 'The mine', 'Paint'), 40, 116, 900, 70, 34, 10)); cells = []; cw, ch = 290, 322
+    u = Ui('Outfit Screen', (1500, 900), 3.2, 'OutfitScreen'); S = u.script; u.text('Outfitter', 40, 62, 62, kind='Head'); S.set(amber=money(u, u.w - 62, 62), coins=money(u, u.w - 372, 62, False)); S.set(tabs=u.choice(('Pickaxes', 'Backpacks', 'The mine', 'Paint', 'Checkmates'), 40, 116, 900, 70, 31, 10)); cells = []; cw, ch = 290, 322
     for i in range(6):
         x, y = 40 + i % 3 * (cw + 10), 206 + i // 3 * (ch + 10); c = u.card(f'Ware {i + 1}', x, y, cw, ch, 16)
         with u.inside(c.node): cells.append(dict(cell=c, picture=u.picture('Pick1', x + cw / 2 - 98, y + 14, 196, 196), name=u.text('Rusty Pick', x + cw / 2, y + 238, 32, kind='Head', align='center', max=cw - 24, fit=.6, name='Name'), amber=u.icon('amber', x + 34, y + 284, 30, AMBER, 'Amber'), tick=u.icon('check', x + 34, y + 284, 30, GOOD, 'Owned'), state=u.text('In use', x + cw / 2 + 8, y + 285, 30, DIM, align='center', max=cw - 90, fit=.7, name='State')))
@@ -18,7 +18,7 @@ def outfit():
         for i in range(3): y = 556 + i * 48; F.append(u.text('Mining power', X + 30, y, 26, DIM, max=W * .5, name=f'Fact {i + 1}')); V.append(u.text('1.6', X + W - 30, y, 28, align='right', max=W * .5, fit=.7, name=f'Value {i + 1}')); B.append(u.bar(X + 30, y + 17, W - 60, 7, OFF, ACCENT, name=f'Bar {i + 1}'))
         with u.group('Cost', X + 30, 702, 230, 60) as cost: am = u.icon('amber', X + 50, 730, 40, AMBER, 'Amber'); co = u.picture('Coin', X + 29, 709, 42, 42, 'Coin'); pr = u.text('150', X + 82, 731, 46, ACCENT, 'Head', max=160, name='Price')
         ms = u.text('', X + W - 30, 731, 27, BAD, align='right', max=270, fit=.6, name='Missing'); buy = u.button('Buy', X + 30, 768, W - 60, 78, 'main', 40)
-    S.set(cells=cells, picture=pic, title=t, rarity=r, blurb=bl, facts=F, values=V, bars=B, cost=cost, priceAmber=am, priceCoin=co, price=pr, missing=ms, buy=buy, pictures=[PC.picture(n) for n in [f'Pick{i}' for i in range(1, 7)] + [f'Pack{i}' for i in range(1, 6)] + [f'Gallery{i}' for i in range(1, 4)] + [f'Paint{i}' for i in range(1, 6)]]); return u
+    S.set(cells=cells, picture=pic, title=t, rarity=r, blurb=bl, facts=F, values=V, bars=B, cost=cost, priceAmber=am, priceCoin=co, price=pr, missing=ms, buy=buy, pictures=[PC.picture(n) for n in [f'Pick{i}' for i in range(1, 7)] + [f'Pack{i}' for i in range(1, 6)] + [f'Gallery{i}' for i in range(1, 4)] + [f'Paint{i}' for i in range(1, 6)] + [f'Mate{i}' for i in range(2, 8)]]); return u
 
 def coins():
     u = Ui('Coin Screen', (1320, 850), 2.8, 'CoinScreen', bg='14110a'); u.text('The Vault', 40, 64, 62, COINC, 'Head'); u.text('You have', u.w - 330, 66, 28, DIM, align='right'); P = []; cw = (u.w - 80 - 36) / 4
@@ -53,8 +53,18 @@ def chess():
         with u.inside(b.node): T_.append(u.edge(x, 104, w, 210, ACCENT, 16, 'Turn')); u.box(x + 20, 126, 62, 62, c, 12, '6a6250', name='Color'); u.icon('crown', x + 51, 156, 40, k); N.append(u.text('Empty chair', x + 100, 158, 36, max=w - 120, fit=.6, name='Name')); SIT.append(u.button('Play ' + n.lower(), x + 20, 220, w - 40, 72, size=32))
     S.set(names=N, turns=T_, sit=SIT, line=u.text('Take a chair to play', u.w / 2, 362, 38, ACCENT, 'Head', 'center', max=u.w - 60, fit=.6, name='Line'))
     with u.group('Becomes', 34, 404, u.w - 68, 64, active=False) as g: u.text('A pawn turns into a', 34, 436, 28, DIM, max=290); S.set(wish=u.choice(('Queen', 'Rook', 'Bishop', 'Knight'), 330, 408, u.w - 364, 56, 27))
-    S.set(becomes=g, caretaker=u.button('Play the Caretaker', 34, 480, u.w - 68, 74, 'main', 34, sub='A computer player', name='Caretaker'), draw=u.button('Offer a draw', 34, 480, w, 70, size=30, name='Draw'), resign=u.button('Give up', 34 + w + 16, 480, w, 70, 'danger', 30, name='Give Up'), again=u.button('Play again', 34, 480, u.w - 68, 74, 'main', 34, name='Again'), leave=u.button('Leave', 34, 566, u.w - 68, 62, size=30)); return u
-
+    S.set(becomes=g, caretaker=u.button('Play the Caretaker', 34, 480, u.w - 68, 74, 'main', 34, sub='A computer player', name='Caretaker'), draw=u.button('Offer a draw', 34, 480, w, 70, size=30, name='Draw'), resign=u.button('Give up', 34 + w + 16, 480, w, 70, 'danger', 30, name='Give Up'), again=u.button('Play again', 34, 480, u.w - 68, 74, 'main', 34, name='Again'), leave=u.button('Leave', 34, 566, u.w - 68, 62, size=30)); S.set(shows=u.button('Checkmates', u.w - 264, 24, 230, 62, 'main', 30, icon='crown', name='Checkmates'))
+    with u.group('Shop', 0, 0, u.w, u.h, active=False) as g:
+        b = u.box(0, 0, u.w, u.h, '14110d', 22, LINE, name='Cover')
+        with u.inside(b.node):
+            u.text('How you win', 34, 54, 46, kind='Head', max=420); am, co = money(u, u.w - 40, 56), money(u, u.w - 250, 56, False); pic = u.picture('Mate1', 58, 112, 300, 300); back = u.button('Back', 34, 424, 168, 72, size=32, name='Before'); ahead = u.button('Next', 214, 424, 168, 72, size=32, name='After')
+            X, W = 412, u.w - 412 - 34; n = u.text('The Long Fall', X, 142, 46, kind='Head', max=W, fit=.6, name='Show'); l = u.wrap('The king goes down, and everybody hears it.', X, 196, W, 29, DIM, lines=3, name='Words'); p = u.text('Yours', X, 330, 40, ACCENT, 'Head', max=W, fit=.6, name='Price'); nt = u.text('', X, 384, 26, DIM, max=W, fit=.6, name='Note'); w = u.button('Watch it here', X, 424, W, 72, size=32, name='Watch')
+            buy = u.button('Use it', 34, 512, u.w - 68, 76, 'main', 36, name='Take'); cl = u.button('Back to the game', 34, 600, u.w - 68, 48, size=26, name='Close')
+    S.set(shop=g, shopAmber=am, shopCoins=co, shopPicture=pic, before=back, after=ahead, shopName=n, shopLine=l, shopPrice=p, shopNote=nt, watch=w, take=buy, close=cl, pictures=[PC.picture(f'Mate{i}') for i in range(1, 8)]); return u
+def plate(name, w, h, size, k):
+    """What a lock says about itself: a small sign without a background, made to lie on its iron plate."""
+    def make(): u = Ui(name, (w, h), size, 'LockPlate', press=False, bg=None); u.icon('lock', w * .5 - k * 1.95, h * .30, k * 1.0, 'ffb04a', 'Mark'); t = u.text('LOCKED', w * .5 + k * .45, h * .30, k, 'ffb04a', 'Head', 'center', max=w * .62, fit=.6, name='Title'); l = u.text('Level 4 and 520 amber', w * .5, h * .72, k * .62, TEXT, 'Label', 'center', max=w * .92, fit=.5, name='Line'); u.script.set(title=t, line=l); return u
+    return make
 def mods(u, X, Y, W, H):
     """A part for everybody, and the three official menus. The first of those is a workshop panel, the second a wheel of neon, the third a blueprint."""
     n = u.at; v = n.comp('ModMenu'); SW = [None] * 12; looks = []; tw = 224; cols = (TUNE, TRICK, ARCH)
