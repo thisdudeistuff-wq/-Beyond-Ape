@@ -43,6 +43,7 @@ def surface_material(L, m):
     if n in ('props', 'propsA'):
         a = n == 'propsA'; return material(f'{d}/Props{"Cutout" if a else ""}.mat', shader('World'), {**tex3(f'{T}/Levels/{N}Props'), **macro}, dict(**f, _VertexLit=1, _Grime=.35, _Cull=0 if a else 2, _AlphaClip=int(a)), keywords=['_VERTEXLIT'] + (['_ALPHATEST_ON'] if a else []), queue=2450 if a else -1)
     if k == 'dc': return material(f'{d}/Decals.mat', shader('Decal'), dict(_BaseMap=tex(T + '/Surfaces/Decals.png'), **{q: w for q, w in tex3(T + '/Surfaces/Plaster').items() if q != '_BaseMap'}, **baked), dict(**f, _BumpScale=.15))
+    if k == 'bd': return material(f'{d}/Blood.mat', shader('Decal'), dict(**tex3(T + '/Surfaces/Blood'), **baked), dict(**f, _BumpScale=.9, _Tinted=1))
     q = h['materials'][n]; u = 65535 / 1024 * (1.7 if q['tex'] == 'carpet' else 1); t = q.get('tint') or [1, 1, 1]
     if isinstance(t, (int, str)): raise ValueError(t)
     if q.get('layers'):   # open ground: grass, and three more painted over it by the vertex colours
@@ -54,7 +55,7 @@ def corners(ms, light):
     from scipy.spatial import cKDTree; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     groups = {}; made = 0
     for m in ms:
-        if m['key'][0] not in ('em', 'dc') and not m['key'][1].startswith('props'): groups.setdefault(m['key'][1], []).append(m)
+        if m['key'][0] not in ('em', 'dc', 'bd') and not m['key'][1].startswith('props'): groups.setdefault(m['key'][1], []).append(m)
     for g in groups.values():
         off = np.cumsum([0] + [len(m['ch'][POS][1]) for m in g]); P = np.concatenate([m['ch'][POS][1] for m in g]); T = np.concatenate([m['I'] + o for m, o in zip(g, off)]); tree = cKDTree(P); closed = []
         for near, least in ((.0025, 0), (.0062, .022)): made += _corners(g, off, P, T, tree.query_pairs(near, output_type='ndarray'), near, least, closed, light, coo_matrix, connected_components)
@@ -137,7 +138,7 @@ def build(name):
     ce = np.array(h['center'])
     for m in h['meshes']:
         n = m['n']; P = L.flip(L.a(m['p'], '<i2', n * 4).reshape(n, 4)[:, :3] / m.get('st', 1000) + np.array(m.get('at', ce))); R = L.a(m['nr'], 'i1', n * 4).reshape(n, 4).copy(); R[:, 2] = -R[:, 2]
-        uv = L.a(m['uv'], '<u2', n * 2).reshape(n, 2).astype('f8'); K = 1 if m['m'].startswith('props') or m['k'] in ('em', 'dc') else 1024
+        uv = L.a(m['uv'], '<u2', n * 2).reshape(n, 2).astype('f8'); K = 1 if m['m'].startswith('props') or m['k'] in ('em', 'dc', 'bd') else 1024
         if K == 1: uv = np.c_[uv[:, 0], 65535 - uv[:, 1]]                          # 0..1 across one picture
         else: w = 10240 if h['materials'][m['m']]['tex'] == 'carpet' else 1024; top = np.ceil(uv[:, 1].max() / w) * w; assert top - uv[:, 1].min() < 65537; uv = np.minimum(np.c_[uv[:, 0], top - uv[:, 1]], 65535)   # 1/1024 steps, shifted by whole tiles
         ch = {POS: (F32, P, 0), NRM: (SN8, R, 0), UV0: (UN16, uv, 0)}

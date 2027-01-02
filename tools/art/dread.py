@@ -61,8 +61,8 @@ def bundle(L, x, y, z, yaw, rng, s=1.0):
     d = A(math.sin(yaw), 0, math.cos(yaw)); P = lambda t: A(x, y + .15 * s, z) + d * (t - .5) * 1.25 * s; ts = [0, .05, .14, .30, .48, .60, .69, .78, .90, .97, 1.0]; rs = [.03, .08, .13, .19, .22, .215, .15, .145, .14, .10, .02]; L.tube([P(t) for t in ts], .2, 'shroud', 'fabric', seg=14, cseg=6, radii=[r * s for r in rs], density=1.2); e = np.cross(UP, d)
     for t, r in ((.08, .10), (.33, .200), (.50, .224), (.685, .152)): c = P(t); L.tube([c + (e * math.cos(b) + UP * math.sin(b)) * r * s * 1.03 + d * math.sin(b) * .03 for b in np.linspace(0, 2 * math.pi, 15)], .011, 'rope', None, seg=5, density=.4)
 
-def chain(L, x, z, top, l, hook=True):
-    n = int(l / .045); L.tube([(x, top - l * i / n, z) for i in range(n + 1)], .012, 'steel_dark', 'climb', seg=6, cseg=4, radii=[.019 if i % 2 else .008 for i in range(n + 1)], density=.4)
+def chain(L, x, z, top, l, hook=True, link=.045):
+    n = int(l / link); L.tube([(x, top - l * i / n, z) for i in range(n + 1)], .012, 'steel_dark', 'climb', seg=6 if link < .06 else 5, cseg=4, radii=[.019 if i % 2 else .008 for i in range(n + 1)], density=.4)
     if hook: c = A(x, top - l - .10, z); L.tube([(x, top - l, z)] + [c + A(math.sin(a) * .075, math.cos(a) * .075, 0) for a in np.linspace(0, 4.1, 11)], .013, 'steel_dark', None, seg=7, radii=[.013] * 9 + [.010, .007, .002], density=.4)
 
 def candles(L, pts, rng, zone=None, col=(1, .56, .20), pw=9.0, light=True):

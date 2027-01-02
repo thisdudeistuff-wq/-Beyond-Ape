@@ -96,7 +96,7 @@ class Level:
             P = [X(A(x, y, z)) for z in (lo[2], hi[2]) for y in (lo[1], hi[1]) for x in (lo[0], hi[0])]
             s.collide(P, [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5], surf)
 
-    def tube(s, path, r, mat, surf=None, seg=10, bend=0.0, caps=False, density=1.0, radii=None, cseg=6, zone=None):
+    def tube(s, path, r, mat, surf=None, seg=10, bend=0.0, caps=False, density=1.0, radii=None, cseg=6, zone=None, turn=.35):
         """Sweep a circle along a polyline; corners are rounded with radius `bend`."""
         path = [np.asarray(p, 'f8') for p in path]
         if bend > 0 and len(path) > 2:
@@ -104,7 +104,7 @@ class Level:
             for a, p, c in zip(path, path[1:], path[2:]):
                 d0, d1 = norm(p - a), norm(c - p); ang = math.acos(np.clip(d0 @ d1, -1, 1))
                 if ang < .05: out.append(p); continue
-                t = min(bend * math.tan(ang / 2), np.linalg.norm(p - a) * .45, np.linalg.norm(c - p) * .45); n = max(2, int(ang / .35))
+                t = min(bend * math.tan(ang / 2), np.linalg.norm(p - a) * .45, np.linalg.norm(c - p) * .45); n = max(2, int(ang / turn))
                 for k in range(n + 1): w = k / n; out.append((1 - w) ** 2 * (p - d0 * t) + 2 * w * (1 - w) * p + w * w * (p + d1 * t))
             path = out + [path[-1]]
         n = len(path); radii = [r] * n if radii is None else radii

@@ -9,6 +9,7 @@ from common import *
 from levelkit import *
 import props as PR
 from decals import CELL
+from bloodsheet import BLOOD, bloody
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
@@ -345,14 +346,17 @@ class Builder:
             if len(p.P) < 12 or np.abs(np.asarray(p.N) - p.N[0]).max() > 1e-6: return None
             X, d, *_ = np.linalg.lstsq(np.c_[np.ones(len(p.P)), np.asarray(p.L, 'f8')], np.asarray(p.P, 'f8'), rcond=None); return X if len(d) and d.max() < 1e-6 else None
         Q = [(i, p, f) for i, p in enumerate(s.Q) for f in [flat(p)] if f is not None]; O, U, Vv = (np.array([f[k] for _, _, f in Q]) for k in range(3)); Q = [q[:2] for q in Q]; N = np.array([p.N[0] for _, p in Q]); uu, vv = (U ** 2).sum(1), (Vv ** 2).sum(1)
-        PP, NN, UV, LM, Z, C, I, miss = [], [], [], [], [], [], [], 0
-        for d in s.L.decals:
+        J = {k: [[] for _ in range(7)] for k in ('dc', 'bd')}; miss = 0
+        for i, d in enumerate(s.L.decals):
+            cell, tint = bloody(d['cell'], d['tint'], i); red = cell in BLOOD; PP, NN, UV, LM, Z, C, I = J['bd' if red else 'dc']
             n = norm(np.cross(d['u'], d['v'])); c = d['o'] + d['u'] / 2 + d['v'] / 2; r = c - O; a, b = (r * U).sum(1) / uu, (r * Vv).sum(1) / vv
             hit = np.where((N @ n > .98) & (np.abs((r * N).sum(1)) < .03) & (a > 0) & (a < 1) & (b > 0) & (b < 1))[0]
             if not len(hit): miss += 1; continue
             q = Q[hit[0]]; x, y, w, h, rot = s.R[q[0]]; k = len(PP) * 4; P = np.array([d['o'], d['o'] + d['u'], d['o'] + d['u'] + d['v'], d['o'] + d['v']]); pr = P - O[hit[0]]; l = np.stack([(pr @ U[hit[0]]) / uu[hit[0]], (pr @ Vv[hit[0]]) / vv[hit[0]]], 1).clip(0, 1); l = l[:, ::-1] if rot else l
-            W = s.R_W(); LM.append((np.array([x, y]) + .5 + l * (np.array([w, h]) - 1)) / W); PP.append(P + n * .003); NN.append(np.tile(n, (4, 1))); cu, cv, cw, chh = CELL[d['cell']]; UV.append((np.array([(0, 1), (1, 1), (1, 0), (0, 0)]) * .98 + .01) * (cw / 8, chh / 8) + (cu / 8, cv / 8)); Z.append([q[1].zone if d['zone'] is None else d['zone']] * 4); C.append(np.tile(np.r_[np.array(d['tint']) * 255, d['alpha'] * 255], (4, 1))); I += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
-        log(f'{len(PP)} decals ({miss} had no surface)'); emit('dc', 'decals', np.concatenate(PP), np.concatenate(NN), np.concatenate(UV), np.array(I), np.concatenate(Z), lm=np.concatenate(LM), col=np.concatenate(C), uvs=1)
+            W = s.R_W(); LM.append((np.array([x, y]) + .5 + l * (np.array([w, h]) - 1)) / W); PP.append(P + n * .003); NN.append(np.tile(n, (4, 1))); cu, cv, cw, chh = (*(2 * v for v in BLOOD[cell]), 2, 2) if red else CELL[cell]; UV.append((np.array([(0, 1), (1, 1), (1, 0), (0, 0)]) * .98 + .01) * (cw / 8, chh / 8) + (cu / 8, cv / 8)); Z.append([q[1].zone if d['zone'] is None else d['zone']] * 4); C.append(np.tile(np.r_[np.array(tint) * 255, d['alpha'] * 255], (4, 1))); I += [[k, k + 1, k + 2], [k, k + 2, k + 3]]
+        for k, (PP, NN, UV, LM, Z, C, I) in J.items():
+            log(f'{len(PP)} {k} marks ({miss} in all had no surface)')
+            if PP: emit(k, dict(dc='decals', bd='blood')[k], np.concatenate(PP), np.concatenate(NN), np.concatenate(UV), np.array(I), np.concatenate(Z), lm=np.concatenate(LM), col=np.concatenate(C), uvs=1)
     def R_W(s): return s.W
     def run(s):
         s.gather()

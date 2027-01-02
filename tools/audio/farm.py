@@ -8,6 +8,8 @@ def dry_(d, f, forms, g=1.3): return shape(throat(f, d, forms, g, 3) * .55 + for
 def _(i): d = .7; x = box(d); put(x, heel(74 + 6 * i, 20, .4), 0, .9); put(x, modal(.2, [212 + 18 * i, 391, 655], [26, 36, 52], [1, .6, .35]), .004, .5); put(x, straw(.42, 46, 1.3), .05, .55); put(x, filt(noise(.34), 300, 2100) * swell_(.34) ** 1.4, .16, .20); put(x, creak(.2, 260 + 40 * i, 340) * swell_(.2), .22, .10); return norm(fade(x, .001, .1), .85)
 @sfx('husk_rustle', 3)
 def _(i): d = 2.1; x = straw(d, 210, .9) * (.25 + .75 * np.abs(slow(d, 5))) * swell_(d) ** .5; put(x, rope_(.8, 150 + 20 * i, 260), .5 + .2 * i, .22); [put(x, snap_(), a, .16) for a in (.2, .9 + .2 * i, 1.5)]; return distant(x, .7, .22, 7000, .75)
+@sfx('rope_creak', 3)
+def _(i): d = 1.5; x = box(d); put(x, rope_(1.2, 96 + 14 * i, 150 + 20 * i), .05, .8); put(x, modal(.5, [410 + 30 * i, 1130, 1870], [14, 22, 30], [.5, .35, .2]), .02, .22); return norm(fade(x, .01, .3), .7)
 @sfx('husk_wake', 2)
 def _(i):      # the ropes take the weight, then let it go
     d = 2.6; x = box(d); put(x, rope_(1.3, 118 + 14 * i, 300), 0, .75); [put(x, snap_(), a, g) for a, g in ((.72, .5), (.98, .8), (1.10, 1), (1.17, .7))]; put(x, straw(1.3, 190, 1.1), .9, .8); put(x, heel(52, 9, .8), 1.34, 1.3); put(x, noise(.2, 90, 2200) * env(.2, .001, 24), 1.34, .6); t = .95; b = dry_(t, np.linspace(58, 96, N(t)), [480, 1150, 2500]) * swell_(t) ** .8; put(x, b, 1.5, .5)

@@ -3,7 +3,7 @@ import json, sys
 from ub import *
 from levels import LEVELS, Lvl, screen, shader, tex3
 from uikit import Ui
-import arms as AR, audio as AU, characters as CH, contest as CT, farm as FM, machines as MC, mining as MN, pieces as PC, toys as TY, ui as UI
+import arms as AR, audio as AU, characters as CH, contest as CT, farm as FM, machines as MC, mining as MN, pieces as PC, things as TH, toys as TY, ui as UI
 import textures as X
 P = BASE + '/Prefabs'; M = BASE + '/Art/Materials'
 WORLD, CLEAR, BODY, LOADING, FRONT = 6, 7, 8, 10, 5
@@ -24,7 +24,7 @@ class Art:
             lank=c('lank', _Rim=.35, gore=gore), lankeyes=c('lank', 'LankEyes', _Rim=.35, emission=lin(0xffe9b0), glow=em('lank')), husk=c('husk', _Rim=.25, gore=gore), huskdull=c('husk', 'HuskDull', _Rim=0), mother=c('mother', _Rim=.12), mothereyes=c('mother', 'MotherEyes', _Rim=0, emission=(.10, .06, .02, 1), glow=em('mother')), huskeyes=c('husk', 'HuskEyes', _Rim=0, emission=lin(0xff8a2c), glow=em('husk')), hark=c('hark', _Rim=.3, gore=gore), harkeyes=c('hark', 'HarkEyes', _Rim=0, emission=lin(0xff8a30), glow=em('hark')), bather=c('bather', _Rim=.4, color=screen((.74, .73, .71)), gore=gore), bathereyes=c('bather', 'BatherEyes', _Rim=.4, color=screen((.74, .73, .71)), emission=lin(0xbfe8ff), glow=em('bather')),
             shard=c('shard', _Rim=1.2, emission=lin(0x9a4a08), glow=em('shard'), ambient=(.7, .55, .35)), orb=c('shard', 'Orb', _Rim=1.6, emission=lin(0x2a9a7a), glow=em('shard'), ambient=(.7, .7, .7)))
         for i, (n, _, col, _) in enumerate(UI.VALVES): s.m['valve', i] = c('gear', f'Valve{n}', tint=1, _TintMask=1, color=screen(col))
-        s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build(); s.mn, s.mm = MN.build(); s.ty, s.tm = TY.build(); s.cn, s.cm = CT.build(); s.fm, s.fq = FM.build(s.msh['husk'])
+        s.quad = lambda k: s.sh[k]; s.mc = MC.build(); s.ar = AR.build(); s.mn, s.mm = MN.build(); s.ty, s.tm = TY.build(); s.cn, s.cm = CT.build(); s.fm, s.fq = FM.build(s.msh['husk']); s.th, s.tq = TH.build()
 A = None
 def solid(parent, name, mesh, mat, pos=(0, 0, 0), rot=None, scale=1, shadow=1, layer=None, order=0):
     """An ordinary mesh object."""
@@ -79,6 +79,12 @@ def straw(i):
     m = A.fm; r = Node(f'Scarecrow {i + 1}'); R = {(g, l): solid(r, f'{g.title()} LOD{l}', m['straw', i, g, l], A.m['husk' if g == 'body' else 'huskdull'], shadow=int(l == 1 and g == 'body')).r for g in ('body', 'eyes') for l in (1, 2)}; lods(r, [(10, [R['body', 1], R['eyes', 1]]), (70, [R['body', 2], R['eyes', 2]])], 2.75, (0, 1.37, 0)); lit(r, (0, 1.4, .3), renderers=list(R.values())); return r
 def sails():
     r = Node('Mill Sails'); g = r.node('Cross'); p = [solid(g, 'Lattice', A.fm['sails'], A.fq['wood']), solid(g, 'Canvas', A.fm['canvas'], A.fq['canvas'])]; r.comp('MillSails', cross=g); lit(r, (0, 0, .6), renderers=[q.r for q in p]); return r
+def heart():
+    r = Node('Furnace Heart'); g = r.node('Body'); e = solid(g, 'Ember', A.th['ember'], A.tq['ember']); f = solid(g, 'Flesh', A.th['gut'], A.tq['gut']); r.comp('BeatingHeart', body=g, ember=e.r); lit(r, (0, 0, .9), renderers=[f.r], gain=1.1); lods(r, [(60, [e.r, f.r])], 2.6); return r
+def hookline(n, hx, hz, c):
+    r = Node('Hook Line'); g = []
+    for i in range(n): k = r.node(f'Load {i + 1}', pos=((i - n / 2) * 1.5, 0, -hz)); q = [solid(k, 'Hook', A.th['hook', i % 3], A.tq['hook']), solid(k, 'Body', A.th['hung', i % 3], A.tq['hung'])]; lit(k, (0, -1.5, 0), every=1.5, renderers=[x.r for x in q]); lods(k, [(34, [x.r for x in q])], 2.6, (0, -1.3, 0)); g.append(k)
+    r.comp('HookLine', load=g, halfX=hx, halfZ=hz, corner=c); return r
 def socket(pipes):
     r = Node('Canister Socket' if pipes else 'Idol Socket'); k = Kit(r)
     if pipes: k.part(r, 'cradle')
@@ -476,6 +482,7 @@ def build():
     mon = [save_net('Network/' + BODY_OF[k][1], monster(k, 1)) for k in ('lank', 'hark', 'bather')] + [save_net('Network/The Duplicate', duplicate()), save_net('Network/' + BODY_OF['husk'][1], monster('husk', 1))]; d = save_net('Network/Game Director', director(mon)); rm = save_net('Network/Room State', room(d)); pl = save_net('Network/Ape Player', player())
     for m in ('yellow', 'pipes', 'baths', 'sanctuary', 'harvest'): o['doors', m] = save('Props/' + f'Lift Doors {LEVELS[m]}', doors(m))
     o['straw', 0], o['straw', 1], o['sails'] = (save('Props/' + f.name, f) for f in (straw(0), straw(1), sails()))
+    o['heart'] = save('Props/Furnace Heart', heart()); o['hookline'] = save('Props/Hook Line', hookline(7, 7.0, 3.0, 1.5))
     o['plinth'] = save('Lobby/Shop Plinth', plinth()); o['computer'] = save('Lobby/Lobby Computer', computer()); o['mirror'] = save('Lobby/Mirror', mirror()); o['den'] = save('Lobby/Den', den()); o['gate'] = save('Lobby/Sandbox Gate', gate()); o['partygate'] = save('Lobby/Party Games Machine', partygate()); o.update({('stand', i): save('Lobby/' + f.name, f) for i, f in ((i, partystand(i)) for i in range(4))}); o.update({('cage', i): save('Lobby/' + f.name, f) for i, f in ((i, lairstand(i)) for i in range(4))}); o.update({k: save('Lobby/' + f.name, f) for k, f in ((k, f()) for k, f in (('orenode', lambda: orenode('small')), ('oreclump', lambda: orenode('large')), ('minegate', minegate), ('crusher', crusher), ('chesstable', chesstable), ('pickstand', pickstand)))}); o.update({k: save('Sandbox/' + f().name, f()) for k, f in (('press', press), ('cannon', cannon), ('launchpad', launchpad), ('home', home), ('goldduck', goldduck), ('bell', bell), ('keglight', keglight))}); o['app'] = save('App', app(L, S)); o['net'] = save('Networking', networking(rm, pl, [rm, d, pl] + mon))
     for i, c in enumerate(PORTALS): o['portal', LEADS[i]] = save(f'Lobby/Portal {NICE[i]}', portal(i, c))
     return o

@@ -232,13 +232,13 @@ def materials():
     r['fogsky'] = material(E + 'FogSky.mat', shader('Sky'), dict(_MacroMap=tex(X.find(T + '/Surfaces/Macro'))), dict(_Strength=1, _Trees=.10, _Veil=1), dict(_Moon=(-.423, .698, .550, .034), _MoonColor=(.95, .98, 1, 1), _High=(.05, .08, .14, 1), _Low=(.12, .16, .22, 1)))
     r['door'] = material(f'{M}/Props/LiftDoor.mat', shader('Character'), tex3(T + '/Surfaces/PaintMetal'), dict(_RoughnessOffset=-.1, _MetallicOffset=.35), dict(_BaseColor=screen((.78, .8, .79)), _EmissionColor=(0, 0, 0, 1)))
     # what it looks like where it is thin and where it is deep, how high it waves, how much a metre hides, how much light dances on the floor, foam
-    look = dict(puddle=('1d1a0c', '070603', .22, 5, 0, 0), dark=('0a2a30', '010a0c', .7, 1.5, .35, .25), lake=('123034', '020b0e', .85, 1.1, .45, .35), pond=('1c3a28', '040d08', .3, 1.5, .3, .35)); look = {('sandbox', 'pool'): ('35a8ac', '0a5562', .8, .20, .9, .2), ('sandbox', 'pond'): ('2c7a62', '08301f', .55, .75, .9, .8), **{(k, n): v for n, v in look.items() for k in LEVELS if (k, n) != ('sandbox', 'pond')}}; r['water'] = {}
+    look = dict(blood=('3c0503', '0e0101', .26, 7.0, .02, .0), puddle=('1d1a0c', '070603', .22, 5, 0, 0), dark=('0a2a30', '010a0c', .7, 1.5, .35, .25), lake=('123034', '020b0e', .85, 1.1, .45, .35), pond=('1c3a28', '040d08', .3, 1.5, .3, .35)); look = {('sandbox', 'pool'): ('35a8ac', '0a5562', .8, .20, .9, .2), ('sandbox', 'pond'): ('2c7a62', '08301f', .55, .75, .9, .8), **{(k, n): v for n, v in look.items() for k in LEVELS if (k, n) != ('sandbox', 'pond')}}; r['water'] = {}
     for k, U in LEVELS.items():
         L = Lvl(k); h = L.h; g = h['probes']; B = L.a(g['o'], 'u1', g['nx'] * g['nz'] * len(g['ys']) * 18).reshape(-1, 18)[::7, 6:9] / 255.0; B = B[B.sum(1) >= .02]; light = (B ** 2).mean(0) * h['lmScale'] if len(B) else np.zeros(3)
         air = L.a(g['o'], 'u1', g['nx'] * g['nz'] * len(g['ys']) * 18).reshape(len(g['ys']), g['nz'], g['nx'], 18)[..., 6:9] / 255.0; st = g['step']
         for i, w in enumerate(h['water']):
             box = air[:3, int(w['z0'] / st):max(int(w['z0'] / st) + 1, int(w['z1'] / st)), int(w['x0'] / st):max(int(w['x0'] / st) + 1, int(w['x1'] / st))].reshape(3, -1, 3); own = max(((q ** 2).mean(0) for q in box), key=sum) * h['lmScale']; light = own if own.sum() > .02 else light      # each water has the light of its own room
-            s, d, a, b, c, f = look.get((k, w['kind']), ('2c746a', '0a3f3b', .7, .40, .85, .35)); r['water'][k, i] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}{i + 1}.mat', shader('Water'), floats=dict(_Waves=a, _Murk=b, _Dance=c, _Foam=f), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light)))
+            s, d, a, b, c, f = look.get((k, w['kind']), ('2c746a', '0a3f3b', .7, .40, .85, .35)); r['water'][k, i] = material(f'{M}/{U}/Water{X.pascal(w["kind"])}{i + 1}.mat', shader('Water'), floats=dict(_Waves=a, _Murk=b, _Dance=c, _Foam=f), colors=dict(_Shallow=hexc(s), _Deep=hexc(d), _RoomLight=list(light * ((.55, .06, .05) if w['kind'] == 'blood' else 1))))
     return r
 def physics():
     """PhysicsMaterials for the few things that move by themselves."""

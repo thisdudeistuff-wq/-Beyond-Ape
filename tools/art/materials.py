@@ -145,6 +145,51 @@ def woodslat():
     c = c * (0.82 + .36 * rng)[..., None] * (1 - .93 * gap)[..., None]; a = tex('wood_cabinet_worn_long', 'arm')
     h = smooth(5, 14, e) * 9; n = blend_normals(height_to_normal(h, .9), tex('wood_cabinet_worn_long', 'nor'), .5)
     return c, n, orm(1 - .8 * gap, .52 * a[..., 1] / a[..., 1].mean())
+def _damask():
+    """One drop of old damask, 0 to 1: a crowned pomegranate between two leaves that curl away from each other, half of it drawn and mirrored."""
+    from PIL import Image, ImageDraw
+    K = 3; W_, H_ = 256 * K, 512 * K; im = Image.new('L', (W_, H_), 0); d = ImageDraw.Draw(im)
+    def leaf(pts, w0, w1, v=255):      # a stroke that swells and tapers along a curve
+        p = np.array(pts, 'f8') * K; t = np.linspace(0, 1, 70); n = len(p) - 1; c = sum(math.comb(n, i) * (1 - t)[:, None] ** (n - i) * t[:, None] ** i * p[i] for i in range(n + 1))
+        for q, u in zip(c, t): r = (w0 + (w1 - w0) * u) * math.sin(math.pi * min(1, .12 + u * .95)) ** .6 * K; d.ellipse((q[0] - r, q[1] - r, q[0] + r, q[1] + r), fill=v)
+    leaf([(0, 250), (70, 220), (96, 150), (40, 96)], 11, 3); leaf([(40, 96), (20, 60), (64, 40), (70, 74)], 6, 3); leaf([(0, 300), (110, 300), (150, 220), (112, 158)], 13, 3); leaf([(112, 158), (86, 120), (140, 96), (148, 140)], 7, 3)
+    leaf([(0, 340), (90, 372), (190, 340), (196, 256)], 14, 4); leaf([(196, 256), (196, 206), (240, 210), (226, 250)], 7, 3); leaf([(0, 400), (60, 420), (130, 430), (168, 388)], 9, 2); leaf([(0, 180), (34, 160), (44, 120), (22, 92)], 7, 2)
+    for k in range(6): a = -1.5 + k * .34; leaf([(0, 250), (math.cos(a) * 30, 250 + math.sin(a) * 40), (math.cos(a) * 62, 244 + math.sin(a) * 74)], 7, 2)
+    d.ellipse((-44 * K, 200 * K, 44 * K, 306 * K), fill=0); d.ellipse((-36 * K, 210 * K, 36 * K, 298 * K), fill=255)
+    for i in range(4):
+        for j in range(5): x, y = (i - (j % 2) * .5) * 15, 222 + j * 16; d.ellipse(((x - 4.6) * K, (y - 4.6) * K, (x + 4.6) * K, (y + 4.6) * K), fill=0)
+    leaf([(0, 60), (0, 40), (0, 20)], 8, 2); leaf([(0, 90), (26, 70), (30, 40)], 6, 2); leaf([(0, 470), (22, 450), (26, 424)], 6, 2)
+    a = np.asarray(im.resize((256, 512), Image.LANCZOS), 'f4') / 255; m = np.concatenate([a[:, ::-1], a], 1); m = np.maximum(m, np.roll(np.roll(m, 256, 1), 256, 0) * 1.0); return np.tile(m, (2, 2))[:N, :N]
+@mat
+def damask():
+    """Wallpaper that somebody was once proud of: dark green on green, browned by seventy winters, torn off in strips where the wet got behind it."""
+    k = _damask(); a = noise(N, 200, 301, 3); big = noise(N, 3, 302, 5); mid = noise(N, 9, 303, 5); fib = noise(N, 420, 304, 2); ground = rgb(.205, .190, .120); ink = rgb(.088, .098, .066)
+    c = mix(ground * (1 + .22 * (a - .5) + .12 * (fib - .5))[..., None], ink * (1 + .3 * (fib - .5))[..., None], np.clip(k * (.84 + .3 * (mid - .5)), 0, 1)); dc = tex('decrepit_wallpaper', 'diff') @ rgb(.3, .59, .11); dc = dc / dc.mean() - 1; c = c * (1 + dc[..., None] * 1.1).clip(.2, 1.8)
+    brown = smooth(.50, .68, big * .65 + mid * .35); ring = smooth(.03, .0, np.abs(big * .65 + mid * .35 - .515)); c = mix(c, c * rgb(1.05, .66, .38) * .72, brown * .85); c = c * (1 - .42 * ring)[..., None]
+    x = np.arange(N); run = blur(np.tile(noise(N, 60, 305, 3)[:1], (N, 1)), 2); run = smooth(.56, .74, run * .7 + noise(N, 5, 306, 3) * .3); c = c * (1 - .38 * run)[..., None]
+    strip = (np.floor(x / 256)[None, :] * 37 % 11) / 11; edge = noise(N, 26, 307, 4) * .13 + noise(N, 4, 308, 4) * .87 + (np.broadcast_to(strip, (N, N)) - .5) * .05; gone = smooth(.655, .662, edge); curl = smooth(.630, .655, edge) * (1 - gone); dark = smooth(.690, .662, edge) * gone
+    wall = tex('worn_plaster_wall', 'diff') @ rgb(.3, .59, .11); wall = (wall / wall.mean())[..., None] * rgb(.235, .195, .140) * (1 + .5 * (mid - .5))[..., None]; c = mix(c, wall, gone); c = mix(c, c * 1.5 + rgb(.05, .045, .032), curl * .6); c = c * (1 - .75 * dark)[..., None]
+    h = k * .5 + a * .5 + fib * .3 + curl * 5.5 - gone * 4 + (noise(N, 14, 309, 3) - .5) * 3 * (1 - gone); n = blend_normals(height_to_normal(blur(h, .6), .7), tex('decrepit_wallpaper', 'nor'), .7); return c, n, orm(1 - .35 * dark - .2 * brown, .78 - .12 * k * (1 - gone) + .12 * gone - .22 * run)
+@mat
+def boards(): c, n, a = scan('old_wooden_floor_02', (.150, .098, .062), .45, 1.25); return c * (1 - .3 * smooth(.5, .7, noise(N, 4, 311, 4)))[..., None], n, a
+@mat
+def panelling(): return scan('dark_paneled_wood', (.125, .074, .043), .4, 1.2, 0, .8)
+@mat
+def peelpaint(): return scan('peeling_painted_wall', (.40, .43, .36), .5, 1.25)
+PAINTS = ((.52, .47, .38), (.30, .018, .016), (.055, .075, .19), (.46, .27, .055), (.016, .016, .019), (.085, .13, .095), (.20, .05, .10), (.40, .11, .045), (.018, .012, .012), (.33, .31, .29))
+@mat
+def melt():
+    """A wall that has been painted over so often that it has started to run: thick ropes of colour on top of each other, and every one of them ends in a drop."""
+    rng = np.random.default_rng(321); H = np.zeros((N, N), 'f4'); C = np.zeros((N, N, 3), 'f4') + rgb(.10, .085, .07); wob = (noise(N, 7, 322, 3) - .5) * 26; X = (np.arange(N)[None, :] + wob) % N; Y = np.arange(N)[:, None] * np.ones((1, N))
+    for k in range(430):
+        w = rng.uniform(5, 15) if k > 120 else rng.uniform(16, 46); x0, y0, l = rng.uniform(0, N), rng.uniform(0, N), rng.uniform(.25, .92) * N; dx = np.abs((X - x0 + N / 2) % N - N / 2); dy = (Y - y0) % N; r = w * (.62 + .38 * smooth(0, 90, dy)) * (1 - .30 * smooth(l - 120, l - 40, dy)); drop = np.sqrt(np.maximum(0, 1 - ((dy - l) / (w * 1.5)) ** 2)) * w * 1.02; r = np.where(dy < l, np.maximum(r, drop), drop) * (dy < l + w * 1.5); r = np.where(dy < 26, r * np.sqrt(dy / 26), r)
+        q = np.sqrt(np.maximum(0, 1 - (dx / np.maximum(r, .01)) ** 2)) * (r > .5); h = q * w * .55 + k * .010; on = (q > 0) & (h > H - w * .25); col = rgb(*PAINTS[int(rng.choice(len(PAINTS), p=(.15, .15, .09, .09, .16, .08, .06, .06, .09, .07)))]) * rng.uniform(.75, 1.2); m = (on * smooth(0, .30, q))[..., None]; C = C * (1 - m) + col * (.80 + .25 * q[..., None]) * m; H = np.where(on, np.maximum(h, H * .55 + h * .45), H)
+    v = noise(N, 120, 323, 3); C = C * (.90 + .20 * v)[..., None]; low = blur(H, 7) - H; ao = np.clip(1 - np.maximum(0, low) * .10, .25, 1); return np.clip(C * (.55 + .45 * ao)[..., None], 0, 1), height_to_normal(blur(H, .9), .42), orm(ao, .19 + .16 * v)
+@mat
+def paintfloor():
+    """What ran down the walls: pools of colour that were stirred once, and skinned over."""
+    wx = (noise(N, 3, 331, 4) - .5) * 300; wy = (noise(N, 3, 332, 4) - .5) * 300; f = noise(N, 4, 333, 5); yy, xx = np.mgrid[0:N, 0:N]; f = f[((yy + wy) % N).astype(int), ((xx + wx) % N).astype(int)]; f = blur(f, 1.2); g = f * 26; i = np.floor(g).astype(int); t = g - i; P_ = np.array(PAINTS, 'f4'); c = P_[i * 7 % len(P_)]; d = P_[(i + 1) * 7 % len(P_)]; c = mix(c, d, smooth(.86, 1, t)); rim = np.sin(t * math.pi) ** .5; v = noise(N, 90, 334, 3); wood = tex('herringbone_parquet', 'diff') @ rgb(.3, .59, .11); dry = smooth(.60, .66, noise(N, 4, 335, 4)); c = mix(c * (.8 + .25 * v)[..., None], (wood / wood.mean())[..., None] * rgb(.13, .085, .05), dry)
+    h = rim * 3.4 * (1 - dry) + v * .5; return np.clip(c, 0, 1), blend_normals(height_to_normal(blur(h, 1), .8), tex('herringbone_parquet', 'nor'), .15), orm(.88 + .12 * rim, mix(np.full((N, N, 1), .13) + .08 * v[..., None], np.full((N, N, 1), .55), dry)[..., 0])
 @mat
 def velour(): return scan('velour_velvet', (.36, .055, .065), .2, 1.1)
 @mat

@@ -54,6 +54,7 @@ def horror(name, o):
     k = L.h['markers']
     if k.get('scarecrow'): g = r.node('Scarecrows'); [g.put(Instance(o['straw', i % 2], f'Scarecrow {i + 1}', **at(L, s))) for i, s in enumerate(k['scarecrow'])]; r.get('BeyondApe.Level').set(things=[g])      # none of these will ever move
     for s in k.get('sails', ()): r.put(Instance(o['sails'], **at(L, s)))
+    for q in ('heart', 'hookline'): [r.put(Instance(o[q], **at(L, s))) for s in k.get(q, ())]
     if L.h['markers'].get('steam'):
         g = r.node('Steam')
         for i, s in enumerate(L.h['markers']['steam']): g.node(f'{"Haze" if s.get("soft") else "Burst Pipe"} {i + 1}', **at(L, s)).comp('SteamVent', index=i, soft=bool(s.get('soft')), lit=.5 if name == 'baths' else .28)

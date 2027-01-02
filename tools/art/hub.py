@@ -131,7 +131,7 @@ def arrivals(L, ENT):
     for x in (18.15, 27.85): L.box((x - .17, 0, 29.84), (x + .17, 6.5, 30.16), 'plank', 'climb', bevel=.03, density=.7); L.tube([(x, 5.2, 30), (x + (.9 if x < 23 else -.9), 6.35, 30)], .07, 'plank', None, seg=7, density=.5)
     L.box((17.9, 6.36, 29.80), (28.1, 7.05, 30.20), 'plank', 'climb', bevel=.03, density=.7); board(L, 'title', (23, 5.72, 29.98), (0, 0, 1), 5.4, ENT, GOLD, 1.5, 60, 'wy_hang', .90); [L.tube([(x, 6.18, 29.98), (x, 6.40, 29.98)], .014, 'steel_dark', None, seg=5) for x in (20.9, 25.1)]
     finger(L, 19.9, 31.7, ENT, (('wy_lounge', 2.34, -1, TEAL), ('wy_gym', 2.02, -1, LEAF), ('wy_dep', 1.70, 0, GOLD), ('wy_behind', 1.38, 0, CORAL)), 1); finger(L, 26.1, 31.7, ENT, (('wy_shop', 2.34, 1, PINK), ('wy_mirror', 2.02, 1, GOLD), ('wy_hunt', 1.70, 1, CORAL), ('wy_behind', 1.38, 0, CORAL)), 1)
-    for x, z, a in ((16.9, 36.3, 0), (29.1, 31.1, 2)): L.prop('fern_02', (x, 0, z), a, 1.5)
+    L.prop('fern_02', (16.9, 0, 36.3), 0, 1.5)
 def lounge(L, LNG):
     """Cabinets to play at, something soft to lie on, plants, and the fire."""
     for i, (x, m, c) in enumerate(((7.0, 'hub_coral', CORAL), (8.05, 'hub_gold', GOLD), (9.10, 'hub_teal', TEAL))):
